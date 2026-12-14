@@ -1,18 +1,4 @@
 {
   "category": "beneficial",
-  "color": 12088115,
-  "attribute_modifiers": [
-    {
-      "attribute": "minecraft:armor",
-      "id": "dndclasses:effect.armor_buff.armor",
-      "amount": 8,
-      "operation": "add_value"
-    },
-    {
-      "attribute": "minecraft:armor_toughness",
-      "id": "dndclasses:effect.armor_buff.armor_toughness",
-      "amount": 4,
-      "operation": "add_value"
-    }
-  ]
+  "color": 12088115
 }

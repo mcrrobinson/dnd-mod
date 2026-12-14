@@ -1,5 +1,5 @@
 {
-  "template": "minecraft:skeleton",
+  "template": "minecraft:zombie",
   "width": 0.7,
   "height": 2.4,
   "attributes": {

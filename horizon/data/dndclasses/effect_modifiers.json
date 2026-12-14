@@ -1,0 +1,38 @@
+{
+  "dndclasses:armor_buff": [
+    {
+      "attribute": "minecraft:armor",
+      "id": "dndclasses:effect.armor_buff.armor",
+      "amount": 8,
+      "operation": "add_value"
+    },
+    {
+      "attribute": "minecraft:armor_toughness",
+      "id": "dndclasses:effect.armor_buff.armor_toughness",
+      "amount": 4,
+      "operation": "add_value"
+    }
+  ],
+  "dndclasses:drow_poison": [
+    {
+      "attribute": "minecraft:movement_speed",
+      "id": "dndclasses:effect.drow_poison.movement_speed",
+      "amount": -0.3,
+      "operation": "add_multiplied_total"
+    },
+    {
+      "attribute": "minecraft:attack_damage",
+      "id": "dndclasses:effect.drow_poison.attack_damage",
+      "amount": -4,
+      "operation": "add_value"
+    }
+  ],
+  "dndclasses:frightened": [
+    {
+      "attribute": "minecraft:attack_damage",
+      "id": "dndclasses:effect.frightened.attack_damage",
+      "amount": -0.5,
+      "operation": "add_multiplied_total"
+    }
+  ]
+}

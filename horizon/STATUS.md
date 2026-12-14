@@ -3,7 +3,7 @@
 | Package | Branch | Java scope | State |
 |-|-|-|-|
 | core scaffold | horizon-port | `DndCharacter`, `DndRace`, `Ability`, `ManaManager` | done |
-| assets | horizon/assets | `src/main/resources`, registry declarations | in progress |
+| assets | horizon/assets | `src/main/resources`, registry declarations | done (merged); effect attribute modifiers in `data/dndclasses/effect_modifiers.json` need applying in code |
 | systems | horizon/systems | mana regen, specials key, class stats, picker/character creation, progression, guidebook, party, rests, downed, `/dndclass` `/dndrace` `/party`, HUD | todo |
 | classes | horizon/classes | 15 classes' traits and specials, races' traits, breath weapon | todo |
 | d20 | horizon/d20 | ability scores, saves, conditions, skill checks, stealth, creature study, feats, obstacles | todo |

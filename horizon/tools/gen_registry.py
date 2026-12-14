@@ -32,6 +32,8 @@ REPO = os.path.dirname(HORIZON)
 RES = os.path.join(REPO, "src", "main", "resources")
 JAVA = os.path.join(REPO, "src", "main", "java")
 DECL = os.path.join(HORIZON, "data", NS, "horizon")
+# Mob effect attribute modifiers the pinned SDK refuses in declarations; `core` applies them in code.
+ROOT_DATA_EFFECT_MODIFIERS = os.path.join(HORIZON, "data", NS, "effect_modifiers.json")
 DATA = os.path.join(HORIZON, "data", NS)
 ASSETS = os.path.join(HORIZON, "assets", NS)
 GAPS_FILE = os.path.join(HORIZON, "GAPS.md")
@@ -941,6 +943,8 @@ def main():
         if not os.path.exists(os.path.join(DATA, "jukebox_song", name + ".json")):
             gaps["other"].append(f"jukebox song `{NS}:{name}` has no data/{NS}/jukebox_song file")
     gen_effects(java)
+    if EFFECT_MODIFIERS:
+        write_json(ROOT_DATA_EFFECT_MODIFIERS, dict(sorted(EFFECT_MODIFIERS.items())))
     gen_tabs(java, families, fam_order, block_ids, item_ids, item_models)
     egg_textures()
     write_gaps(unresolved, items_unresolved)
@@ -1006,11 +1010,15 @@ def spawn_egg_assets(iid, expr):
                   {"type": "minecraft:constant", "value": c2 | -16777216}]}})
 
 
+# The pinned SDK (7ec3f5b) refuses `attribute_modifiers` on mob effects and the `minecraft:skeleton` entity
+# template; Horizon main accepts both. Flip this when the manifest pins a build that has them.
+SDK_HAS_EFFECT_MODIFIERS_AND_SKELETON = False
+
 # --- entities ----------------------------------------------------------------------------------------------------
 ENTITY_TEMPLATE_BY_SUPER = [
     ("ThrownItemEntity", "minecraft:snowball"),
     ("TameableEntity", "minecraft:wolf"),
-    ("WitherSkeletonEntity", "minecraft:skeleton"),
+    ("WitherSkeletonEntity", "minecraft:skeleton" if SDK_HAS_EFFECT_MODIFIERS_AND_SKELETON else "minecraft:zombie"),
     ("HostileEntity", "minecraft:zombie"),
     ("IronGolemEntity", "minecraft:wandering_trader"),
     ("PathAwareEntity", "minecraft:wandering_trader"),
@@ -1188,12 +1196,18 @@ def gen_effects(java):
             if v is not None:
                 mods.append({"attribute": ATTRIBUTES[am.group(1)], "id": f"{NS}:effect.{eid}.{ATTRIBUTES[am.group(1)].split(':')[1]}",
                              "amount": clean_num(v), "operation": op})
-        if mods:
+        if mods and SDK_HAS_EFFECT_MODIFIERS_AND_SKELETON:
             decl["attribute_modifiers"] = mods
+        elif mods:
+            # Applied in code until the pinned SDK takes them in the declaration.
+            EFFECT_MODIFIERS[f"{NS}:{eid}"] = mods
         write_json(os.path.join(DECL, "mob_effect", eid + ".json"), decl)
         ticks = "applyUpdateEffect" in body or "onApplied" in body or "onRemoved" in body
         gap("effects", eid, f"`{ecls_name}`" + (": tick/apply behaviour in code, needs an effect hook" if ticks else
                                                  ": no tick behaviour (its effect is read by other code)"))
+
+
+EFFECT_MODIFIERS = {}
 
 
 def gen_tabs(java, families, fam_order, block_ids, item_ids, item_models):

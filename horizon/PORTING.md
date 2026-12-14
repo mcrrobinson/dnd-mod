@@ -45,9 +45,16 @@ The Fabric 1.19.4 Java mod under `src/` is the spec. This folder is the same mod
 - Port behaviour and numbers exactly from the Java; cite the Java class in a `//` comment only where the mapping is not obvious.
 - Use the Horizon modding book in the horizon repo (`docs/modding/src/`) and the API crate in `.horizon/sdk/` as the source of truth. When no API exists for something, add a `TODO(horizon-api): <what is missing>` and record it in `GAPS.md` instead of hacking around it.
 - Each work package owns its folders. Touch `src/lib.rs` and `src/core/` only to add a hook delegation or a field you need; keep those edits small so merges stay trivial.
-- `cargo horizon-mod check` and `cargo clippy --all-targets -- -D warnings` must pass before a package is merged.
+- Build with `PATH="/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:$PATH"`. `cargo horizon-mod check` and `cargo clippy --all-targets -- -D warnings` must pass before a package is merged.
 - Unit-test pure logic (dice, DCs, XP curves, structure layouts) with plain `#[test]`s.
 
 ## Status
 
 See `STATUS.md` (one row per work package).
+
+## Shared core API
+
+- `core::CHARACTER` (attachment): `Character { class: DndClass, race: DndRace }`, saved, synced, kept on death.
+- `core::mana`: `MANA_ICONS`, `get`, `set`, `has_full`, `try_spend`, `regenerate` (player ids are `u128`, `core::mana::PlayerId`).
+- `core::nbt`: compound helpers for attachment codecs.
+- New per-system state goes in that system's own `AttachmentType`s, namespace `dndclasses`.

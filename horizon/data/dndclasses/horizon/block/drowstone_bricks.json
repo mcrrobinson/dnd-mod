@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:polished_blackstone_bricks",
+  "properties": {
+    "hardness": 1.5,
+    "explosion_resistance": 6,
+    "sounds": "minecraft:polished_blackstone_bricks",
+    "requires_tool": true,
+    "map_color": 29
+  }
+}

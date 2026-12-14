@@ -1,0 +1,25 @@
+{
+  "template": "minecraft:smooth_basalt",
+  "properties": {
+    "hardness": 0.8,
+    "explosion_resistance": 0.8,
+    "sounds": "minecraft:smooth_basalt",
+    "requires_tool": true,
+    "occludes": false
+  },
+  "shapes": {
+    "default": [
+      [
+        0.1875,
+        0.0,
+        0.1875,
+        0.8125,
+        0.875,
+        0.8125
+      ]
+    ]
+  },
+  "collision_shapes": {
+    "default": []
+  }
+}

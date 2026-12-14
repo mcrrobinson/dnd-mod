@@ -1,0 +1,12 @@
+{
+  "category": "harmful",
+  "color": 14731324,
+  "attribute_modifiers": [
+    {
+      "attribute": "minecraft:attack_damage",
+      "id": "dndclasses:effect.frightened.attack_damage",
+      "amount": -0.5,
+      "operation": "add_multiplied_total"
+    }
+  ]
+}

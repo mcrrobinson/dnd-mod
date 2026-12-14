@@ -1,0 +1,24 @@
+{
+  "template": "minecraft:white_glazed_terracotta",
+  "properties": {
+    "hardness": 0.3,
+    "explosion_resistance": 0.3,
+    "sounds": "minecraft:white_wool",
+    "requires_tool": false,
+    "map_color": 2
+  },
+  "collision_shapes": {
+    "default": []
+  },
+  "state_properties": {
+    "sketch": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2",
+        "3"
+      ]
+    }
+  }
+}

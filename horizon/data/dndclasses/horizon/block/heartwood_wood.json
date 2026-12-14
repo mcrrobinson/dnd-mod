@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:birch_wood",
+  "properties": {
+    "hardness": 2,
+    "explosion_resistance": 2,
+    "sounds": "minecraft:birch_wood",
+    "requires_tool": false
+  }
+}

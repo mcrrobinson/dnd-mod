@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:deepslate_bricks",
+  "properties": {
+    "hardness": 3.5,
+    "explosion_resistance": 6,
+    "sounds": "minecraft:deepslate_bricks",
+    "requires_tool": true
+  }
+}

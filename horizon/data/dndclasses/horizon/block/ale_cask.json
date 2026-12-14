@@ -1,0 +1,21 @@
+{
+  "template": "minecraft:white_glazed_terracotta",
+  "properties": {
+    "hardness": 2.5,
+    "explosion_resistance": 2.5,
+    "sounds": "minecraft:oak_planks",
+    "requires_tool": false
+  },
+  "state_properties": {
+    "mugs": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+      ]
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "template": "minecraft:amethyst_cluster",
+  "properties": {
+    "hardness": 0.2,
+    "explosion_resistance": 0.2,
+    "sounds": "minecraft:nether_wart_block",
+    "requires_tool": false,
+    "light": 0,
+    "map_color": 20
+  },
+  "collision_shapes": {
+    "default": []
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": -1,
+    "explosion_resistance": 3600000,
+    "sounds": "minecraft:stone",
+    "requires_tool": false,
+    "occludes": false
+  },
+  "shapes": {
+    "default": [
+      [
+        0.125,
+        1.0,
+        0.125,
+        0.875,
+        1.75,
+        0.875
+      ]
+    ]
+  },
+  "state_properties": {
+    "extended": {
+      "type": "boolean"
+    },
+    "floor": {
+      "type": "enum",
+      "values": [
+        "stone",
+        "coarse_dirt",
+        "basalt"
+      ]
+    }
+  },
+  "item": false
+}

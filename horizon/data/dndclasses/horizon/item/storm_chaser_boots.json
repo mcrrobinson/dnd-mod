@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:netherite_boots",
+  "components": {
+    "minecraft:equippable": {
+      "slot": "feet",
+      "equip_sound": "minecraft:item.armor.equip_netherite"
+    }
+  }
+}

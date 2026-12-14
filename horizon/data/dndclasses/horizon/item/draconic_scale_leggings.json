@@ -1,0 +1,28 @@
+{
+  "template": "minecraft:netherite_leggings",
+  "components": {
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "id": "dndclasses:armor.legs.armor",
+        "amount": 6.0,
+        "operation": "add_value",
+        "slot": "legs"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "id": "dndclasses:armor.legs.armor_toughness",
+        "amount": 3.0,
+        "operation": "add_value",
+        "slot": "legs"
+      }
+    ],
+    "minecraft:repairable": {
+      "items": "minecraft:diamond"
+    },
+    "minecraft:equippable": {
+      "slot": "legs",
+      "equip_sound": "minecraft:item.armor.equip_diamond"
+    }
+  }
+}

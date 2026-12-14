@@ -1,0 +1,22 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": 0.1,
+    "explosion_resistance": 0.1,
+    "sounds": "minecraft:candle",
+    "requires_tool": false,
+    "occludes": false
+  },
+  "shapes": {
+    "default": [
+      [
+        0.125,
+        0.0,
+        0.125,
+        0.875,
+        0.5625,
+        0.875
+      ]
+    ]
+  }
+}

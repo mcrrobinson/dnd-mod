@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:oak_slab",
+  "properties": {
+    "hardness": 2,
+    "explosion_resistance": 3,
+    "sounds": "minecraft:dark_oak_planks",
+    "requires_tool": false
+  }
+}

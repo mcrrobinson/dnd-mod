@@ -1,0 +1,31 @@
+{
+  "template": "minecraft:white_glazed_terracotta",
+  "properties": {
+    "hardness": 0.2,
+    "explosion_resistance": 3,
+    "sounds": "minecraft:crimson_fungus",
+    "requires_tool": false,
+    "map_color": 37,
+    "occludes": false,
+    "random_ticks": true
+  },
+  "state_properties": {
+    "age": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2"
+      ]
+    }
+  },
+  "components": {
+    "minecraft:food": {
+      "nutrition": 3,
+      "saturation": 1.8
+    },
+    "minecraft:consumable": {
+      "consume_seconds": 1.6
+    }
+  }
+}

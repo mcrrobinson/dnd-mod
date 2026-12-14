@@ -1,0 +1,40 @@
+{
+  "template": "minecraft:iron_block",
+  "properties": {
+    "hardness": 3.5,
+    "explosion_resistance": 3.5,
+    "sounds": "minecraft:lantern",
+    "requires_tool": true,
+    "light": 14,
+    "map_color": 29,
+    "occludes": false
+  },
+  "shapes": {
+    "default": [
+      [
+        0.25,
+        0.0,
+        0.25,
+        0.75,
+        0.1875,
+        0.75
+      ],
+      [
+        0.375,
+        0.1875,
+        0.375,
+        0.625,
+        0.375,
+        0.625
+      ],
+      [
+        0.0625,
+        0.375,
+        0.0625,
+        0.9375,
+        0.75,
+        0.9375
+      ]
+    ]
+  }
+}

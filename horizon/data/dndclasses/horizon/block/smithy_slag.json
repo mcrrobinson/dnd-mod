@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:blackstone",
+  "properties": {
+    "hardness": 1.5,
+    "explosion_resistance": 6,
+    "sounds": "minecraft:blackstone",
+    "requires_tool": true
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:oak_stairs",
+  "properties": {
+    "hardness": 2,
+    "explosion_resistance": 3,
+    "sounds": "minecraft:dark_oak_planks",
+    "requires_tool": false
+  }
+}

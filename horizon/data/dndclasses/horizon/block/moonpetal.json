@@ -1,0 +1,14 @@
+{
+  "template": "minecraft:oxeye_daisy",
+  "properties": {
+    "hardness": 0,
+    "explosion_resistance": 0,
+    "sounds": "minecraft:oxeye_daisy",
+    "requires_tool": false
+  },
+  "state_properties": {
+    "open": {
+      "type": "boolean"
+    }
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "template": "minecraft:netherite_leggings",
+  "components": {
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "id": "dndclasses:armor.legs.armor",
+        "amount": 6.0,
+        "operation": "add_value",
+        "slot": "legs"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "id": "dndclasses:armor.legs.armor_toughness",
+        "amount": 3.0,
+        "operation": "add_value",
+        "slot": "legs"
+      },
+      {
+        "type": "minecraft:knockback_resistance",
+        "id": "dndclasses:armor.legs.knockback_resistance",
+        "amount": 0.1,
+        "operation": "add_value",
+        "slot": "legs"
+      },
+      {
+        "type": "minecraft:movement_speed",
+        "id": "dndclasses:armor.legs.movement_speed",
+        "amount": 0.1,
+        "operation": "add_multiplied_total",
+        "slot": "legs"
+      },
+      {
+        "type": "minecraft:attack_speed",
+        "id": "dndclasses:armor.legs.attack_speed",
+        "amount": 0.1,
+        "operation": "add_multiplied_total",
+        "slot": "legs"
+      }
+    ],
+    "minecraft:repairable": {
+      "items": "minecraft:gold_ingot"
+    },
+    "minecraft:equippable": {
+      "slot": "legs",
+      "equip_sound": "minecraft:item.armor.equip_gold"
+    }
+  }
+}

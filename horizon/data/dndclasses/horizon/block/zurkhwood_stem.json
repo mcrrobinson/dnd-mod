@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:crimson_stem",
+  "properties": {
+    "hardness": 2,
+    "explosion_resistance": 2,
+    "sounds": "minecraft:crimson_stem",
+    "requires_tool": false,
+    "map_color": 24
+  }
+}

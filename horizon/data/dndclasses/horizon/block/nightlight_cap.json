@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:red_mushroom_block",
+  "properties": {
+    "hardness": 0.2,
+    "explosion_resistance": 0.2,
+    "sounds": "minecraft:red_mushroom_block",
+    "requires_tool": false,
+    "light": 13,
+    "map_color": 17
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:end_rod",
+  "properties": {
+    "hardness": 1.5,
+    "explosion_resistance": 6,
+    "sounds": "minecraft:bone_block",
+    "requires_tool": true
+  }
+}

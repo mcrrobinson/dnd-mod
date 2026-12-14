@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:stone_stairs",
+  "properties": {
+    "hardness": 3,
+    "explosion_resistance": 6,
+    "sounds": "minecraft:cut_copper",
+    "requires_tool": true,
+    "map_color": 30
+  }
+}

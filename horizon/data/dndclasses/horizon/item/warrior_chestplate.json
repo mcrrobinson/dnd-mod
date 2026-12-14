@@ -1,0 +1,49 @@
+{
+  "template": "minecraft:netherite_chestplate",
+  "components": {
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "id": "dndclasses:armor.chest.armor",
+        "amount": 8.0,
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "id": "dndclasses:armor.chest.armor_toughness",
+        "amount": 3.0,
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "type": "minecraft:knockback_resistance",
+        "id": "dndclasses:armor.chest.knockback_resistance",
+        "amount": 0.1,
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "type": "minecraft:movement_speed",
+        "id": "dndclasses:armor.chest.movement_speed",
+        "amount": 0.05,
+        "operation": "add_multiplied_total",
+        "slot": "chest"
+      },
+      {
+        "type": "minecraft:attack_speed",
+        "id": "dndclasses:armor.chest.attack_speed",
+        "amount": 0.1,
+        "operation": "add_multiplied_total",
+        "slot": "chest"
+      }
+    ],
+    "minecraft:repairable": {
+      "items": "minecraft:iron_ingot"
+    },
+    "minecraft:equippable": {
+      "slot": "chest",
+      "equip_sound": "minecraft:item.armor.equip_iron"
+    }
+  }
+}

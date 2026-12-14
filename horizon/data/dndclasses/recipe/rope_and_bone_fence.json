@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "F": "minecraft:spruce_fence",
+    "B": "minecraft:bone",
+    "T": "minecraft:string"
+  },
+  "pattern": [
+    "FBF",
+    "FTF"
+  ],
+  "result": {
+    "id": "dndclasses:rope_and_bone_fence",
+    "count": 4
+  },
+  "show_notification": true
+}

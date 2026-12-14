@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "G G",
+    "BBB"
+  ],
+  "key": {
+    "G": "minecraft:gold_ingot",
+    "B": "minecraft:smooth_basalt"
+  },
+  "result": {
+    "id": "dndclasses:dragon_tribute_bowl"
+  }
+}

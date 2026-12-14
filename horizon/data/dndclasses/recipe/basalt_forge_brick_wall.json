@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "#": "dndclasses:basalt_forge_bricks"
+  },
+  "pattern": [
+    "###",
+    "###"
+  ],
+  "result": {
+    "id": "dndclasses:basalt_forge_brick_wall",
+    "count": 6
+  },
+  "show_notification": true
+}

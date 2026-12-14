@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "#": "dndclasses:greysteel_plate"
+  },
+  "pattern": [
+    "###",
+    "###"
+  ],
+  "result": {
+    "id": "dndclasses:greysteel_trapdoor",
+    "count": 2
+  },
+  "show_notification": true
+}

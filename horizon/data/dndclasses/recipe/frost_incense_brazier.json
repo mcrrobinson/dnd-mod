@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "decorations",
+  "key": {
+    "I": "minecraft:copper_ingot",
+    "C": "minecraft:coal",
+    "D": "minecraft:light_blue_dye"
+  },
+  "pattern": [
+    "ICI",
+    "IDI"
+  ],
+  "result": {
+    "id": "dndclasses:frost_incense_brazier"
+  },
+  "show_notification": true
+}

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "dndclasses:bloodtusk_mud_bricks"
+  },
+  "pattern": [
+    "###"
+  ],
+  "result": {
+    "id": "dndclasses:bloodtusk_mud_brick_slab",
+    "count": 6
+  },
+  "show_notification": true
+}

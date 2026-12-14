@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "G": "minecraft:gunpowder",
+    "#": "dndclasses:brimstone"
+  },
+  "pattern": [
+    "G",
+    "#"
+  ],
+  "result": {
+    "id": "dndclasses:sulphur_vent"
+  },
+  "show_notification": true
+}

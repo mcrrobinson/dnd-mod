@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "minecraft:iron_bars",
+    "D": "minecraft:diamond"
+  },
+  "pattern": [
+    "###",
+    "#D#",
+    "###"
+  ],
+  "result": {
+    "id": "dndclasses:mithral_lattice",
+    "count": 8
+  },
+  "show_notification": true
+}

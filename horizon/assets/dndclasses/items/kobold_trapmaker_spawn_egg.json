@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "dndclasses:item/kobold_trapmaker_spawn_egg",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -11642264
+      },
+      {
+        "type": "minecraft:constant",
+        "value": -5071760
+      }
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "dndclasses:wyvern",
+    "dndclasses:ember_wyvern",
+    "dndclasses:lightning_chaser",
+    "dndclasses:frost_drake",
+    "dndclasses:ancient_red_dragon"
+  ]
+}

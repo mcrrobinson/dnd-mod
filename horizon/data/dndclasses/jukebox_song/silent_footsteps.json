@@ -1,0 +1,8 @@
+{
+  "sound_event": "dndclasses:silent_footsteps",
+  "description": {
+    "translate": "item.dndclasses.music_disc_silent_footsteps.desc"
+  },
+  "length_in_seconds": 170.0,
+  "comparator_output": 6
+}

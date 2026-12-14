@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "dndclasses:rimestone",
+  "result": {
+    "id": "dndclasses:rimestone_brick_stairs"
+  }
+}

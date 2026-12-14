@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "group": "wooden_slab",
+  "key": {
+    "#": "dndclasses:zurkhwood_planks"
+  },
+  "pattern": [
+    "###"
+  ],
+  "result": {
+    "id": "dndclasses:zurkhwood_slab",
+    "count": 6
+  },
+  "show_notification": true
+}

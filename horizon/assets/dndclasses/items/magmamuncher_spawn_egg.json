@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "dndclasses:item/magmamuncher_spawn_egg",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -13752798
+      },
+      {
+        "type": "minecraft:constant",
+        "value": -2074598
+      }
+    ]
+  }
+}

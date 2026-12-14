@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "dndclasses:tanned_hide"
+  },
+  "pattern": [
+    "##"
+  ],
+  "result": {
+    "id": "dndclasses:tanned_hide_carpet",
+    "count": 3
+  },
+  "show_notification": true
+}

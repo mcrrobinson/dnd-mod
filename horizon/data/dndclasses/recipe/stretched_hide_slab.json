@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "dndclasses:stretched_hide"
+  },
+  "pattern": [
+    "###"
+  ],
+  "result": {
+    "id": "dndclasses:stretched_hide_slab",
+    "count": 6
+  },
+  "show_notification": true
+}

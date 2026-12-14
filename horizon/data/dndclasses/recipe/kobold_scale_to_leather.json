@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "dndclasses:kobold_scale",
+    "dndclasses:kobold_scale",
+    "dndclasses:kobold_scale",
+    "dndclasses:kobold_scale"
+  ],
+  "result": {
+    "id": "minecraft:leather"
+  }
+}

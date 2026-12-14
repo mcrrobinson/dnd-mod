@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "dndclasses:polished_faerzress",
+  "result": {
+    "id": "dndclasses:polished_faerzress_stairs"
+  }
+}

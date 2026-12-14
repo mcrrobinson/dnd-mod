@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "covering=stone": {
+      "model": "dndclasses:block/crumbling_floor"
+    },
+    "covering=straw": {
+      "model": "dndclasses:block/crumbling_floor_straw"
+    }
+  }
+}

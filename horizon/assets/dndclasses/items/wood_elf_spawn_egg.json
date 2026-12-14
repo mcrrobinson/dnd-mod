@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "dndclasses:item/wood_elf_spawn_egg",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -10580150
+      },
+      {
+        "type": "minecraft:constant",
+        "value": -1449272
+      }
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "dndclasses:ossuary_bricks",
+  "result": {
+    "id": "dndclasses:ossuary_brick_wall"
+  }
+}

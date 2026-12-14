@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "S": "minecraft:dark_oak_slab",
+    "P": "minecraft:dark_oak_planks"
+  },
+  "pattern": [
+    "SSS",
+    "P P"
+  ],
+  "result": {
+    "id": "dndclasses:dark_oak_tavern_table"
+  },
+  "show_notification": true
+}

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "dndclasses:ember_dragonstone",
+    "B": "minecraft:bone_meal"
+  },
+  "pattern": [
+    "#B"
+  ],
+  "result": {
+    "id": "dndclasses:ember_dragon_belly"
+  },
+  "show_notification": true
+}

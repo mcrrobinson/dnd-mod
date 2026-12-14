@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "dndclasses:heartwood_stairs",
+    "dndclasses:temple_lacquer_stairs",
+    "dndclasses:scrap_lashed_stairs",
+    "dndclasses:zurkhwood_stairs"
+  ]
+}

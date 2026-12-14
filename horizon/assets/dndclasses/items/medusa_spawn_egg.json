@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "dndclasses:item/medusa_spawn_egg",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -9532838
+      },
+      {
+        "type": "minecraft:constant",
+        "value": -1910596
+      }
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "R": "minecraft:red_dye",
+    "#": "dndclasses:tanned_hide"
+  },
+  "pattern": [
+    "R",
+    "#"
+  ],
+  "result": {
+    "id": "dndclasses:painted_hide"
+  },
+  "show_notification": true
+}

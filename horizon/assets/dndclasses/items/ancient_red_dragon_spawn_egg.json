@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "dndclasses:item/ancient_red_dragon_spawn_egg",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -7595502
+      },
+      {
+        "type": "minecraft:constant",
+        "value": -880598
+      }
+    ]
+  }
+}

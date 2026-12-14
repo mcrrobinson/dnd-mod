@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "group": "wooden_slab",
+  "key": {
+    "#": "dndclasses:temple_lacquer_planks"
+  },
+  "pattern": [
+    "###"
+  ],
+  "result": {
+    "id": "dndclasses:temple_lacquer_slab",
+    "count": 6
+  },
+  "show_notification": true
+}

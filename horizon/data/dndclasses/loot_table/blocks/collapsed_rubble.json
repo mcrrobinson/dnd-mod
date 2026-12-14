@@ -1,0 +1,104 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "dndclasses:collapsed_rubble",
+          "modifier": [
+            {
+              "type": "minecraft:set_count",
+              "count": 2,
+              "add": false,
+              "condition": {
+                "type": "minecraft:block_state_property",
+                "block": "dndclasses:collapsed_rubble",
+                "properties": {
+                  "layers": "2"
+                }
+              }
+            },
+            {
+              "type": "minecraft:set_count",
+              "count": 3,
+              "add": false,
+              "condition": {
+                "type": "minecraft:block_state_property",
+                "block": "dndclasses:collapsed_rubble",
+                "properties": {
+                  "layers": "3"
+                }
+              }
+            },
+            {
+              "type": "minecraft:set_count",
+              "count": 4,
+              "add": false,
+              "condition": {
+                "type": "minecraft:block_state_property",
+                "block": "dndclasses:collapsed_rubble",
+                "properties": {
+                  "layers": "4"
+                }
+              }
+            },
+            {
+              "type": "minecraft:set_count",
+              "count": 5,
+              "add": false,
+              "condition": {
+                "type": "minecraft:block_state_property",
+                "block": "dndclasses:collapsed_rubble",
+                "properties": {
+                  "layers": "5"
+                }
+              }
+            },
+            {
+              "type": "minecraft:set_count",
+              "count": 6,
+              "add": false,
+              "condition": {
+                "type": "minecraft:block_state_property",
+                "block": "dndclasses:collapsed_rubble",
+                "properties": {
+                  "layers": "6"
+                }
+              }
+            },
+            {
+              "type": "minecraft:set_count",
+              "count": 7,
+              "add": false,
+              "condition": {
+                "type": "minecraft:block_state_property",
+                "block": "dndclasses:collapsed_rubble",
+                "properties": {
+                  "layers": "7"
+                }
+              }
+            },
+            {
+              "type": "minecraft:set_count",
+              "count": 8,
+              "add": false,
+              "condition": {
+                "type": "minecraft:block_state_property",
+                "block": "dndclasses:collapsed_rubble",
+                "properties": {
+                  "layers": "8"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      }
+    }
+  ]
+}

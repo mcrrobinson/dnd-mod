@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "dndclasses:storm_dragon_scale"
+  },
+  "pattern": [
+    "###"
+  ],
+  "result": {
+    "id": "dndclasses:storm_scale_pile",
+    "count": 3
+  },
+  "show_notification": true
+}

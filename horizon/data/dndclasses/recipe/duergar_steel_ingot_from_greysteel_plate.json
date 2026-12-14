@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "dndclasses:greysteel_plate"
+  ],
+  "result": {
+    "id": "dndclasses:duergar_steel_ingot",
+    "count": 9
+  }
+}

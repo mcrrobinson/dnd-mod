@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "dndclasses:item/dragonborn_templar_spawn_egg",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -7460322
+      },
+      {
+        "type": "minecraft:constant",
+        "value": -2840774
+      }
+    ]
+  }
+}

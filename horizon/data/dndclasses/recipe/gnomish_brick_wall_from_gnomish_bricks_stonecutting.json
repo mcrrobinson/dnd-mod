@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "dndclasses:gnomish_bricks",
+  "result": {
+    "id": "dndclasses:gnomish_brick_wall"
+  }
+}

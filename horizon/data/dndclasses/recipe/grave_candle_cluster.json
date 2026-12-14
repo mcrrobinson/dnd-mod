@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "minecraft:candle",
+    "minecraft:candle",
+    "minecraft:candle"
+  ],
+  "result": {
+    "id": "dndclasses:grave_candle_cluster"
+  }
+}

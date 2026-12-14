@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "G": "minecraft:gold_ingot",
+    "#": "dndclasses:chiseled_runic_deepslate_bricks"
+  },
+  "pattern": [
+    "G",
+    "#"
+  ],
+  "result": {
+    "id": "dndclasses:clan_crest"
+  },
+  "show_notification": true
+}

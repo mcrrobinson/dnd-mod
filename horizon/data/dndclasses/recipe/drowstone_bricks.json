@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "F": "dndclasses:faerzress_stone",
+    "B": "minecraft:polished_blackstone",
+    "S": "dndclasses:spidersilk"
+  },
+  "pattern": [
+    "FBF",
+    "BSB",
+    "FBF"
+  ],
+  "result": {
+    "id": "dndclasses:drowstone_bricks",
+    "count": 8
+  },
+  "show_notification": true
+}

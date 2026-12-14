@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "dndclasses:item/innkeeper_spawn_egg",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -8762850
+      },
+      {
+        "type": "minecraft:constant",
+        "value": -1523094
+      }
+    ]
+  }
+}

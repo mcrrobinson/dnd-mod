@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "#": "dndclasses:tent_canvas"
+  },
+  "pattern": [
+    "###",
+    "###"
+  ],
+  "result": {
+    "id": "dndclasses:tent_canvas_trapdoor",
+    "count": 2
+  },
+  "show_notification": true
+}

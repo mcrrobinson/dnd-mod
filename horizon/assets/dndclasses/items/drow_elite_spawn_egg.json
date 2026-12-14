@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "dndclasses:item/drow_elite_spawn_egg",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -15265251
+      },
+      {
+        "type": "minecraft:constant",
+        "value": -1513228
+      }
+    ]
+  }
+}

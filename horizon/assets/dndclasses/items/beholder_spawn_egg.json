@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "dndclasses:item/beholder_spawn_egg",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -8763296
+      },
+      {
+        "type": "minecraft:constant",
+        "value": -10827696
+      }
+    ]
+  }
+}

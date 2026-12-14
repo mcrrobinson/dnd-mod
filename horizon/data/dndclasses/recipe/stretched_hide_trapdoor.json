@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "#": "dndclasses:stretched_hide"
+  },
+  "pattern": [
+    "###",
+    "###"
+  ],
+  "result": {
+    "id": "dndclasses:stretched_hide_trapdoor",
+    "count": 2
+  },
+  "show_notification": true
+}

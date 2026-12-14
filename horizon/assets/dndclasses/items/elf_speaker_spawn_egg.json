@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "dndclasses:item/elf_speaker_spawn_egg",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -1512209
+      },
+      {
+        "type": "minecraft:constant",
+        "value": -6309688
+      }
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "dndclasses:item/orc_war_chief_spawn_egg",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -12692952
+      },
+      {
+        "type": "minecraft:constant",
+        "value": -2054098
+      }
+    ]
+  }
+}

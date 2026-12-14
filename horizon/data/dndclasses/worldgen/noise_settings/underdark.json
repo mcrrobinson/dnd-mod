@@ -1,0 +1,97 @@
+{
+  "noise": {
+    "min_y": -256,
+    "height": 192
+  },
+  "default_block": {
+    "id": "minecraft:deepslate",
+    "properties": {
+      "axis": "y"
+    }
+  },
+  "default_fluid": {
+    "id": "minecraft:water",
+    "properties": {
+      "level": "0"
+    }
+  },
+  "noise_router": {
+    "temperature": "dndclasses:underdark/upgraded/temperature",
+    "vegetation": "dndclasses:underdark/upgraded/vegetation",
+    "continents": "dndclasses:underdark/upgraded/continents",
+    "erosion": "dndclasses:underdark/upgraded/erosion",
+    "depth": "dndclasses:underdark/upgraded/depth",
+    "ridges": "dndclasses:underdark/upgraded/ridges",
+    "chunk_surface_level": {
+      "type": "minecraft:interpolated",
+      "cell_size_xz": 16,
+      "cell_size_y": 1,
+      "input": "dndclasses:underdark/upgraded/preliminary_surface_level"
+    },
+    "final_density": {
+      "type": "minecraft:add",
+      "left": {
+        "type": "minecraft:squeeze",
+        "input": {
+          "type": "minecraft:mul",
+          "left": 0.64,
+          "right": {
+            "type": "minecraft:interpolated",
+            "cell_size_xz": 4,
+            "cell_size_y": 8,
+            "input": {
+              "type": "minecraft:blend_density",
+              "input": {
+                "type": "minecraft:add",
+                "left": 2.5,
+                "right": {
+                  "type": "minecraft:mul",
+                  "left": {
+                    "type": "minecraft:gradient",
+                    "axis": "y",
+                    "from_coordinate": -264,
+                    "to_coordinate": -232,
+                    "from_value": 0.0,
+                    "to_value": 1.0
+                  },
+                  "right": {
+                    "type": "minecraft:add",
+                    "left": -2.5,
+                    "right": {
+                      "type": "minecraft:add",
+                      "left": 0.9375,
+                      "right": {
+                        "type": "minecraft:mul",
+                        "left": {
+                          "type": "minecraft:gradient",
+                          "axis": "y",
+                          "from_coordinate": -88,
+                          "to_coordinate": -64,
+                          "from_value": 1.0,
+                          "to_value": 0.0
+                        },
+                        "right": {
+                          "type": "minecraft:add",
+                          "left": -0.9375,
+                          "right": "minecraft:nether/base_3d_noise"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "right": {
+        "type": "minecraft:beardifier"
+      }
+    }
+  },
+  "material_rule": "dndclasses:underdark/upgraded/material_rule",
+  "spawn_target": [],
+  "sea_level": -222,
+  "disable_mob_generation": false,
+  "legacy_random_source": false
+}

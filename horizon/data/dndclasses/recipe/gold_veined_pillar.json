@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "minecraft:polished_deepslate",
+    "G": "minecraft:gold_ingot"
+  },
+  "pattern": [
+    "#",
+    "G",
+    "#"
+  ],
+  "result": {
+    "id": "dndclasses:gold_veined_pillar",
+    "count": 3
+  },
+  "show_notification": true
+}

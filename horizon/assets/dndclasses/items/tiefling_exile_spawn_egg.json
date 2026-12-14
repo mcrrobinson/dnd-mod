@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "dndclasses:item/tiefling_exile_spawn_egg",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -7725268
+      },
+      {
+        "type": "minecraft:constant",
+        "value": -14018002
+      }
+    ]
+  }
+}

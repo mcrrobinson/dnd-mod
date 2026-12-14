@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "dndclasses:frost_dragonstone",
+  "result": {
+    "id": "dndclasses:frost_dragonstone_slab",
+    "count": 2
+  }
+}

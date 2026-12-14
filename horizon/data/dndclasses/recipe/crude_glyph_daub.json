@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "minecraft:cobblestone",
+    "minecraft:red_dye"
+  ],
+  "result": {
+    "id": "dndclasses:crude_glyph_daub"
+  }
+}

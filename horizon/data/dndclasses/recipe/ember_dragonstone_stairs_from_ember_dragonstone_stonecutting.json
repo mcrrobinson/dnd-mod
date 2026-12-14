@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "dndclasses:ember_dragonstone",
+  "result": {
+    "id": "dndclasses:ember_dragonstone_stairs"
+  }
+}

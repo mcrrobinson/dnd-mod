@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "S": "minecraft:spruce_planks",
+    "O": "minecraft:oak_planks",
+    "T": "minecraft:string"
+  },
+  "pattern": [
+    "SO",
+    "OT"
+  ],
+  "result": {
+    "id": "dndclasses:scrap_lashed_planks",
+    "count": 3
+  },
+  "show_notification": true
+}

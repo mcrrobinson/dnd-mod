@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "dndclasses:ember_dragon_belly",
+  "result": {
+    "id": "dndclasses:ember_dragon_belly_slab",
+    "count": 2
+  }
+}

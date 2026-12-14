@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:replace_single_block",
+  "targets": [
+    {
+      "target": {
+        "predicate_type": "minecraft:block_match",
+        "block": "minecraft:clay"
+      },
+      "state": "dndclasses:pearl_clam"
+    },
+    {
+      "target": {
+        "predicate_type": "minecraft:block_match",
+        "block": "minecraft:gravel"
+      },
+      "state": "dndclasses:pearl_clam"
+    },
+    {
+      "target": {
+        "predicate_type": "minecraft:block_match",
+        "block": "minecraft:deepslate"
+      },
+      "state": "dndclasses:pearl_clam"
+    }
+  ]
+}

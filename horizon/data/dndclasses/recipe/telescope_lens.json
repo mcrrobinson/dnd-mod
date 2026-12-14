@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "dndclasses:riveted_brass",
+    "minecraft:glass_pane"
+  ],
+  "result": {
+    "id": "dndclasses:telescope_lens"
+  }
+}

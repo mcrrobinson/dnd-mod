@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:paper",
+    "minecraft:lapis_lazuli",
+    "minecraft:amethyst_shard"
+  ],
+  "result": {
+    "id": "dndclasses:scroll_of_identify",
+    "count": 2
+  }
+}

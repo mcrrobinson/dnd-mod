@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "dndclasses:cut_hellbrass",
+  "result": {
+    "id": "dndclasses:cut_hellbrass_stairs"
+  }
+}

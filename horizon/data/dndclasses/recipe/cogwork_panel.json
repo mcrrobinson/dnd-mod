@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "dndclasses:riveted_brass",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    " # ",
+    "#R#",
+    " # "
+  ],
+  "result": {
+    "id": "dndclasses:cogwork_panel",
+    "count": 4
+  },
+  "show_notification": true
+}

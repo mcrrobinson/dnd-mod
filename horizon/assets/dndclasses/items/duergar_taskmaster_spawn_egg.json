@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "dndclasses:item/duergar_taskmaster_spawn_egg",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -11909308
+      },
+      {
+        "type": "minecraft:constant",
+        "value": -5031394
+      }
+    ]
+  }
+}

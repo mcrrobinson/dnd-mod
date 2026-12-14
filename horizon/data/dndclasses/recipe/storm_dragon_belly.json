@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "dndclasses:storm_dragonstone",
+    "B": "minecraft:bone_meal"
+  },
+  "pattern": [
+    "#B"
+  ],
+  "result": {
+    "id": "dndclasses:storm_dragon_belly"
+  },
+  "show_notification": true
+}

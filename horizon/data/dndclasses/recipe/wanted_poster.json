@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:paper",
+    "minecraft:red_dye",
+    "minecraft:charcoal"
+  ],
+  "result": {
+    "id": "dndclasses:wanted_poster",
+    "count": 2
+  }
+}

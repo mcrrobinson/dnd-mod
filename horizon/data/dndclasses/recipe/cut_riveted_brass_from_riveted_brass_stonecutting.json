@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "dndclasses:riveted_brass",
+  "result": {
+    "id": "dndclasses:cut_riveted_brass"
+  }
+}

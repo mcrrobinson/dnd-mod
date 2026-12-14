@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "minecraft:bricks",
+    "M": "minecraft:magma_block"
+  },
+  "pattern": [
+    "###",
+    "#M#",
+    "###"
+  ],
+  "result": {
+    "id": "dndclasses:forge_bricks",
+    "count": 8
+  },
+  "show_notification": true
+}

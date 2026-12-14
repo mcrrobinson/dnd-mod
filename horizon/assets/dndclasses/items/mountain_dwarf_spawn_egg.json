@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "dndclasses:item/mountain_dwarf_spawn_egg",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -10854554
+      },
+      {
+        "type": "minecraft:constant",
+        "value": -6534626
+      }
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "dndclasses:item/drow_matron_spawn_egg",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -15069150
+      },
+      {
+        "type": "minecraft:constant",
+        "value": -5232070
+      }
+    ]
+  }
+}

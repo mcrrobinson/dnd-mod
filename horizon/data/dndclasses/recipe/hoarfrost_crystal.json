@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "decorations",
+  "key": {
+    "S": "dndclasses:frost_dragon_scale",
+    "I": "minecraft:blue_ice"
+  },
+  "pattern": [
+    "S",
+    "I"
+  ],
+  "result": {
+    "id": "dndclasses:hoarfrost_crystal",
+    "count": 4
+  },
+  "show_notification": true
+}

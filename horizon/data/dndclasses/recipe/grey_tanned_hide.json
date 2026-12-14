@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "dndclasses:tanned_hide",
+    "D": "minecraft:light_gray_dye"
+  },
+  "pattern": [
+    "###",
+    "#D#",
+    "###"
+  ],
+  "result": {
+    "id": "dndclasses:grey_tanned_hide",
+    "count": 8
+  },
+  "show_notification": true
+}

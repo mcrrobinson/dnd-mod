@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "T": "minecraft:soul_torch",
+    "N": "minecraft:iron_nugget"
+  },
+  "pattern": [
+    "T",
+    "N"
+  ],
+  "result": {
+    "id": "dndclasses:soulfire_sconce"
+  },
+  "show_notification": true
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "W": "dndclasses:wattle_and_daub",
+    "L": "minecraft:dark_oak_log"
+  },
+  "pattern": [
+    " W ",
+    "WLW",
+    " W "
+  ],
+  "result": {
+    "id": "dndclasses:timbered_wattle_and_daub",
+    "count": 4
+  },
+  "show_notification": true
+}

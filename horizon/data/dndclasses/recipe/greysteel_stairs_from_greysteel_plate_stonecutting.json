@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "dndclasses:greysteel_plate",
+  "result": {
+    "id": "dndclasses:greysteel_stairs"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "has_skylight": false,
+  "has_ceiling": true,
+  "coordinate_scale": 1.0,
+  "min_y": -256,
+  "height": 192,
+  "logical_height": 192,
+  "infiniburn": "#minecraft:infiniburn_overworld",
+  "ambient_light": 0.05,
+  "monster_spawn_light_level": {
+    "type": "minecraft:uniform",
+    "min_inclusive": 0,
+    "max_inclusive": 7
+  },
+  "monster_spawn_block_light_limit": 0,
+  "has_fixed_time": true,
+  "timelines": "#minecraft:in_nether",
+  "skybox": "none",
+  "attributes": {
+    "minecraft:gameplay/nether_portal_spawns_piglin": false,
+    "minecraft:gameplay/piglins_zombify": true,
+    "minecraft:gameplay/respawn_anchor_works": false,
+    "minecraft:gameplay/can_start_raid": false,
+    "minecraft:gameplay/bed_rule": {
+      "can_sleep": "when_dark",
+      "can_set_spawn": "always"
+    }
+  }
+}

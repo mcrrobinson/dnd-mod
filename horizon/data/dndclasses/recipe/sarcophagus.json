@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "decorations",
+  "key": {
+    "#": "minecraft:polished_deepslate",
+    "B": "minecraft:bone_block"
+  },
+  "pattern": [
+    "#B#",
+    "###"
+  ],
+  "result": {
+    "id": "dndclasses:sarcophagus"
+  },
+  "show_notification": true
+}

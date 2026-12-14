@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "dndclasses:greysteel_plate",
+  "result": {
+    "id": "dndclasses:greysteel_slab",
+    "count": 2
+  }
+}

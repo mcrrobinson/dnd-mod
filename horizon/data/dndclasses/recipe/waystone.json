@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "dndclasses:runic_deepslate_bricks",
+    "G": "minecraft:glowstone_dust"
+  },
+  "pattern": [
+    "#",
+    "G",
+    "#"
+  ],
+  "result": {
+    "id": "dndclasses:waystone"
+  },
+  "show_notification": true
+}

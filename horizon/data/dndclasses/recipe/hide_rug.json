@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "R": "minecraft:rabbit_hide",
+    "H": "dndclasses:tanned_hide"
+  },
+  "pattern": [
+    "RHR"
+  ],
+  "result": {
+    "id": "dndclasses:hide_rug",
+    "count": 3
+  },
+  "show_notification": true
+}

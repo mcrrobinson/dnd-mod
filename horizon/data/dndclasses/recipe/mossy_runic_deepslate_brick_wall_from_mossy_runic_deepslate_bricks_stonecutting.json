@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "dndclasses:mossy_runic_deepslate_bricks",
+  "result": {
+    "id": "dndclasses:mossy_runic_deepslate_brick_wall"
+  }
+}

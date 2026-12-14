@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "dndclasses:item/frost_drake_spawn_egg",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -2298886
+      },
+      {
+        "type": "minecraft:constant",
+        "value": -13672504
+      }
+    ]
+  }
+}

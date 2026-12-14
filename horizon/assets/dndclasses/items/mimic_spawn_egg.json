@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "dndclasses:item/mimic_spawn_egg",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -6264533
+      },
+      {
+        "type": "minecraft:constant",
+        "value": -12965350
+      }
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "bedroll",
+  "category": "misc",
+  "ingredients": [
+    "#dndclasses:bedrolls",
+    "minecraft:brown_dye"
+  ],
+  "result": {
+    "id": "dndclasses:brown_bedroll"
+  }
+}

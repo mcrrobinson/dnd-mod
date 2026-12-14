@@ -58,3 +58,29 @@ See `STATUS.md` (one row per work package).
 - `core::mana`: `MANA_ICONS`, `get`, `set`, `has_full`, `try_spend`, `regenerate` (player ids are `u128`, `core::mana::PlayerId`).
 - `core::nbt`: compound helpers for attachment codecs.
 - New per-system state goes in that system's own `AttachmentType`s, namespace `dndclasses`.
+
+### d20 (`src/d20/`, package d20)
+
+Rolls, sheets, saves and conditions. Everything takes the server host; creatures are `d20::Creature`
+(`Creature::player(PlayerRef)`, `Creature::of(host, EntityRef)`, `Creature::by_id(host, id)`), players keyed by UUID.
+
+- Sheet (`d20::sheet`, Java `AbilityScores`): `sheet(host, player) -> Arc<CharacterSheet>`, `score`, `modifier`,
+  `check_bonus`, `save_bonus`, `passive`, `proficiency`, `peek(uuid)`, `invalidate(host, player)`,
+  `register(id, dynamic, |host, player, c: &mut Contribution| ...)`. `Contribution` has the Java builder methods
+  (`base`, `add`, `set_at_least`, `shift`, `override_score`, `save_bonus`, `skill_bonus`, `check_bonus`, `proficiency`,
+  `save_proficiency`, `check_proficiency_floor`, `advantage`/`disadvantage(RollFilter, ...)`, `reroll_natural_ones`,
+  `feature`, `crit_range`). Pure rules in `d20::scores` (`modifier(score)`, `proficiency_bonus(level)`, `Skill`,
+  `Proficiency`, `RollQuery`, `RollFilter`, `ClassAbilities`). Client copy: `sheet::client_sheet()`.
+  - Hooks for other packages: `sheet::set_level_source(fn(host, uuid) -> i32)` (systems: class level; default 1 when
+    classed), re-register `sheet::ASI` (systems: ability score improvements), `class_features::set_rage_source`,
+    `class_features::set_aura_source` (classes: Rage, Aura of Protection).
+- Rolls (`d20::dice`, `d20::checks`): `RollBuilder` (Java `D20.Builder`), `checks::skill / ability_check / save / flat`,
+  `d20::roll_d20(host, player, Advantage) -> Roll`, `dice::force` / `clear_forced` (forceroll), `dice::register_reroll`,
+  `dice::register_fumble_range`, `dice::wish_next`. Show with `d20::hud::show(host, player, &roll, Label)`.
+- Saves (`d20::saves`, Java `SavingThrow`): `saves::of(target, Ability, dc)` builder (`.label`, `.exposure_entity`,
+  `.exposure`, `.halves_damage`, `.tags`, `.advantage`, `.bonus`, `.on_success`, `.on_failure`, `.silent`, `.secret`,
+  `.main_panel`) then `.roll(host) -> SaveResult` (`succeeded`, `failed`, `damage(full)`, `duration(ticks)`,
+  `with_damage_multipliers`, `overruled`); shortcut `d20::roll_save(host, target, ability, dc, tags)`. Hooks:
+  `register_pre_roll`, `register_result_hook`, `register_reroll`; creature listings `register_mob_save`, `mob_saves`,
+  `of_entry`; `saved_this_tick`.
+- Text that crosses to the HUD is a `d20::Label` (translation key + args; `&str` converts as a key).

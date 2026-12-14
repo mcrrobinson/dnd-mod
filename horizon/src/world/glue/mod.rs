@@ -1,0 +1,23 @@
+//! Horizon glue for `world::layout`: registers each [`StructureDef`](super::layout::StructureDef) as a Horizon
+//! `StructureType`, and adapts `GenerationContext`/`PieceContext` to the pure `Site`/`Canvas` traits.
+
+mod canvas;
+mod nbt;
+mod palette;
+mod site;
+mod structure;
+
+use mod_api::{Registrar, RegistrationContext};
+use std::sync::Arc;
+
+/// Registers every structure type (call from `Hooks::register`).
+pub fn register(registrar: &mut dyn Registrar, _cx: &RegistrationContext) {
+    let defs = super::layout::structures();
+    let palette = Arc::new(palette::Palette::request(
+        registrar,
+        defs.iter().flat_map(|d| d.blocks.iter().copied()),
+    ));
+    for def in defs {
+        registrar.register_structure_type(def.name, structure::ModStructure::new(def, palette.clone()));
+    }
+}

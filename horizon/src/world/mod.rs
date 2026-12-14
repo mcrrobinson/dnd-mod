@@ -1,0 +1,7 @@
+//! Worldgen: the mod's structures, built in code (Java `world/gen`), and the Underdark (Java
+//! `world/underdark`). `layout` holds the pure layout code; `glue` registers it with Horizon.
+
+pub mod layout;
+pub mod glue;
+
+pub use glue::register;

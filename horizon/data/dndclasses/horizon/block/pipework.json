@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:chorus_plant",
+  "properties": {
+    "hardness": 2,
+    "explosion_resistance": 6,
+    "sounds": "minecraft:cut_copper",
+    "requires_tool": true,
+    "map_color": 30
+  }
+}

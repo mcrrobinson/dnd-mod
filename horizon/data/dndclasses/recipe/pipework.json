@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "N": "minecraft:gold_nugget"
+  },
+  "pattern": [
+    "CNC"
+  ],
+  "result": {
+    "id": "dndclasses:pipework",
+    "count": 4
+  },
+  "show_notification": true
+}

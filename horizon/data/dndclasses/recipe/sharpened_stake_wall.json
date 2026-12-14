@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "L": "minecraft:dark_oak_log",
+    "S": "minecraft:string"
+  },
+  "pattern": [
+    "LSL",
+    "LSL"
+  ],
+  "result": {
+    "id": "dndclasses:sharpened_stake_wall",
+    "count": 6
+  },
+  "show_notification": true
+}

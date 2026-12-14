@@ -1,0 +1,8 @@
+{
+  "sound_event": "dndclasses:steel_on_steel",
+  "description": {
+    "translate": "item.dndclasses.music_disc_steel_on_steel.desc"
+  },
+  "length_in_seconds": 98.0,
+  "comparator_output": 6
+}

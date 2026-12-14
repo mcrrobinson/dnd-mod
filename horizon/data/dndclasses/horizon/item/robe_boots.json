@@ -1,0 +1,49 @@
+{
+  "template": "minecraft:netherite_boots",
+  "components": {
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "id": "dndclasses:armor.feet.armor",
+        "amount": 3.0,
+        "operation": "add_value",
+        "slot": "feet"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "id": "dndclasses:armor.feet.armor_toughness",
+        "amount": 3.0,
+        "operation": "add_value",
+        "slot": "feet"
+      },
+      {
+        "type": "minecraft:knockback_resistance",
+        "id": "dndclasses:armor.feet.knockback_resistance",
+        "amount": 0.1,
+        "operation": "add_value",
+        "slot": "feet"
+      },
+      {
+        "type": "minecraft:movement_speed",
+        "id": "dndclasses:armor.feet.movement_speed",
+        "amount": 0.1,
+        "operation": "add_multiplied_total",
+        "slot": "feet"
+      },
+      {
+        "type": "minecraft:attack_speed",
+        "id": "dndclasses:armor.feet.attack_speed",
+        "amount": 0.05,
+        "operation": "add_multiplied_total",
+        "slot": "feet"
+      }
+    ],
+    "minecraft:repairable": {
+      "items": "#minecraft:wool"
+    },
+    "minecraft:equippable": {
+      "slot": "feet",
+      "equip_sound": "minecraft:item.armor.equip_leather"
+    }
+  }
+}

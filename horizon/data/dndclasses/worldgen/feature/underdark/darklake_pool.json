@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:lake",
+  "fluid": {
+    "id": "minecraft:water",
+    "properties": {
+      "level": "0"
+    }
+  },
+  "barrier": {
+    "id": "minecraft:clay"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "dndclasses:polished_brimstone"
+  },
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "result": {
+    "id": "dndclasses:brimstone_bricks",
+    "count": 4
+  },
+  "show_notification": true
+}

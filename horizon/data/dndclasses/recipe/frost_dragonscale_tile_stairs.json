@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "dndclasses:frost_dragonscale_tiles"
+  },
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "result": {
+    "id": "dndclasses:frost_dragonscale_tile_stairs",
+    "count": 4
+  },
+  "show_notification": true
+}

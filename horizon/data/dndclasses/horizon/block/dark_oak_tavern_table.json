@@ -1,0 +1,68 @@
+{
+  "template": "minecraft:dark_oak_planks",
+  "properties": {
+    "hardness": 2,
+    "explosion_resistance": 3,
+    "sounds": "minecraft:dark_oak_planks",
+    "requires_tool": false,
+    "occludes": false
+  },
+  "shapes": {
+    "default": [
+      [
+        0.0,
+        0.8125,
+        0.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      [
+        0.0625,
+        0.0,
+        0.0625,
+        0.25,
+        0.8125,
+        0.25
+      ],
+      [
+        0.75,
+        0.0,
+        0.0625,
+        0.9375,
+        0.8125,
+        0.25
+      ],
+      [
+        0.0625,
+        0.0,
+        0.75,
+        0.25,
+        0.8125,
+        0.9375
+      ],
+      [
+        0.75,
+        0.0,
+        0.75,
+        0.9375,
+        0.8125,
+        0.9375
+      ]
+    ]
+  },
+  "state_properties": {
+    "east": {
+      "type": "boolean"
+    },
+    "north": {
+      "type": "boolean"
+    },
+    "south": {
+      "type": "boolean"
+    },
+    "west": {
+      "type": "boolean"
+    }
+  }
+}

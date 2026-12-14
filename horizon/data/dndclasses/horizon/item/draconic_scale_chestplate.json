@@ -1,0 +1,28 @@
+{
+  "template": "minecraft:netherite_chestplate",
+  "components": {
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "id": "dndclasses:armor.chest.armor",
+        "amount": 8.0,
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "id": "dndclasses:armor.chest.armor_toughness",
+        "amount": 3.0,
+        "operation": "add_value",
+        "slot": "chest"
+      }
+    ],
+    "minecraft:repairable": {
+      "items": "minecraft:diamond"
+    },
+    "minecraft:equippable": {
+      "slot": "chest",
+      "equip_sound": "minecraft:item.armor.equip_diamond"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "dndclasses:frost_dragonstone",
+    "B": "minecraft:bone_meal"
+  },
+  "pattern": [
+    "#B"
+  ],
+  "result": {
+    "id": "dndclasses:frost_dragon_belly"
+  },
+  "show_notification": true
+}

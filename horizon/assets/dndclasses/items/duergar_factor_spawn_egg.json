@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "dndclasses:item/duergar_factor_spawn_egg",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -9541018
+      },
+      {
+        "type": "minecraft:constant",
+        "value": -3562934
+      }
+    ]
+  }
+}

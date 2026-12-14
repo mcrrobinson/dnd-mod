@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "minecraft:deepslate_tiles",
+    "D": "minecraft:light_blue_dye"
+  },
+  "pattern": [
+    "###",
+    "#D#",
+    "###"
+  ],
+  "result": {
+    "id": "dndclasses:frost_dragonscale_tiles",
+    "count": 8
+  },
+  "show_notification": true
+}

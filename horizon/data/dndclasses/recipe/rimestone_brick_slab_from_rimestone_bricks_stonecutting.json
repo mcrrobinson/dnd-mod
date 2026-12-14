@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "dndclasses:rimestone_bricks",
+  "result": {
+    "id": "dndclasses:rimestone_brick_slab",
+    "count": 2
+  }
+}

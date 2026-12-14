@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "dndclasses:bloodtusk_mud_bricks",
+  "result": {
+    "id": "dndclasses:bloodtusk_mud_brick_stairs"
+  }
+}

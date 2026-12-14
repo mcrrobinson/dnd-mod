@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:clay",
+  "properties": {
+    "hardness": 1,
+    "explosion_resistance": 1,
+    "sounds": "minecraft:mud",
+    "requires_tool": false,
+    "map_color": 21
+  }
+}

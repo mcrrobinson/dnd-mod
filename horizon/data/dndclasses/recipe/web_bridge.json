@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "S": "dndclasses:spidersilk",
+    "P": "dndclasses:zurkhwood_planks"
+  },
+  "pattern": [
+    "SSS",
+    "PPP"
+  ],
+  "result": {
+    "id": "dndclasses:web_bridge",
+    "count": 6
+  },
+  "show_notification": true
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "#": "dndclasses:storm_dragonstone"
+  },
+  "pattern": [
+    "###",
+    "###"
+  ],
+  "result": {
+    "id": "dndclasses:storm_dragonstone_wall",
+    "count": 6
+  },
+  "show_notification": true
+}

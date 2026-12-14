@@ -1,0 +1,8 @@
+{
+  "sound_event": "dndclasses:tooth_and_claw",
+  "description": {
+    "translate": "item.dndclasses.music_disc_tooth_and_claw.desc"
+  },
+  "length_in_seconds": 105.0,
+  "comparator_output": 6
+}

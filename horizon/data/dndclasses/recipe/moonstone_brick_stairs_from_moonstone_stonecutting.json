@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "dndclasses:moonstone",
+  "result": {
+    "id": "dndclasses:moonstone_brick_stairs"
+  }
+}

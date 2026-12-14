@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "dndclasses:drowstone_bricks",
+    "minecraft:glow_ink_sac"
+  ],
+  "result": {
+    "id": "dndclasses:spider_sigil_stone"
+  }
+}

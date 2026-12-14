@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "dndclasses:mossy_runic_deepslate_bricks"
+  },
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "result": {
+    "id": "dndclasses:mossy_runic_deepslate_brick_stairs",
+    "count": 4
+  },
+  "show_notification": true
+}

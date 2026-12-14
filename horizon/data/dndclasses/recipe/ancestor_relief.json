@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "minecraft:chiseled_deepslate",
+    "G": "minecraft:gold_nugget"
+  },
+  "pattern": [
+    " # ",
+    "#G#",
+    " # "
+  ],
+  "result": {
+    "id": "dndclasses:ancestor_relief",
+    "count": 4
+  },
+  "show_notification": true
+}

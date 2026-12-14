@@ -1,0 +1,18 @@
+{
+  "category": "harmful",
+  "color": 3029791,
+  "attribute_modifiers": [
+    {
+      "attribute": "minecraft:movement_speed",
+      "id": "dndclasses:effect.drow_poison.movement_speed",
+      "amount": -0.3,
+      "operation": "add_multiplied_total"
+    },
+    {
+      "attribute": "minecraft:attack_damage",
+      "id": "dndclasses:effect.drow_poison.attack_damage",
+      "amount": -4,
+      "operation": "add_value"
+    }
+  ]
+}

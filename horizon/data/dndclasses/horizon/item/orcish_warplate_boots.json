@@ -1,0 +1,35 @@
+{
+  "template": "minecraft:netherite_boots",
+  "components": {
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "id": "dndclasses:armor.feet.armor",
+        "amount": 2.0,
+        "operation": "add_value",
+        "slot": "feet"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "id": "dndclasses:armor.feet.armor_toughness",
+        "amount": 2.0,
+        "operation": "add_value",
+        "slot": "feet"
+      },
+      {
+        "type": "minecraft:knockback_resistance",
+        "id": "dndclasses:armor.feet.knockback_resistance",
+        "amount": 0.1,
+        "operation": "add_value",
+        "slot": "feet"
+      }
+    ],
+    "minecraft:repairable": {
+      "items": "minecraft:iron_ingot"
+    },
+    "minecraft:equippable": {
+      "slot": "feet",
+      "equip_sound": "minecraft:item.armor.equip_iron"
+    }
+  }
+}

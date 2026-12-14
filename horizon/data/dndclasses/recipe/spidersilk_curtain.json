@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "S": "dndclasses:spidersilk"
+  },
+  "pattern": [
+    "SS",
+    "SS",
+    "SS"
+  ],
+  "result": {
+    "id": "dndclasses:spidersilk_curtain",
+    "count": 3
+  },
+  "show_notification": true
+}

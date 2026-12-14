@@ -1,0 +1,21 @@
+{
+  "template": "minecraft:spruce_fence",
+  "properties": {
+    "hardness": 0.5,
+    "explosion_resistance": 0.5,
+    "sounds": "minecraft:spruce_fence",
+    "requires_tool": false
+  },
+  "shapes": {
+    "default": [
+      [
+        0.4375,
+        0.0,
+        0.4375,
+        0.5625,
+        0.625,
+        0.5625
+      ]
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "#": "dndclasses:ray_glazed_stone"
+  },
+  "pattern": [
+    "###",
+    "###"
+  ],
+  "result": {
+    "id": "dndclasses:ray_glazed_stone_wall",
+    "count": 6
+  },
+  "show_notification": true
+}

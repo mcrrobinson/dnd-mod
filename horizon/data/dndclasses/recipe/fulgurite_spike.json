@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "decorations",
+  "key": {
+    "#": "dndclasses:fulgurite"
+  },
+  "pattern": [
+    "#",
+    "#"
+  ],
+  "result": {
+    "id": "dndclasses:fulgurite_spike",
+    "count": 4
+  },
+  "show_notification": true
+}

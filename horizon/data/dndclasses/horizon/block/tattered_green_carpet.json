@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:moss_carpet",
+  "properties": {
+    "hardness": 0.1,
+    "explosion_resistance": 0.1,
+    "sounds": "minecraft:green_wool",
+    "requires_tool": false
+  }
+}

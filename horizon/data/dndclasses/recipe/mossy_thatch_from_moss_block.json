@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "dndclasses:thatch",
+    "minecraft:moss_block"
+  ],
+  "result": {
+    "id": "dndclasses:mossy_thatch"
+  }
+}

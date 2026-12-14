@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "decorations",
+  "key": {
+    "#": "dndclasses:starglass"
+  },
+  "pattern": [
+    "###",
+    "###"
+  ],
+  "result": {
+    "id": "dndclasses:starglass_pane",
+    "count": 16
+  },
+  "show_notification": true
+}

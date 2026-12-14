@@ -1,0 +1,175 @@
+{
+  "has_precipitation": false,
+  "temperature": 0.8,
+  "downfall": 0.4,
+  "effects": {
+    "water_color": "#1e2b5a"
+  },
+  "carvers": [],
+  "features": [
+    [],
+    [
+      "dndclasses:underdark/darklake_pool"
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+      "dndclasses:underdark/ore_gravel",
+      "dndclasses:underdark/ore_tuff",
+      "dndclasses:underdark/ore_iron",
+      "dndclasses:underdark/ore_gold",
+      "dndclasses:underdark/ore_redstone",
+      "dndclasses:underdark/ore_lapis",
+      "dndclasses:underdark/ore_diamond",
+      "dndclasses:underdark/darklake_shore",
+      "dndclasses:underdark/pearl_clam"
+    ],
+    [],
+    [
+      "dndclasses:underdark/spring_water"
+    ],
+    [
+      "dndclasses:underdark/moss_patch_ceiling",
+      "dndclasses:underdark/clay_pool_with_dripleaves",
+      "dndclasses:underdark/nightlight_tower_shore",
+      "dndclasses:underdark/shelf_fungus_sparse",
+      "dndclasses:underdark/barrelstalk",
+      "dndclasses:underdark/seagrass",
+      "dndclasses:underdark/waterorb",
+      "dndclasses:underdark/glow_lichen_dense"
+    ],
+    []
+  ],
+  "attributes": {
+    "minecraft:gameplay/natural_mob_spawns": {
+      "modifier": "overlay",
+      "argument": {
+        "spawn_costs": {},
+        "spawns_by_category": {
+          "monster": [
+            {
+              "type": "minecraft:spider",
+              "weight": 100,
+              "count": {
+                "type": "minecraft:uniform",
+                "min_inclusive": 1,
+                "max_inclusive": 3
+              }
+            },
+            {
+              "type": "minecraft:cave_spider",
+              "weight": 40,
+              "count": {
+                "type": "minecraft:uniform",
+                "min_inclusive": 2,
+                "max_inclusive": 4
+              }
+            },
+            {
+              "type": "minecraft:zombie",
+              "weight": 60,
+              "count": {
+                "type": "minecraft:uniform",
+                "min_inclusive": 1,
+                "max_inclusive": 4
+              }
+            },
+            {
+              "type": "minecraft:skeleton",
+              "weight": 60,
+              "count": {
+                "type": "minecraft:uniform",
+                "min_inclusive": 1,
+                "max_inclusive": 4
+              }
+            },
+            {
+              "type": "minecraft:creeper",
+              "weight": 20,
+              "count": {
+                "type": "minecraft:uniform",
+                "min_inclusive": 1,
+                "max_inclusive": 2
+              }
+            },
+            {
+              "type": "minecraft:enderman",
+              "weight": 4,
+              "count": 1
+            },
+            {
+              "type": "minecraft:witch",
+              "weight": 4,
+              "count": 1
+            }
+          ],
+          "creature": [],
+          "ambient": [
+            {
+              "type": "minecraft:bat",
+              "weight": 10,
+              "count": {
+                "type": "minecraft:uniform",
+                "min_inclusive": 2,
+                "max_inclusive": 4
+              }
+            }
+          ],
+          "axolotls": [
+            {
+              "type": "minecraft:axolotl",
+              "weight": 10,
+              "count": {
+                "type": "minecraft:uniform",
+                "min_inclusive": 2,
+                "max_inclusive": 4
+              }
+            }
+          ],
+          "underground_water_creature": [
+            {
+              "type": "minecraft:glow_squid",
+              "weight": 10,
+              "count": {
+                "type": "minecraft:uniform",
+                "min_inclusive": 2,
+                "max_inclusive": 4
+              }
+            }
+          ],
+          "water_creature": [],
+          "water_ambient": [],
+          "misc": []
+        }
+      }
+    },
+    "minecraft:visual/sky_color": "#000000",
+    "minecraft:visual/fog_color": "#0b1626",
+    "minecraft:visual/water_fog_color": "#020814",
+    "minecraft:audio/ambient_sounds": {
+      "mood": {
+        "sound": "minecraft:ambient.cave",
+        "tick_delay": 6000,
+        "block_search_extent": 8,
+        "offset": 2.0
+      },
+      "additions": {
+        "sound": "minecraft:ambient.cave",
+        "tick_chance": 0.0111
+      }
+    },
+    "minecraft:visual/ambient_particles": {
+      "modifier": "append",
+      "argument": [
+        {
+          "particle": {
+            "type": "minecraft:dripping_dripstone_water"
+          },
+          "probability": 0.003
+        }
+      ]
+    }
+  }
+}

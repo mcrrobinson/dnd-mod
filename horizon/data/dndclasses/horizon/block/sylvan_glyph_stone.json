@@ -1,0 +1,32 @@
+{
+  "template": "minecraft:mossy_cobblestone",
+  "properties": {
+    "hardness": 2,
+    "explosion_resistance": 6,
+    "sounds": "minecraft:mossy_cobblestone",
+    "requires_tool": true,
+    "light": 6,
+    "occludes": false
+  },
+  "shapes": {
+    "default": [
+      [
+        0.125,
+        0.0,
+        0.125,
+        0.875,
+        1.0,
+        0.875
+      ]
+    ]
+  },
+  "state_properties": {
+    "half": {
+      "type": "enum",
+      "values": [
+        "lower",
+        "upper"
+      ]
+    }
+  }
+}

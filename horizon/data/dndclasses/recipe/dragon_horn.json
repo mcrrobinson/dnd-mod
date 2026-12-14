@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "decorations",
+  "key": {
+    "B": "minecraft:bone"
+  },
+  "pattern": [
+    "  B",
+    " B ",
+    "B  "
+  ],
+  "result": {
+    "id": "dndclasses:dragon_horn",
+    "count": 2
+  },
+  "show_notification": true
+}

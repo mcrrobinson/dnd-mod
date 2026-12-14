@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "dndclasses:item/gelatinous_cube_spawn_egg",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -8399766
+      },
+      {
+        "type": "minecraft:constant",
+        "value": -12809682
+      }
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "template": "minecraft:white_glazed_terracotta",
+  "properties": {
+    "hardness": -1,
+    "explosion_resistance": 3600000,
+    "sounds": "minecraft:deepslate_bricks",
+    "requires_tool": false,
+    "light": 5
+  },
+  "state_properties": {
+    "glyph": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5"
+      ]
+    }
+  }
+}

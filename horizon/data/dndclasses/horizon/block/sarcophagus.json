@@ -1,0 +1,31 @@
+{
+  "template": "minecraft:white_glazed_terracotta",
+  "properties": {
+    "hardness": 3.5,
+    "explosion_resistance": 6,
+    "sounds": "minecraft:polished_deepslate",
+    "requires_tool": true,
+    "occludes": false
+  },
+  "shapes": {
+    "default": [
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.875,
+        1.0
+      ]
+    ]
+  },
+  "state_properties": {
+    "part": {
+      "type": "enum",
+      "values": [
+        "head",
+        "foot"
+      ]
+    }
+  }
+}

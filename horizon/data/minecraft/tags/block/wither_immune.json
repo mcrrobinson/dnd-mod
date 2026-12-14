@@ -1,0 +1,23 @@
+{
+  "replace": false,
+  "values": [
+    "dndclasses:lesser_arcane_seal",
+    "dndclasses:greater_arcane_seal",
+    "dndclasses:collapsed_passage",
+    "dndclasses:portcullis",
+    "dndclasses:portcullis_winch",
+    "dndclasses:chasm",
+    "dndclasses:bridge_winch",
+    "dndclasses:crumbling_ledge",
+    "dndclasses:holy_ward",
+    "dndclasses:desecrated_altar",
+    "dndclasses:dread_ward",
+    "dndclasses:ossuary_gate",
+    "dndclasses:blood_seal",
+    "dndclasses:clockwork_door",
+    "dndclasses:alchemical_seal",
+    "dndclasses:miasma_vent",
+    "dndclasses:fire_curtain",
+    "dndclasses:fire_curtain_brazier"
+  ]
+}

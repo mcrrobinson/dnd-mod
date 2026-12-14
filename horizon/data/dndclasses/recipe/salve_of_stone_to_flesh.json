@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "dndclasses:basilisk_eye",
+    "minecraft:honey_bottle",
+    "minecraft:glow_berries"
+  ],
+  "result": {
+    "id": "dndclasses:salve_of_stone_to_flesh",
+    "count": 2
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "minecraft:glowstone",
+    "dndclasses:riveted_brass",
+    "minecraft:orange_dye"
+  ],
+  "result": {
+    "id": "dndclasses:glowcrystal_amber",
+    "count": 2
+  }
+}

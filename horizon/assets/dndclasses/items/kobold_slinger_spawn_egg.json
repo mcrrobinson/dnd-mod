@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "dndclasses:item/kobold_slinger_spawn_egg",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -5078990
+      },
+      {
+        "type": "minecraft:constant",
+        "value": -10469336
+      }
+    ]
+  }
+}

@@ -1,0 +1,161 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:iron_sword",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:iron_axe",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:iron_helmet",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:iron_chestplate",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:iron_leggings",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:iron_boots",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:diamond_sword",
+          "weight": 6
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:diamond_axe",
+          "weight": 6
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:diamond_helmet",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:diamond_chestplate",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:diamond_leggings",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:diamond_boots",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:bow",
+          "weight": 6
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:crossbow",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:trident",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dndclasses:ring_of_protection",
+          "weight": 6
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dndclasses:staff_of_ice",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dndclasses:staff_of_fire",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dndclasses:staff_of_lightning",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dndclasses:amulet_of_health",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dndclasses:doss_lute",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dndclasses:warlords_warhorn",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dndclasses:heart_of_the_furnace",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dndclasses:storm_chaser_boots",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dndclasses:wyvern_scale_cloak",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dndclasses:belt_of_owlbear_might",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dndclasses:mace_of_disruption",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dndclasses:gorgons_gaze",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dndclasses:portable_hole",
+          "weight": 2
+        }
+      ],
+      "modifier": [
+        {
+          "type": "dndclasses:magic_item",
+          "tier": "rare"
+        }
+      ]
+    }
+  ]
+}

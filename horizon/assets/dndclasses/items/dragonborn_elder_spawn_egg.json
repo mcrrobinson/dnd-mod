@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "dndclasses:item/dragonborn_elder_spawn_egg",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -3562934
+      },
+      {
+        "type": "minecraft:constant",
+        "value": -12965302
+      }
+    ]
+  }
+}

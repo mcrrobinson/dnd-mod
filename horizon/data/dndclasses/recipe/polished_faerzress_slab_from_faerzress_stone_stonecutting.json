@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "dndclasses:faerzress_stone",
+  "result": {
+    "id": "dndclasses:polished_faerzress_slab",
+    "count": 2
+  }
+}

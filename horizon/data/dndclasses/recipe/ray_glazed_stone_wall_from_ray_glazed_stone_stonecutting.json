@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "dndclasses:ray_glazed_stone",
+  "result": {
+    "id": "dndclasses:ray_glazed_stone_wall"
+  }
+}

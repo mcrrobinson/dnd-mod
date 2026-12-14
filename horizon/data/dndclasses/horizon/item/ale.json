@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:bread",
+  "max_stack_size": 16,
+  "components": {
+    "minecraft:food": {
+      "nutrition": 3,
+      "saturation": 2.4,
+      "can_always_eat": true
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:white_glazed_terracotta",
+  "properties": {
+    "hardness": 1.5,
+    "explosion_resistance": 6,
+    "sounds": "minecraft:chiseled_stone_bricks",
+    "requires_tool": true
+  }
+}

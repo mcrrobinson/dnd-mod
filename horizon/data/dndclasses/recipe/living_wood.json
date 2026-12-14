@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "V": "minecraft:vine",
+    "#": "minecraft:birch_wood"
+  },
+  "pattern": [
+    "V",
+    "#"
+  ],
+  "result": {
+    "id": "dndclasses:living_wood"
+  },
+  "show_notification": true
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "S": "minecraft:dark_oak_slab",
+    "B": "minecraft:barrel"
+  },
+  "pattern": [
+    " S ",
+    "SBS",
+    " S "
+  ],
+  "result": {
+    "id": "dndclasses:larder_shelf"
+  },
+  "show_notification": true
+}

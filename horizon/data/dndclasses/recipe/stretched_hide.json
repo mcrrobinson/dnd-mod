@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "L": "minecraft:leather",
+    "S": "minecraft:stick"
+  },
+  "pattern": [
+    "LL",
+    "LS"
+  ],
+  "result": {
+    "id": "dndclasses:stretched_hide",
+    "count": 2
+  },
+  "show_notification": true
+}

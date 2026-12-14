@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "dndclasses:item/basilisk_spawn_egg",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -12430278
+      },
+      {
+        "type": "minecraft:constant",
+        "value": -10712
+      }
+    ]
+  }
+}

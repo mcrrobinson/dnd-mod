@@ -1,0 +1,13 @@
+{
+  "template": "minecraft:white_glazed_terracotta",
+  "properties": {
+    "hardness": 1,
+    "explosion_resistance": 1,
+    "sounds": "minecraft:bone_block",
+    "requires_tool": false,
+    "occludes": false
+  },
+  "collision_shapes": {
+    "default": []
+  }
+}

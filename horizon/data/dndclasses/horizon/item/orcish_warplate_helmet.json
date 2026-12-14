@@ -1,0 +1,35 @@
+{
+  "template": "minecraft:netherite_helmet",
+  "components": {
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "id": "dndclasses:armor.head.armor",
+        "amount": 3.0,
+        "operation": "add_value",
+        "slot": "head"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "id": "dndclasses:armor.head.armor_toughness",
+        "amount": 2.0,
+        "operation": "add_value",
+        "slot": "head"
+      },
+      {
+        "type": "minecraft:knockback_resistance",
+        "id": "dndclasses:armor.head.knockback_resistance",
+        "amount": 0.1,
+        "operation": "add_value",
+        "slot": "head"
+      }
+    ],
+    "minecraft:repairable": {
+      "items": "minecraft:iron_ingot"
+    },
+    "minecraft:equippable": {
+      "slot": "head",
+      "equip_sound": "minecraft:item.armor.equip_iron"
+    }
+  }
+}

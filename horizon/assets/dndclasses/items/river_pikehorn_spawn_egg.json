@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "dndclasses:item/river_pikehorn_spawn_egg",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -12816776
+      },
+      {
+        "type": "minecraft:constant",
+        "value": -3549024
+      }
+    ]
+  }
+}

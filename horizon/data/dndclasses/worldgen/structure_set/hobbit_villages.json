@@ -1,0 +1,22 @@
+{
+  "structures": [
+    {
+      "structure": "dndclasses:hobbit_village",
+      "weight": 4
+    },
+    {
+      "structure": "dndclasses:desolate_hobbit_village",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 24,
+    "separation": 8,
+    "salt": 1940215617,
+    "exclusion_zone": {
+      "other_set": "minecraft:villages",
+      "chunk_count": 6
+    }
+  }
+}

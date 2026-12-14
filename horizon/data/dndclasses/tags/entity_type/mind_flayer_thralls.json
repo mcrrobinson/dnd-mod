@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:zombie",
+    "minecraft:skeleton",
+    {
+      "id": "#dndclasses:underdark/thralls",
+      "required": false
+    }
+  ]
+}

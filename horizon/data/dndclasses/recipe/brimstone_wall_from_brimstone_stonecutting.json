@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "dndclasses:brimstone",
+  "result": {
+    "id": "dndclasses:brimstone_wall"
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1.0,
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "dndclasses:faerie_lichen",
+          "condition": "minecraft:tool/can_shear",
+          "modifier": [
+            {
+              "type": "minecraft:set_count",
+              "count": 1.0,
+              "add": true,
+              "condition": {
+                "type": "minecraft:block_state_property",
+                "block": "dndclasses:faerie_lichen",
+                "properties": {
+                  "down": "true"
+                }
+              }
+            },
+            {
+              "type": "minecraft:set_count",
+              "count": 1.0,
+              "add": true,
+              "condition": {
+                "type": "minecraft:block_state_property",
+                "block": "dndclasses:faerie_lichen",
+                "properties": {
+                  "up": "true"
+                }
+              }
+            },
+            {
+              "type": "minecraft:set_count",
+              "count": 1.0,
+              "add": true,
+              "condition": {
+                "type": "minecraft:block_state_property",
+                "block": "dndclasses:faerie_lichen",
+                "properties": {
+                  "north": "true"
+                }
+              }
+            },
+            {
+              "type": "minecraft:set_count",
+              "count": 1.0,
+              "add": true,
+              "condition": {
+                "type": "minecraft:block_state_property",
+                "block": "dndclasses:faerie_lichen",
+                "properties": {
+                  "south": "true"
+                }
+              }
+            },
+            {
+              "type": "minecraft:set_count",
+              "count": 1.0,
+              "add": true,
+              "condition": {
+                "type": "minecraft:block_state_property",
+                "block": "dndclasses:faerie_lichen",
+                "properties": {
+                  "west": "true"
+                }
+              }
+            },
+            {
+              "type": "minecraft:set_count",
+              "count": 1.0,
+              "add": true,
+              "condition": {
+                "type": "minecraft:block_state_property",
+                "block": "dndclasses:faerie_lichen",
+                "properties": {
+                  "east": "true"
+                }
+              }
+            },
+            {
+              "type": "minecraft:set_count",
+              "count": -1.0,
+              "add": true
+            },
+            {
+              "type": "minecraft:explosion_decay"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

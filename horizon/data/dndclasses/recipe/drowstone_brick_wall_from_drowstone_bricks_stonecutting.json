@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "dndclasses:drowstone_bricks",
+  "result": {
+    "id": "dndclasses:drowstone_brick_wall"
+  }
+}

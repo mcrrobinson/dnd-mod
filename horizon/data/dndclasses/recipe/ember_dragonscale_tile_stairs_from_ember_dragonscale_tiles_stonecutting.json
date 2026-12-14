@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "dndclasses:ember_dragonscale_tiles",
+  "result": {
+    "id": "dndclasses:ember_dragonscale_tile_stairs"
+  }
+}

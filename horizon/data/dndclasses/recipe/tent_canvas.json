@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "W": "minecraft:white_wool",
+    "S": "minecraft:string"
+  },
+  "pattern": [
+    "WS",
+    "SW"
+  ],
+  "result": {
+    "id": "dndclasses:tent_canvas",
+    "count": 2
+  },
+  "show_notification": true
+}

@@ -1,0 +1,13 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": -1,
+    "explosion_resistance": 3600000,
+    "sounds": "minecraft:stone",
+    "requires_tool": false
+  },
+  "collision_shapes": {
+    "default": []
+  },
+  "item": false
+}

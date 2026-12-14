@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "H": "dndclasses:tanned_hide",
+    "B": "minecraft:barrel"
+  },
+  "pattern": [
+    "H",
+    "B"
+  ],
+  "result": {
+    "id": "dndclasses:war_drum"
+  },
+  "show_notification": true
+}

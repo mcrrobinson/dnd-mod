@@ -1,0 +1,15 @@
+{
+  "template": "minecraft:lilac",
+  "properties": {
+    "hardness": 0.5,
+    "explosion_resistance": 0.5,
+    "sounds": "minecraft:nether_wart_block",
+    "requires_tool": false,
+    "map_color": 48
+  },
+  "state_properties": {
+    "filled": {
+      "type": "boolean"
+    }
+  }
+}

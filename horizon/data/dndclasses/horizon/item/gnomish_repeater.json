@@ -1,0 +1,6 @@
+{
+  "template": "minecraft:crossbow",
+  "components": {
+    "minecraft:max_damage": 520
+  }
+}

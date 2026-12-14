@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "dndclasses:item/hobbit_spawn_egg",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -10716626
+      },
+      {
+        "type": "minecraft:constant",
+        "value": -2512777
+      }
+    ]
+  }
+}

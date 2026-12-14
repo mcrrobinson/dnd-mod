@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "minecraft:stone",
+    "I": "minecraft:blue_ice"
+  },
+  "pattern": [
+    "###",
+    "#I#",
+    "###"
+  ],
+  "result": {
+    "id": "dndclasses:rimestone",
+    "count": 8
+  },
+  "show_notification": true
+}

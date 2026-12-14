@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "dndclasses:item/lightning_chaser_spawn_egg",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -13747620
+      },
+      {
+        "type": "minecraft:constant",
+        "value": -858022
+      }
+    ]
+  }
+}

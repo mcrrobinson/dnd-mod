@@ -1,0 +1,8 @@
+{
+  "template": "minecraft:flower_banner_pattern",
+  "max_stack_size": 1,
+  "rarity": "uncommon",
+  "components": {
+    "minecraft:provides_banner_patterns": "#dndclasses:pattern_item/green_dragon"
+  }
+}

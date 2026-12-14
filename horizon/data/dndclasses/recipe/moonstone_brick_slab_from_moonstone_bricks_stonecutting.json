@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "dndclasses:moonstone_bricks",
+  "result": {
+    "id": "dndclasses:moonstone_brick_slab",
+    "count": 2
+  }
+}

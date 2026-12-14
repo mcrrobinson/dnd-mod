@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "minecraft:smooth_basalt",
+    "X": "minecraft:copper_ingot"
+  },
+  "pattern": [
+    "###",
+    "#X#",
+    "###"
+  ],
+  "result": {
+    "id": "dndclasses:storm_scorched_stone",
+    "count": 8
+  },
+  "show_notification": true
+}

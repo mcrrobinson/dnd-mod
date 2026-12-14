@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:snow",
+  "properties": {
+    "hardness": 0.6,
+    "explosion_resistance": 0.6,
+    "sounds": "minecraft:iron_chain",
+    "requires_tool": false,
+    "map_color": 30,
+    "random_ticks": false
+  }
+}

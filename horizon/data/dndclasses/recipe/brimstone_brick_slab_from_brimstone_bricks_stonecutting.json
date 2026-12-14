@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "dndclasses:brimstone_bricks",
+  "result": {
+    "id": "dndclasses:brimstone_brick_slab",
+    "count": 2
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "sound_event": "dndclasses:awake_cart",
+  "description": {
+    "translate": "item.dndclasses.music_disc_awake_cart.desc"
+  },
+  "length_in_seconds": 88.0,
+  "comparator_output": 6
+}

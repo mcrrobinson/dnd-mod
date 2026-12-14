@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " B ",
+    "LCL",
+    "AAA"
+  ],
+  "key": {
+    "B": "minecraft:book",
+    "L": "minecraft:lapis_lazuli",
+    "C": "minecraft:crafting_table",
+    "A": "minecraft:amethyst_shard"
+  },
+  "result": {
+    "id": "dndclasses:attunement_table"
+  }
+}

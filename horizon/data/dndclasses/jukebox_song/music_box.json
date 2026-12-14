@@ -1,0 +1,8 @@
+{
+  "sound_event": "dndclasses:music_box",
+  "description": {
+    "translate": "item.dndclasses.music_box_music_disc.desc"
+  },
+  "length_in_seconds": 16.0,
+  "comparator_output": 6
+}

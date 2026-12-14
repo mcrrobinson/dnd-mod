@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:stone_stairs",
+  "properties": {
+    "hardness": 2,
+    "explosion_resistance": 6,
+    "sounds": "minecraft:bricks",
+    "requires_tool": true,
+    "light": 3
+  }
+}

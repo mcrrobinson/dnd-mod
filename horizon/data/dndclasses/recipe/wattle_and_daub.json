@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "S": "minecraft:stick",
+    "C": "minecraft:clay_ball"
+  },
+  "pattern": [
+    "SC",
+    "CS"
+  ],
+  "result": {
+    "id": "dndclasses:wattle_and_daub",
+    "count": 2
+  },
+  "show_notification": true
+}

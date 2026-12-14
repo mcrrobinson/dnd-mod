@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smoking",
+  "category": "food",
+  "ingredient": "dndclasses:trillimac_slice",
+  "result": {
+    "id": "dndclasses:roasted_trillimac"
+  },
+  "experience": 0.35,
+  "cookingtime": 100
+}

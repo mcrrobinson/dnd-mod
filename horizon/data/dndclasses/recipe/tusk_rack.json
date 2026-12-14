@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "B": "minecraft:bone",
+    "P": "minecraft:dark_oak_planks"
+  },
+  "pattern": [
+    "B B",
+    "PPP"
+  ],
+  "result": {
+    "id": "dndclasses:tusk_rack"
+  },
+  "show_notification": true
+}

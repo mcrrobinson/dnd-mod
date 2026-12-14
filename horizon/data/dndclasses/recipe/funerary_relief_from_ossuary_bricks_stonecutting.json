@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "dndclasses:ossuary_bricks",
+  "result": {
+    "id": "dndclasses:funerary_relief"
+  }
+}

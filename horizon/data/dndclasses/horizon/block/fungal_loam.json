@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": 0.6,
+    "explosion_resistance": 0.6,
+    "sounds": "minecraft:crimson_nylium",
+    "requires_tool": false,
+    "map_color": 47
+  }
+}

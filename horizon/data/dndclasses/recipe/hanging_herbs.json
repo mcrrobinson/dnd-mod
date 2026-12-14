@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "S": "minecraft:string",
+    "G": "minecraft:short_grass"
+  },
+  "pattern": [
+    "S",
+    "G",
+    "G"
+  ],
+  "result": {
+    "id": "dndclasses:hanging_herbs",
+    "count": 2
+  },
+  "show_notification": true
+}

@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "dndclasses:item/orc_warrior_spawn_egg",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -10585542
+      },
+      {
+        "type": "minecraft:constant",
+        "value": -9745874
+      }
+    ]
+  }
+}

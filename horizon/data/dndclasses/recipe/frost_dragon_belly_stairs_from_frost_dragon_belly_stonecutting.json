@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "dndclasses:frost_dragon_belly",
+  "result": {
+    "id": "dndclasses:frost_dragon_belly_stairs"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:white_glazed_terracotta",
+  "properties": {
+    "hardness": 1.5,
+    "explosion_resistance": 6,
+    "sounds": "minecraft:polished_blackstone_bricks",
+    "requires_tool": true,
+    "light": 4,
+    "map_color": 29
+  }
+}

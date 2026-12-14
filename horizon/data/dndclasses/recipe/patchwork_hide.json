@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "minecraft:brown_wool",
+    "minecraft:green_wool",
+    "minecraft:gray_wool",
+    "minecraft:leather"
+  ],
+  "result": {
+    "id": "dndclasses:patchwork_hide",
+    "count": 4
+  }
+}

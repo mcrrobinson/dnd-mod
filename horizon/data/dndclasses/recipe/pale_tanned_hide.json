@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "dndclasses:tanned_hide",
+    "B": "minecraft:bone_meal"
+  },
+  "pattern": [
+    "###",
+    "#B#",
+    "###"
+  ],
+  "result": {
+    "id": "dndclasses:pale_tanned_hide",
+    "count": 8
+  },
+  "show_notification": true
+}

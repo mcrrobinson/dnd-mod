@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "dndclasses:item/orc_champion_spawn_egg",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -11902416
+      },
+      {
+        "type": "minecraft:constant",
+        "value": -3552823
+      }
+    ]
+  }
+}

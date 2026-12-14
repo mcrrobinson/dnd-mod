@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:white_glazed_terracotta",
+  "properties": {
+    "hardness": 3.5,
+    "explosion_resistance": 6,
+    "sounds": "minecraft:chiseled_deepslate",
+    "requires_tool": true
+  }
+}

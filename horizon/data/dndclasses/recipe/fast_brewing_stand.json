@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ABA"
+  ],
+  "key": {
+    "A": "minecraft:blaze_rod",
+    "B": "minecraft:brewing_stand"
+  },
+  "result": {
+    "id": "dndclasses:fast_brewing_stand"
+  }
+}

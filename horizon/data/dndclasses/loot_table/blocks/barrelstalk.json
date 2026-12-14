@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1.0,
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "dndclasses:barrelstalk",
+          "condition": {
+            "type": "minecraft:all_of",
+            "terms": [
+              {
+                "type": "minecraft:block_state_property",
+                "block": "dndclasses:barrelstalk",
+                "properties": {
+                  "half": "lower"
+                }
+              },
+              {
+                "type": "minecraft:survives_explosion"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

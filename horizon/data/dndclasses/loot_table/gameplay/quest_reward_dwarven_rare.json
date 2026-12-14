@@ -1,0 +1,65 @@
+{
+  "type": "minecraft:gift",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:diamond_axe",
+          "modifier": [
+            {
+              "type": "dndclasses:magic_item",
+              "tier": "rare",
+              "identified": true
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:diamond_pickaxe",
+          "modifier": [
+            {
+              "type": "dndclasses:magic_item",
+              "tier": "rare",
+              "identified": true
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:diamond_helmet",
+          "modifier": [
+            {
+              "type": "dndclasses:magic_item",
+              "tier": "rare",
+              "identified": true
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:diamond_chestplate",
+          "modifier": [
+            {
+              "type": "dndclasses:magic_item",
+              "tier": "rare",
+              "identified": true
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:crossbow",
+          "modifier": [
+            {
+              "type": "dndclasses:magic_item",
+              "tier": "rare",
+              "identified": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

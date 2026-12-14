@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "dndclasses:storm_dragonscale_tiles",
+  "result": {
+    "id": "dndclasses:storm_dragonscale_tile_stairs"
+  }
+}

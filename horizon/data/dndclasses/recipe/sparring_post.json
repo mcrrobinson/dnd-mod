@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "decorations",
+  "key": {
+    "W": "minecraft:white_wool",
+    "H": "minecraft:hay_block",
+    "F": "minecraft:oak_fence"
+  },
+  "pattern": [
+    "W",
+    "H",
+    "F"
+  ],
+  "result": {
+    "id": "dndclasses:sparring_post"
+  },
+  "show_notification": true
+}

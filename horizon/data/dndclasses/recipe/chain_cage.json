@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "B": "minecraft:iron_bars",
+    "C": "minecraft:iron_chain"
+  },
+  "pattern": [
+    "BCB",
+    "BCB"
+  ],
+  "result": {
+    "id": "dndclasses:chain_cage",
+    "count": 2
+  },
+  "show_notification": true
+}

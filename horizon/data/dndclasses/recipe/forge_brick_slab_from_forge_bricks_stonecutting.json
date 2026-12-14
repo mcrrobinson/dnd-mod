@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "dndclasses:forge_bricks",
+  "result": {
+    "id": "dndclasses:forge_brick_slab",
+    "count": 2
+  }
+}

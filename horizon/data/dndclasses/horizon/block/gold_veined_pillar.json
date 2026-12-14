@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:quartz_pillar",
+  "properties": {
+    "hardness": 3.5,
+    "explosion_resistance": 6,
+    "sounds": "minecraft:polished_deepslate",
+    "requires_tool": true
+  }
+}

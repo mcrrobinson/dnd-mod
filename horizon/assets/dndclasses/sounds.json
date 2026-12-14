@@ -1,0 +1,476 @@
+{
+    "silent_footsteps": {
+        "sounds": [
+            {
+                "name": "dndclasses:silent_footsteps",
+                "stream": true
+            }
+        ]
+    },
+    "tooth_and_claw": {
+        "sounds": [
+            {
+                "name": "dndclasses:tooth_and_claw",
+                "stream": true
+            }
+        ]
+    },
+    "awake_cart": {
+        "sounds": [
+            {
+                "name": "dndclasses:awake_cart",
+                "stream": true
+            }
+        ]
+    },
+    "steel_on_steel": {
+        "sounds": [
+            {
+                "name": "dndclasses:steel_on_steel",
+                "stream": true
+            }
+        ]
+    },
+    "music_box": {
+        "sounds": [
+            {
+                "name": "dndclasses:music_box",
+                "stream": true
+            }
+        ]
+    },
+    "wizard_explosion": {
+        "sounds": [
+            {
+                "name": "dndclasses:wizard_explosion",
+                "stream": true
+            }
+        ]
+    },
+    "music.dragon_fight": {
+        "sounds": [
+            {
+                "name": "dndclasses:tooth_and_claw",
+                "stream": true
+            }
+        ]
+    },
+    "music.dungeon": {
+        "sounds": [
+            {
+                "name": "dndclasses:silent_footsteps",
+                "stream": true
+            }
+        ]
+    },
+    "music.dungeon_crypt": {
+        "sounds": [
+            {
+                "name": "dndclasses:dungeon_crypt",
+                "stream": true
+            }
+        ]
+    },
+    "music.dungeon_warren": {
+        "sounds": [
+            {
+                "name": "dndclasses:dungeon_warren",
+                "stream": true
+            }
+        ]
+    },
+    "music.dungeon_ruin": {
+        "sounds": [
+            {
+                "name": "dndclasses:dungeon_ruin",
+                "stream": true
+            }
+        ]
+    },
+    "music.night": {
+        "sounds": [
+            {
+                "name": "dndclasses:silent_footsteps",
+                "stream": true,
+                "weight": 2
+            },
+            {
+                "name": "minecraft:music.game",
+                "type": "event",
+                "weight": 1
+            }
+        ]
+    },
+    "music.travel": {
+        "sounds": [
+            {
+                "name": "dndclasses:awake_cart",
+                "stream": true,
+                "weight": 2
+            },
+            {
+                "name": "minecraft:music.game",
+                "type": "event",
+                "weight": 1
+            }
+        ]
+    },
+    "music.low_health": {
+        "sounds": [
+            {
+                "name": "dndclasses:low_health",
+                "stream": true
+            }
+        ]
+    },
+    "music.goblin_raid": {
+        "sounds": [
+            {
+                "name": "dndclasses:steel_on_steel",
+                "stream": true
+            }
+        ]
+    },
+    "music.lich_fight": {
+        "sounds": [
+            {
+                "name": "dndclasses:lich_fight",
+                "stream": true
+            }
+        ]
+    },
+    "music.matron_fight": {
+        "sounds": [
+            {
+                "name": "dndclasses:matron_fight",
+                "stream": true
+            }
+        ]
+    },
+    "music.nether_fortress": {
+        "sounds": [
+            {
+                "name": "dndclasses:nether_fortress",
+                "stream": true
+            }
+        ]
+    },
+    "sting.barbarian": {
+        "sounds": [
+            {
+                "name": "dndclasses:sting_barbarian"
+            }
+        ]
+    },
+    "sting.bard": {
+        "sounds": [
+            {
+                "name": "dndclasses:sting_bard"
+            }
+        ]
+    },
+    "sting.cleric": {
+        "sounds": [
+            {
+                "name": "dndclasses:sting_cleric"
+            }
+        ]
+    },
+    "sting.druid": {
+        "sounds": [
+            {
+                "name": "dndclasses:sting_druid"
+            }
+        ]
+    },
+    "sting.fighter": {
+        "sounds": [
+            {
+                "name": "dndclasses:sting_fighter"
+            }
+        ]
+    },
+    "sting.monk": {
+        "sounds": [
+            {
+                "name": "dndclasses:sting_monk"
+            }
+        ]
+    },
+    "sting.paladin": {
+        "sounds": [
+            {
+                "name": "dndclasses:sting_paladin"
+            }
+        ]
+    },
+    "sting.ranger": {
+        "sounds": [
+            {
+                "name": "dndclasses:sting_ranger"
+            }
+        ]
+    },
+    "sting.rogue": {
+        "sounds": [
+            {
+                "name": "dndclasses:sting_rogue"
+            }
+        ]
+    },
+    "sting.necromancer": {
+        "sounds": [
+            {
+                "name": "dndclasses:sting_necromancer"
+            }
+        ]
+    },
+    "sting.warlock": {
+        "sounds": [
+            {
+                "name": "dndclasses:sting_warlock"
+            }
+        ]
+    },
+    "sting.wizard": {
+        "sounds": [
+            {
+                "name": "dndclasses:sting_wizard"
+            }
+        ]
+    },
+    "sting.artificer": {
+        "sounds": [
+            {
+                "name": "dndclasses:sting_artificer"
+            }
+        ]
+    },
+    "sting.bloodhunter": {
+        "sounds": [
+            {
+                "name": "dndclasses:sting_bloodhunter"
+            }
+        ]
+    },
+    "sting.alchemist": {
+        "sounds": [
+            {
+                "name": "dndclasses:sting_alchemist"
+            }
+        ]
+    },
+    "sting.room_cleared": {
+        "sounds": [
+            {
+                "name": "dndclasses:sting_room_cleared"
+            }
+        ]
+    },
+    "sting.dungeon_cleared": {
+        "sounds": [
+            {
+                "name": "dndclasses:sting_dungeon_cleared"
+            }
+        ]
+    },
+    "instrument.lute": {
+        "subtitle": "subtitles.dndclasses.instrument.lute",
+        "sounds": [
+            {
+                "name": "dndclasses:song_lute"
+            }
+        ]
+    },
+    "instrument.drum": {
+        "subtitle": "subtitles.dndclasses.instrument.drum",
+        "sounds": [
+            {
+                "name": "dndclasses:song_drum"
+            }
+        ]
+    },
+    "instrument.flute": {
+        "subtitle": "subtitles.dndclasses.instrument.flute",
+        "sounds": [
+            {
+                "name": "dndclasses:song_flute"
+            }
+        ]
+    },
+    "dice.roll": {
+        "subtitle": "subtitles.dndclasses.dice.roll",
+        "sounds": [
+            {
+                "name": "dndclasses:dice_roll"
+            }
+        ]
+    },
+    "dice.success": {
+        "subtitle": "subtitles.dndclasses.dice.success",
+        "sounds": [
+            {
+                "name": "dndclasses:dice_success"
+            }
+        ]
+    },
+    "dice.failure": {
+        "subtitle": "subtitles.dndclasses.dice.failure",
+        "sounds": [
+            {
+                "name": "dndclasses:dice_failure"
+            }
+        ]
+    },
+    "dice.critical": {
+        "subtitle": "subtitles.dndclasses.dice.critical",
+        "sounds": [
+            {
+                "name": "dndclasses:dice_critical"
+            }
+        ]
+    },
+    "dice.fumble": {
+        "subtitle": "subtitles.dndclasses.dice.fumble",
+        "sounds": [
+            {
+                "name": "dndclasses:dice_fumble"
+            }
+        ]
+    },
+    "player.downed": {
+        "subtitle": "subtitles.dndclasses.player.downed",
+        "sounds": [
+            {
+                "name": "dndclasses:downed_thud"
+            }
+        ]
+    },
+    "downed.heartbeat": {
+        "subtitle": "subtitles.dndclasses.downed.heartbeat",
+        "sounds": [
+            {
+                "name": "dndclasses:downed_heartbeat"
+            }
+        ]
+    },
+    "player.revived": {
+        "subtitle": "subtitles.dndclasses.player.revived",
+        "sounds": [
+            {
+                "name": "dndclasses:revived"
+            }
+        ]
+    },
+    "music.underdark": {
+        "sounds": [
+            {
+                "name": "dndclasses:underdark",
+                "stream": true,
+                "weight": 3
+            },
+            {
+                "name": "minecraft:music.overworld.deep_dark",
+                "type": "event",
+                "weight": 1
+            }
+        ]
+    },
+    "music.ancient_fight": {
+        "sounds": [
+            {
+                "name": "dndclasses:ancient_fight",
+                "stream": true
+            }
+        ]
+    },
+    "ancient_roar": {
+        "subtitle": "subtitles.dndclasses.ancient_roar",
+        "sounds": [
+            {
+                "name": "minecraft:mob/enderdragon/growl1",
+                "pitch": 0.55,
+                "volume": 1.0,
+                "attenuation_distance": 128
+            },
+            {
+                "name": "minecraft:mob/enderdragon/growl2",
+                "pitch": 0.55,
+                "volume": 1.0,
+                "attenuation_distance": 128
+            },
+            {
+                "name": "minecraft:mob/enderdragon/growl3",
+                "pitch": 0.55,
+                "volume": 1.0,
+                "attenuation_distance": 128
+            },
+            {
+                "name": "minecraft:mob/enderdragon/growl4",
+                "pitch": 0.55,
+                "volume": 1.0,
+                "attenuation_distance": 128
+            }
+        ]
+    },
+    "ancient_wingbeat": {
+        "subtitle": "subtitles.dndclasses.ancient_wingbeat",
+        "sounds": [
+            {
+                "name": "minecraft:mob/enderdragon/wings1",
+                "pitch": 0.6,
+                "attenuation_distance": 64
+            },
+            {
+                "name": "minecraft:mob/enderdragon/wings2",
+                "pitch": 0.6,
+                "attenuation_distance": 64
+            },
+            {
+                "name": "minecraft:mob/enderdragon/wings3",
+                "pitch": 0.6,
+                "attenuation_distance": 64
+            },
+            {
+                "name": "minecraft:mob/enderdragon/wings4",
+                "pitch": 0.6,
+                "attenuation_distance": 64
+            },
+            {
+                "name": "minecraft:mob/enderdragon/wings5",
+                "pitch": 0.6,
+                "attenuation_distance": 64
+            },
+            {
+                "name": "minecraft:mob/enderdragon/wings6",
+                "pitch": 0.6,
+                "attenuation_distance": 64
+            }
+        ]
+    },
+    "ancient_breath_inhale": {
+        "subtitle": "subtitles.dndclasses.ancient_breath_inhale",
+        "sounds": [
+            {
+                "name": "minecraft:mob/blaze/breathe1",
+                "pitch": 0.5,
+                "attenuation_distance": 48
+            },
+            {
+                "name": "minecraft:mob/blaze/breathe2",
+                "pitch": 0.5,
+                "attenuation_distance": 48
+            },
+            {
+                "name": "minecraft:mob/blaze/breathe3",
+                "pitch": 0.5,
+                "attenuation_distance": 48
+            },
+            {
+                "name": "minecraft:mob/blaze/breathe4",
+                "pitch": 0.5,
+                "attenuation_distance": 48
+            }
+        ]
+    }
+}

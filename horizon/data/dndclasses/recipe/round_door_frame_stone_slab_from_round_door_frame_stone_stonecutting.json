@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "dndclasses:round_door_frame_stone",
+  "result": {
+    "id": "dndclasses:round_door_frame_stone_slab",
+    "count": 2
+  }
+}

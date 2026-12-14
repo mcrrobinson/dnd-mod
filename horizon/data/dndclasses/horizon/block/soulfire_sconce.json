@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:wall_torch",
+  "properties": {
+    "hardness": 0.5,
+    "explosion_resistance": 0.5,
+    "sounds": "minecraft:lantern",
+    "requires_tool": false,
+    "light": 10
+  }
+}

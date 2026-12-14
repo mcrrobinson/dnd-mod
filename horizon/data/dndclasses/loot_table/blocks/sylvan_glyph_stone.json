@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "dndclasses:sylvan_glyph_stone",
+          "condition": {
+            "type": "minecraft:block_state_property",
+            "block": "dndclasses:sylvan_glyph_stone",
+            "properties": {
+              "half": "lower"
+            }
+          }
+        }
+      ],
+      "rolls": 1.0,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      }
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "dndclasses:basalt_forge_bricks",
+  "result": {
+    "id": "dndclasses:basalt_forge_brick_wall"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "dndclasses:riveted_brass",
+    "I": "minecraft:iron_ingot"
+  },
+  "pattern": [
+    " # ",
+    "#I#",
+    " # "
+  ],
+  "result": {
+    "id": "dndclasses:gearwall",
+    "count": 4
+  },
+  "show_notification": true
+}

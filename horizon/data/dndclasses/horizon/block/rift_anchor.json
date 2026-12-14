@@ -1,0 +1,15 @@
+{
+  "template": "minecraft:crying_obsidian",
+  "properties": {
+    "hardness": -1,
+    "explosion_resistance": 3600000,
+    "sounds": "minecraft:crying_obsidian",
+    "requires_tool": true,
+    "map_color": 24
+  },
+  "state_properties": {
+    "top": {
+      "type": "boolean"
+    }
+  }
+}

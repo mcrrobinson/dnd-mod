@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:wolf",
+  "width": 1.5,
+  "height": 1.5,
+  "attributes": {
+    "minecraft:max_health": 26,
+    "minecraft:movement_speed": 0.35,
+    "minecraft:attack_damage": 7,
+    "minecraft:follow_range": 32
+  }
+}

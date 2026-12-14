@@ -1,0 +1,23 @@
+{
+  "template": "minecraft:leather_chestplate",
+  "components": {
+    "minecraft:equippable": {
+      "slot": "chest",
+      "equip_sound": "minecraft:item.armor.equip_leather"
+    },
+    "minecraft:max_damage": 240,
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "id": "dndclasses:armor.chest",
+        "amount": 2.0,
+        "operation": "add_value",
+        "slot": "chest"
+      }
+    ],
+    "minecraft:repairable": {
+      "items": "dndclasses:spidersilk"
+    },
+    "!minecraft:dyed_color": {}
+  }
+}

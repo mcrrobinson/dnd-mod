@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "state=sealed": {
+      "model": "dndclasses:block/greater_arcane_seal"
+    },
+    "state=open": {
+      "model": "dndclasses:block/greater_arcane_seal_open"
+    }
+  }
+}

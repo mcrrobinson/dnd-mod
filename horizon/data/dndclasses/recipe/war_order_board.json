@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "P": "minecraft:paper",
+    "D": "minecraft:iron_nugget",
+    "#": "minecraft:spruce_planks"
+  },
+  "pattern": [
+    "PDP",
+    "###"
+  ],
+  "result": {
+    "id": "dndclasses:war_order_board"
+  },
+  "show_notification": true
+}

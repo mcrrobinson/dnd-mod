@@ -1,0 +1,12 @@
+{
+  "template": "minecraft:skeleton",
+  "width": 0.7,
+  "height": 2.4,
+  "attributes": {
+    "minecraft:max_health": 60,
+    "minecraft:attack_damage": 8,
+    "minecraft:movement_speed": 0.3,
+    "minecraft:follow_range": 64,
+    "minecraft:knockback_resistance": 0.5
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "S": "minecraft:spruce_slab",
+    "P": "minecraft:spruce_planks"
+  },
+  "pattern": [
+    "SSS",
+    "P P"
+  ],
+  "result": {
+    "id": "dndclasses:spruce_tavern_table"
+  },
+  "show_notification": true
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "group": "planks",
+  "key": {
+    "#": "dndclasses:stripped_heartwood_log"
+  },
+  "pattern": [
+    "#"
+  ],
+  "result": {
+    "id": "dndclasses:heartwood_planks",
+    "count": 4
+  },
+  "show_notification": true
+}

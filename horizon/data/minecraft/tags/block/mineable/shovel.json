@@ -1,0 +1,14 @@
+{
+  "replace": false,
+  "values": [
+    "dndclasses:treasury_coin_pile",
+    "dndclasses:smial_turf_wall",
+    "dndclasses:goblin_junk_pile",
+    "dndclasses:storm_scale_pile",
+    "dndclasses:frost_scale_pile",
+    "dndclasses:collapsed_rubble",
+    "dndclasses:fungal_loam",
+    "dndclasses:pearl_clam",
+    "dndclasses:red_scale_pile"
+  ]
+}

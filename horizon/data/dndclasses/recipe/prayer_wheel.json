@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "decorations",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "R": "minecraft:red_wool"
+  },
+  "pattern": [
+    "C",
+    "R",
+    "C"
+  ],
+  "result": {
+    "id": "dndclasses:prayer_wheel"
+  },
+  "show_notification": true
+}

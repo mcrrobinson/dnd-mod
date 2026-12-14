@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": "minecraft:polished_blackstone",
+    "R": "minecraft:redstone",
+    "B": "minecraft:blaze_powder"
+  },
+  "pattern": [
+    "#R#",
+    "RBR",
+    "#R#"
+  ],
+  "result": {
+    "id": "dndclasses:pact_sigil_tile",
+    "count": 4
+  },
+  "show_notification": true
+}

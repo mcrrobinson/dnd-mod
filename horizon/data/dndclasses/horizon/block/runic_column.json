@@ -1,0 +1,20 @@
+{
+  "template": "minecraft:deepslate_bricks",
+  "properties": {
+    "hardness": 3.5,
+    "explosion_resistance": 6,
+    "sounds": "minecraft:deepslate_bricks",
+    "requires_tool": true
+  },
+  "state_properties": {
+    "part": {
+      "type": "enum",
+      "values": [
+        "single",
+        "base",
+        "shaft",
+        "capital"
+      ]
+    }
+  }
+}

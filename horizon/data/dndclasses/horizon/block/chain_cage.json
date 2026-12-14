@@ -1,0 +1,18 @@
+{
+  "template": "minecraft:white_glazed_terracotta",
+  "properties": {
+    "hardness": 5,
+    "explosion_resistance": 6,
+    "sounds": "minecraft:iron_bars",
+    "requires_tool": true,
+    "occludes": false
+  },
+  "state_properties": {
+    "locked": {
+      "type": "boolean"
+    },
+    "open": {
+      "type": "boolean"
+    }
+  }
+}

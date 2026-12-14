@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:oak_slab",
+  "properties": {
+    "hardness": 1,
+    "explosion_resistance": 1,
+    "sounds": "minecraft:mangrove_roots",
+    "requires_tool": false
+  }
+}

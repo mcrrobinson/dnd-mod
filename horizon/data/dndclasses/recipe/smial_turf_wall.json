@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "G": "minecraft:short_grass",
+    "D": "minecraft:dirt"
+  },
+  "pattern": [
+    "G",
+    "D",
+    "D"
+  ],
+  "result": {
+    "id": "dndclasses:smial_turf_wall",
+    "count": 2
+  },
+  "show_notification": true
+}

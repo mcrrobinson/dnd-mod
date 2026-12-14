@@ -11,7 +11,7 @@ use std::sync::{LazyLock, Mutex};
 
 use mod_api::{AttackEntityEvent, EquipmentSlot, Flow, LivingDamagePostEvent, LivingIncomingDamageEvent, ServerHost};
 
-use super::{armor, gear, stack, weapons};
+use super::{armor, gear, stack, staffs, weapons};
 use crate::enchantments::{self, featherfall};
 
 /// A player's melee blow as `attack_entity` saw it: the multiplier for the hit on `target`.
@@ -37,17 +37,23 @@ const MELEE: &[&str] = &["minecraft:player_attack", "minecraft:mob_attack", "min
 /// What still gets through the Invulnerability effect: the void and `/kill`.
 const BYPASSES_INVULNERABILITY: &[&str] = &["minecraft:out_of_world", "minecraft:generic_kill"];
 
-pub fn attack_entity(host: &mut dyn ServerHost, event: &AttackEntityEvent<'_>) {
-    let Some(player) = host.players().acting_player() else { return };
+/// Returns false to cancel the blow (a non-Wizard swinging an elemental staff).
+pub fn attack_entity(host: &mut dyn ServerHost, event: &AttackEntityEvent<'_>) -> bool {
+    let Some(player) = host.players().acting_player() else { return true };
     let Some(weapon) = host.living(player.entity()).and_then(|l| l.equipment(host, EquipmentSlot::MainHand)) else {
-        return;
+        return true;
     };
+    let held = stack::item_id(host, &weapon);
+    if !staffs::attack_with(host, player, &held) {
+        return false;
+    }
     let multiplier = weapons::melee_multiplier(host, &weapon, event.kind);
     if (multiplier - 1.0).abs() > f32::EPSILON
         && let Ok(mut state) = STATE.lock()
     {
         state.blows.insert(player.entity().id() as i32, Blow { target: event.entity, multiplier });
     }
+    true
 }
 
 pub fn living_incoming_damage(event: &mut LivingIncomingDamageEvent<'_>) -> Flow {

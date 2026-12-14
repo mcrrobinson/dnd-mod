@@ -5,8 +5,10 @@ pub mod armor;
 pub mod combat;
 pub mod gear;
 pub mod stack;
+pub mod staffs;
 pub mod weapons;
 
+use mod_api::text::TextContent;
 use mod_api::{HostSide, PlayerTickPostEvent, Text};
 
 /// `text` in a named colour (`gold`, `gray`).
@@ -15,8 +17,15 @@ pub fn colored(mut text: Text, color: &str) -> Text {
     text
 }
 
+/// A translatable line with an English fallback, for keys the Java hard-coded (they need adding to
+/// the lang file).
+pub fn tr_or(key: &str, fallback: &str) -> Text {
+    Text::new(TextContent::Translatable { key: key.into(), fallback: Some(fallback.into()), arguments: vec![] })
+}
+
 pub fn register(r: &mut dyn mod_api::Registrar) {
     armor::register(r);
+    staffs::register(r);
     weapons::register(r);
 }
 

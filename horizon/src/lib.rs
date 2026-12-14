@@ -46,6 +46,7 @@ impl Hooks for DndMod {
     fn server_tick(&self, host: &mut dyn ServerHost, event: &mut ServerTickEvent<'_>) {
         if let ServerTickPhase::ServerTickEnd { .. } = event.phase {
             items::combat::server_tick_end(host);
+            items::staffs::server_tick_end(host);
             enchantments::returning::server_tick_end(host);
         }
     }
@@ -55,8 +56,7 @@ impl Hooks for DndMod {
     }
 
     fn attack_entity(&self, host: &mut dyn ServerHost, event: &mut AttackEntityEvent<'_>) -> Flow {
-        items::combat::attack_entity(host, event);
-        Flow::Continue
+        if items::combat::attack_entity(host, event) { Flow::Continue } else { Flow::Cancel }
     }
 
     fn living_incoming_damage(&self, _level: &mut dyn LevelRandomHost, event: &mut LivingIncomingDamageEvent<'_>) -> Flow {

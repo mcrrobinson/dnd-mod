@@ -7,7 +7,8 @@
 //! trophy poles in the corners, and a gappy palisade of logs, war-marked posts and rope-and-bone fence with a
 //! skull-topped gate. Two wolves are chained to a Guardian Beast post in front of the chief's tent.
 
-use super::block::{AIR, BlockSpec, Family, lantern, pillar};
+use super::block::{AIR, BlockSpec, lantern, pillar};
+use super::families::{STRETCHED_HIDE, TENT_CANVAS};
 use super::dir::Axis;
 use super::canvas::{BBox, Canvas, Nbt, Pos, add, up};
 use super::dir::Dir;
@@ -74,21 +75,6 @@ const JUNK_PILE: &str = "dndclasses:goblin_junk_pile";
 const WAR_ORDER_BOARD: &str = "dndclasses:war_order_board";
 const BROWN_BEDROLL: &str = "dndclasses:brown_bedroll";
 const SCRAP_PLANKS: &str = "dndclasses:scrap_lashed_planks";
-
-pub const STRETCHED_HIDE: Family = Family {
-    base: "dndclasses:stretched_hide",
-    stairs: "dndclasses:stretched_hide_stairs",
-    slab: "dndclasses:stretched_hide_slab",
-    wall: "",
-    trapdoor: "dndclasses:stretched_hide_trapdoor",
-};
-pub const TENT_CANVAS: Family = Family {
-    base: "dndclasses:tent_canvas",
-    stairs: "dndclasses:tent_canvas_stairs",
-    slab: "dndclasses:tent_canvas_slab",
-    wall: "",
-    trapdoor: "dndclasses:tent_canvas_trapdoor",
-};
 
 const BLOCKS: &[&str] = &[
     "minecraft:air",

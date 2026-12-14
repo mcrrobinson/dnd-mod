@@ -180,6 +180,32 @@ impl Rotation {
     }
 }
 
+/// `BlockMirror`: `LeftRight` swaps north and south, `FrontBack` east and west.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Mirror {
+    None,
+    LeftRight,
+    FrontBack,
+}
+
+impl Mirror {
+    pub fn apply(self, d: Dir) -> Dir {
+        match (self, d) {
+            (Mirror::LeftRight, Dir::North | Dir::South) | (Mirror::FrontBack, Dir::East | Dir::West) => d.opposite(),
+            _ => d,
+        }
+    }
+
+    /// `BlockMirror.mirror(rotation, 16)`.
+    pub fn apply16(self, r: i32) -> i32 {
+        match self {
+            Mirror::None => r,
+            Mirror::LeftRight => (8 - r).rem_euclid(16),
+            Mirror::FrontBack => (16 - r).rem_euclid(16),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -5,11 +5,16 @@
 //! for every chunk it overlaps, drawing every random whether or not the block it is for lies in the chunk, so
 //! all chunks see the same piece. Saved pieces store the same fields and rebuild the same way.
 
+// The Java builders take box corners as six ints; the ports keep their shapes.
+#![allow(clippy::too_many_arguments)]
+
 pub mod block;
+pub mod builder;
 pub mod camp;
 pub mod canvas;
 pub mod desolation;
 pub mod dir;
+pub mod families;
 pub mod obstacles;
 pub mod place;
 pub mod random;

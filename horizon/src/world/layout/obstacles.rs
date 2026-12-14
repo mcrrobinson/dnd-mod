@@ -19,7 +19,6 @@ pub enum Tier {
 
 /// `StructureObstacles.guardianPost`: a Guardian Beast obstacle at `post` with `beasts` mobs of `entity`
 /// bound to it, standing on the first of `spots` in this chunk. Draws no randoms from the piece.
-#[allow(clippy::too_many_arguments)]
 pub fn guardian_post(
     c: &mut dyn Canvas,
     post: Pos,

@@ -2,7 +2,7 @@
 //! strings, so a state is a small `Copy` value the Horizon side resolves (and caches) once per chunk.
 //! The shared shapes of the Java `PieceBlocks` live here too.
 
-use super::dir::{Axis, Dir, Rotation};
+use super::dir::{Axis, Dir, Mirror, Rotation};
 
 const MAX_PROPS: usize = 6;
 
@@ -97,6 +97,32 @@ impl BlockSpec {
         self.with(key, int_str(value))
     }
 
+    /// `BlockState.mirror`: flips every directional property this state has.
+    pub fn mirrored(self, mirror: Mirror) -> Self {
+        if mirror == Mirror::None || self.len == 0 {
+            return self;
+        }
+        let mut out = BlockSpec::new(self.name);
+        let is_door = self.name.ends_with("_door");
+        for &(k, v) in self.props() {
+            match k {
+                "facing" => out = out.with(k, dir_named(v).map(|d| mirror.apply(d).name()).unwrap_or(v)),
+                "rotation" => {
+                    let r: i32 = v.parse().unwrap_or(0);
+                    out = out.with(k, int_str(mirror.apply16(r)));
+                }
+                "north" | "south" | "east" | "west" => {
+                    let side = mirror.apply(dir_named(k).expect("side name"));
+                    out = out.with(side.name(), v);
+                }
+                "hinge" if is_door => out = out.with(k, if v == "left" { "right" } else { "left" }),
+                "shape" => out = out.with(k, flip_shape(v)),
+                _ => out = out.with(k, v),
+            }
+        }
+        out
+    }
+
     /// `BlockState.rotate`: turns every directional property this state has.
     pub fn rotated(self, rotation: Rotation) -> Self {
         if rotation == Rotation::None || self.len == 0 {
@@ -139,6 +165,17 @@ impl BlockSpec {
             }
         }
         out
+    }
+}
+
+/// Stairs' corner shapes swap left and right in a mirror.
+fn flip_shape(v: &'static str) -> &'static str {
+    match v {
+        "inner_left" => "inner_right",
+        "inner_right" => "inner_left",
+        "outer_left" => "outer_right",
+        "outer_right" => "outer_left",
+        other => other,
     }
 }
 
@@ -213,14 +250,20 @@ pub fn soul_lantern(hanging: bool) -> BlockSpec {
     BlockSpec::new("minecraft:soul_lantern").flag("hanging", hanging)
 }
 
-/// A family of building blocks (the Java `BlockFamily`): its base and shape ids.
+/// A family of building blocks (the Java `BlockFamily`): its base and shape ids ("" where it has none).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Family {
     pub base: &'static str,
     pub stairs: &'static str,
     pub slab: &'static str,
     pub wall: &'static str,
+    pub pillar: &'static str,
+    pub fence: &'static str,
+    pub fence_gate: &'static str,
+    pub door: &'static str,
     pub trapdoor: &'static str,
+    /// The base lies along an axis, like a log.
+    pub axis_base: bool,
 }
 
 impl Family {
@@ -236,8 +279,34 @@ impl Family {
     pub fn wall(&self) -> BlockSpec {
         BlockSpec::new(self.wall)
     }
+    /// Its pillar shape along `axis`, or the base if that lies on an axis (Java `PieceBlocks.pillar(family)`).
+    pub fn pillar(&self, axis: Axis) -> BlockSpec {
+        pillar(if self.pillar.is_empty() { self.base } else { self.pillar }, axis)
+    }
+    pub fn fence(&self) -> BlockSpec {
+        BlockSpec::new(self.fence)
+    }
+    pub fn door(&self, facing: Dir, upper: bool) -> BlockSpec {
+        door(self.door, facing, upper)
+    }
     pub fn trapdoor(&self, facing: Dir, top: bool) -> BlockSpec {
         trapdoor(self.trapdoor, facing, top)
+    }
+    /// Every id the family registers.
+    pub fn ids(&self) -> impl Iterator<Item = &'static str> {
+        [
+            self.base,
+            self.stairs,
+            self.slab,
+            self.wall,
+            self.pillar,
+            self.fence,
+            self.fence_gate,
+            self.door,
+            self.trapdoor,
+        ]
+        .into_iter()
+        .filter(|id| !id.is_empty())
     }
 }
 

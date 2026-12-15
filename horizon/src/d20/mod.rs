@@ -8,11 +8,13 @@ pub mod conditions;
 pub mod dice;
 pub mod hud;
 pub mod label;
+pub mod lockpicking;
 pub mod nbt;
 pub mod perception;
 pub mod saves;
 pub mod scores;
 pub mod stealth;
+pub mod traps;
 pub mod sheet;
 
 use std::collections::VecDeque;
@@ -144,6 +146,7 @@ pub fn server_tick(host: &mut dyn ServerHost) {
     saves::tick(host);
     conditions::ticker::tick(host);
     perception::tick(host);
+    lockpicking::tick(host);
 }
 
 pub fn server_stopped() {
@@ -151,6 +154,7 @@ pub fn server_stopped() {
     conditions::class_features::server_stopped();
     conditions::reset();
     perception::server_stopped();
+    lockpicking::server_stopped();
 }
 
 pub fn player_logged_in(host: &mut dyn ServerHost, player: u128) {
@@ -227,6 +231,30 @@ pub fn player_action_blocked(host: &mut dyn ServerHost, player: Option<u128>, wh
         None => host.players().acting_player(),
     };
     p.is_some_and(|p| conditions::effects::blocked(host, Creature::player(p), what))
+}
+
+/// A server-side right click on a block (locked chests). True cancels it.
+pub fn use_block(host: &mut dyn ServerHost, player: u128, pos: [i32; 3], main_hand: bool, holding: bool) -> bool {
+    if player_action_blocked(host, Some(player), "use block") {
+        return true;
+    }
+    let Some(p) = host.player(player) else { return false };
+    let Some(level) = p.entity().level(host) else { return false };
+    let sneaking = p.entity().is_crouching(host) == Some(true);
+    lockpicking::on_use(host, p, level, pos, main_hand, sneaking && holding)
+}
+
+/// The acting player breaking a block. True cancels it.
+pub fn break_block(host: &mut dyn ServerHost, pos: [i32; 3]) -> bool {
+    if player_action_blocked(host, None, "break") {
+        return true;
+    }
+    if let Some(p) = host.players().acting_player()
+        && let Some(level) = p.entity().level(host)
+    {
+        lockpicking::on_break(host, p, level, pos);
+    }
+    false
 }
 
 /// Condition damage multipliers in the host-less damage hook.

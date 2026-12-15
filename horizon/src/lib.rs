@@ -88,13 +88,17 @@ impl Hooks for DndMod {
         cancel_if(u32::try_from(event.entity).is_ok_and(|id| d20::attack_entity(host, id)))
     }
 
-    fn break_block(&self, host: &mut dyn ServerHost, _event: &mut BreakBlockEvent<'_>) -> Flow {
-        cancel_if(d20::player_action_blocked(host, None, "break"))
+    fn break_block(&self, host: &mut dyn ServerHost, event: &mut BreakBlockEvent<'_>) -> Flow {
+        cancel_if(d20::break_block(host, event.pos))
     }
 
     fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {
         match host {
-            HostSide::Server(host) => cancel_if(d20::player_action_blocked(host, Some(event.click.player), "use block")),
+            HostSide::Server(host) => {
+                let c = event.click;
+                let main = matches!(c.hand, mod_api::Hand::Main);
+                cancel_if(d20::use_block(host, c.player, c.pos, main, c.stack.is_some()))
+            }
             HostSide::Client(_) => Flow::Continue,
         }
     }

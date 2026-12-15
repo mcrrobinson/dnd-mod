@@ -24,6 +24,10 @@ pub trait Site {
     fn solid_column(&mut self, x: i32, z: i32) -> Vec<bool>;
     /// A boolean key of the structure JSON (e.g. `desolate`), false when missing.
     fn flag(&self, key: &str) -> bool;
+    /// A string key of the structure JSON's config (e.g. a dungeon's `"theme"`), if it has one.
+    fn text(&self, _key: &str) -> Option<String> {
+        None
+    }
 
     fn next_long(&mut self) -> i64;
     fn next_int_bound(&mut self, bound: i32) -> i32;

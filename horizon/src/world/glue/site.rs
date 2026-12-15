@@ -53,6 +53,9 @@ impl Site for GenSite<'_> {
     fn flag(&self, key: &str) -> bool {
         nbt::config_flag(&self.config, key)
     }
+    fn text(&self, key: &str) -> Option<String> {
+        nbt::config_text(&self.config, key)
+    }
     fn next_long(&mut self) -> i64 {
         self.ctx.random().next_long()
     }

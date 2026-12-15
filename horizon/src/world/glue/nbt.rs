@@ -69,3 +69,14 @@ pub fn config_flag(config: &Tag, key: &str) -> bool {
         _ => false,
     }
 }
+
+/// A string key of a structure JSON.
+pub fn config_text(config: &Tag, key: &str) -> Option<String> {
+    match config {
+        Tag::Compound(c) => match c.get(&key.into()) {
+            Some(Tag::String(s)) => Some(s.to_string_lossy()),
+            _ => None,
+        },
+        _ => None,
+    }
+}

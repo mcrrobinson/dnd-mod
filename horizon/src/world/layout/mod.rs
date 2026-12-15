@@ -23,6 +23,7 @@ pub mod families;
 pub mod fortress;
 pub mod lair;
 pub mod obstacles;
+pub mod petrified;
 pub mod place;
 pub mod random;
 pub mod sanctum;

@@ -5,7 +5,6 @@
 pub mod bridge;
 pub mod colony;
 pub mod den;
-pub mod statues;
 
 use crate::world::layout::builder::Frame;
 use crate::world::layout::canvas::Pos;

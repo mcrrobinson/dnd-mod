@@ -2,7 +2,7 @@
 //! [`HEIGHT`] hollowed out of a cave floor of the Grey Reaches or the Faerzress Hollows, a garden of the
 //! basilisk's petrified victims, a chest of their gear against the back wall and one Basilisk.
 
-use super::statues::{self, StatueKind};
+use crate::world::layout::petrified::{self as statues, StoneVictim as StatueKind};
 use super::{DEN_LOOT, HORIZONTAL, frame, save_oriented};
 use crate::world::layout::block::BlockSpec;
 use crate::world::layout::builder::Builder;
@@ -50,7 +50,7 @@ pub(super) const BLOCKS: &[&str] = &[
     "minecraft:cobweb",
     "minecraft:chest",
     "dndclasses:faerzress_stone",
-    statues::REMAINS,
+    statues::PETRIFIED_REMAINS,
 ];
 
 pub(super) fn locate(site: &mut dyn Site) -> Option<Start> {
@@ -202,7 +202,7 @@ impl Piece for DenPiece {
             let c = (angle.sin() * r).round() as i32;
             let air = b.get(a, 0, c).is_some_and(|p| p.air);
             if air && !(c > 0 && a.abs() <= MOUTH_WIDTH) {
-                b.set(a, 0, c, statues::remains_facing([a, c], 0, 0));
+                b.set(a, 0, c, statues::remains_facing([a, 0, c], 0, 0));
             }
         }
         b.chest(0, 0, CHEST_B, Dir::South, DEN_LOOT);

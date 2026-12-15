@@ -257,8 +257,7 @@ impl Hooks for DndMod {
         host: &mut dyn ServerHost,
         event: &mut ProjectileImpactEvent<'_>,
     ) -> Flow {
-        classes::alchemist::on_projectile_impact(host, event.projectile, event.at);
-        Flow::Continue
+        classes::projectile_impact(host, event)
     }
 
     fn item_crafted(&self, host: &mut dyn ServerHost, event: &mut ItemCraftedEvent<'_>) {
@@ -275,6 +274,34 @@ impl Hooks for DndMod {
 
     fn critical_hit(&self, host: &mut dyn ServerHost, event: &mut CriticalHitEvent<'_>) {
         races::critical_hit(host, event.critical, &mut event.damage_multiplier);
+        classes::skills::critical_hit(host, event.critical, &mut event.damage_multiplier);
+    }
+
+    fn break_block(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut mod_api::BreakBlockEvent<'_>,
+    ) -> Flow {
+        classes::skills::block_broken(host, event.pos, event.state);
+        Flow::Continue
+    }
+
+    fn living_shield_block(
+        &self,
+        _level: &mut dyn LevelRandomHost,
+        event: &mut mod_api::LivingShieldBlockEvent<'_>,
+    ) {
+        classes::skills::shield_block(event.entity, event.source, event.block.blocked);
+    }
+
+    fn living_entity_use_item_finish(
+        &self,
+        host: HostSide,
+        event: &mut mod_api::LivingEntityUseItemFinishEvent<'_>,
+    ) {
+        if let (HostSide::Server(host), Some(entity)) = (host, event.entity) {
+            classes::skills::item_used(host, entity, event.stack);
+        }
     }
 
     fn right_click_empty(&self, host: &mut dyn ClientHost, event: &mut RightClickEmptyEvent) {

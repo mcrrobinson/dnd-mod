@@ -545,6 +545,8 @@ pub const DAMAGE_TAGS: &[&str] = &[
     "minecraft:is_freezing",
     "minecraft:is_lightning",
     "dndclasses:magic_damage",
+    "minecraft:is_projectile",
+    "minecraft:is_explosion",
 ];
 
 type TagSets = RwLock<Option<HashMap<String, HashSet<String>>>>;
@@ -569,6 +571,26 @@ fn vanilla_members(tag: &str) -> &'static [&'static str] {
         "minecraft:is_freezing" => &["minecraft:freeze"],
         "minecraft:is_lightning" => &["minecraft:lightning_bolt"],
         "dndclasses:magic_damage" => &["minecraft:magic", "minecraft:indirect_magic"],
+        "minecraft:is_projectile" => &[
+            "minecraft:arrow",
+            "minecraft:trident",
+            "minecraft:mob_projectile",
+            "minecraft:unattributed_fireball",
+            "minecraft:fireball",
+            "minecraft:wither_skull",
+            "minecraft:thrown",
+            "minecraft:wind_charge",
+            "minecraft:spit",
+        ],
+        "minecraft:is_explosion" => &[
+            "minecraft:explosion",
+            "minecraft:player_explosion",
+            "minecraft:fireworks",
+            "minecraft:fireball",
+            "minecraft:unattributed_fireball",
+            "minecraft:wither_skull",
+            "minecraft:bad_respawn_point",
+        ],
         _ => &[],
     }
 }

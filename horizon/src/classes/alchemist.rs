@@ -271,7 +271,7 @@ pub fn strengthen(effect: &str, amplifier: i32, extra: i32) -> i32 {
 }
 
 /// The potion id and custom effects of a potion stack's `minecraft:potion_contents`.
-fn potion_contents(stack: &ItemStack) -> Vec<(String, i32)> {
+pub fn potion_contents(stack: &ItemStack) -> Vec<(String, i32)> {
     let Some(Tag::Compound(contents)) = stack
         .components()
         .and_then(|c| c.as_nbt().get(&"minecraft:potion_contents".into()).cloned())

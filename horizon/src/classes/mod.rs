@@ -20,6 +20,7 @@ pub mod paladin;
 pub mod potions;
 pub mod ranger;
 pub mod rogue;
+pub mod skills;
 pub mod warlock;
 pub mod wizard;
 
@@ -150,6 +151,7 @@ pub fn server_tick(host: &mut dyn ServerHost, tick: u64) {
     }
     necromancer::server_tick(host, tick);
     alchemist::server_tick(host, tick);
+    skills::server_tick(host, tick);
 
     let players = host.players().server_players();
     let mut fighters = Vec::new();
@@ -218,6 +220,7 @@ pub fn player_tick(host: &mut dyn ServerHost, p: PlayerRef) {
             && barbarian::is_raging(host, uuid),
     };
     common::store_snapshot(p.entity().id(), snapshot);
+    skills::player_tick(host, p, living, snapshot.night);
 
     // Attribute rules run for every class, so a class change takes its modifiers away.
     monk::update_damage_modifier(host, living, class == DndClass::Monk);
@@ -262,6 +265,7 @@ pub fn player_logged_out(player: u128) {
     necromancer::forget(player);
     alchemist::on_container_closed(player);
     common::forget_snapshot(player);
+    skills::player_logged_out(player);
 }
 
 // ---- Combat ----
@@ -295,6 +299,9 @@ pub fn attack_entity(host: &mut dyn ServerHost, target: i32) -> Flow {
         }
         DndClass::BloodHunter => bloodhunter::on_attack(host, attacker, target),
         _ => {}
+    }
+    if let Some(living) = host.living(target) {
+        skills::attack_entity(host, p, living);
     }
     Flow::Continue
 }
@@ -340,6 +347,21 @@ pub fn incoming_damage(
             event.container.set_new_damage(raced);
         }
     }
+    let hit = skills::SkillHit {
+        damage_type,
+        causing: event.source.causing,
+        direct: event.source.direct,
+        victim: event.entity,
+        victim_kind: event.kind,
+    };
+    let d = event.container.new_damage();
+    let modified = skills::modify_damage(&hit, d);
+    if modified <= 0.0 && d > 0.0 {
+        return Flow::Cancel;
+    }
+    if modified != d {
+        event.container.set_new_damage(modified);
+    }
     if event.source.causing > 0
         && let Some(attacker) = common::snapshot(event.source.causing)
         && attacker.class == DndClass::BloodHunter
@@ -373,6 +395,25 @@ pub fn living_death(
     {
         barbarian::on_melee_kill(host, killer.uuid);
     }
+    let Some(victim) = host.entity(entity) else {
+        return Flow::Continue;
+    };
+    let kind = common::entity_type(host, victim).unwrap_or_default();
+    if let Some(killer) = common::snapshot(source.causing)
+        && killer.uuid != common::player_uuid_of(host, victim).unwrap_or(0)
+        && let Some(p) = host.player(killer.uuid)
+    {
+        let kill = skills::Kill {
+            killer: p,
+            victim,
+            victim_kind: &kind,
+            damage_type: source.damage_type,
+            melee: source.causing > 0 && source.causing == source.direct,
+            arrow: matches!(source.damage_type, "minecraft:arrow" | "minecraft:trident"),
+        };
+        skills::on_kill(host, &kill);
+    }
+    skills::on_death(host, victim, source);
     Flow::Continue
 }
 
@@ -395,6 +436,13 @@ pub fn effect_applicable(
 ) -> Option<EffectApplicable> {
     rogue::effect_applicable(host, entity, effect)
         .or_else(|| wizard::effect_applicable(host, entity, effect))
+        .or_else(|| {
+            let uuid = common::player_uuid_of(host, entity.entity())?;
+            let id = ["minecraft:wither", "minecraft:poison"]
+                .into_iter()
+                .find(|id| host.effect_key(id) == Some(effect))?;
+            skills::paladin::blocks_effect(host, uuid, id).then_some(EffectApplicable::Deny)
+        })
 }
 
 /// `living_change_target`: whether the mob must not take `new_target`.
@@ -564,6 +612,25 @@ pub fn anvil_update(host: HostSide, event: &mut mod_api::AnvilUpdateEvent<'_>) {
         );
         common::action_bar(h, p, text);
     }
+}
+
+/// `projectile_impact`: Danger Sense and Entropic Ward let a projectile pass a player; Transmute
+/// flasks become clouds and Volatile Flasks explode where they land.
+pub fn projectile_impact(
+    host: &mut dyn ServerHost,
+    event: &mut mod_api::ProjectileImpactEvent<'_>,
+) -> Flow {
+    if let Some(hit) = event.entity
+        && let Some(target) = host.entity(hit)
+        && let Some(uuid) = common::player_uuid_of(host, target)
+        && let Some(projectile) = host.entity(event.projectile)
+        && skills::projectile_hits_player(host, uuid, projectile, event.owner)
+    {
+        return Flow::Cancel;
+    }
+    alchemist::on_projectile_impact(host, event.projectile, event.at);
+    skills::alchemist::on_projectile_impact(host, event.projectile, event.at);
+    Flow::Continue
 }
 
 #[cfg(test)]

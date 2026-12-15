@@ -20,7 +20,7 @@ use crate::systems::downed::{GIVE_UP_TICKS, Snapshot};
 use crate::systems::payloads;
 
 /// `textures/gui/death_saves.png`: pass, empty pass, fail, empty fail (9x9 each).
-pub const PIPS: &str = "dndclasses:death_saves";
+pub const PIPS: &str = "dndclasses:gui/death_saves";
 const PIP: f32 = 9.0;
 const LINE: f32 = 11.0;
 const BAR_WIDTH: f32 = 90.0;

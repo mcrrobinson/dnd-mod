@@ -268,11 +268,26 @@ fn gates_pass(gates: &RwLock<Vec<PowerGate>>, host: &mut dyn ServerHost, player:
 /// Fires an active: the root is the class's power-up, the rest are the class's (Java
 /// `Abilities.activate`).
 pub fn activate(host: &mut dyn ServerHost, player: PlayerRef, progress: &ClassProgress, node: &SkillNode) -> bool {
-    let Some(skills) = get(progress.class) else { return false };
     if node.is_root() {
+        return root_special(host, player, progress);
+    }
+    let Some(skills) = get(progress.class) else { return false };
+    progression::tree::belongs_to(node, progress.class) && skills.activate(host, player, progress, node)
+}
+
+/// The class's power-up: the registered [`ClassSpecial`]'s, else the classes package's root special
+/// (`classes::special_for`) at the root node's rank. The mana is spent by [`power_up`].
+fn root_special(host: &mut dyn ServerHost, player: PlayerRef, progress: &ClassProgress) -> bool {
+    if let Some(skills) = get(progress.class) {
         return skills.root_special(host, player, progress);
     }
-    progression::tree::belongs_to(node, progress.class) && skills.activate(host, player, progress, node)
+    let Some(special) = crate::classes::special_for(progress.class) else { return false };
+    special(host, player.uuid(), root_rank(progress))
+}
+
+/// The rank of the class's root special, 1 when the class has no tree.
+pub fn root_rank(progress: &ClassProgress) -> u8 {
+    progression::tree::root(progress.class).map_or(1, |r| u8::try_from(progress.rank(&r.id)).unwrap_or(1))
 }
 
 /// What a power-up press did, for the client's effects and for tests.
@@ -320,7 +335,7 @@ pub fn power_up(host: &mut dyn ServerHost, player: PlayerRef) -> PowerUpOutcome 
     // Heals the skill lands on others count as outside heals: they revive Downed players.
     let success = super::downed::as_healer(host, player, |host| match &skill {
         Some(node) => activate(host, player, &progress, node),
-        None => get(class).is_some_and(|s| s.root_special(host, player, &progress)),
+        None => root_special(host, player, &progress),
     });
     if !success {
         return PowerUpOutcome::Failed;

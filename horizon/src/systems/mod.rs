@@ -7,6 +7,7 @@ pub mod class_stats;
 pub mod commands;
 pub mod downed;
 pub mod guidebook;
+pub mod integration;
 pub mod lifecycle;
 pub mod log;
 pub mod party;
@@ -30,6 +31,7 @@ pub fn register(r: &mut dyn Registrar) {
     commands::register(r);
     party::register(r);
     downed::events::register();
+    integration::register();
 }
 
 /// From `Hooks::server_tick` at the end of a running tick. `tick` counts non-paused server ticks.

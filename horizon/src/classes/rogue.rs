@@ -19,15 +19,10 @@ pub fn activate(host: &mut dyn ServerHost, player: u128, rank: u8) -> bool {
     let Some(living) = common::player_living(host, player) else {
         return false;
     };
-    common::add_effect(
-        host,
-        living,
-        "minecraft:invisibility",
-        ticks(per_rank(&VANISH_SECONDS, rank)),
-        0,
-    );
-    // TODO(merge): systems — Assassinate (the Assassin's next melee swing is a critical) needs the
-    // d20 attack rolls.
+    let duration = ticks(per_rank(&VANISH_SECONDS, rank));
+    common::add_effect(host, living, "minecraft:invisibility", duration, 0);
+    // Assassinate's auto-crit window; the d20 package's attack rolls ask `skills::rogue::assassinate_crit`.
+    super::skills::rogue::on_vanish(host, player, duration);
     true
 }
 

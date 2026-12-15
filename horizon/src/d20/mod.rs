@@ -5,8 +5,10 @@
 pub mod attacks;
 pub mod checks;
 pub mod class_features;
+pub mod command;
 pub mod conditions;
 pub mod dice;
+pub mod dm_rolls;
 pub mod feats;
 pub mod grapple;
 pub mod hud;
@@ -155,12 +157,13 @@ fn connect_packages() {
 pub fn register_commands(out: &mut Vec<mod_api::Command>) {
     conditions::command::commands(out);
     study::commands(out);
+    command::commands(out);
     crate::obstacles::command::commands(out);
 }
 
 /// True when a d20 command handled it.
 pub fn run_command(host: &mut dyn ServerHost, cmd: &mod_api::CommandInvocation) -> bool {
-    conditions::command::run_root(host, cmd) || study::run(host, cmd) || crate::obstacles::command::run(host, cmd)
+    conditions::command::run_root(host, cmd) || study::run(host, cmd) || command::run(host, cmd) || crate::obstacles::command::run(host, cmd)
 }
 
 pub fn register_gui_layers(layers: &mut Vec<mod_api::GuiLayer>) {

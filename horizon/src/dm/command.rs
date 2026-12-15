@@ -13,8 +13,8 @@
 //! /dm unfreeze <targets> | radius [r] | all
 //! ```
 //!
-//! Storytelling (`narrate`, `title`, `say`, `mood`) is in [`super::narration`]. Not yet ported: `check`, `save`,
-//! `roll`, `apply` (DmRolls / DmRollCalls, need the d20 panel), `condition`; treasure (`loot`) is in [`super::loot`].
+//! Storytelling (`narrate`, `title`, `say`, `mood`) is in [`super::narration`]. `check` and `save` are in
+//! `d20::dm_rolls`. Not yet ported: `roll`, `apply` (DmRollCalls), `condition`; treasure (`loot`) is in [`super::loot`].
 
 use mod_api::{Command, CommandArgumentValue, CommandInvocation, CommandSource, EntityRef, Flow, PermissionLevel, ServerHost};
 
@@ -56,6 +56,7 @@ pub fn register(commands: &mut Vec<Command>) {
     }
     super::narration::register(commands);
     super::loot::register(commands);
+    crate::d20::dm_rolls::register(commands);
     commands.push(Command::op("dm grant <player:players>", 2));
     commands.push(Command::op("dm revoke <player:players>", 2));
 }
@@ -99,6 +100,7 @@ pub fn run(host: &mut dyn ServerHost, source: &CommandSource, command: &CommandI
         ["unfreeze"] => freeze_targets(host, command, false),
         _ if super::narration::run(host, source, command, &words) => {}
         _ if super::loot::run(host, source, command, &words) => {}
+        _ if crate::d20::dm_rolls::run(host, source, command, &words) => {}
         _ => return Flow::Continue,
     }
     Flow::Cancel

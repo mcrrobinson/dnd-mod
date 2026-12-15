@@ -831,6 +831,14 @@ impl Hooks for DndMod {
         entities::mob_spawned(host, event);
     }
 
+    fn trade_with_villager(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut mod_api::TradeWithVillagerEvent<'_>,
+    ) {
+        entities::trade_with_villager(host, event);
+    }
+
     fn hears_projectile_impacts(
         &self,
         _host: &dyn mod_api::Host,

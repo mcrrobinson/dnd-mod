@@ -556,10 +556,12 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 - **Dragonborn Templar**: `DragonSaves.isUnaffected` (immunity by damage type tag) isn't readable, so every victim
   saves and is hit; the breath's cone visuals are a line of the colour's particles (the player Breath Weapon's
   visuals take a player).
-- **Settlement merchants** (Fletcher, Speaker, Pactbroker, Gnome Tinker, Dragonborn Elder, Duergar Factor): `NpcMerchant`
-  (offers per tier, kin stocks, daily restock, the Pactbroker's bargains, the Factor's maps) isn't ported; their click
-  is consumed so the template's random trades never open. The merchants API can set a wandering-trader template's
-  offers, so this is a port job, not an API gap.
+- **Settlement merchants** (`entities/settlement/merchant.rs`): the trades, stocks, gating and restock are ported
+  onto the `wandering_trader` template's offers. Left out: the explorer maps (Speaker, Elder, Factor) are plain
+  filled maps with no target marker (see "Explorer maps"); the Speaker's daily book draws from the vanilla
+  non-treasure enchantments (the enchantment registry is client-only); the merchants keep the template's yes sound
+  (the Factor adds his vindicator voice) and don't stop to watch the customer through a template goal (the tick
+  stops and turns them instead).
 - **Settlement laws** (`entities/settlement/grudges.rs`): `RacialHomes.Visit.pieceAt`/`inHearth` need a start's piece
   kinds at a position, which `structures_at` doesn't give (only `in_piece`). So `TempleLaw` (statues, breath altars,
   reliquary) and `OrcLaw` (the Longhouse hoard) aren't enforced, Sylvan Law's tree check takes any enclave piece's

@@ -10,5 +10,6 @@ pub mod elves;
 pub mod folk;
 pub mod grudges;
 pub mod hobbits;
+pub mod merchant;
 pub mod orcs;
 pub mod tieflings;

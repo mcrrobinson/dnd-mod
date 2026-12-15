@@ -4,6 +4,7 @@
 
 pub mod dimension;
 pub mod fungi;
+pub mod landing;
 pub mod piece;
 pub mod site;
 

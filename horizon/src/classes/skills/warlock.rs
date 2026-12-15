@@ -254,7 +254,7 @@ pub fn entropic_ward(host: &mut dyn ServerHost, p: PlayerRef) -> bool {
 }
 
 /// Dark One's Own Luck (Fiend): reroll a d20, once every two minutes.
-// TODO(merge): d20 — `D20.registerReroll` asks this.
+// Registered with `d20::dice::register_reroll` (`classes::specials`).
 pub fn dark_ones_luck(host: &mut dyn ServerHost, player: u128) -> bool {
     if common::class_of(host, player) != DndClass::Warlock
         || !common::has_subclass(host, player, FIEND)

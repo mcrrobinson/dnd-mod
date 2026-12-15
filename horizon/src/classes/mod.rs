@@ -33,7 +33,7 @@ use mod_api::{
     ServerHost,
 };
 
-use crate::core::{self, DndClass};
+use crate::core::DndClass;
 use common::{Deferred, Snapshot};
 
 /// A class's root special: `activate(host, player, rank)`, true if it went off (the mana is spent).
@@ -59,24 +59,6 @@ pub fn special_for(class: DndClass) -> Option<SpecialFn> {
         DndClass::BloodHunter => bloodhunter::activate,
         DndClass::Alchemist => alchemist::activate,
     })
-}
-
-/// The power-up (Java `PowerUpEffect.play`): with full mana, fire the class's special and spend it
-/// all. A special that finds nothing to act on keeps the mana.
-// TODO(merge): systems — the power-up key, mana regeneration and `systems::specials` call this.
-pub fn power_up(host: &mut dyn ServerHost, player: u128) -> bool {
-    let class = common::class_of(host, player);
-    let Some(special) = special_for(class) else {
-        return false;
-    };
-    if !core::mana::has_full(host, player) {
-        return false;
-    }
-    let rank = common::rank(host, player, class);
-    if !special(host, player, rank) {
-        return false;
-    }
-    core::mana::try_spend(host, player, core::mana::MANA_ICONS)
 }
 
 // ---- Registration ----

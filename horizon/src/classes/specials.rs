@@ -48,6 +48,12 @@ pub fn register() {
     });
     d20::conditions::class_features::register_poison_immunity(poison_immune);
     d20::feats::set_bolt(magic_missile);
+    d20::dice::register_reroll(|host, player, _, _| {
+        skills::warlock::dark_ones_luck(host, player).then(|| "Dark One's Own Luck".to_string())
+    });
+    d20::attacks::register_auto_crit(|host, player, _| {
+        skills::rogue::assassinate_crit(host, player.uuid()).then(|| "Assassinate".to_string())
+    });
     progression::add_xp_modifier(|host, p, amount| {
         crate::races::passives::ambitious_xp(host, p.uuid(), amount)
     });

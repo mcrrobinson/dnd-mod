@@ -77,12 +77,46 @@ fn update_power_armor(host: &mut dyn ServerHost, living: LivingRef, armorer: boo
     );
 }
 
-/// `item_crafted` by an Artificer.
-pub fn on_item_crafted(host: &mut dyn ServerHost, player: u128) {
-    let _ = common::class_of(host, player) == DndClass::Artificer;
-    // TODO(horizon-api): `item_crafted` is listen-only and there is no random-enchantment roll
-    // (`EnchantmentHelper.generateEnchantments`), so the 25% auto-enchant can't be done.
-    // TODO(merge): systems — class XP for crafted equipment (`ArtificerSkills.onCraftedEquipment`).
+pub const CRAFT_XP: i32 = 1;
+/// Stops XP farming with wooden swords.
+pub const CRAFT_XP_PER_MINUTE: i32 = 10;
+
+/// Crafting XP given this minute: player -> (minute, xp).
+fn craft_xp_given() -> &'static std::sync::Mutex<std::collections::HashMap<u128, (i64, i32)>> {
+    static G: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<u128, (i64, i32)>>> =
+        std::sync::OnceLock::new();
+    G.get_or_init(Default::default)
+}
+
+/// `item_crafted` by an Artificer: 1 class XP per piece of equipment, at most 10 a minute
+/// (Java `ArtificerSkills.onCraftedEquipment`). Equipment is anything with durability (Java: tools,
+/// armour, bows, crossbows, tridents and fishing rods).
+// TODO(horizon-api): `item_crafted` is listen-only and there is no random-enchantment roll
+// (`EnchantmentHelper.generateEnchantments`), so the 25% auto-enchant can't be done.
+pub fn on_item_crafted(host: &mut dyn ServerHost, player: u128, stack: &mod_api::ItemStack) {
+    if common::class_of(host, player) != DndClass::Artificer
+        || host.max_damage(stack.item()).unwrap_or(0) == 0
+    {
+        return;
+    }
+    let Some(p) = host.player(player) else {
+        return;
+    };
+    let minute = p.level(host).and_then(|l| l.game_time(host)).unwrap_or(0) / 1200;
+    let give = craft_xp_given().lock().is_ok_and(|mut m| {
+        let entry = m.entry(player).or_insert((minute, 0));
+        if entry.0 != minute {
+            *entry = (minute, 0);
+        }
+        if entry.1 >= CRAFT_XP_PER_MINUTE {
+            return false;
+        }
+        entry.1 += CRAFT_XP;
+        true
+    });
+    if give {
+        super::skills::add_xp(host, player, CRAFT_XP);
+    }
 }
 
 #[cfg(test)]

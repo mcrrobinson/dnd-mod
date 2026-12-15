@@ -11,6 +11,12 @@ use super::{Cooldowns, Kill, Post, SkillHit, SkillSnap, effects, give, hostiles_
 use crate::classes::{common, fx};
 use crate::core::DndClass;
 
+use crate::core::Ability;
+use crate::d20;
+use crate::d20::conditions::class_features as cf;
+
+pub const STUNNING_STRIKE_SAVE: &str = "save.dndclasses.stunning_strike";
+pub const STUNNING_STRIKE_TAG: &str = "stunning_strike";
 pub const FLURRY_OF_BLOWS: &str = "monk.flurry_of_blows";
 pub const DEFLECT_MISSILES: &str = "monk.deflect_missiles";
 pub const SLOW_FALL: &str = "monk.slow_fall";
@@ -77,11 +83,27 @@ pub fn activate(host: &mut dyn ServerHost, p: PlayerRef, id: &str) -> bool {
     let me = p.entity();
     match id {
         "monk.stunning_strike" => {
+            let dc = cf::stunning_strike_dc(host, p);
             for mob in hostiles_near(host, p, STUN_RADIUS) {
-                // TODO(merge): d20 — a CON save against `stunningStrikeDc` and the Stunned condition;
-                // until then every mob gets the fallback Slowness IV and Weakness II.
-                give(host, mob, "minecraft:slowness", STUN_TICKS, 3);
-                give(host, mob, "minecraft:weakness", STUN_TICKS, 1);
+                // CON save: a failure is Stunned (bosses shrug it off), a success the old daze.
+                let target = d20::Creature::of(host, mob.entity());
+                let saved = d20::saves::of(target, Ability::Con, dc)
+                    .label(STUNNING_STRIKE_SAVE)
+                    .source(Some(me))
+                    .tags(&[STUNNING_STRIKE_TAG])
+                    .roll(host)
+                    .succeeded();
+                let stunned = !saved
+                    && d20::conditions::of(target, d20::conditions::Condition::Stunned)
+                        .source(host, Some(me))
+                        .key(STUNNING_STRIKE_TAG)
+                        .ticks(cf::STUNNING_STRIKE_STUN_TICKS)
+                        .apply(host)
+                        .is_some();
+                if !stunned {
+                    give(host, mob, "minecraft:slowness", STUN_TICKS, 3);
+                    give(host, mob, "minecraft:weakness", STUN_TICKS, 1);
+                }
                 if let Some(eye) = mob.entity().eye_position(host) {
                     fx::particles_at(host, me, "minecraft:crit", eye, 10, [0.3; 3], 0.1);
                 }

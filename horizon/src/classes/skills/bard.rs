@@ -215,7 +215,7 @@ fn expire_inspiration(host: &mut dyn ServerHost) {
 
 /// Song of Rest on a short rest: the best bard among the resting party heals each rester 1d6, or 2d6
 /// with the Song of Rest node. Returns the dice rolled and healed amount.
-// TODO(merge): systems — `RestSession` calls this for each player with the companions resting.
+// `ClassSpecial::on_short_rest` (`classes::specials`) calls this for every resting player.
 pub fn song_of_rest(host: &mut dyn ServerHost, player: u128, companions: &[u128]) -> Option<i32> {
     let mut dice = 0;
     let mut bard = None;

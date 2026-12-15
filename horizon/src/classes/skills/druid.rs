@@ -51,8 +51,11 @@ pub fn activate(host: &mut dyn ServerHost, p: PlayerRef, id: &str) -> bool {
         }
         "druid.regrowth" => {
             for ally in allies_near(host, p, 8.0) {
-                // TODO(merge): systems — `PartySynergies.triageTicks` can lengthen this.
-                give(host, ally, "minecraft:regeneration", 160, 1);
+                let ticks = match common::player_uuid_of(host, ally.entity()) {
+                    Some(u) => crate::systems::party::synergies::triage_ticks(host, p, u, 160),
+                    None => 160,
+                };
+                give(host, ally, "minecraft:regeneration", ticks, 1);
                 fx::particles(host, ally.entity(), "minecraft:heart", 3, 0.4);
             }
             effects(

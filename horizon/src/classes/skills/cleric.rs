@@ -56,9 +56,14 @@ pub fn activate(host: &mut dyn ServerHost, p: PlayerRef, id: &str) -> bool {
     match id {
         "cleric.cure_wounds" => {
             for ally in allies_near(host, p, 8.0) {
-                // TODO(merge): d20 — `ClassConditionFeatures.cureOne` ends one condition;
-                // systems — `PartySynergies.triage` can raise the heal.
-                ally.heal(host, disciple_heal(life, CURE_WOUNDS_HEAL));
+                let target = crate::d20::Creature::of(host, ally.entity());
+                let _ = crate::d20::conditions::class_features::cure_one(host, p, target);
+                let heal = disciple_heal(life, CURE_WOUNDS_HEAL);
+                let heal = match common::player_uuid_of(host, ally.entity()) {
+                    Some(u) => crate::systems::party::synergies::triage(host, p, u, heal),
+                    None => heal,
+                };
+                ally.heal(host, heal);
                 if let Some(pos) = ally.entity().position(host) {
                     fx::particles_at(
                         host,

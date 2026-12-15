@@ -239,7 +239,7 @@ pub fn on_vanish(host: &mut dyn ServerHost, player: u128, ticks: i32) {
 }
 
 /// Assassinate: the first attack roll in the window is an automatic critical.
-// TODO(merge): d20 — `AttackRolls.registerAutoCrit` asks this.
+// Registered with `d20::attacks::register_auto_crit` (`classes::specials`).
 pub fn assassinate_crit(host: &mut dyn ServerHost, player: u128) -> bool {
     ASSASSINATE.take(player)
         && common::class_of(host, player) == DndClass::Rogue

@@ -11,8 +11,8 @@ use std::sync::{Mutex, OnceLock};
 
 use mod_api::item::menu::AnvilUpdate;
 use mod_api::{
-    Compound, EffectCategory, EntityRef, Hand, Identifier,
-    ItemStack, LevelRef, LivingRef, ServerHost, Tag,
+    Compound, EffectCategory, EntityRef, Hand, Identifier, ItemStack, LevelRef, LivingRef,
+    ServerHost, Tag,
 };
 
 use super::common::{self, per_rank, ticks};

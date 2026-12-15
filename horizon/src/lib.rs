@@ -587,7 +587,7 @@ impl Hooks for DndMod {
     }
 
     fn item_crafted(&self, host: &mut dyn ServerHost, event: &mut ItemCraftedEvent<'_>) {
-        classes::artificer::on_item_crafted(host, event.player);
+        classes::artificer::on_item_crafted(host, event.player, event.stack);
         races::passives::tinker(host, event.player, event.stack);
     }
 

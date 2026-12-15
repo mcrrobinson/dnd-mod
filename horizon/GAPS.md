@@ -628,6 +628,23 @@ What the converted resources and JSON declarations can't express yet. The per-id
 - **Selectors in free text** (Java `/dm narrate @a[distance=..20] ...`): no selector parser for a greedy text
   argument; `/dm narrate|title to <players> <text>` takes the audience as its own argument. Titles go through
   `/title` (no title call on a player).
+### goblin raids
+
+- **Settlement bounds and pieces** (Java `Settlement.find` from `StructureStart.getBoundingBox`, piece boxes):
+  `structures_at` answers one position, so the box is probed out on an 8-block grid from the hit (and the
+  settlement key comes from `find_nearest_structure`). The building sample is up to 6000 random positions in that
+  box instead of a scan of the structure's pieces, so a sparse settlement may watch fewer than 512 blocks.
+- **Horn direction** (Java plays `EVENT_RAID_HORN` 13 blocks from each player towards the war party): no
+  positioned sound for one player; the horn plays at the listener.
+- **Raid loot context**: `roll_loot` has no GIFT context; the reward table is rolled with the player as the entity.
+- **Command position**: command sources have no position or level, so `/goblinraid` only works for players.
+- **Break hook dimension**: `BreakBlockEvent` has no level or player; a broken block is matched against every
+  raid's sample (any player, any dimension) rather than only player breaks in the raid's world.
+- **Warlord guard spot** (`TODO(merge): entities`): `GoblinWarlordEntity.setGuardPos(rally)` isn't exposed by
+  `entities::goblins`, so the Warlord is steered at the rally like the warriors.
+- **Dwarf grudges** (`TODO(merge): entities`): `SettlementGrudges.forgive` after a won fortress/enclave/temple
+  raid isn't ported.
+
 ## items
 
 - **Damage hooks can't read the victim or attacker.** `living_incoming_damage`/`living_damage_post` get a `LevelRandomHost` (no equipment, effects, attachments by entity id, tags or entity writes). The port keeps a per-player gear cache filled by `player_tick_post` (`items/gear.rs`), works out a player's melee multiplier in `attack_entity`, and queues Vampiric heals to the end of the server tick (`items/combat.rs`). Consequences: Featherfall's damage cut and Draconic Scale's immunity only apply to players (Java: any wearer); state can be one tick stale.

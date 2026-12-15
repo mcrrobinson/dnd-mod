@@ -23,6 +23,7 @@ pub fn register_parts(r: &mut dyn mod_api::Registrar) {
     crate::d20::persuasion::set_dc_shift(crate::faction::effects::dc_shift_with);
     super::client::register();
     crate::hireling::register(r);
+    crate::raid::register(r);
     crate::systems::party::synergies::add_excluded(crate::dm::is_dm);
 }
 
@@ -33,10 +34,11 @@ pub fn register_commands(commands: &mut Vec<Command>) {
     crate::dialogue::register_commands(commands);
     crate::dungeon::command::register(commands);
     crate::hireling::command::register(commands);
+    crate::raid::command::register(commands);
 }
 
 pub fn run_command(host: &mut dyn ServerHost, source: &CommandSource, command: &CommandInvocation) -> Flow {
-    for handler in [super::command::run, crate::faction::command::run, crate::dm::command::run, crate::dialogue::run_command, crate::dungeon::command::run, crate::hireling::command::run] {
+    for handler in [super::command::run, crate::faction::command::run, crate::dm::command::run, crate::dialogue::run_command, crate::dungeon::command::run, crate::hireling::command::run, crate::raid::command::run] {
         if let Flow::Cancel = handler(host, source, command) {
             return Flow::Cancel;
         }
@@ -66,10 +68,12 @@ pub fn server_tick(host: &mut dyn ServerHost, tick: u64) {
     crate::music::server_tick(host, tick);
     crate::dungeon::server_tick(host, tick);
     crate::hireling::server_tick(host, tick);
+    crate::raid::server_tick(host);
 }
 
 pub fn level_tick_post(host: &mut dyn ServerHost, level: LevelRef) {
     crate::dungeon::level_tick(host, level);
+    crate::raid::level_tick(host, level);
     if level.dimension().id(host).as_deref() == Some("minecraft:overworld") {
         super::overworld_tick(host);
         crate::dm::overworld_tick(host);
@@ -83,12 +87,16 @@ pub fn server_stopped() {
     crate::dungeon::server_stopped();
     crate::dungeon::ward::clear_runtime();
     crate::hireling::server_stopped();
+    crate::raid::server_stopped();
 }
 
 /// A mob died: credit its killer (a player, or a pet's owner) for quests and reputation.
 pub fn mob_died(host: &mut dyn ServerHost, entity: u32, kind: &str, killer: u32) {
     crate::dungeon::on_mob_died(host, entity, killer);
     crate::hireling::mob_died(host, entity, kind, killer);
+    if let Some(e) = host.entity(entity) {
+        crate::raid::mob_died(host, e);
+    }
     let Some(killed) = host.entity(entity) else { return };
     let Some(killer_ref) = host.entity(killer) else { return };
     let player = killer_ref
@@ -127,6 +135,7 @@ pub fn client_tick(host: &mut dyn mod_api::ClientHost) {
 pub fn entity_joined(host: &mut dyn ServerHost, entity: u32) {
     crate::dm::guard::entity_joined(host, entity);
     crate::hireling::entity_joined(host, entity);
+    crate::raid::entity_joined(host, entity);
 }
 
 pub fn entity_left(host: &mut dyn ServerHost, entity: u32) {

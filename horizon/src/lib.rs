@@ -16,6 +16,7 @@ pub mod enchantments;
 pub mod entities;
 pub mod faction;
 pub mod hireling;
+pub mod raid;
 pub mod items;
 pub mod magic;
 pub mod music;
@@ -850,6 +851,7 @@ impl Hooks for DndMod {
             return Flow::Cancel;
         }
         classes::skills::block_broken(host, event.pos, event.state);
+        raid::break_block(event.pos);
         Flow::Continue
     }
 

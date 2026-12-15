@@ -302,7 +302,7 @@ fn on_cleared(host: &mut dyn ServerHost, level: LevelRef, state: &DungeonState, 
     crate::tavern::dungeon::on_cleared(host, &dim, state.start_key, &ids);
     // TODO(merge): entities — `DwarfGrudges.onDungeonCleared` (a cleared Dwarven Ruin earns the dwarves'
     // reputation and calms the nearest fortress).
-    // TODO(merge): raids — `GoblinRaids.onDungeonCleared` (a cleared Goblin Warren calls off raids nearby).
+    crate::raid::on_dungeon_cleared(host, level, state, participants);
 }
 
 /// Java `DungeonEvents.ROOM_CLEARED`: the room-cleared sting, unless it's the boss room opening after the kill.

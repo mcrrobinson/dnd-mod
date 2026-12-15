@@ -13,6 +13,7 @@
 pub mod command;
 pub mod encounter;
 pub mod freeze;
+pub mod narration;
 pub mod snbt;
 
 use std::sync::Mutex;

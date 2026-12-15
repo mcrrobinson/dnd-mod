@@ -68,3 +68,6 @@ and what the port does meanwhile. Code marks them `TODO(horizon-api)`.
   `structures_at` answers one position, so the margins are sampled at 27 points.
 - **Client mob category**: `EntityRef::classification` is documented server-side; the low-health "monster within
   12 blocks" check calls it on the client unverified.
+- **Selectors in free text** (Java `/dm narrate @a[distance=..20] ...`): no selector parser for a greedy text
+  argument; `/dm narrate|title to <players> <text>` takes the audience as its own argument. Titles go through
+  `/title` (no title call on a player).

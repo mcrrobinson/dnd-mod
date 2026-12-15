@@ -13,8 +13,8 @@
 //! /dm unfreeze <targets> | radius [r] | all
 //! ```
 //!
-//! Not yet ported: `check`, `save`, `roll`, `apply` (DmRolls / DmRollCalls, need the d20 panel from the
-//! dialogue/systems packages), `condition`, `narrate`, `title`, `say`, `mood` (DmNarration), `loot` (DmLoot).
+//! Storytelling (`narrate`, `title`, `say`, `mood`) is in [`super::narration`]. Not yet ported: `check`, `save`,
+//! `roll`, `apply` (DmRolls / DmRollCalls, need the d20 panel), `condition`, `loot` (DmLoot).
 
 use mod_api::{Command, CommandArgumentValue, CommandInvocation, CommandSource, EntityRef, Flow, PermissionLevel, ServerHost};
 
@@ -54,6 +54,7 @@ pub fn register(commands: &mut Vec<Command>) {
         // Granted non-ops may use these, so the level is checked when they run.
         commands.push(Command::new(usage));
     }
+    super::narration::register(commands);
     commands.push(Command::op("dm grant <player:players>", 2));
     commands.push(Command::op("dm revoke <player:players>", 2));
 }
@@ -95,6 +96,7 @@ pub fn run(host: &mut dyn ServerHost, source: &CommandSource, command: &CommandI
         ["unfreeze", "all"] => unfreeze_all(host),
         ["unfreeze", "radius"] => freeze_radius(host, source, command, false),
         ["unfreeze"] => freeze_targets(host, command, false),
+        _ if super::narration::run(host, source, command, &words) => {}
         _ => return Flow::Continue,
     }
     Flow::Cancel

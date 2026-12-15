@@ -7,8 +7,11 @@ use std::sync::Mutex;
 
 use mod_api::{Identifier, PlayerRef, ServerHost, SoundSource, Text};
 
-use super::{RankUp, current, name, ranks, save, title, tree};
-use crate::systems::util;
+use super::{FeatChoice, FeatSource, RankUp, current, name, ranks, save, title, tree};
+use crate::core::{Ability, DndClass};
+use crate::d20::feats::Feat;
+use crate::d20::{scores, sheet};
+use crate::systems::{log, util};
 
 /// The block players spend progress at (blocks package).
 pub const ATTUNEMENT_TABLE: &str = "dndclasses:attunement_table";
@@ -280,4 +283,116 @@ pub fn clear_subclass(host: &mut dyn ServerHost, player: PlayerRef) -> Option<i3
     );
     util::tell(host, player, util::colored(line, "gold"));
     Some(refunded)
+}
+
+// ---- Ability score improvements and feats ----
+
+/// Spends one ability point on +1 to `ability` in the current class (Java
+/// `Progression.increaseAbility`). `force` skips the table and points checks, not the cap.
+pub fn increase_ability(host: &mut dyn ServerHost, player: PlayerRef, ability: Ability, force: bool) -> bool {
+    let mut progress = current(host, player.uuid());
+    if progress.class == DndClass::None {
+        return false;
+    }
+    let label = Text::translate(ability.translation_key(), Vec::new());
+    if !force {
+        if !at_attunement_table(host, player) {
+            bar(host, player, "Ability points can only be spent at an Attunement Table.", "red");
+            return false;
+        }
+        if progress.asi_points() <= 0 {
+            let line = format!(
+                "You have no ability points. You get {} at class levels 4 and 8.",
+                super::progress::ASI_POINTS_PER_LEVEL
+            );
+            bar(host, player, line, "red");
+            return false;
+        }
+    }
+    if !sheet::sheet(host, player).below_cap(ability) {
+        let line = Text::literal("")
+            .append(label.clone())
+            .append(Text::literal(format!(" is already {}, the most improvements can reach.", scores::NATURAL_CAP)));
+        util::action_bar(host, player, util::style(line, |s| s.color = Some("red".into())));
+        return false;
+    }
+    *progress.increases.entry(ability.short_key().to_owned()).or_insert(0) += 1;
+    save(host, player.uuid(), progress);
+    let score = sheet::score(host, player, ability);
+    let line = Text::literal("").append(label).append(Text::literal(format!(" is now {score}.")));
+    util::action_bar(host, player, util::style(line, |s| s.color = Some("gold".into())));
+    sound(host, player, "minecraft:entity.player.levelup", 0.8, 1.4);
+    true
+}
+
+/// "Resilient (CON)" or the feat's name.
+fn feat_label(feat: Feat, ability: Option<Ability>) -> String {
+    match ability {
+        Some(a) => format!("{} ({})", feat.display_name(), a.short_key()),
+        None => feat.display_name().to_owned(),
+    }
+}
+
+/// Takes a feat in the current class, paid with the free level-6 slot if there is one, else
+/// [`FEAT_COST`](super::progress::FEAT_COST) ability points; needs an Attunement Table (Java
+/// `Progression.chooseFeat`). `force` (admin) skips the table and payment and pays it as free.
+pub fn choose_feat(host: &mut dyn ServerHost, player: PlayerRef, feat: Feat, ability: Option<Ability>, force: bool) -> bool {
+    let mut progress = current(host, player.uuid());
+    if progress.class == DndClass::None {
+        return false;
+    }
+    if feat.per_ability() && ability.is_none() {
+        bar(host, player, format!("{} needs an ability.", feat.display_name()), "red");
+        return false;
+    }
+    let chosen = if feat.per_ability() { ability } else { None };
+    if progress.has_feat(feat.id(), chosen) {
+        let suffix = chosen.map(|a| format!(" ({})", a.short_key())).unwrap_or_default();
+        bar(host, player, format!("You've already taken {}{suffix}.", feat.display_name()), "red");
+        return false;
+    }
+    let source = if force {
+        FeatSource::Free
+    } else {
+        if !at_attunement_table(host, player) {
+            bar(host, player, "Feats can only be chosen at an Attunement Table.", "red");
+            return false;
+        }
+        let Some(source) = progress.next_feat_source() else {
+            let line = format!(
+                "You need a feat slot (level {}) or {} ability points to take a feat.",
+                super::progress::FEAT_LEVEL,
+                super::progress::FEAT_COST
+            );
+            bar(host, player, line, "red");
+            return false;
+        };
+        source
+    };
+    progress.feats.push(FeatChoice { feat: feat.id().to_owned(), ability: chosen, source });
+    save(host, player.uuid(), progress);
+    let label = feat_label(feat, chosen);
+    log::info!("[Feats] {} took {} ({})", util::name(host, player), label, source.id());
+    let line = format!("{} has taken the feat {label}.", title(host, player));
+    for p in util::players(host) {
+        util::tell(host, p, util::colored(line.clone(), "gold"));
+    }
+    sound(host, player, "minecraft:entity.player.levelup", 0.8, 1.0);
+    true
+}
+
+/// Removes feats from the current class, `None` for all of them (Java `Progression.removeFeats`:
+/// admin command, Tome of Clear Thought). Slots and points come back, since they're worked out
+/// from what's left. `ability` `None` removes every Resilient. Returns how many went.
+pub fn remove_feats(host: &mut dyn ServerHost, player: PlayerRef, feat: Option<Feat>, ability: Option<Ability>) -> usize {
+    let mut progress = current(host, player.uuid());
+    let before = progress.feats.len();
+    progress.feats.retain(|c| feat.is_some_and(|f| !c.matches(f.id(), ability)));
+    let removed = before - progress.feats.len();
+    if removed > 0 {
+        save(host, player.uuid(), progress);
+        let which = feat.map_or("all", Feat::id);
+        log::info!("[Feats] {} lost {removed} feat(s) ({which})", util::name(host, player));
+    }
+    removed
 }

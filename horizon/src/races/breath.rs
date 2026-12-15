@@ -6,6 +6,9 @@
 //! - Storm: lightning damage, Glowing for 2 s, and an arc to the nearest other target within 4 blocks
 //!   of the first for half damage.
 
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+
 use mod_api::{
     AttachmentCodec, AttachmentError, AttachmentType, BlockFace, BlockState, BlockUpdateFlags,
     ClientHost, ClipBlock, ClipFluid, Compound, DrawContext, GameRuleValue, Holder, LevelRef,
@@ -15,6 +18,7 @@ use mod_api::{
 use super::{DragonAncestry, ancestry_of, data, get_long, now, remaining, save_data};
 use crate::classes::common;
 use crate::classes::fx;
+use crate::classes::particles;
 use crate::classes::skills;
 use crate::core::Ability;
 use crate::core::DndRace;
@@ -635,10 +639,29 @@ fn arc_particles(host: &mut dyn ServerHost, from: LivingRef, to: LivingRef) {
     }
 }
 
-/// Java draws the cone on each client (`S2C_BREATH`); here the server sends particles along it.
-/// The cone, sent from the server to everyone near (Java draws it on each client from `S2C_BREATH`).
-// TODO(merge): assets — Java's cone uses `dndclasses:dragon_flame` / `dragon_frost`, whose particle
-// types aren't registered yet; vanilla flame, snowflake and spark particles stand in.
+/// Ticks a breath keeps puffing particles (Java `BreathWeaponClient.PUFF_TICKS`).
+pub const PUFF_TICKS: i32 = 8;
+/// Puffs thrown along the cone each tick.
+const PUFFS_PER_TICK: usize = 18;
+
+/// A breath still puffing: Java draws it on each client from `S2C_BREATH`; here the server sends
+/// the same particles, a tick at a time, to everyone near.
+#[derive(Clone, Copy, Debug)]
+struct Puff {
+    level: LevelRef,
+    origin: [f64; 3],
+    aim: [f64; 3],
+    ancestry: DragonAncestry,
+    ticks_left: i32,
+    rng: u64,
+}
+
+fn puffs() -> &'static Mutex<HashMap<u128, Puff>> {
+    static P: OnceLock<Mutex<HashMap<u128, Puff>>> = OnceLock::new();
+    P.get_or_init(Default::default)
+}
+
+/// Starts the cone's particles: a little in front of the mouth, as Java's.
 fn cone_particles(
     host: &mut dyn ServerHost,
     p: PlayerRef,
@@ -646,34 +669,218 @@ fn cone_particles(
     eye: [f64; 3],
     look: [f64; 3],
 ) {
-    let particle = match ancestry {
-        DragonAncestry::Frost => "minecraft:snowflake",
-        DragonAncestry::Storm => "minecraft:electric_spark",
-        _ => "minecraft:flame",
+    let Some(level) = p.entity().level(host) else {
+        return;
     };
-    for step in 1..=RANGE as i32 {
-        let d = f64::from(step);
-        let spread = d * HALF_ANGLE_DEG.to_radians().tan() * 0.5;
-        let at = [
-            eye[0] + look[0] * d,
-            eye[1] + look[1] * d,
-            eye[2] + look[2] * d,
-        ];
-        fx::particles_at(
-            host,
-            p.entity(),
-            particle,
-            at,
-            6 + step * 2,
-            [spread, spread * 0.6, spread],
-            0.02,
-        );
+    let origin = [
+        eye[0] + look[0] * 0.6,
+        eye[1] + look[1] * 0.6 - 0.15,
+        eye[2] + look[2] * 0.6,
+    ];
+    let rng = (p.uuid() as u64) ^ (now(host, p) as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+    let puff = Puff {
+        level,
+        origin,
+        aim: look,
+        ancestry,
+        ticks_left: PUFF_TICKS,
+        rng,
+    };
+    puffs()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(p.uuid(), puff);
+}
+
+/// Every server tick for each player: one tick of their breath's particles, if it is puffing.
+pub fn puff_tick(host: &mut dyn ServerHost, p: PlayerRef) {
+    let puff = {
+        let mut map = puffs().lock().unwrap_or_else(|e| e.into_inner());
+        let Some(puff) = map.get_mut(&p.uuid()) else {
+            return;
+        };
+        puff.ticks_left -= 1;
+        let copy = *puff;
+        if puff.ticks_left <= 0 {
+            map.remove(&p.uuid());
+        }
+        copy
+    };
+    if p.entity().level(host) != Some(puff.level) {
+        return;
     }
+    let mut puff = puff;
+    spawn_puff(host, &mut puff);
+    if let Some(stored) = puffs()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_mut(&p.uuid())
+    {
+        stored.rng = puff.rng;
+    }
+}
+
+fn next_unit(rng: &mut u64) -> f64 {
+    *rng ^= *rng << 13;
+    *rng ^= *rng >> 7;
+    *rng ^= *rng << 17;
+    (*rng >> 11) as f64 / (1u64 << 53) as f64
+}
+
+fn next_gaussian(rng: &mut u64) -> f64 {
+    let u = next_unit(rng).max(1e-12);
+    let v = next_unit(rng);
+    (-2.0 * u.ln()).sqrt() * (std::f64::consts::TAU * v).cos()
+}
+
+fn normalize(v: [f64; 3]) -> [f64; 3] {
+    let l = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+    if l < 1e-9 {
+        return v;
+    }
+    [v[0] / l, v[1] / l, v[2] / l]
+}
+
+fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+/// The axes across the cone: Java `aim × (x or y)` and `side × aim`.
+fn cone_axes(aim: [f64; 3]) -> ([f64; 3], [f64; 3]) {
+    let other = if aim[1].abs() > 0.9 {
+        [1.0, 0.0, 0.0]
+    } else {
+        [0.0, 1.0, 0.0]
+    };
+    let side = normalize(cross(aim, other));
+    (side, cross(side, aim))
+}
+
+/// The speed that carries a breath puff `length` blocks before its drag stops it.
+pub fn puff_speed(length: f64) -> f64 {
+    length / particles::dragon_flame_reach()
+}
+
+/// Java `BreathWeaponClient.spawn`: a tick of a breath, styled like the dragons' breaths.
+fn spawn_puff(host: &mut dyn ServerHost, puff: &mut Puff) {
+    let cone_tan = HALF_ANGLE_DEG.to_radians().tan();
+    let aim = puff.aim;
+    let (side, up) = cone_axes(aim);
+    let length = RANGE - 0.6;
+    let at_along = |d: [f64; 3], k: f64| {
+        [
+            puff.origin[0] + d[0] * k,
+            puff.origin[1] + d[1] * k,
+            puff.origin[2] + d[2] * k,
+        ]
+    };
+    for _ in 0..PUFFS_PER_TICK {
+        let a = next_gaussian(&mut puff.rng) * cone_tan * 0.5;
+        let b = next_gaussian(&mut puff.rng) * cone_tan * 0.5;
+        let dir = normalize([
+            aim[0] + side[0] * a + up[0] * b,
+            aim[1] + side[1] * a + up[1] * b,
+            aim[2] + side[2] * a + up[2] * b,
+        ]);
+        match puff.ancestry {
+            DragonAncestry::Storm => {
+                // Sparks hang along the cone where they appear, so draw the whole cone each tick
+                let at = at_along(dir, next_unit(&mut puff.rng) * length);
+                fling(host, puff.level, "minecraft:electric_spark", at, dir, 0.05);
+            }
+            ancestry => {
+                let id = if ancestry == DragonAncestry::Frost {
+                    particles::DRAGON_FROST
+                } else {
+                    particles::DRAGON_FLAME
+                };
+                let speed = puff_speed(length) * (0.75 + next_unit(&mut puff.rng) * 0.3);
+                fling(host, puff.level, id, puff.origin, dir, speed);
+            }
+        }
+    }
+    // A few extras through the cone: snowflakes, end-rod glints, or loose flames
+    for _ in 0..4 {
+        let along = length * next_unit(&mut puff.rng);
+        let radius = 0.2 + along * cone_tan * 0.6;
+        let (g1, g2) = (
+            next_gaussian(&mut puff.rng) * radius,
+            next_gaussian(&mut puff.rng) * radius,
+        );
+        let at = [
+            puff.origin[0] + aim[0] * along + side[0] * g1 + up[0] * g2,
+            puff.origin[1] + aim[1] * along + side[1] * g1 + up[1] * g2,
+            puff.origin[2] + aim[2] * along + side[2] * g1 + up[2] * g2,
+        ];
+        let (id, v) = match puff.ancestry {
+            DragonAncestry::Frost => (
+                "minecraft:snowflake",
+                [aim[0] * 0.1, aim[1] * 0.1, aim[2] * 0.1],
+            ),
+            DragonAncestry::Storm => (
+                "minecraft:end_rod",
+                [aim[0] * 0.05, aim[1] * 0.05, aim[2] * 0.05],
+            ),
+            _ => (
+                "minecraft:flame",
+                [aim[0] * 0.1, aim[1] * 0.1 + 0.03, aim[2] * 0.1],
+            ),
+        };
+        fling(host, puff.level, id, at, v, 1.0);
+    }
+}
+
+/// One particle with an exact velocity `dir * speed`: `sendParticles` with a count of 0 takes its
+/// spread as the direction and its speed as the scale.
+fn fling(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    id: &str,
+    at: [f64; 3],
+    dir: [f64; 3],
+    speed: f64,
+) {
+    fx::particles_in(host, level, id, at, 0, dir, speed);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn puffs_reach_the_cone_end() {
+        let v = puff_speed(RANGE - 0.6);
+        let travelled: f64 = (0..particles::DRAGON_FLAME_AGE)
+            .map(|i| v * particles::DRAGON_FLAME_DRAG.powi(i))
+            .sum();
+        assert!((travelled - (RANGE - 0.6)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn cone_axes_are_square() {
+        for aim in [
+            [0.0, 0.0, 1.0],
+            [0.0, -1.0, 0.0],
+            normalize([1.0, 0.5, -2.0]),
+        ] {
+            let (side, up) = cone_axes(aim);
+            let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+            assert!(dot(side, aim).abs() < 1e-9 && dot(up, aim).abs() < 1e-9);
+            assert!(dot(side, up).abs() < 1e-9 && (dot(up, up) - 1.0).abs() < 1e-9);
+        }
+    }
+
+    #[test]
+    fn puff_random_stays_in_range() {
+        let mut rng = 0x1234_5678_9ABC_DEF1;
+        for _ in 0..1000 {
+            assert!((0.0..1.0).contains(&next_unit(&mut rng)));
+        }
+    }
 
     #[test]
     fn damage_by_level() {

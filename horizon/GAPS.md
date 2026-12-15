@@ -487,6 +487,7 @@ What the converted resources and JSON declarations can't express yet. The per-id
 
 | Gap | Java | Port meanwhile |
 |-|-|-|
+| Particle providers get no level, light or collision | `DragonFlameParticle`, `SpeechBubbleParticle` (full bright, collides; bubble always shown) | `classes::particles` providers port motion, size and colour; puffs pass through blocks and are lit normally; the bubble obeys the normal particle distance |
 | No potion source on effects (`mob_effect_added_detail` is command/plugin/unknown) | `PotionImmunity` (Fighter beneficial, Paladin/Artificer all from splash, lingering, tipped arrows) | Drinking is refused (`living_entity_use_item_start`); thrown potions still apply |
 | No way to stop natural regeneration or set exhaustion for one player | `HungerManagerMixin` (Rogue) | Food decreases are cancelled (`food_level_changed`); Rogues still regenerate naturally |
 | Damage hook host can't query tags | `DamageTypeTags.IS_FIRE` etc. in damage mixins | Tag members read from the registry on the server tick and cached (`common::load_damage_tags`) |

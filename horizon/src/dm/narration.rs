@@ -155,16 +155,16 @@ fn say(host: &mut dyn ServerHost, command: &CommandInvocation) {
     for p in host.players().server_players() {
         let _ = p.tell(host, line.clone());
     }
-    if let (Some(pos), Some(level), Some(dims)) = (speaker.position(host), speaker.level(host), speaker.dimensions(host))
-        && let Some(dim) = level.dimension().id(host)
-    {
-        // TODO(horizon-api): the speech bubble particle is the assets package's; spawned with /particle.
-        host.commands().run_command(&format!(
-            "execute in {dim} run particle dndclasses:speech_bubble {} {} {} 0 0 0 0 1",
-            pos[0],
-            pos[1] + dims[1] + 0.6,
-            pos[2]
-        ));
+    if let (Some(pos), Some(level), Some(dims)) = (speaker.position(host), speaker.level(host), speaker.dimensions(host)) {
+        crate::classes::fx::particles_in(
+            host,
+            level,
+            crate::classes::particles::SPEECH_BUBBLE,
+            [pos[0], pos[1] + dims[1] + 0.6, pos[2]],
+            1,
+            [0.0; 3],
+            0.0,
+        );
     }
     util::log_info("DM", format!("say as {plain}: {text}"));
 }

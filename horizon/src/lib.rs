@@ -18,6 +18,7 @@ pub mod music;
 pub mod quest;
 pub mod races;
 pub mod tavern;
+pub mod world;
 
 use mod_api::{
     self, AddServerReloadListenersEvent, AnvilUpdateEvent, ArrowLooseEvent, AttackEntityEvent,
@@ -43,7 +44,7 @@ struct DndMod;
 
 #[mod_api::horizon_mod]
 impl Hooks for DndMod {
-    fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
+    fn register(&self, r: &mut dyn Registrar, cx: &RegistrationContext) {
         entities::register(r);
         classes::register(r);
         quest::hooks::register_parts(r);
@@ -51,6 +52,7 @@ impl Hooks for DndMod {
         enchantments::register(r);
         magic::register(r);
         blocks::register(r);
+        world::register(r, cx);
     }
 
     fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {

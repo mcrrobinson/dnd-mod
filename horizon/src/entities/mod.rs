@@ -24,7 +24,7 @@ use beasts::owlbear;
 use common::spec::MobSpec;
 
 /// Every mob type this package gives behaviour to.
-const SPECS: &[&MobSpec] = &[&owlbear::SPEC];
+const SPECS: &[&MobSpec] = &[&owlbear::SPEC, &beasts::rust_monster::SPEC];
 
 fn spec(kind: &str) -> Option<&'static MobSpec> {
     SPECS.iter().copied().find(|s| s.id == kind)

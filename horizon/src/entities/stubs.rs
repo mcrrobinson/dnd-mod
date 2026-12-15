@@ -163,20 +163,24 @@ pub mod systems {
         false
     }
 
-    /// TODO(merge): dm — `dm::is_dm(host, player)`: a Dungeon Master, who neither starts nor
-    /// keeps up boss fights. Until then nobody is.
-    pub fn is_dm(_host: &dyn Host, _player: PlayerRef) -> bool {
-        false
+    /// A Dungeon Master, who neither starts nor keeps up boss fights (`dm::is_dm`).
+    pub fn is_dm(host: &mut dyn mod_api::ServerHost, player: PlayerRef) -> bool {
+        crate::dm::is_dm(host, player.uuid())
     }
 }
 
 pub mod faction {
-    use mod_api::{EntityRef, Host, PlayerRef};
+    use mod_api::{EntityRef, PlayerRef, ServerHost};
 
-    /// TODO(merge): faction — `faction::tier_effects::goblin_may_target(host, goblin, player,
-    /// engaged)` (Java `TierEffects.goblinMayTarget`): Hostile standing, provoked, or Unfriendly and
-    /// engaged or within parley range. Until then every player is fair game.
-    pub fn goblin_may_target(_host: &dyn Host, _goblin: EntityRef, _player: PlayerRef, _engaged: bool) -> bool {
-        true
+    /// Java `TierEffects.goblinMayTarget`: Hostile standing, provoked, or Unfriendly and engaged or
+    /// within parley range (through `faction::effects`). Provoked here is the goblin's attacker or a
+    /// camp grudge; the Java's "hit another of its faction in the last 10 s" isn't checked.
+    pub fn goblin_may_target(host: &mut dyn ServerHost, goblin: EntityRef, player: PlayerRef, engaged: bool) -> bool {
+        let tier = crate::faction::effects::tier_with_entity(host, player.uuid(), goblin);
+        let attacked = mod_api::LivingRef::new(goblin).last_attacker(host).is_some_and(|a| a.id() == player.entity().id());
+        let provoked = attacked || crate::entities::goblins::provoked_by(host, goblin, player.uuid());
+        let at = crate::entities::common::pos(host, goblin);
+        let d = crate::entities::common::dist_sq(at, crate::entities::common::pos(host, player.entity()));
+        crate::faction::effects::goblin_may_target(tier, provoked, engaged, d)
     }
 }

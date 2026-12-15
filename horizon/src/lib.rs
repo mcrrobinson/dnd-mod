@@ -537,4 +537,12 @@ impl Hooks for DndMod {
     fn gui_layer_draw(&self, host: &dyn ClientHost, event: &mut GuiLayerDrawEvent<'_>) {
         items::goggles::gui_layer_draw(host, event);
     }
+
+    fn mob_spawn_placement_check(
+        &self,
+        host: &dyn Host,
+        event: &mut mod_api::MobSpawnPlacementCheckEvent<'_>,
+    ) {
+        world::spawns::placement_check(host, event);
+    }
 }

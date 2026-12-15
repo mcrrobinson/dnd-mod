@@ -259,6 +259,11 @@ const IS_FIRE: &[&str] = &[
     "dndclasses:hellish_rebuke",
     "dndclasses:ancient_fire_breath",
 ];
+/// Whether `damage_type` is in `#minecraft:is_fire` (see the list above).
+pub fn is_fire(damage_type: &str) -> bool {
+    IS_FIRE.contains(&damage_type)
+}
+
 const IS_FREEZING: &[&str] = &["minecraft:freeze", "dndclasses:frost_breath"];
 const IS_LIGHTNING: &[&str] = &["minecraft:lightning_bolt", "dndclasses:dragonborn_lightning"];
 

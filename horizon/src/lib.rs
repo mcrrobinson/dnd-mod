@@ -55,6 +55,7 @@ impl Hooks for DndMod {
             items::staffs::server_tick_end(host);
             enchantments::returning::server_tick_end(host);
             magic::attunement::server_tick_end(host);
+            magic::wondrous::vorpal::server_tick_end(host);
             blocks::server_tick_end(host);
         }
     }

@@ -3,6 +3,8 @@
 
 pub mod decanter;
 pub mod rod;
+pub mod scale_mail;
+pub mod vorpal;
 pub mod wand;
 
 use mod_api::{ItemStack, PlayerRef, ServerHost, Text};
@@ -57,4 +59,5 @@ pub fn register(r: &mut dyn mod_api::Registrar) {
     wand::register(r);
     rod::register(r);
     decanter::register(r);
+    vorpal::register(r);
 }

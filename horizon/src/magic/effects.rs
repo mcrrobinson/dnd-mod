@@ -34,6 +34,8 @@ pub const PHYLACTERY_LOCKET: &str = "dndclasses:phylactery_locket";
 pub const EYE_OF_THE_TYRANT: &str = "dndclasses:eye_of_the_tyrant";
 pub const GORGONS_GAZE: &str = "dndclasses:gorgons_gaze";
 pub const BURGLARS_RING: &str = "dndclasses:burglars_ring";
+pub const RED_DRAGON_SCALE_MAIL: &str = super::wondrous::scale_mail::SCALE_MAIL;
+pub const VORPAL_SWORD: &str = super::wondrous::vorpal::VORPAL_SWORD;
 
 /// Saving throw bonuses for the d20 package: Cloak of Protection and Ring of Protection, +1 each.
 pub const CLOAK_SAVE_BONUS: i32 = 1;
@@ -101,6 +103,8 @@ const EFFECT_ITEMS: &[&str] = &[
     EYE_OF_THE_TYRANT,
     GORGONS_GAZE,
     BURGLARS_RING,
+    RED_DRAGON_SCALE_MAIL,
+    VORPAL_SWORD,
 ];
 
 #[derive(Default)]
@@ -195,6 +199,9 @@ pub fn second_tick(host: &mut dyn ServerHost, player: PlayerRef) {
     }
     if active.contains(STORM_CHASER_BOOTS) {
         storm_boots(host, player);
+    }
+    if active.contains(RED_DRAGON_SCALE_MAIL) {
+        super::wondrous::scale_mail::dragon_sense(host, player);
     }
     if active.contains(BURGLARS_RING) {
         ring_stillness(host, player);
@@ -425,6 +432,9 @@ pub fn incoming(entity: i32, damage_type: &str) -> Option<f32> {
         "minecraft:lightning_bolt" if has(entity, STORM_CHASER_BOOTS) => None,
         "dndclasses:frost_breath" if has(entity, FROSTBRAND) => None,
         "minecraft:fall" | "minecraft:stalagmite" if has(entity, WYVERN_SCALE_CLOAK) => Some(CLOAK_FALL_MULTIPLIER),
+        t if crate::items::armor::is_fire(t) && has(entity, RED_DRAGON_SCALE_MAIL) => {
+            Some(super::wondrous::scale_mail::FIRE_MULTIPLIER)
+        }
         _ => Some(1.0),
     }
 }
@@ -446,6 +456,7 @@ pub fn forget(host: &mut dyn ServerHost, player: PlayerRef) {
         s.heart_wet.remove(&player.uuid());
         s.ring_still.remove(&player.uuid());
     });
+    super::wondrous::scale_mail::forget(player.uuid());
 }
 
 #[cfg(test)]

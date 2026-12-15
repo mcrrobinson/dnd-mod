@@ -216,6 +216,10 @@ impl ObstacleType for DoorType {
         self.0.id
     }
 
+    fn family(&self) -> &str {
+        HIDDEN_DOOR_ID
+    }
+
     fn look(&self) -> Look {
         Look::solid(self.0.sounds)
     }

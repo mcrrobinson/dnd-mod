@@ -172,7 +172,7 @@ fn ranger_senses(
 }
 
 /// Whether every other player within [`PRIVACY_RANGE`] of `at` passes `entitled`.
-fn private_ok(
+pub(crate) fn private_ok(
     host: &mut dyn ServerHost,
     players: &[PlayerRef],
     at: [f64; 3],

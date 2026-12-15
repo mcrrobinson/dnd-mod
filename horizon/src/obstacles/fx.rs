@@ -279,18 +279,15 @@ pub fn affected(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
         && crate::d20::Creature::player(player).alive(host)
 }
 
-/// A player's bounding box (an approximation: 0.6 wide, 1.8 tall).
-// TODO(horizon-api): no entity bounding-box read; the player's standing box is assumed.
+/// A player's bounding box (the standing box if the host can't say).
 pub fn player_box(host: &dyn mod_api::Host, player: PlayerRef) -> ([f64; 3], [f64; 3]) {
+    if let Some([lo, hi]) = player.entity().bounding_box(host) {
+        return (lo, hi);
+    }
     let p = pos_of(host, player.entity());
-    let h = if player.entity().is_crouching(host) == Some(true) {
-        1.5
-    } else {
-        1.8
-    };
     (
         [p[0] - 0.3, p[1], p[2] - 0.3],
-        [p[0] + 0.3, p[1] + h, p[2] + 0.3],
+        [p[0] + 0.3, p[1] + 1.8, p[2] + 0.3],
     )
 }
 

@@ -155,11 +155,12 @@ fn connect_packages() {
 pub fn register_commands(out: &mut Vec<mod_api::Command>) {
     conditions::command::commands(out);
     study::commands(out);
+    crate::obstacles::command::commands(out);
 }
 
 /// True when a d20 command handled it.
 pub fn run_command(host: &mut dyn ServerHost, cmd: &mod_api::CommandInvocation) -> bool {
-    conditions::command::run_root(host, cmd) || study::run(host, cmd)
+    conditions::command::run_root(host, cmd) || study::run(host, cmd) || crate::obstacles::command::run(host, cmd)
 }
 
 pub fn register_gui_layers(layers: &mut Vec<mod_api::GuiLayer>) {
@@ -321,6 +322,7 @@ fn is_player_id(id: u32) -> bool {
 
 /// Condition damage multipliers in the host-less damage hook.
 pub fn living_incoming_damage(target: i32, source: &mod_api::HurtSource<'_>, victim: [f64; 3], container: &mut mod_api::DamageContainer) {
+    crate::obstacles::sleepers::note_damage(target, source.causing);
     let (Ok(target), amount) = (u32::try_from(target), container.new_damage()) else { return };
     let attacker = u32::try_from(source.causing).ok();
     let melee = source.direct >= 0 && source.direct == source.causing;

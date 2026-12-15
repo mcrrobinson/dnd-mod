@@ -9,6 +9,8 @@
 
 pub mod arcane_seal;
 pub mod auras;
+pub mod codex;
+pub mod command;
 pub mod craft;
 pub mod divine;
 pub mod fx;
@@ -19,7 +21,9 @@ pub mod interactions;
 pub mod nature;
 pub mod physical;
 pub mod placer;
+pub mod sleepers;
 pub mod text;
+pub mod traps;
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, RwLock};
@@ -203,6 +207,11 @@ pub trait ObstacleType: Send + Sync {
     fn id(&self) -> &str;
 
     fn look(&self) -> Look;
+
+    /// The kind's family (Java: its class), for look-alike variants such as the Hidden Doors.
+    fn family(&self) -> &str {
+        self.id()
+    }
 
     /// The check this obstacle rolls, or None for obstacles you get past without one.
     fn skill(&self) -> Option<Skill>;
@@ -656,6 +665,7 @@ pub fn register(r: &mut dyn Registrar) {
     }
     interactions::connect_party();
     hidden::register();
+    sleepers::register();
 }
 
 /// Every built-in kind, in the Java registration order.
@@ -717,6 +727,9 @@ pub fn on_use(
         if interactions::on_use(host, p, at, main_hand, held) {
             return true;
         }
+    }
+    if traps::on_use(host, p, level, pos, main_hand, held) {
+        return true;
     }
     if main_hand && nature::key_used(host, p, at) {
         return true;
@@ -816,12 +829,15 @@ pub fn server_tick(host: &mut dyn ServerHost) {
         t.server_tick(host);
     }
     hidden::tick(host);
+    sleepers::tick(host);
+    traps::tick(host);
 }
 
 pub fn player_logged_out(player: u128) {
     interactions::forget(player);
     hidden::forget(player);
     nature::forget(player);
+    traps::forget(player);
 }
 
 pub fn server_stopped() {
@@ -830,6 +846,8 @@ pub fn server_stopped() {
     index::server_stopped();
     fx::server_stopped();
     nature::server_stopped();
+    sleepers::server_stopped();
+    traps::server_stopped();
     divine::server_stopped();
     craft::server_stopped();
 }

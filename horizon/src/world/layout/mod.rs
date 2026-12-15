@@ -12,6 +12,7 @@ pub mod ancient;
 pub mod beholder;
 pub mod block;
 pub mod builder;
+pub mod burrow;
 pub mod camp;
 pub mod canvas;
 pub mod desolation;
@@ -29,6 +30,7 @@ pub mod spread;
 pub mod stronghold;
 pub mod temple;
 pub mod village;
+pub mod warren;
 
 use canvas::{BBox, Canvas, Pos};
 use std::fmt::Debug;
@@ -42,6 +44,8 @@ pub enum Field {
     Pos(Pos),
     Str(String),
     Ints(Vec<i32>),
+    /// A list of positions (saved as one flat int array; reads back as `Ints`, or `Pos` when it holds one).
+    PosList(Vec<Pos>),
 }
 
 /// A piece's saved fields (beside the engine's own box), read back by its structure's loader.
@@ -67,6 +71,10 @@ impl PieceData {
     }
     pub fn str(&mut self, key: &str, v: &str) -> &mut Self {
         self.0.push((key.into(), Field::Str(v.into())));
+        self
+    }
+    pub fn pos_list(&mut self, key: &str, v: &[Pos]) -> &mut Self {
+        self.0.push((key.into(), Field::PosList(v.to_vec())));
         self
     }
     fn find(&self, key: &str) -> Result<&Field, String> {
@@ -108,6 +116,18 @@ impl PieceData {
             Field::Str(v) => Ok(v),
             _ => Err(format!("saved {key} is not a string")),
         }
+    }
+    /// A saved position list (a one-element list may come back as a single position).
+    pub fn get_pos_list(&self, key: &str) -> Result<Vec<Pos>, String> {
+        match self.find(key)? {
+            Field::PosList(v) => Ok(v.clone()),
+            Field::Ints(v) if v.len() % 3 == 0 => Ok(v.as_chunks::<3>().0.to_vec()),
+            Field::Pos(p) => Ok(vec![*p]),
+            _ => Err(format!("saved {key} is not a position list")),
+        }
+    }
+    pub fn has(&self, key: &str) -> bool {
+        self.find(key).is_ok()
     }
     pub fn get_bool(&self, key: &str) -> bool {
         matches!(self.find(key), Ok(Field::Int(1)))
@@ -172,6 +192,8 @@ pub fn structures() -> Vec<&'static StructureDef> {
         &lair::FROST_LAIR,
         &beholder::BEHOLDER_LAIR,
         &ancient::ANCIENT_LAIR,
+        &burrow::COGSDEEP,
+        &warren::KOBOLD_WARREN,
     ]
 }
 

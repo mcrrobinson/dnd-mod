@@ -149,6 +149,15 @@ impl BlockSpec {
                     let r: i32 = v.parse().unwrap_or(0);
                     out = out.with(k, int_str(rotation.rotate16(r)));
                 }
+                // Straight rails turn their shape a quarter at a time.
+                "shape" if self.name.ends_with("rail") && rotation != Rotation::Cw180 => {
+                    let turned = match v {
+                        "east_west" => "north_south",
+                        "north_south" => "east_west",
+                        other => other,
+                    };
+                    out = out.with(k, turned);
+                }
                 "north" | "east" | "south" | "west" => {
                     let side = dir_named(k).expect("side name");
                     let slot = sides.iter_mut().find(|(d, _)| *d == rotation.rotate(side));

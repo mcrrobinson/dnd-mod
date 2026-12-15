@@ -67,6 +67,13 @@ pub fn attach(nbt: &mut Nbt, name: &str, value: Nbt) {
     nbt.put("horizon:attachments", all);
 }
 
+/// Gives a mob a home it keeps within `range` blocks of (Java `MobEntity.setHome` / `setPositionTarget`), as the
+/// `dndclasses:home` attachment `{pos: [x, y, z], range}`.
+// TODO(merge): entities — the mobs' AI reads this attachment to restrict their wandering.
+pub fn home(nbt: &mut Nbt, pos: Pos, range: i32) {
+    attach(nbt, "home", Nbt::compound().with("pos", Nbt::pos(pos)).with("range", Nbt::Int(range)));
+}
+
 /// Adds a scoreboard tag (Java `addCommandTag`).
 pub fn tag(nbt: &mut Nbt, tag: &str) {
     let mut tags = match nbt.get("Tags") {

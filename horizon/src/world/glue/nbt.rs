@@ -36,6 +36,7 @@ pub fn write_fields(fields: &PieceData, tag: &mut Compound) {
             Field::Pos(p) => Tag::IntArray(p.to_vec()),
             Field::Str(s) => Tag::String(s.as_str().into()),
             Field::Ints(v) => Tag::IntArray(v.clone()),
+            Field::PosList(list) => Tag::IntArray(list.iter().flat_map(|p| p.iter().copied()).collect()),
         };
         tag.insert(k.as_str().into(), value);
     }

@@ -691,10 +691,20 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 - **Roll prompt on the d20 HUD** (Java `DiceRollHud` prompt and the roll key Y, `roll_prompt`/`roll_answer`
   packets; `TODO(merge): d20`): d20's HUD has no prompt, so the call is a chat card with a [Roll] button running
   `/dmroll`; the server still rolls (on the main d20 panel), and rolls for the player after 20 s.
-- **`/dm apply` permission**: the command runs through `execute as <player> at @s run ...` with the server's
-  permission rather than the DM's level.
 - **`/dm roll` options**: fixed `adv|dis`, `secret`, `auto` words in that order (no greedy option text with
   suggestions).
+
+### DM Wand and panel
+
+- **Wand name and glint** (Java `DmWandItem.getName`, `hasGlint`): no stack-name hook, so "DM Wand (Freeze)"
+  shows on the tooltip's name line only; the declaration (`horizon/item/dm_wand.json`, assets) has no
+  `enchantment_glint_override`, so the wand doesn't shimmer.
+- **Client-side claim**: the Java client always claims wand clicks on blocks and mobs; here the server cancels
+  them in `right_click_block` / `entity_interact`, so the client may briefly predict a block's own use.
+- **Panel feedback**: commands run with `run_command_with_output`, which returns plain text, so the panel's
+  feedback lines lose their colours (the chat copy keeps them).
+- **Panel widgets**: no checkbox or cycling-button widgets; Spawn frozen and Secret are on/off buttons, and Check
+  and Mode cycle on click.
 
 ### goblin raids
 

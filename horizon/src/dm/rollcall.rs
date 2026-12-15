@@ -165,7 +165,12 @@ pub fn run(
 ) -> bool {
     match words.first() {
         Some(&"roll") => start_command(host, source, command, &words[1..]),
-        Some(&"apply") => apply(host, command, words.get(1).copied().unwrap_or("all")),
+        Some(&"apply") => apply(
+            host,
+            source,
+            command,
+            words.get(1).copied().unwrap_or("all"),
+        ),
         _ => return false,
     }
     true
@@ -503,7 +508,13 @@ fn button(label: &str, which: &str, color: Color) -> Text {
 }
 
 /// `/dm apply pass|fail|all <command>`: runs the command as each player of the last call.
-fn apply(host: &mut dyn ServerHost, command: &CommandInvocation, which: &str) {
+fn apply(
+    host: &mut dyn ServerHost,
+    source: &CommandSource,
+    command: &CommandInvocation,
+    which: &str,
+) {
+    let level = source.permission();
     let Some(call) = with(|c| c.last.and_then(|n| c.calls.get(&n).cloned())) else {
         qh::feedback_error(host, lit("No roll call yet"));
         return;
@@ -512,16 +523,11 @@ fn apply(host: &mut dyn ServerHost, command: &CommandInvocation, which: &str) {
     let text = text.trim_start_matches('/');
     let mut names = Vec::new();
     for uuid in call.players_of(which) {
-        if host.player(uuid).is_none() {
+        let Some(player) = host.player(uuid) else {
             continue;
-        }
-        // Like "execute as <player> at <player> run <command>".
-        // TODO(horizon-api): mod commands can't run another command with the caller's permission level; it runs
-        // with the server's.
-        host.commands().run_command(&format!(
-            "execute as {} at @s run {text}",
-            crate::quest::util::uuid_string(uuid)
-        ));
+        };
+        // Like "execute as <player> at <player> run <command>", keeping the DM's permission level.
+        player.entity().run_command(host, text, level);
         names.push(qh::name(host, uuid));
     }
     let list = if names.is_empty() {

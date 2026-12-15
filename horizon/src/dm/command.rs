@@ -270,12 +270,19 @@ fn spawn(
         qh::feedback_error(host, lit("No level to spawn in"));
         return;
     };
+    let text = spawn_encounter(host, level, &enc, pos, frozen);
+    qh::feedback(host, gold(text));
+}
+
+/// Same as `/dm encounter spawn <id> <pos>` (also the DM Wand and panel): numbered, tagged and listed for
+/// `/dm encounter`. Answers the feedback line.
+pub fn spawn_encounter(host: &mut dyn ServerHost, level: mod_api::LevelRef, enc: &Encounter, pos: [i32; 3], frozen: bool) -> String {
     let number = super::with_state(|s| s.next_encounter_number());
     let tags = vec![
         ENCOUNTER_TAG.to_owned(),
         format!("{ENCOUNTER_TAG_PREFIX}{number}"),
     ];
-    let result = encounter::spawn(host, level, &enc, pos, &tags);
+    let result = encounter::spawn(host, level, enc, pos, &tags);
     let mut uuids = Vec::new();
     for e in &result.entities {
         if let Some(u) = e.known_uuid(host) {
@@ -286,16 +293,14 @@ fn spawn(
         }
     }
     let dimension = level.dimension().id(host).unwrap_or_default();
-    record(number, &enc, dimension, pos, uuids);
+    record(number, enc, dimension, pos, uuids);
     let mobs = result.entities.len();
     let chests = if result.chests.is_empty() {
         String::new()
     } else {
         format!(", {} chests", result.chests.len())
     };
-    qh::feedback(
-        host,
-        gold(format!(
+    format!(
             "Encounter #{number} \"{}\": {mobs} {}{chests}{} at {}, {}, {}",
             enc.name,
             if mobs == 1 { "mob" } else { "mobs" },
@@ -303,8 +308,7 @@ fn spawn(
             pos[0],
             pos[1],
             pos[2]
-        )),
-    );
+        )
 }
 
 fn record(number: i32, enc: &Encounter, dimension: String, pos: [i32; 3], entities: Vec<PlayerId>) {
@@ -434,7 +438,7 @@ fn clear(host: &mut dyn ServerHost, number: Option<i32>) {
 }
 
 /// Every loaded entity with `tag`, in all dimensions.
-fn tagged(host: &dyn ServerHost, tag: &str) -> Vec<EntityRef> {
+pub(super) fn tagged(host: &dyn ServerHost, tag: &str) -> Vec<EntityRef> {
     let mut out = Vec::new();
     for level in host.levels().list_levels() {
         for e in level.all_entities(host).unwrap_or_default() {

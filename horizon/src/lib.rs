@@ -966,7 +966,8 @@ impl Hooks for DndMod {
                     let c = event.click;
                     let main = matches!(c.hand, mod_api::Hand::Main);
                     cancel_if(
-                        obstacles::before_use(host, c.player, c.pos, main)
+                        dm::wand::on_block_click(host, c.player, c.hand, c.stack)
+                            || obstacles::before_use(host, c.player, c.pos, main)
                             || d20::use_block(host, c.player, c.pos, main, c.stack.is_some())
                             || obstacles::on_use(host, c.player, c.pos, c.hit.face, main, c.stack),
                     )

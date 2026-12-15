@@ -100,13 +100,13 @@ impl Outcome {
         }
     }
 
-    /// `dndclasses:dice_<outcome>` sound event id.
+    /// `dndclasses:dice.<outcome>` sound event id.
     pub fn sound(self) -> &'static str {
         match self {
-            Outcome::Success => "dndclasses:dice_success",
-            Outcome::Failure => "dndclasses:dice_failure",
-            Outcome::Critical => "dndclasses:dice_critical",
-            Outcome::Fumble => "dndclasses:dice_fumble",
+            Outcome::Success => "dndclasses:dice.success",
+            Outcome::Failure => "dndclasses:dice.failure",
+            Outcome::Critical => "dndclasses:dice.critical",
+            Outcome::Fumble => "dndclasses:dice.fumble",
         }
     }
 

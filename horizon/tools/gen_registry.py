@@ -820,6 +820,13 @@ def egg_textures():
     png(os.path.join(ASSETS, "textures", "item", "spawn_egg_spots.png"), w, h, spots)
 
 
+def held_container_rows(java, icls):
+    """Rows of the generic chest menu an item class opens on its own stack (`ScreenHandlerType.GENERIC_9X<n>`)."""
+    src = java.src.files.get(icls.split(".")[-1], "")
+    m = re.search(r"ScreenHandlerType\.GENERIC_9X(\d)", src)
+    return int(m.group(1)) if m and re.search(r"extends\s+Item\b", src) else 0
+
+
 def code_declared_blocks():
     """Block ids a Rust package declares itself: string constants under src/obstacles."""
     ids = set()
@@ -849,7 +856,7 @@ def main():
     for k in sorted(lang_items - set(item_models)):
         gaps["other"].append(f"`item.{NS}.{k}` is a lang key only (a vanilla item's custom name in the Java), not an item; not declared")
 
-    for sub in ("block", "item", "entity_type", "mob_effect", "creative_tab"):
+    for sub in ("block", "item", "entity_type", "mob_effect", "creative_tab", "menu"):
         shutil.rmtree(os.path.join(DECL, sub), ignore_errors=True)
 
     families, fam_order = parse_families(java)
@@ -951,6 +958,12 @@ def main():
             decl = {"template": "minecraft:stick"}
         else:
             decl = item_decl(java, iid, cls_file, expr, icls, entity_ids, songs)
+            rows = held_container_rows(java, icls)
+            if rows:
+                # A carried chest (Java `GenericContainerScreenHandler` over the stack's own inventory): a blockless
+                # menu type of rows x 9 slots, and the item keeps its slots in `minecraft:container`.
+                decl.setdefault("components", {})["minecraft:container"] = []
+                write_json(os.path.join(DECL, "menu", iid + ".json"), {"slots": rows * 9})
         decl = merge(decl, ITEM_OVERRIDES.get(iid, {}))
         write_json(os.path.join(DECL, "item", iid + ".json"), decl)
         if decl["template"] == "minecraft:zombie_spawn_egg":

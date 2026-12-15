@@ -2791,5 +2791,15 @@
     "advancements.dndclasses.wyrmslayer.description": "Slay an Ancient dragon",
     "block.dndclasses.red_scale_pile": "Shed Red Scales",
     "container.dndclasses.hoard_coffer": "Hoard Coffer",
-    "message.dndclasses.ancient_lair.wake": "Somewhere far above, something vast opens one eye."
+    "message.dndclasses.ancient_lair.wake": "Somewhere far above, something vast opens one eye.",
+    "item.dndclasses.dungeon_map.named": "Map to %s",
+    "item.dndclasses.sending_stone.screen.title": "Sending Stone",
+    "item.dndclasses.sending_stone.screen.label": "Message",
+    "item.dndclasses.sending_stone.screen.send": "Send",
+    "obstacle.dndclasses.name_tier": "%s (%s)",
+    "obstacle.dndclasses.cannot": "%s. %s",
+    "save.dndclasses.effect.half_damage.failure": "full damage",
+    "dialogue.dndclasses.trade_again": "Right-click again to trade.",
+    "message.dndclasses.brewing_stand.paladin": "Paladins cannot brew potions!",
+    "message.dndclasses.staff.wizard_only": "Only Wizards can wield elemental staffs!"
 }

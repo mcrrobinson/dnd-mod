@@ -1,7 +1,7 @@
 //! A Beholder's lair (Java `world/gen/beholder`): a great domed cavern deep in the deepslate, reached by a spiral
 //! stair from the surface. Two pieces: [`CavernPiece`] and [`ShaftPiece`].
 
-mod statues;
+use super::petrified as statues;
 
 use super::block::{AIR, BlockSpec};
 use super::canvas::{BBox, Canvas, Nbt, Pos};
@@ -79,6 +79,7 @@ fn load(kind: &str, f: &PieceData) -> Result<Arc<dyn Piece>, String> {
 }
 
 const BLOCKS: &[&str] = &[
+    "dndclasses:greater_arcane_seal",
     "minecraft:air",
     "minecraft:deepslate",
     "minecraft:obsidian",
@@ -117,15 +118,22 @@ const BLOCKS: &[&str] = &[
 
 /// `MathHelper.hashCode(x, y, z)`.
 fn mc_hash(x: i32, y: i32, z: i32) -> i64 {
-    let mut l = i64::from(x.wrapping_mul(3_129_871)) ^ i64::from(z).wrapping_mul(116_129_781) ^ i64::from(y);
-    l = l.wrapping_mul(l).wrapping_mul(42_317_861).wrapping_add(l.wrapping_mul(11));
+    let mut l = i64::from(x.wrapping_mul(3_129_871))
+        ^ i64::from(z).wrapping_mul(116_129_781)
+        ^ i64::from(y);
+    l = l
+        .wrapping_mul(l)
+        .wrapping_mul(42_317_861)
+        .wrapping_add(l.wrapping_mul(11));
     l >> 16
 }
 
 /// A cheap, repeatable hash of a block position, in [0, 1) (Java `BeholderLairStructures.noise`).
 fn noise(seed: i64, x: i32, y: i32, z: i32) -> f32 {
     let mut h = mc_hash(x, y, z) ^ seed;
-    h = h.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+    h = h
+        .wrapping_mul(6_364_136_223_846_793_005)
+        .wrapping_add(1_442_695_040_888_963_407);
     h ^= ((h as u64) >> 29) as i64;
     h = h.wrapping_mul(0xBF58_476D_1CE4_E5B9_u64 as i64);
     (((h as u64) >> 40) & 0xFF_FFFF) as f32 / 0x100_0000 as f32
@@ -175,7 +183,10 @@ impl Piece for CavernPiece {
     fn bbox(&self) -> BBox {
         let [x, y, z] = self.center;
         let r = RADIUS + SHELL + 1;
-        BBox::new([x - r, y - 3, z - r], [x + r, y + HEIGHT + SHELL + 1, z + r])
+        BBox::new(
+            [x - r, y - 3, z - r],
+            [x + r, y + HEIGHT + SHELL + 1, z + r],
+        )
     }
 
     fn save(&self, out: &mut PieceData) {
@@ -191,7 +202,11 @@ impl CavernPiece {
     /// How far (dx, dy, dz) from the floor centre is through the dome: below 1 is inside.
     fn shape(&self, dx: i32, dy: i32, dz: i32) -> f64 {
         let horizontal = f64::from(dx * dx + dz * dz) / f64::from(RADIUS * RADIUS);
-        let vertical = if dy > 0 { f64::from(dy * dy) / f64::from(HEIGHT * HEIGHT) } else { 0.0 };
+        let vertical = if dy > 0 {
+            f64::from(dy * dy) / f64::from(HEIGHT * HEIGHT)
+        } else {
+            0.0
+        };
         let rough = (f64::from(noise(self.seed, dx >> 1, dy >> 1, dz >> 1)) - 0.5) * 0.14;
         (horizontal + vertical).sqrt() - rough
     }
@@ -397,16 +412,30 @@ impl CavernPiece {
             HOARD,
             loot_seed,
         );
-        set(c, [cx + VAULT_X2, y0 + 1, cz - 5], BlockSpec::new("minecraft:lectern"));
+        set(
+            c,
+            [cx + VAULT_X2, y0 + 1, cz - 5],
+            BlockSpec::new("minecraft:lectern"),
+        );
         set(c, [cx + VAULT_X1, y0 + 3, cz - 4], hanging_soul_lantern());
         let from = [cx + VAULT_X1, y0 + 1, cz - 2];
-        obstacle_box(c, from, [from[0] + 1, from[1] + 1, from[2]], "greater_arcane_seal", Tier::VeryHard, false);
+        obstacle_box(
+            c,
+            from,
+            [from[0] + 1, from[1] + 1, from[2]],
+            "greater_arcane_seal",
+            Tier::VeryHard,
+            false,
+        );
     }
 
     /// Hangs a dripstone of `length` from the dome's ceiling over (x, z).
     fn dripstone(&self, c: &mut dyn Canvas, x: i32, z: i32, length: i32) {
         let [cx, y0, cz] = self.center;
-        let Some(top) = (3..=HEIGHT + 1).rev().find(|&dy| self.shape(x - cx, dy, z - cz) < 1.0) else {
+        let Some(top) = (3..=HEIGHT + 1)
+            .rev()
+            .find(|&dy| self.shape(x - cx, dy, z - cz) < 1.0)
+        else {
             return;
         };
         let mut i = 0;
@@ -437,9 +466,17 @@ fn floor(dx: i32, dz: i32, n: f32) -> BlockSpec {
     let name = if d < 1.6 {
         "minecraft:obsidian"
     } else if d < 4.2 {
-        if n < 0.85 { "minecraft:verdant_froglight" } else { "minecraft:moss_block" }
+        if n < 0.85 {
+            "minecraft:verdant_froglight"
+        } else {
+            "minecraft:moss_block"
+        }
     } else if (fx / 10.0) * (fx / 10.0) + (fz / 5.5) * (fz / 5.5) < 1.0 {
-        if n < 0.07 { "minecraft:red_terracotta" } else { "minecraft:calcite" }
+        if n < 0.07 {
+            "minecraft:red_terracotta"
+        } else {
+            "minecraft:calcite"
+        }
     } else if (fx / 11.0) * (fx / 11.0) + (fz / 6.5) * (fz / 6.5) < 1.0 {
         "minecraft:polished_blackstone"
     } else if n < 0.35 {
@@ -480,7 +517,16 @@ fn wall(dy: i32, n: f32) -> BlockSpec {
 }
 
 /// The eight cells round the shaft's pillar, in climbing order.
-const RING: [[i32; 2]; 8] = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]];
+const RING: [[i32; 2]; 8] = [
+    [-1, -1],
+    [0, -1],
+    [1, -1],
+    [1, 0],
+    [1, 1],
+    [0, 1],
+    [-1, 1],
+    [-1, 0],
+];
 
 /// The way down (Java `BeholderShaftPiece`): a 5x5 shaft walled in Ray-glazed Stone round a central pillar, with
 /// a spiral stair from the tunnel at its foot to a crumbling ring of wall on the surface.
@@ -504,7 +550,9 @@ impl Piece for ShaftPiece {
     }
 
     fn save(&self, out: &mut PieceData) {
-        out.pos("Bottom", self.bottom).int("Top", self.top).long("Seed", self.seed);
+        out.pos("Bottom", self.bottom)
+            .int("Top", self.top)
+            .long("Seed", self.seed);
     }
 
     fn build(&self, c: &mut dyn Canvas) {
@@ -542,7 +590,11 @@ impl ShaftPiece {
             if y <= self.top {
                 let surface = y > self.top - 3;
                 return Some(if surface {
-                    BlockSpec::new(if n < 0.5 { "minecraft:mossy_cobblestone" } else { "minecraft:cracked_stone_bricks" })
+                    BlockSpec::new(if n < 0.5 {
+                        "minecraft:mossy_cobblestone"
+                    } else {
+                        "minecraft:cracked_stone_bricks"
+                    })
                 } else if n < 0.08 {
                     BlockSpec::new("minecraft:smooth_basalt")
                 } else {
@@ -559,11 +611,18 @@ impl ShaftPiece {
             if y <= self.top {
                 return Some(BlockSpec::new("minecraft:polished_deepslate"));
             }
-            return Some(if y == self.top + 1 { BlockSpec::new("minecraft:soul_lantern") } else { AIR });
+            return Some(if y == self.top + 1 {
+                BlockSpec::new("minecraft:soul_lantern")
+            } else {
+                AIR
+            });
         }
         // The stair: step s sits in ring cell s % 8, one block above the last.
         let step = y - (y0 + 1);
-        let cell = RING.iter().position(|r| r[0] == dx && r[1] == dz).map_or(-1, |i| i as i32);
+        let cell = RING
+            .iter()
+            .position(|r| r[0] == dx && r[1] == dz)
+            .map_or(-1, |i| i as i32);
         if y <= self.top && step % RING.len() as i32 == cell {
             let from = RING[((cell + RING.len() as i32 - 1) % RING.len() as i32) as usize];
             let to = RING[cell as usize];
@@ -607,9 +666,17 @@ mod tests {
         let rec = testing::build_all(&start);
         testing::assert_declared(&BEHOLDER_LAIR, &rec);
         testing::assert_round_trip(&BEHOLDER_LAIR, &start);
-        let beholders = rec.entities.iter().filter(|e| e.get("id") == Some(&Nbt::str("dndclasses:beholder"))).count();
+        let beholders = rec
+            .entities
+            .iter()
+            .filter(|e| e.get("id") == Some(&Nbt::str("dndclasses:beholder")))
+            .count();
         assert_eq!(beholders, 1);
-        let hoards = rec.block_entities.values().filter(|n| n.get("LootTable") == Some(&Nbt::str(HOARD))).count();
+        let hoards = rec
+            .block_entities
+            .values()
+            .filter(|n| n.get("LootTable") == Some(&Nbt::str(HOARD)))
+            .count();
         assert_eq!(hoards, 2);
     }
 
@@ -623,7 +690,10 @@ mod tests {
         bbox.encapsulate(&start.pieces[1].bbox());
         for cx in bbox.min[0].div_euclid(16)..=bbox.max[0].div_euclid(16) {
             for cz in bbox.min[2].div_euclid(16)..=bbox.max[2].div_euclid(16) {
-                let area = BBox::new([cx * 16, whole.area.min[1], cz * 16], [cx * 16 + 15, whole.area.max[1], cz * 16 + 15]);
+                let area = BBox::new(
+                    [cx * 16, whole.area.min[1], cz * 16],
+                    [cx * 16 + 15, whole.area.max[1], cz * 16 + 15],
+                );
                 let mut rec = Recorder::new(area, start.pos[1]);
                 for p in &start.pieces {
                     p.build(&mut rec);
@@ -640,7 +710,11 @@ mod tests {
     fn hash_code_matches_java() {
         // MathHelper.hashCode(1, 2, 3) worked out by hand from the Java expression.
         let l: i64 = i64::from(3_129_871_i32) ^ (3 * 116_129_781) ^ 2;
-        let expected = (l.wrapping_mul(l).wrapping_mul(42_317_861).wrapping_add(l * 11)) >> 16;
+        let expected = (l
+            .wrapping_mul(l)
+            .wrapping_mul(42_317_861)
+            .wrapping_add(l * 11))
+            >> 16;
         assert_eq!(mc_hash(1, 2, 3), expected);
     }
 }

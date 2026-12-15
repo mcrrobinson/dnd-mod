@@ -7,8 +7,16 @@ use mod_api::{BlockEntityRef, Compound, ServerHost, Tag};
 
 /// The patterns, one per racial home or faction (`dndclasses:<name>`, item
 /// `dndclasses:<name>_banner_pattern`).
-pub const PATTERNS: [&str; 8] =
-    ["bloodtusk", "clan_anvil", "sylvan_leaf", "three_breaths", "infernal_pact", "gnome_cog", "green_dragon", "goblin_skull"];
+pub const PATTERNS: [&str; 8] = [
+    "bloodtusk",
+    "clan_anvil",
+    "sylvan_leaf",
+    "three_breaths",
+    "infernal_pact",
+    "gnome_cog",
+    "green_dragon",
+    "goblin_skull",
+];
 
 /// The pattern's registry id, `dndclasses:bloodtusk`.
 pub fn pattern_id(name: &str) -> String {
@@ -74,7 +82,11 @@ pub fn banner_nbt(layers: &[Layer<'_>]) -> Compound {
 
 /// Sets the patterns of a placed banner (Java `ModBannerPatterns.decorate`). Does nothing if the
 /// block entity isn't there.
-pub fn decorate(host: &mut dyn ServerHost, banner: Option<BlockEntityRef>, layers: &[Layer<'_>]) -> bool {
+pub fn decorate(
+    host: &mut dyn ServerHost,
+    banner: Option<BlockEntityRef>,
+    layers: &[Layer<'_>],
+) -> bool {
     let Some(banner) = banner else { return false };
     banner.merge_data(host, banner_nbt(layers)).unwrap_or(false)
 }
@@ -86,12 +98,18 @@ mod tests {
     #[test]
     fn ids() {
         assert_eq!(pattern_id("bloodtusk"), "dndclasses:bloodtusk");
-        assert_eq!(pattern_item("gnome_cog"), "dndclasses:gnome_cog_banner_pattern");
+        assert_eq!(
+            pattern_item("gnome_cog"),
+            "dndclasses:gnome_cog_banner_pattern"
+        );
     }
 
     #[test]
     fn codes() {
-        assert_eq!(pattern_from_code("dnd_goblin_skull").as_deref(), Some("dndclasses:goblin_skull"));
+        assert_eq!(
+            pattern_from_code("dnd_goblin_skull").as_deref(),
+            Some("dndclasses:goblin_skull")
+        );
         assert_eq!(pattern_from_code("bo").as_deref(), Some("minecraft:border"));
         assert_eq!(pattern_from_code("dnd_nope"), None);
     }
@@ -99,12 +117,25 @@ mod tests {
     #[test]
     fn nbt_layers_in_order() {
         let nbt = banner_nbt(&[
-            Layer { pattern: "dndclasses:bloodtusk", color: "black" },
-            Layer { pattern: "minecraft:border", color: "black" },
+            Layer {
+                pattern: "dndclasses:bloodtusk",
+                color: "black",
+            },
+            Layer {
+                pattern: "minecraft:border",
+                color: "black",
+            },
         ]);
-        let Some(Tag::List(list)) = nbt.get(&"patterns".into()) else { panic!("no patterns") };
+        let Some(Tag::List(list)) = nbt.get(&"patterns".into()) else {
+            panic!("no patterns")
+        };
         assert_eq!(list.len(), 2);
-        let Tag::Compound(first) = &list[0] else { panic!() };
-        assert_eq!(crate::items::stack::get_string(first, "pattern").as_deref(), Some("dndclasses:bloodtusk"));
+        let Tag::Compound(first) = &list[0] else {
+            panic!()
+        };
+        assert_eq!(
+            crate::items::stack::get_string(first, "pattern").as_deref(),
+            Some("dndclasses:bloodtusk")
+        );
     }
 }

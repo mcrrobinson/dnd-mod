@@ -24,7 +24,9 @@ pub struct BarracksPiece {
 
 impl BarracksPiece {
     pub fn new(center: Pos, front: Dir, seed: i64) -> Self {
-        Self { base: Oriented::new(center, front, seed) }
+        Self {
+            base: Oriented::new(center, front, seed),
+        }
     }
 }
 
@@ -34,7 +36,8 @@ impl Piece for BarracksPiece {
     }
 
     fn bbox(&self) -> BBox {
-        self.base.bbox(-RADIUS - 1, -1, -RADIUS - 1, RADIUS + 1, RADIUS, RADIUS + 1)
+        self.base
+            .bbox(-RADIUS - 1, -1, -RADIUS - 1, RADIUS + 1, RADIUS, RADIUS + 1)
     }
 
     fn save(&self, out: &mut PieceData) {
@@ -102,8 +105,10 @@ fn rack(b: &mut Builder<'_>, a: i32, y: i32, c: i32) {
     if !b.canvas.contains(pos) {
         return;
     }
-    let tunic = item_stack("minecraft:leather_chestplate", 1)
-        .with("components", Nbt::compound().with("minecraft:dyed_color", Nbt::Int(TUNIC)));
+    let tunic = item_stack("minecraft:leather_chestplate", 1).with(
+        "components",
+        Nbt::compound().with("minecraft:dyed_color", Nbt::Int(TUNIC)),
+    );
     let nbt = Nbt::compound()
         .with("id", Nbt::str("minecraft:armor_stand"))
         .with(
@@ -114,7 +119,10 @@ fn rack(b: &mut Builder<'_>, a: i32, y: i32, c: i32) {
                 Nbt::Double(f64::from(pos[2]) + 0.5),
             ]),
         )
-        .with("Rotation", Nbt::List(vec![Nbt::Float(b.dir(Dir::West).yaw()), Nbt::Float(0.0)]))
+        .with(
+            "Rotation",
+            Nbt::List(vec![Nbt::Float(b.dir(Dir::West).yaw()), Nbt::Float(0.0)]),
+        )
         .with("ShowArms", Nbt::Byte(1))
         .with(
             "equipment",

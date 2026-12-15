@@ -10,13 +10,12 @@ use crate::world::layout::canvas::{BBox, Canvas, Nbt, Pos, as_long};
 use crate::world::layout::dir::{Axis, Dir};
 use crate::world::layout::place;
 use crate::world::layout::random::JavaRandom;
+use crate::world::layout::warren::traps::{self, Trap, TrapKind};
 use crate::world::layout::{Piece, PieceData};
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
 /// Trap tier of the stairwell's traps (DC 15).
-// TODO(merge): campaign — passed to TrapTriggerBlockEntity.setup once trap triggers exist.
-#[allow(dead_code)]
 pub const TRAP_TIER: i32 = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -144,10 +143,18 @@ fn plan_tunnel() -> (Vec<[i32; 4]>, Vec<Step>) {
         }
     };
     for (i, p) in line.iter().enumerate() {
-        let prev = if i > 0 { line[i - 1] } else { [p[0], p[1] - 1, p[2], 3] };
+        let prev = if i > 0 {
+            line[i - 1]
+        } else {
+            [p[0], p[1] - 1, p[2], 3]
+        };
         let next = line.get(i + 1);
         let along = Way::of(p[0] - prev[0], p[1] - prev[1]);
-        let kind = if next.is_some_and(|n| n[2] < p[2]) { Kind::Stair } else { Kind::Full };
+        let kind = if next.is_some_and(|n| n[2] < p[2]) {
+            Kind::Stair
+        } else {
+            Kind::Full
+        };
         let up = next.map_or(along, |n| Way::of(p[0] - n[0], p[1] - n[1]));
         let mut cross = Vec::new();
         if p[3] == 1 {
@@ -165,15 +172,51 @@ fn plan_tunnel() -> (Vec<[i32; 4]>, Vec<Step>) {
             }
         }
         for c in cross {
-            put(as_long(c[0], p[2], c[1]), Step { a: c[0], b: c[1], h: p[2], kind, up });
+            put(
+                as_long(c[0], p[2], c[1]),
+                Step {
+                    a: c[0],
+                    b: c[1],
+                    h: p[2],
+                    kind,
+                    up,
+                },
+            );
         }
     }
     // The traps: a dart plate on the first landing, a pit across the level stretch on the far side.
-    put(as_long(-3, -1, 3), Step { a: -3, b: 3, h: -1, kind: Kind::Dart, up: Way::PlusB });
-    put(as_long(1, -9, -3), Step { a: 1, b: -3, h: -9, kind: Kind::Pit, up: Way::PlusB });
+    put(
+        as_long(-3, -1, 3),
+        Step {
+            a: -3,
+            b: 3,
+            h: -1,
+            kind: Kind::Dart,
+            up: Way::PlusB,
+        },
+    );
+    put(
+        as_long(1, -9, -3),
+        Step {
+            a: 1,
+            b: -3,
+            h: -9,
+            kind: Kind::Pit,
+            up: Way::PlusB,
+        },
+    );
     for ca in -1..=0 {
         for cb in -4..=-2 {
-            put(as_long(ca, -9, cb), Step { a: ca, b: cb, h: -9, kind: Kind::Crumble, up: Way::PlusB });
+            put(
+                as_long(ca, -9, cb),
+                Step {
+                    a: ca,
+                    b: cb,
+                    h: -9,
+                    kind: Kind::Crumble,
+                    up: Way::PlusB,
+                },
+            );
         }
     }
     let steps = order.iter().map(|k| cells[k]).collect();
@@ -184,7 +227,14 @@ fn plan_tunnel() -> (Vec<[i32; 4]>, Vec<Step>) {
 fn facing_towards(x: i32, z: i32) -> Dir {
     let mut best = Dir::North;
     let mut f = f32::from_bits(1); // Float.MIN_VALUE
-    for d in [Dir::Down, Dir::Up, Dir::North, Dir::South, Dir::West, Dir::East] {
+    for d in [
+        Dir::Down,
+        Dir::Up,
+        Dir::North,
+        Dir::South,
+        Dir::West,
+        Dir::East,
+    ] {
         let dot = (x * d.dx() + z * d.dz()) as f32;
         if dot > f {
             f = dot;
@@ -219,7 +269,11 @@ impl HoardHallPiece {
         (0..4)
             .map(|i| {
                 let angle = f64::from(45 + 90 * i).to_radians();
-                self.hall((angle.cos() * 8.0).round() as i32, (angle.sin() * 8.0).round() as i32, 1)
+                self.hall(
+                    (angle.cos() * 8.0).round() as i32,
+                    (angle.sin() * 8.0).round() as i32,
+                    1,
+                )
             })
             .collect()
     }
@@ -245,8 +299,24 @@ impl HoardHallPiece {
 
     /// Solid blocks round the stairwell, the stair down into the hall and the two rooms, carved out after.
     fn shells(&self, c: &mut dyn Canvas) {
-        self.solid(c, -WELL_HALF, WELL_HALF, -WELL_HALF, WELL_HALF, WELL_BOTTOM, 0);
-        self.solid(c, -WELL_HALF - 12, -WELL_HALF - 1, -2, 2, -HALL_DEPTH - 1, -7);
+        self.solid(
+            c,
+            -WELL_HALF,
+            WELL_HALF,
+            -WELL_HALF,
+            WELL_HALF,
+            WELL_BOTTOM,
+            0,
+        );
+        self.solid(
+            c,
+            -WELL_HALF - 12,
+            -WELL_HALF - 1,
+            -2,
+            2,
+            -HALL_DEPTH - 1,
+            -7,
+        );
         self.solid(c, -1, 7, WELL_HALF + 1, WELL_HALF + 10, -6, -1);
         self.solid(c, 0, 6, -WELL_HALF - 8, -WELL_HALF - 1, -10, -4);
     }
@@ -310,13 +380,17 @@ impl HoardHallPiece {
         let (fa, fs) = (f64::from(ha), f64::from(hs));
         for i in 0..6 {
             let angle = f64::from(30 + 60 * i).to_radians();
-            if (fa - angle.cos() * PILLAR_RADIUS).hypot(fs - angle.sin() * PILLAR_RADIUS) <= f64::from(2 + margin) {
+            if (fa - angle.cos() * PILLAR_RADIUS).hypot(fs - angle.sin() * PILLAR_RADIUS)
+                <= f64::from(2 + margin)
+            {
                 return true;
             }
         }
         for i in 0..4 {
             let angle = f64::from(45 + 90 * i).to_radians();
-            if (fa - (angle.cos() * 8.0).round()).hypot(fs - (angle.sin() * 8.0).round()) <= f64::from(1 + margin) {
+            if (fa - (angle.cos() * 8.0).round()).hypot(fs - (angle.sin() * 8.0).round())
+                <= f64::from(1 + margin)
+            {
                 return true;
             }
         }
@@ -337,12 +411,15 @@ impl HoardHallPiece {
             let hs = -15 + random.next_int_bound(31);
             let radius = 2 + random.next_int_bound(2);
             let d = f64::from(ha * ha + hs * hs).sqrt();
-            if d < f64::from(HOLLOW + 3) || d + f64::from(radius) > f64::from(HALL_RADIUS - 2) || Self::blocked(ha, hs, radius + 2) {
+            if d < f64::from(HOLLOW + 3)
+                || d + f64::from(radius) > f64::from(HALL_RADIUS - 2)
+                || Self::blocked(ha, hs, radius + 2)
+            {
                 continue;
             }
-            let clear = heaps
-                .iter()
-                .all(|o| f64::from(ha - o[0]).hypot(f64::from(hs - o[1])) >= f64::from(radius + o[2] + 1));
+            let clear = heaps.iter().all(|o| {
+                f64::from(ha - o[0]).hypot(f64::from(hs - o[1])) >= f64::from(radius + o[2] + 1)
+            });
             if clear {
                 heaps.push([ha, hs, radius]);
             }
@@ -387,7 +464,11 @@ impl HoardHallPiece {
             }
         }
         for heap in &heaps {
-            let gem = if gems > 0 { Some(random.next_boolean()) } else { None };
+            let gem = if gems > 0 {
+                Some(random.next_boolean())
+            } else {
+                None
+            };
             gems -= 1;
             self.heap(c, *heap, gem);
         }
@@ -395,7 +476,11 @@ impl HoardHallPiece {
         // The coffer's dais, behind the hollow, opposite the way in.
         for da in -1..=1 {
             for ds in -1..=1 {
-                let state = if da == 0 && ds == 0 { "minecraft:gilded_blackstone" } else { "minecraft:gold_block" };
+                let state = if da == 0 && ds == 0 {
+                    "minecraft:gilded_blackstone"
+                } else {
+                    "minecraft:gold_block"
+                };
                 c.set(self.hall(COFFER_OUT + da, ds, 1), BlockSpec::new(state));
             }
         }
@@ -412,8 +497,18 @@ impl HoardHallPiece {
         for chest in self.hoard_chests() {
             let seed = random.next_long();
             let facing = facing_towards(ctr[0] - chest[0], ctr[2] - chest[2]);
-            c.set([chest[0], chest[1] - 1, chest[2]], BlockSpec::new("minecraft:gold_block"));
-            self.chest(c, chest, facing, &format!("dndclasses:chests/ancient_{}_hoard", l.color), seed, None);
+            c.set(
+                [chest[0], chest[1] - 1, chest[2]],
+                BlockSpec::new("minecraft:gold_block"),
+            );
+            self.chest(
+                c,
+                chest,
+                facing,
+                &format!("dndclasses:chests/ancient_{}_hoard", l.color),
+                seed,
+                None,
+            );
         }
         // Fallen heroes among the coins, each with a skull or bones beside them.
         let heroes = 4 + random.next_int_bound(3) as usize;
@@ -427,13 +522,19 @@ impl HoardHallPiece {
             let gold = random.next_boolean();
             let armour = random.next_int_bound(16);
             let d = f64::from(ha * ha + hs * hs).sqrt();
-            if d < f64::from(HOLLOW + 2) || d > f64::from(HALL_RADIUS - 3) || Self::blocked(ha, hs, 1) || Self::in_lane(ha, hs) {
+            if d < f64::from(HOLLOW + 2)
+                || d > f64::from(HALL_RADIUS - 3)
+                || Self::blocked(ha, hs, 1)
+                || Self::in_lane(ha, hs)
+            {
                 continue;
             }
             let clear = heaps
                 .iter()
                 .all(|o| f64::from(ha - o[0]).hypot(f64::from(hs - o[1])) > f64::from(o[2] + 1))
-                && placed.iter().all(|o| f64::from(ha - o[0]).hypot(f64::from(hs - o[1])) >= 4.0);
+                && placed
+                    .iter()
+                    .all(|o| f64::from(ha - o[0]).hypot(f64::from(hs - o[1])) >= 4.0);
             if !clear {
                 continue;
             }
@@ -442,7 +543,8 @@ impl HoardHallPiece {
             hero(c, self.hall(ha, hs, 1), yaw, gold, armour);
             let beside = self.hall(ha + 1, hs, 1);
             let state = if armour & 1 == 0 {
-                BlockSpec::new("minecraft:skeleton_skull").int("rotation", rotation_from_yaw(yaw + 40.0))
+                BlockSpec::new("minecraft:skeleton_skull")
+                    .int("rotation", rotation_from_yaw(yaw + 40.0))
             } else {
                 BlockSpec::new("minecraft:bone_block").axis(Axis::X)
             };
@@ -457,14 +559,22 @@ impl HoardHallPiece {
             let r = f64::from(ha * ha + hs * hs).sqrt() / f64::from(HALL_RADIUS);
             let ceiling = (f64::from(HALL_HEIGHT) * (1.0 - r * r).max(0.0).sqrt()).floor() as i32;
             for dy in (ceiling - 2..=ceiling).rev() {
-                c.set(self.hall(ha, hs, dy), BlockSpec::new("minecraft:iron_chain"));
+                c.set(
+                    self.hall(ha, hs, dy),
+                    BlockSpec::new("minecraft:iron_chain"),
+                );
             }
             c.set(self.hall(ha, hs, ceiling - 3), lantern(true));
         }
         // Guard posts at the foot of the stair.
         for s in [-1, 1] {
             let at = self.hall(-8, 3 * s, 1);
-            guard_post(c, at, if s < 0 { "warrior" } else { "trapmaker" }, l.lair_centre());
+            guard_post(
+                c,
+                at,
+                if s < 0 { "warrior" } else { "trapmaker" },
+                l.lair_centre(),
+            );
         }
     }
 
@@ -485,8 +595,14 @@ impl HoardHallPiece {
                         }
                         let at = self.hall(pa + da, ps + ds, dy);
                         // Up to the dome; the shell takes over above.
-                        if c.probe(at).is_some_and(|p| p.air || p.name == "dndclasses:treasury_coin_pile") {
-                            let name = if dy == 1 || dy == head { "minecraft:polished_basalt" } else { "minecraft:basalt" };
+                        if c.probe(at)
+                            .is_some_and(|p| p.air || p.name == "dndclasses:treasury_coin_pile")
+                        {
+                            let name = if dy == 1 || dy == head {
+                                "minecraft:polished_basalt"
+                            } else {
+                                "minecraft:basalt"
+                            };
                             c.set(at, BlockSpec::new(name).axis(Axis::Y));
                         }
                     }
@@ -499,8 +615,12 @@ impl HoardHallPiece {
                 let out = [l.front, l.back(), l.right(), l.right().opposite()];
                 for k in 0..4 {
                     let at = self.hall(pa + arms[k][0], ps + arms[k][1], dy);
-                    if l.hash(at[0], at[1], at[2], 71) < 0.18 && c.probe(at).is_some_and(|p| p.air) {
-                        c.set(at, BlockSpec::new("minecraft:amethyst_cluster").facing(out[k]));
+                    if l.hash(at[0], at[1], at[2], 71) < 0.18 && c.probe(at).is_some_and(|p| p.air)
+                    {
+                        c.set(
+                            at,
+                            BlockSpec::new("minecraft:amethyst_cluster").facing(out[k]),
+                        );
                     }
                 }
             }
@@ -521,19 +641,41 @@ impl HoardHallPiece {
                 for dy in 1..=height {
                     let at = self.hall(heap[0] + da, heap[1] + ds, dy);
                     let n = l.hash(at[0], at[1], at[2], 73);
-                    let mut state = BlockSpec::new(if n < 0.3 { "minecraft:raw_gold_block" } else { "minecraft:gold_block" });
+                    let mut state = BlockSpec::new(if n < 0.3 {
+                        "minecraft:raw_gold_block"
+                    } else {
+                        "minecraft:gold_block"
+                    });
                     if let Some(g) = gem
-                        && da == 0 && ds == 0 && dy == height {
-                            state = BlockSpec::new(if g { "minecraft:emerald_block" } else { "minecraft:diamond_block" });
-                        }
+                        && da == 0
+                        && ds == 0
+                        && dy == height
+                    {
+                        state = BlockSpec::new(if g {
+                            "minecraft:emerald_block"
+                        } else {
+                            "minecraft:diamond_block"
+                        });
+                    }
                     c.set(at, state);
                 }
-                c.set(self.hall(heap[0] + da, heap[1] + ds, height + 1), coins(1 + (d * 2.0) as i32));
+                c.set(
+                    self.hall(heap[0] + da, heap[1] + ds, height + 1),
+                    coins(1 + (d * 2.0) as i32),
+                );
             }
         }
     }
 
-    fn chest(&self, c: &mut dyn Canvas, pos: Pos, facing: Dir, loot: &str, seed: i64, name: Option<&str>) {
+    fn chest(
+        &self,
+        c: &mut dyn Canvas,
+        pos: Pos,
+        facing: Dir,
+        loot: &str,
+        seed: i64,
+        name: Option<&str>,
+    ) {
         if !c.contains(pos) {
             return;
         }
@@ -543,7 +685,10 @@ impl HoardHallPiece {
             .with("LootTable", Nbt::str(loot))
             .with("LootTableSeed", Nbt::Long(seed));
         if let Some(key) = name {
-            nbt.put("CustomName", Nbt::compound().with("translate", Nbt::str(key)));
+            nbt.put(
+                "CustomName",
+                Nbt::compound().with("translate", Nbt::str(key)),
+            );
         }
         c.block_entity(pos, nbt);
     }
@@ -563,16 +708,32 @@ impl HoardHallPiece {
                 for h in 1..=3 {
                     c.set(l.stair(a, b, h), AIR);
                 }
-                c.set(l.stair(a, b, 0), BlockSpec::new("minecraft:polished_blackstone_bricks"));
+                c.set(
+                    l.stair(a, b, 0),
+                    BlockSpec::new("minecraft:polished_blackstone_bricks"),
+                );
             }
         }
-        c.set(l.stair(-WELL_HALF, -2, 3), BlockSpec::new("minecraft:chiseled_polished_blackstone"));
-        c.set(l.stair(-WELL_HALF, 2, 3), BlockSpec::new("minecraft:chiseled_polished_blackstone"));
+        c.set(
+            l.stair(-WELL_HALF, -2, 3),
+            BlockSpec::new("minecraft:chiseled_polished_blackstone"),
+        );
+        c.set(
+            l.stair(-WELL_HALF, 2, 3),
+            BlockSpec::new("minecraft:chiseled_polished_blackstone"),
+        );
         for step in steps {
             let at = l.stair(step.a, step.b, step.h);
             match step.kind {
                 Kind::Full => c.set(at, BlockSpec::new("minecraft:polished_blackstone")),
-                Kind::Stair => c.set(at, stairs("minecraft:polished_blackstone_brick_stairs", step.up.world(l), false)),
+                Kind::Stair => c.set(
+                    at,
+                    stairs(
+                        "minecraft:polished_blackstone_brick_stairs",
+                        step.up.world(l),
+                        false,
+                    ),
+                ),
                 Kind::Crumble => c.set(at, BlockSpec::new("dndclasses:crumbling_floor")),
                 Kind::Dart => self.dart_trap(c, at),
                 Kind::Pit => self.pit_trap(c, at),
@@ -598,9 +759,16 @@ impl HoardHallPiece {
     fn dart_trap(&self, c: &mut dyn Canvas, plate: Pos) {
         let l = &self.layout;
         let launcher = l.stair(DART_LAUNCHER[0], DART_LAUNCHER[1], DART_LAUNCHER[2]);
-        c.set(launcher, BlockSpec::new("dndclasses:dart_launcher").facing(Way::MinusB.world(l)));
-        // TODO(merge): campaign — TrapTriggerBlockEntity.setup(DART, 0, TRAP_TIER, [launcher], [], none, north).
-        c.set(plate, BlockSpec::new("dndclasses:trap_trigger"));
+        c.set(
+            launcher,
+            BlockSpec::new("dndclasses:dart_launcher").facing(Way::MinusB.world(l)),
+        );
+        let linked = [launcher];
+        let trap = Trap {
+            linked: &linked,
+            ..Trap::new(TrapKind::Dart, TRAP_TIER)
+        };
+        traps::setup(c, plate, &trap);
     }
 
     fn pit_trap(&self, c: &mut dyn Canvas, plate: Pos) {
@@ -622,12 +790,22 @@ impl HoardHallPiece {
                     };
                     c.set(l.stair(a, b, -9 - d), state);
                 }
-                c.set(l.stair(a, b, -9 - PIT_DEPTH - 1), BlockSpec::new("minecraft:polished_blackstone"));
+                c.set(
+                    l.stair(a, b, -9 - PIT_DEPTH - 1),
+                    BlockSpec::new("minecraft:polished_blackstone"),
+                );
             }
         }
-        // TODO(merge): campaign — TrapTriggerBlockEntity.setup(PIT, 0, TRAP_TIER, [], the six crumbling floor
-        // blocks at stair(-1..0, -4..-2, -9), ladder stair(PIT_LADDER), ladder facing).
-        c.set(plate, BlockSpec::new("dndclasses:trap_trigger"));
+        let crumbles: Vec<Pos> = (-1..=0)
+            .flat_map(|a| (-4..=-2).map(move |b| l.stair(a, b, -9)))
+            .collect();
+        let trap = Trap {
+            crumbles: &crumbles,
+            ladder: Some(l.stair(PIT_LADDER[0], PIT_LADDER[1], PIT_LADDER[2])),
+            ladder_facing,
+            ..Trap::new(TrapKind::Pit, TRAP_TIER)
+        };
+        traps::setup(c, plate, &trap);
     }
 
     /// The kobolds' barracks, 9x7x4, off the second landing: hay beds along the walls and a weapon rack.
@@ -639,7 +817,11 @@ impl HoardHallPiece {
                 for h in -4..=-1 {
                     c.set(l.stair(a, b, h), AIR);
                 }
-                let floor = if (a + b) % 5 == 0 { "minecraft:smooth_basalt" } else { "minecraft:polished_blackstone" };
+                let floor = if (a + b) % 5 == 0 {
+                    "minecraft:smooth_basalt"
+                } else {
+                    "minecraft:polished_blackstone"
+                };
                 c.set(l.stair(a, b, -5), BlockSpec::new(floor));
             }
         }
@@ -648,14 +830,20 @@ impl HoardHallPiece {
                 for h in -4..=-2 {
                     c.set(l.stair(a, b, h), AIR);
                 }
-                c.set(l.stair(a, b, -5), BlockSpec::new("minecraft:polished_blackstone"));
+                c.set(
+                    l.stair(a, b, -5),
+                    BlockSpec::new("minecraft:polished_blackstone"),
+                );
             }
         }
         // Hay beds, two by two along both long walls.
         let mut b = b0 + 1;
         while b <= b0 + 7 {
             for a in [0, 6] {
-                c.set(l.stair(a, b, -4), BlockSpec::new("minecraft:hay_block").axis(l.back().axis()));
+                c.set(
+                    l.stair(a, b, -4),
+                    BlockSpec::new("minecraft:hay_block").axis(l.back().axis()),
+                );
             }
             b += 2;
         }
@@ -663,10 +851,18 @@ impl HoardHallPiece {
         let to_room = Way::MinusB.world(l);
         for a in 1..=5 {
             let at = l.stair(a, b0 + 8, -4);
-            let state = if a % 2 == 1 { BlockSpec::new("minecraft:polished_blackstone_wall") } else { AIR };
+            let state = if a % 2 == 1 {
+                BlockSpec::new("minecraft:polished_blackstone_wall")
+            } else {
+                AIR
+            };
             c.set(at, state);
             if a % 2 == 0 && c.contains(at) {
-                let item = if a == 2 { "minecraft:stone_sword" } else { "minecraft:bow" };
+                let item = if a == 2 {
+                    "minecraft:stone_sword"
+                } else {
+                    "minecraft:bow"
+                };
                 let frame = l.stair(a, b0 + 8, -3);
                 let mut world = Builder::new(c, 0, Frame::World { origin: [0, 0, 0] });
                 world.item_frame(frame[0], frame[1], frame[2], to_room, item_stack(item, 1));
@@ -689,7 +885,10 @@ impl HoardHallPiece {
                 for h in -8..=-5 {
                     c.set(l.stair(a, b, h), AIR);
                 }
-                c.set(l.stair(a, b, -9), BlockSpec::new("minecraft:polished_blackstone"));
+                c.set(
+                    l.stair(a, b, -9),
+                    BlockSpec::new("minecraft:polished_blackstone"),
+                );
             }
         }
         for a in 2..=4 {
@@ -697,18 +896,33 @@ impl HoardHallPiece {
                 for h in -8..=-6 {
                     c.set(l.stair(a, b, h), AIR);
                 }
-                c.set(l.stair(a, b, -9), BlockSpec::new("minecraft:polished_blackstone"));
+                c.set(
+                    l.stair(a, b, -9),
+                    BlockSpec::new("minecraft:polished_blackstone"),
+                );
             }
         }
         let to_door = Way::PlusB.world(l);
-        c.set(l.stair(1, b0 - 6, -8), BlockSpec::new("minecraft:crafting_table"));
-        c.set(l.stair(1, b0 - 5, -8), BlockSpec::new("minecraft:fletching_table"));
-        c.set(l.stair(1, b0 - 4, -8), BlockSpec::new("minecraft:stonecutter").facing(Way::PlusA.world(l)));
+        c.set(
+            l.stair(1, b0 - 6, -8),
+            BlockSpec::new("minecraft:crafting_table"),
+        );
+        c.set(
+            l.stair(1, b0 - 5, -8),
+            BlockSpec::new("minecraft:fletching_table"),
+        );
+        c.set(
+            l.stair(1, b0 - 4, -8),
+            BlockSpec::new("minecraft:stonecutter").facing(Way::PlusA.world(l)),
+        );
         c.set(l.stair(5, b0, -8), BlockSpec::new("minecraft:barrel"));
         c.set(l.stair(5, b0 - 1, -8), BlockSpec::new("minecraft:barrel"));
         c.set(l.stair(1, b0 - 6, -5), BlockSpec::new("minecraft:cobweb"));
         c.set(l.stair(5, b0 - 6, -5), BlockSpec::new("minecraft:cobweb"));
-        c.set(l.stair(3, b0 - 6, -8), BlockSpec::new("minecraft:dispenser").facing(to_door));
+        c.set(
+            l.stair(3, b0 - 6, -8),
+            BlockSpec::new("minecraft:dispenser").facing(to_door),
+        );
         c.set(l.stair(3, b0 - 3, -5), lantern(true));
         let chest = self.workshop_chest();
         if c.contains(chest) {
@@ -729,9 +943,19 @@ fn hero(c: &mut dyn Canvas, pos: Pos, yaw: f32, gold: bool, pieces: i32) {
         return;
     }
     let armour = if gold {
-        ["minecraft:golden_helmet", "minecraft:golden_chestplate", "minecraft:golden_leggings", "minecraft:golden_boots"]
+        [
+            "minecraft:golden_helmet",
+            "minecraft:golden_chestplate",
+            "minecraft:golden_leggings",
+            "minecraft:golden_boots",
+        ]
     } else {
-        ["minecraft:chainmail_helmet", "minecraft:chainmail_chestplate", "minecraft:chainmail_leggings", "minecraft:chainmail_boots"]
+        [
+            "minecraft:chainmail_helmet",
+            "minecraft:chainmail_chestplate",
+            "minecraft:chainmail_leggings",
+            "minecraft:chainmail_boots",
+        ]
     };
     let slots = ["head", "chest", "legs", "feet"];
     let mut equipment = Nbt::compound();
@@ -742,9 +966,20 @@ fn hero(c: &mut dyn Canvas, pos: Pos, yaw: f32, gold: bool, pieces: i32) {
         }
     }
     if pieces & 4 != 0 {
-        equipment.put("mainhand", item_stack(if gold { "minecraft:golden_sword" } else { "minecraft:iron_sword" }, 1));
+        equipment.put(
+            "mainhand",
+            item_stack(
+                if gold {
+                    "minecraft:golden_sword"
+                } else {
+                    "minecraft:iron_sword"
+                },
+                1,
+            ),
+        );
     }
-    let angle = |x: f32, y: f32, z: f32| Nbt::List(vec![Nbt::Float(x), Nbt::Float(y), Nbt::Float(z)]);
+    let angle =
+        |x: f32, y: f32, z: f32| Nbt::List(vec![Nbt::Float(x), Nbt::Float(y), Nbt::Float(z)]);
     let pose = Nbt::compound()
         .with("Head", angle(45.0, 15.0, 0.0))
         .with("Body", angle(20.0, 0.0, 0.0))
@@ -762,7 +997,10 @@ fn hero(c: &mut dyn Canvas, pos: Pos, yaw: f32, gold: bool, pieces: i32) {
                 Nbt::Double(f64::from(pos[2]) + 0.5),
             ]),
         )
-        .with("Rotation", Nbt::List(vec![Nbt::Float(yaw), Nbt::Float(0.0)]))
+        .with(
+            "Rotation",
+            Nbt::List(vec![Nbt::Float(yaw), Nbt::Float(0.0)]),
+        )
         .with("ShowArms", Nbt::Byte(1))
         .with("NoBasePlate", Nbt::Byte(1))
         .with("Pose", pose)
@@ -779,7 +1017,10 @@ impl Piece for HoardHallPiece {
         let l = &self.layout;
         let reach = HALL_RADIUS + 3;
         let h = l.hall_center();
-        let mut b = BBox::corners([h[0] - reach, h[1] - 3, h[2] - reach], [h[0] + reach, h[1] + HALL_HEIGHT + 4, h[2] + reach]);
+        let mut b = BBox::corners(
+            [h[0] - reach, h[1] - 3, h[2] - reach],
+            [h[0] + reach, h[1] + HALL_HEIGHT + 4, h[2] + reach],
+        );
         b.encapsulate(&BBox::corners(
             l.stair(-WELL_HALF - 12, -WELL_HALF - 9, WELL_BOTTOM - 6),
             l.stair(WELL_HALF + 2, WELL_HALF + 11, PLINTH_HEIGHT),

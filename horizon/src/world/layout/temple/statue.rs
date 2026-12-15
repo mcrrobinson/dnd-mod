@@ -36,11 +36,19 @@ pub fn great(kind: Ancestry) -> bool {
 }
 
 pub fn plinth_width(kind: Ancestry) -> i32 {
-    if great(kind) { GREAT_WIDTH } else { GUARDIAN_WIDTH }
+    if great(kind) {
+        GREAT_WIDTH
+    } else {
+        GUARDIAN_WIDTH
+    }
 }
 
 pub fn plinth_depth(kind: Ancestry) -> i32 {
-    if great(kind) { GREAT_DEPTH } else { GUARDIAN_DEPTH }
+    if great(kind) {
+        GREAT_DEPTH
+    } else {
+        GUARDIAN_DEPTH
+    }
 }
 
 /// A drawing, parsed: its layers from the bottom up, each a row per z of a char per x.
@@ -65,7 +73,11 @@ impl Model {
         layers.push(rows);
         let width = layers[0][0].len() as i32;
         let depth = layers[0].len() as i32;
-        Self { layers, width, depth }
+        Self {
+            layers,
+            width,
+            depth,
+        }
     }
 
     pub fn height(&self) -> i32 {

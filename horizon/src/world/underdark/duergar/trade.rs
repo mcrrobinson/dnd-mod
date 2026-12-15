@@ -51,11 +51,14 @@ impl Piece for TradePiece {
         let upper = b.next_int(5) < 3;
         let stack = 8 + b.next_int(3);
 
-        let mut mass = Mass::new(-HALF_A, HALF_A, -HALF_B, HALF_B).add(-HALF_A, HALF_A, -HALF_B, HALF_B, 2, ROOF);
+        let mut mass = Mass::new(-HALF_A, HALF_A, -HALF_B, HALF_B)
+            .add(-HALF_A, HALF_A, -HALF_B, HALF_B, 2, ROOF);
         if upper {
             mass = mass.add(-3, 3, -HALF_B, COUNTER, 0, UPPER);
         }
-        masonry::build(&mut b, &mut mass, style, 3, &|a, c| c == HALF_B + 1 && a.abs() <= 3);
+        masonry::build(&mut b, &mut mass, style, 3, &|a, c| {
+            c == HALF_B + 1 && a.abs() <= 3
+        });
         let bricks = masonry::bricks();
         let polished = BlockSpec::new("minecraft:polished_deepslate");
         let bars = BlockSpec::new("minecraft:iron_bars");
@@ -72,11 +75,38 @@ impl Piece for TradePiece {
         b.set(1, 2, HALF_B, masonry::base_stairs(Dir::East, true));
         for a in -3..=3 {
             for c in HALF_B + 1..=HALF_B + 2 {
-                b.set(a, -1, c, if a.abs() <= 2 { polished } else { masonry::base() });
+                b.set(
+                    a,
+                    -1,
+                    c,
+                    if a.abs() <= 2 {
+                        polished
+                    } else {
+                        masonry::base()
+                    },
+                );
                 for y in 0..=3 {
-                    b.set(a, y, c, if a.abs() == 3 && c == HALF_B + 2 { masonry::pillar() } else { AIR });
+                    b.set(
+                        a,
+                        y,
+                        c,
+                        if a.abs() == 3 && c == HALF_B + 2 {
+                            masonry::pillar()
+                        } else {
+                            AIR
+                        },
+                    );
                 }
-                b.set(a, 4, c, if a.abs() == 3 { masonry::base() } else { masonry::base_slab(true) });
+                b.set(
+                    a,
+                    4,
+                    c,
+                    if a.abs() == 3 {
+                        masonry::base()
+                    } else {
+                        masonry::base_slab(true)
+                    },
+                );
             }
             // Its roof slopes on up into the hall's.
             b.set(a, 3, HALF_B + 3, masonry::base_stairs(Dir::North, true));

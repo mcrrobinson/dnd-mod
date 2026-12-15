@@ -7,7 +7,9 @@ use crate::world::layout::builder::{Builder, Frame};
 use crate::world::layout::canvas::{BBox, Canvas, Pos};
 use crate::world::layout::dir::{Axis, Dir};
 use crate::world::layout::enclave::base::home_attachment;
-use crate::world::layout::families::{BRIMSTONE, BRIMSTONE_BRICKS, CUT_HELLBRASS, HELLBRASS, POLISHED_BRIMSTONE};
+use crate::world::layout::families::{
+    BRIMSTONE, BRIMSTONE_BRICKS, CUT_HELLBRASS, HELLBRASS, POLISHED_BRIMSTONE,
+};
 use crate::world::layout::place::{self, Layer};
 use crate::world::layout::random::JavaRandom;
 use crate::world::layout::{Piece, PieceData};
@@ -105,7 +107,12 @@ fn chandelier(b: &mut Builder, a: i32, top: i32, bb: i32, chain: i32) {
     b.set(a, y, bb, id("minecraft:polished_blackstone_bricks"));
     b.set(a, y - 1, bb, soul_lantern(true));
     for d in SIDES {
-        b.set(a + d.dx(), y, bb + d.dz(), slab("minecraft:polished_blackstone_slab", true));
+        b.set(
+            a + d.dx(),
+            y,
+            bb + d.dz(),
+            slab("minecraft:polished_blackstone_slab", true),
+        );
         b.set(a + d.dx(), y - 1, bb + d.dz(), soul_lantern(true));
     }
 }
@@ -113,7 +120,9 @@ fn chandelier(b: &mut Builder, a: i32, top: i32, bb: i32, chain: i32) {
 /// A Tiefling of `id` living here, keeping within `range` of `home` (this spot unless given).
 fn tiefling(b: &mut Builder, a: i32, y: i32, bb: i32, entity: &str, range: i32, home: Option<Pos>) {
     let home = home.unwrap_or_else(|| b.pos(a, y, bb));
-    b.npc(a, y, bb, entity, |nbt| home_attachment(nbt, home, Some(range)));
+    b.npc(a, y, bb, entity, |nbt| {
+        home_attachment(nbt, home, Some(range))
+    });
 }
 
 /// The platform, wall, gate and the Exiles who keep it (Java `PlatformPiece`).
@@ -129,7 +138,16 @@ const FILL_GAP: i32 = 3;
 const DEPTH: i32 = MAX_DROP + MAX_BUMP + 2;
 /// Exiles keep within this distance of the middle.
 pub const EXILE_ROAM: i32 = 15;
-const EXILE_SPOTS: [[i32; 2]; 8] = [[-3, 2], [3, 2], [-4, 12], [4, 12], [0, 9], [6, -1], [-3, -1], [5, 8]];
+const EXILE_SPOTS: [[i32; 2]; 8] = [
+    [-3, 2],
+    [3, 2],
+    [-4, 12],
+    [4, 12],
+    [0, 9],
+    [6, -1],
+    [-3, -1],
+    [5, 8],
+];
 
 impl Platform {
     pub const KIND: &'static str = "brimstone_sanctum_platform";
@@ -146,10 +164,18 @@ impl Platform {
     /// The platform's top block `d` blocks from the middle.
     fn floor(d: f64, roll: f32, road: bool) -> BlockSpec {
         if road {
-            return if roll < 0.85 { POLISHED_BRIMSTONE.base() } else { BRIMSTONE_BRICKS.base() };
+            return if roll < 0.85 {
+                POLISHED_BRIMSTONE.base()
+            } else {
+                BRIMSTONE_BRICKS.base()
+            };
         }
         if d > f64::from(WALL) + 0.5 {
-            return if roll < 0.3 { BRIMSTONE.base() } else { pillar("minecraft:polished_basalt", Axis::Y) };
+            return if roll < 0.3 {
+                BRIMSTONE.base()
+            } else {
+                pillar("minecraft:polished_basalt", Axis::Y)
+            };
         }
         id(if roll < 0.45 {
             BRIMSTONE.base
@@ -174,7 +200,8 @@ impl Piece for Platform {
         Self::KIND
     }
     fn bbox(&self) -> BBox {
-        self.0.bbox(-PLATFORM, -DEPTH, -PLATFORM, PLATFORM, CLEAR, PLATFORM)
+        self.0
+            .bbox(-PLATFORM, -DEPTH, -PLATFORM, PLATFORM, CLEAR, PLATFORM)
     }
     fn save(&self, out: &mut PieceData) {
         self.0.save(out);
@@ -196,7 +223,18 @@ impl Piece for Platform {
                 let grid = x.rem_euclid(PILLAR_SPACING) == 0 && z.rem_euclid(PILLAR_SPACING) == 0;
                 let gap = in_chunk_gap(&mut b, x, -1, z, DEPTH);
                 if (0..=FILL_GAP).contains(&gap) || grid {
-                    b.prop_up(x, -1, z, if grid { basalt } else { id("minecraft:blackstone") }, DEPTH, false);
+                    b.prop_up(
+                        x,
+                        -1,
+                        z,
+                        if grid {
+                            basalt
+                        } else {
+                            id("minecraft:blackstone")
+                        },
+                        DEPTH,
+                        false,
+                    );
                 }
                 if d > f64::from(WALL) - 0.5 && d <= f64::from(WALL) + 0.5 && !Self::in_gate(x, z) {
                     for y in 1..WALL_HEIGHT {
@@ -216,18 +254,42 @@ impl Piece for Platform {
             let angle = f64::from(k) * std::f64::consts::PI / 4.0;
             let x = (angle.cos() * f64::from(WALL)).round() as i32;
             let z = (angle.sin() * f64::from(WALL)).round() as i32;
-            b.fill(x, 1, z, x, WALL_HEIGHT, z, id("minecraft:chiseled_polished_blackstone"));
+            b.fill(
+                x,
+                1,
+                z,
+                x,
+                WALL_HEIGHT,
+                z,
+                id("minecraft:chiseled_polished_blackstone"),
+            );
             b.set(x, WALL_HEIGHT + 1, z, soul_lantern(false));
         }
 
         // The gate: posts either side, an iron-bar portcullis raised under the lintel.
         let g = WALL;
         for side in [-1, 1] {
-            b.fill(side * 2, 1, g, side * 2, WALL_HEIGHT + 1, g, id("minecraft:chiseled_polished_blackstone"));
+            b.fill(
+                side * 2,
+                1,
+                g,
+                side * 2,
+                WALL_HEIGHT + 1,
+                g,
+                id("minecraft:chiseled_polished_blackstone"),
+            );
             b.set(side * 2, WALL_HEIGHT + 2, g, soul_lantern(false));
         }
         b.fill(-1, 4, g, 1, 4, g, id("minecraft:iron_bars"));
-        b.fill(-1, WALL_HEIGHT, g, 1, WALL_HEIGHT, g, BRIMSTONE_BRICKS.base());
+        b.fill(
+            -1,
+            WALL_HEIGHT,
+            g,
+            1,
+            WALL_HEIGHT,
+            g,
+            BRIMSTONE_BRICKS.base(),
+        );
         b.set(0, WALL_HEIGHT + 1, g, id("minecraft:gilded_blackstone"));
         b.set(-1, 3, g, id("minecraft:iron_bars"));
         b.set(1, 3, g, id("minecraft:iron_bars"));
@@ -245,7 +307,10 @@ impl Piece for Platform {
                 continue;
             }
             let angle = f64::from(k) * std::f64::consts::PI / 6.0;
-            let (x, z) = ((angle.cos() * f64::from(r)).round() as i32, (angle.sin() * f64::from(r)).round() as i32);
+            let (x, z) = (
+                (angle.cos() * f64::from(r)).round() as i32,
+                (angle.sin() * f64::from(r)).round() as i32,
+            );
             b.set(x, 0, z, id("dndclasses:sulphur_vent"));
         }
 
@@ -255,7 +320,15 @@ impl Piece for Platform {
         let exiles = 4 + b.next_int(3);
         let middle = self.0.at(0, 1, 0);
         for spot in spots.iter().take(exiles as usize) {
-            tiefling(&mut b, spot[0], 1, spot[1], "dndclasses:tiefling_exile", EXILE_ROAM, Some(middle));
+            tiefling(
+                &mut b,
+                spot[0],
+                1,
+                spot[1],
+                "dndclasses:tiefling_exile",
+                EXILE_ROAM,
+                Some(middle),
+            );
         }
     }
 }
@@ -296,7 +369,14 @@ impl Piece for PactHall {
         Self::KIND
     }
     fn bbox(&self) -> BBox {
-        self.0.bbox(-HALL_A, 0, HALL_BACK, HALL_A, EAVES + HALL_A + 1, HALL_FRONT + 1)
+        self.0.bbox(
+            -HALL_A,
+            0,
+            HALL_BACK,
+            HALL_A,
+            EAVES + HALL_A + 1,
+            HALL_FRONT + 1,
+        )
     }
     fn save(&self, out: &mut PieceData) {
         self.0.save(out);
@@ -307,14 +387,27 @@ impl Piece for PactHall {
         for x in -a_max..=a_max {
             for z in HALL_BACK..=HALL_FRONT {
                 let aisle = x.abs() <= 1;
-                b.set(x, 0, z, if aisle { POLISHED_BRIMSTONE.base() } else { id("minecraft:crimson_planks") });
+                b.set(
+                    x,
+                    0,
+                    z,
+                    if aisle {
+                        POLISHED_BRIMSTONE.base()
+                    } else {
+                        id("minecraft:crimson_planks")
+                    },
+                );
                 let top = Self::roof_y(x);
                 let side = x.abs() == a_max;
                 let end = z == HALL_BACK || z == HALL_FRONT;
                 let pier = side && (z - HALL_BACK) % 3 == 0 || end && side;
                 for y in 1..top {
                     if pier && y < EAVES {
-                        let fam = if y == 1 { POLISHED_BRIMSTONE } else { BRIMSTONE_BRICKS };
+                        let fam = if y == 1 {
+                            POLISHED_BRIMSTONE
+                        } else {
+                            BRIMSTONE_BRICKS
+                        };
                         b.set(x, y, z, fam.base());
                     } else if side && y < EAVES {
                         let window_bay = (z - HALL_BACK) % 6 > 3;
@@ -324,7 +417,11 @@ impl Piece for PactHall {
                         let state = if window {
                             id("minecraft:red_stained_glass_pane")
                         } else if script {
-                            id("dndclasses:infernal_script_panel").facing(if x < 0 { Dir::East } else { Dir::West })
+                            id("dndclasses:infernal_script_panel").facing(if x < 0 {
+                                Dir::East
+                            } else {
+                                Dir::West
+                            })
                         } else {
                             id("minecraft:crimson_planks")
                         };
@@ -345,7 +442,16 @@ impl Piece for PactHall {
                     b.set(x, top, z, BRIMSTONE_BRICKS.base());
                     b.set(x, top + 1, z, BRIMSTONE_BRICKS.slab(false));
                 } else {
-                    b.set(x, top, z, stairs("minecraft:crimson_stairs", if x < 0 { Dir::East } else { Dir::West }, false));
+                    b.set(
+                        x,
+                        top,
+                        z,
+                        stairs(
+                            "minecraft:crimson_stairs",
+                            if x < 0 { Dir::East } else { Dir::West },
+                            false,
+                        ),
+                    );
                 }
             }
         }
@@ -353,40 +459,131 @@ impl Piece for PactHall {
         b.air(-1, 1, HALL_FRONT, 1, 4, HALL_FRONT);
         b.set(-2, 4, HALL_FRONT + 1, soul_lantern(false));
         b.set(2, 4, HALL_FRONT + 1, soul_lantern(false));
-        b.fill(-2, 1, HALL_FRONT + 1, -2, 3, HALL_FRONT + 1, BRIMSTONE_BRICKS.wall());
-        b.fill(2, 1, HALL_FRONT + 1, 2, 3, HALL_FRONT + 1, BRIMSTONE_BRICKS.wall());
+        b.fill(
+            -2,
+            1,
+            HALL_FRONT + 1,
+            -2,
+            3,
+            HALL_FRONT + 1,
+            BRIMSTONE_BRICKS.wall(),
+        );
+        b.fill(
+            2,
+            1,
+            HALL_FRONT + 1,
+            2,
+            3,
+            HALL_FRONT + 1,
+            BRIMSTONE_BRICKS.wall(),
+        );
 
         // Pews either side of the aisle, facing the altar.
         let mut z = BROKER_B + 1;
         while z <= HALL_FRONT - 2 {
             for x in 2..a_max {
-                b.set(x, 1, z, stairs("minecraft:crimson_stairs", Dir::South, false));
-                b.set(-x, 1, z, stairs("minecraft:crimson_stairs", Dir::South, false));
+                b.set(
+                    x,
+                    1,
+                    z,
+                    stairs("minecraft:crimson_stairs", Dir::South, false),
+                );
+                b.set(
+                    -x,
+                    1,
+                    z,
+                    stairs("minecraft:crimson_stairs", Dir::South, false),
+                );
             }
             z += 2;
         }
 
         // The altar: crying obsidian round a sigil tile on a polished brimstone step, red candles either side,
         // gilded corners; sigil tiles on the floor before it, where the Contract Lectern stands.
-        b.fill(-2, 0, ALTAR_B - 1, 2, 0, ALTAR_B + 1, POLISHED_BRIMSTONE.base());
+        b.fill(
+            -2,
+            0,
+            ALTAR_B - 1,
+            2,
+            0,
+            ALTAR_B + 1,
+            POLISHED_BRIMSTONE.base(),
+        );
         b.set(-2, 0, ALTAR_B + 1, id("minecraft:gilded_blackstone"));
         b.set(2, 0, ALTAR_B + 1, id("minecraft:gilded_blackstone"));
-        b.fill(-1, 0, ALTAR_B + 1, 1, 0, ALTAR_B + 3, id("dndclasses:pact_sigil_tile"));
-        b.fill(-1, 1, ALTAR_B, 1, 1, ALTAR_B, id("minecraft:crying_obsidian"));
+        b.fill(
+            -1,
+            0,
+            ALTAR_B + 1,
+            1,
+            0,
+            ALTAR_B + 3,
+            id("dndclasses:pact_sigil_tile"),
+        );
+        b.fill(
+            -1,
+            1,
+            ALTAR_B,
+            1,
+            1,
+            ALTAR_B,
+            id("minecraft:crying_obsidian"),
+        );
         b.set(0, 1, ALTAR_B, id("dndclasses:pact_sigil_tile"));
         for x in [-1, 1] {
             let candles = 1 + b.next_int(4);
-            b.set(x, 2, ALTAR_B, id("minecraft:red_candle").int("candles", candles).flag("lit", true));
+            b.set(
+                x,
+                2,
+                ALTAR_B,
+                id("minecraft:red_candle")
+                    .int("candles", candles)
+                    .flag("lit", true),
+            );
         }
-        b.set(0, 1, ALTAR_B + 2, id("dndclasses:contract_lectern").facing(Dir::South));
+        b.set(
+            0,
+            1,
+            ALTAR_B + 2,
+            id("dndclasses:contract_lectern").facing(Dir::South),
+        );
         // The offering chest behind it, between two crying obsidian pillars.
-        b.container(0, 1, HALL_BACK + 1, id("minecraft:chest").facing(Dir::South), ALTAR_LOOT);
-        b.fill(-2, 1, HALL_BACK + 1, -2, 3, HALL_BACK + 1, id("minecraft:crying_obsidian"));
-        b.fill(2, 1, HALL_BACK + 1, 2, 3, HALL_BACK + 1, id("minecraft:crying_obsidian"));
+        b.container(
+            0,
+            1,
+            HALL_BACK + 1,
+            id("minecraft:chest").facing(Dir::South),
+            ALTAR_LOOT,
+        );
+        b.fill(
+            -2,
+            1,
+            HALL_BACK + 1,
+            -2,
+            3,
+            HALL_BACK + 1,
+            id("minecraft:crying_obsidian"),
+        );
+        b.fill(
+            2,
+            1,
+            HALL_BACK + 1,
+            2,
+            3,
+            HALL_BACK + 1,
+            id("minecraft:crying_obsidian"),
+        );
 
         // The pact's banners either side of the altar: the horned pentagram, red on black.
         for x in [-3, 3] {
-            b.banner(x, 5, HALL_BACK + 1, Dir::South, "black", &[Layer(place::racial("infernal_pact"), "red")]);
+            b.banner(
+                x,
+                5,
+                HALL_BACK + 1,
+                Dir::South,
+                "black",
+                &[Layer(place::racial("infernal_pact"), "red")],
+            );
         }
 
         // Soul-fire chandeliers from the ridge, a censer on a chain either side of each.
@@ -395,18 +592,41 @@ impl Piece for PactHall {
             for x in [-3, 3] {
                 let top = Self::roof_y(x) - 1;
                 b.fill(x, top - 1, z, x, top, z, id("minecraft:iron_chain"));
-                b.set(x, top - 2, z, id("dndclasses:chain_hung_censer").flag("hanging", true));
+                b.set(
+                    x,
+                    top - 2,
+                    z,
+                    id("dndclasses:chain_hung_censer").flag("hanging", true),
+                );
             }
         }
         // Soulfire sconces on the inner face of the side piers (not the corners).
         let mut z = HALL_BACK + 3;
         while z < HALL_FRONT {
-            b.set(-a_max + 1, 4, z, id("dndclasses:soulfire_sconce").facing(Dir::East));
-            b.set(a_max - 1, 4, z, id("dndclasses:soulfire_sconce").facing(Dir::West));
+            b.set(
+                -a_max + 1,
+                4,
+                z,
+                id("dndclasses:soulfire_sconce").facing(Dir::East),
+            );
+            b.set(
+                a_max - 1,
+                4,
+                z,
+                id("dndclasses:soulfire_sconce").facing(Dir::West),
+            );
             z += 3;
         }
 
-        tiefling(&mut b, BROKER_A, 1, BROKER_B, "dndclasses:tiefling_pactbroker", 4, None);
+        tiefling(
+            &mut b,
+            BROKER_A,
+            1,
+            BROKER_B,
+            "dndclasses:tiefling_pactbroker",
+            4,
+            None,
+        );
     }
 }
 
@@ -428,31 +648,62 @@ impl Piece for Den {
         Self::KIND
     }
     fn bbox(&self) -> BBox {
-        self.0.bbox(Self::WEST, 0, Self::BACK, Self::EAST + 1, Self::HEIGHT + 1, Self::FRONT + 1)
+        self.0.bbox(
+            Self::WEST,
+            0,
+            Self::BACK,
+            Self::EAST + 1,
+            Self::HEIGHT + 1,
+            Self::FRONT + 1,
+        )
     }
     fn save(&self, out: &mut PieceData) {
         self.0.save(out);
     }
     fn build(&self, c: &mut dyn Canvas) {
-        let (west, east, back, front, height) = (Self::WEST, Self::EAST, Self::BACK, Self::FRONT, Self::HEIGHT);
+        let (west, east, back, front, height) = (
+            Self::WEST,
+            Self::EAST,
+            Self::BACK,
+            Self::FRONT,
+            Self::HEIGHT,
+        );
         let mut b = self.0.builder(c);
         for x in west..=east {
             for z in back..=front {
                 let edge = x == west || x == east || z == back || z == front;
                 let corner = (x == west || x == east) && (z == back || z == front);
-                b.set(x, 0, z, if edge { BRIMSTONE_BRICKS.base() } else { id("minecraft:nether_bricks") });
+                b.set(
+                    x,
+                    0,
+                    z,
+                    if edge {
+                        BRIMSTONE_BRICKS.base()
+                    } else {
+                        id("minecraft:nether_bricks")
+                    },
+                );
                 for y in 1..height {
                     if corner {
                         b.set(x, y, z, id("minecraft:chiseled_polished_blackstone"));
                     } else if edge {
-                        let window = y == 2 && (x == west || z == back) && (x + z).rem_euclid(3) == 0;
-                        let state = if window { id("minecraft:iron_bars") } else { masonry(&mut b) };
+                        let window =
+                            y == 2 && (x == west || z == back) && (x + z).rem_euclid(3) == 0;
+                        let state = if window {
+                            id("minecraft:iron_bars")
+                        } else {
+                            masonry(&mut b)
+                        };
                         b.set(x, y, z, state);
                     } else {
                         b.set(x, y, z, AIR);
                     }
                 }
-                let roof = if edge { slab("minecraft:nether_brick_slab", false) } else { id("minecraft:nether_bricks") };
+                let roof = if edge {
+                    slab("minecraft:nether_brick_slab", false)
+                } else {
+                    id("minecraft:nether_bricks")
+                };
                 b.set(x, height, z, roof);
             }
         }
@@ -465,17 +716,43 @@ impl Piece for Den {
         b.set(west + 1, 1, back + 1, id("minecraft:brewing_stand"));
         b.set(west + 3, 1, back + 1, id("minecraft:brewing_stand"));
         let level = 1 + b.next_int(3);
-        b.set(west + 2, 1, back + 1, id("minecraft:water_cauldron").int("level", level));
+        b.set(
+            west + 2,
+            1,
+            back + 1,
+            id("minecraft:water_cauldron").int("level", level),
+        );
         b.set(west + 4, 1, back + 1, id("minecraft:cauldron"));
-        b.set(west + 1, 1, back + 3, id("minecraft:barrel").facing(Dir::Up));
-        b.set(west + 1, 2, back + 3, id("minecraft:barrel").facing(Dir::Up));
+        b.set(
+            west + 1,
+            1,
+            back + 3,
+            id("minecraft:barrel").facing(Dir::Up),
+        );
+        b.set(
+            west + 1,
+            2,
+            back + 3,
+            id("minecraft:barrel").facing(Dir::Up),
+        );
         b.set(west + 1, 1, back + 4, id("minecraft:magma_block"));
         b.set(west + 1, 2, back + 4, id("minecraft:brewing_stand"));
-        b.container(east - 1, 1, back + 1, id("minecraft:chest").facing(Dir::West), DEN_LOOT);
+        b.container(
+            east - 1,
+            1,
+            back + 1,
+            id("minecraft:chest").facing(Dir::West),
+            DEN_LOOT,
+        );
         b.set(east - 1, 1, front - 1, id("minecraft:crafting_table"));
         b.set(west + 3, 0, back + 3, id("dndclasses:sulphur_vent"));
         b.set(east - 2, 0, front - 2, id("dndclasses:sulphur_vent"));
-        b.set((west + east) / 2, height - 1, (back + front) / 2, soul_lantern(true));
+        b.set(
+            (west + east) / 2,
+            height - 1,
+            (back + front) / 2,
+            soul_lantern(true),
+        );
 
         // The nether wart planter outside the south wall.
         for x in west + 1..east {
@@ -494,7 +771,11 @@ pub struct Market {
     pub stall_b: i32,
 }
 
-const AWNINGS: [&str; 3] = ["minecraft:orange_wool", "minecraft:yellow_wool", "minecraft:red_wool"];
+const AWNINGS: [&str; 3] = [
+    "minecraft:orange_wool",
+    "minecraft:yellow_wool",
+    "minecraft:red_wool",
+];
 
 impl Market {
     pub const KIND: &'static str = "brimstone_sanctum_market";
@@ -516,10 +797,26 @@ impl Piece for Market {
         let mut b = self.s.builder(c);
         let (a, z) = (self.stall_a, self.stall_b);
         let awning = b.pick(&AWNINGS);
-        b.fill(a - 1, 0, z - 1, a + 1, 0, z + 1, id("minecraft:polished_blackstone"));
+        b.fill(
+            a - 1,
+            0,
+            z - 1,
+            a + 1,
+            0,
+            z + 1,
+            id("minecraft:polished_blackstone"),
+        );
         for dx in [-1, 1] {
             for dz in [-1, 1] {
-                b.fill(a + dx, 1, z + dz, a + dx, 2, z + dz, id("minecraft:crimson_fence"));
+                b.fill(
+                    a + dx,
+                    1,
+                    z + dz,
+                    a + dx,
+                    2,
+                    z + dz,
+                    id("minecraft:crimson_fence"),
+                );
                 b.set(a + dx, 0, z + dz, CUT_HELLBRASS.base());
             }
         }
@@ -527,7 +824,13 @@ impl Piece for Market {
         b.set(a, 4, z, HELLBRASS.base());
         // The counter, facing the square (west), and the wares behind it.
         b.set(a - 1, 1, z, CUT_HELLBRASS.slab(true));
-        b.container(a + 1, 1, z, id("minecraft:barrel").facing(Dir::Up), MARKET_LOOT);
+        b.container(
+            a + 1,
+            1,
+            z,
+            id("minecraft:barrel").facing(Dir::Up),
+            MARKET_LOOT,
+        );
         b.set(a + 1, 2, z, id("minecraft:barrel").facing(Dir::Up));
         b.set(a, 1, z, AIR);
         b.set(a, 2, z, soul_lantern(true));
@@ -553,7 +856,9 @@ impl Refuge {
 
     /// The respawn anchors, in the world.
     pub fn anchors(&self) -> Vec<Pos> {
-        (0..Self::ANCHORS).map(|i| self.0.at(Self::WEST + 1, 1, Self::anchor_b(i))).collect()
+        (0..Self::ANCHORS)
+            .map(|i| self.0.at(Self::WEST + 1, 1, Self::anchor_b(i)))
+            .collect()
     }
 }
 
@@ -562,31 +867,67 @@ impl Piece for Refuge {
         Self::KIND
     }
     fn bbox(&self) -> BBox {
-        self.0.bbox(Self::WEST, 0, Self::BACK, Self::EAST + 1, Self::HEIGHT + 1, Self::FRONT)
+        self.0.bbox(
+            Self::WEST,
+            0,
+            Self::BACK,
+            Self::EAST + 1,
+            Self::HEIGHT + 1,
+            Self::FRONT,
+        )
     }
     fn save(&self, out: &mut PieceData) {
         self.0.save(out);
     }
     fn build(&self, c: &mut dyn Canvas) {
-        let (west, east, back, front, height) = (Self::WEST, Self::EAST, Self::BACK, Self::FRONT, Self::HEIGHT);
+        let (west, east, back, front, height) = (
+            Self::WEST,
+            Self::EAST,
+            Self::BACK,
+            Self::FRONT,
+            Self::HEIGHT,
+        );
         let mut b = self.0.builder(c);
         for x in west..=east {
             for z in back..=front {
                 let edge = x == west || x == east || z == back || z == front;
-                let post = (x == west || x == east) && (z == back || z == front || (z - back) % 4 == 0)
+                let post = (x == west || x == east)
+                    && (z == back || z == front || (z - back) % 4 == 0)
                     || (z == back || z == front) && (x - west) % 4 == 0;
-                b.set(x, 0, z, if edge { BRIMSTONE_BRICKS.base() } else { id("minecraft:crimson_planks") });
+                b.set(
+                    x,
+                    0,
+                    z,
+                    if edge {
+                        BRIMSTONE_BRICKS.base()
+                    } else {
+                        id("minecraft:crimson_planks")
+                    },
+                );
                 for y in 1..height {
                     if post && edge {
                         b.set(x, y, z, BRIMSTONE_BRICKS.base());
                     } else if edge {
                         let window = y == 2 && z == front && x % 2 == 0;
-                        b.set(x, y, z, id(if window { "minecraft:red_stained_glass_pane" } else { "minecraft:crimson_planks" }));
+                        b.set(
+                            x,
+                            y,
+                            z,
+                            id(if window {
+                                "minecraft:red_stained_glass_pane"
+                            } else {
+                                "minecraft:crimson_planks"
+                            }),
+                        );
                     } else {
                         b.set(x, y, z, AIR);
                     }
                 }
-                let roof = if edge { BRIMSTONE_BRICKS.slab(false) } else { id("minecraft:crimson_planks") };
+                let roof = if edge {
+                    BRIMSTONE_BRICKS.slab(false)
+                } else {
+                    id("minecraft:crimson_planks")
+                };
                 b.set(x, height, z, roof);
             }
         }
@@ -606,10 +947,31 @@ impl Piece for Refuge {
             }
         }
         // Soulfire sconces on the inside of the front wall.
-        b.set(west + 2, 3, front - 1, id("dndclasses:soulfire_sconce").facing(Dir::North));
-        b.set(east - 2, 3, front - 1, id("dndclasses:soulfire_sconce").facing(Dir::North));
-        b.container(east - 1, 1, back + 1, id("minecraft:chest").facing(Dir::West), REFUGE_LOOT);
-        b.set(east - 1, 1, front - 1, id("minecraft:barrel").facing(Dir::Up));
+        b.set(
+            west + 2,
+            3,
+            front - 1,
+            id("dndclasses:soulfire_sconce").facing(Dir::North),
+        );
+        b.set(
+            east - 2,
+            3,
+            front - 1,
+            id("dndclasses:soulfire_sconce").facing(Dir::North),
+        );
+        b.container(
+            east - 1,
+            1,
+            back + 1,
+            id("minecraft:chest").facing(Dir::West),
+            REFUGE_LOOT,
+        );
+        b.set(
+            east - 1,
+            1,
+            front - 1,
+            id("minecraft:barrel").facing(Dir::Up),
+        );
         b.set((west + east) / 2, height - 1, back + 2, soul_lantern(true));
         b.set((west + east) / 2, height - 1, front - 2, soul_lantern(true));
     }

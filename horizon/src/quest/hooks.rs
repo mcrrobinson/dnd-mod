@@ -1,7 +1,9 @@
 //! The campaign systems' side of each hook: `lib.rs` calls one function here per hook, and this
 //! fans out to quests, factions, dialogue, the tavern, dungeons, DM mode, raids and music.
 
-use mod_api::{Command, CommandInvocation, CommandSource, Flow, LevelRef, ServerHost, ServerReloadListeners};
+use mod_api::{
+    Command, CommandInvocation, CommandSource, Flow, LevelRef, ServerHost, ServerReloadListeners,
+};
 
 use super::host as qh;
 use super::util::PlayerId;
@@ -10,7 +12,11 @@ pub fn add_server_reload_listeners(listeners: &mut dyn ServerReloadListeners) {
     super::reload::add(listeners, "factions", super::reload::factions);
     super::reload::add(listeners, "quests", super::reload::quests);
     super::reload::add(listeners, "dialogue", crate::dialogue::reload);
-    super::reload::add(listeners, crate::dm::encounter::FOLDER, super::reload::encounters);
+    super::reload::add(
+        listeners,
+        crate::dm::encounter::FOLDER,
+        super::reload::encounters,
+    );
 }
 
 /// Block, item and entity Parts, and payloads.
@@ -26,8 +32,17 @@ pub fn register_commands(commands: &mut Vec<Command>) {
     crate::dialogue::register_commands(commands);
 }
 
-pub fn run_command(host: &mut dyn ServerHost, source: &CommandSource, command: &CommandInvocation) -> Flow {
-    for handler in [super::command::run, crate::faction::command::run, crate::dm::command::run, crate::dialogue::run_command] {
+pub fn run_command(
+    host: &mut dyn ServerHost,
+    source: &CommandSource,
+    command: &CommandInvocation,
+) -> Flow {
+    for handler in [
+        super::command::run,
+        crate::faction::command::run,
+        crate::dm::command::run,
+        crate::dialogue::run_command,
+    ] {
         if let Flow::Cancel = handler(host, source, command) {
             return Flow::Cancel;
         }
@@ -69,8 +84,12 @@ pub fn server_stopped() {
 
 /// A mob died: credit its killer (a player, or a pet's owner) for quests and reputation.
 pub fn mob_died(host: &mut dyn ServerHost, entity: u32, kind: &str, killer: u32) {
-    let Some(killed) = host.entity(entity) else { return };
-    let Some(killer_ref) = host.entity(killer) else { return };
+    let Some(killed) = host.entity(entity) else {
+        return;
+    };
+    let Some(killer_ref) = host.entity(killer) else {
+        return;
+    };
     let player = killer_ref
         .known_uuid(host)
         .filter(|u| host.player(*u).is_some())
@@ -91,7 +110,9 @@ pub fn entity_interact(
     entity: i32,
     stack: Option<&mod_api::ItemStack>,
 ) -> Option<mod_api::InteractionResult> {
-    let mod_api::HostSide::Server(host) = host else { return None };
+    let mod_api::HostSide::Server(host) = host else {
+        return None;
+    };
     crate::dialogue::manager::entity_interact(host, hand, entity, stack)
 }
 

@@ -11,7 +11,12 @@ use super::net::{self, DialogueOpen};
 use crate::quest::util::{Color, TextExt, lit};
 
 pub fn opened(host: &mut dyn ClientHost, page: &DialogueOpen) {
-    let _ = host.chat_line(lit("— ").append(net::text_in(&page.speaker)).append(lit(" —")).color(Color::Gold));
+    let _ = host.chat_line(
+        lit("— ")
+            .append(net::text_in(&page.speaker))
+            .append(lit(" —"))
+            .color(Color::Gold),
+    );
     for line in &page.lines {
         let _ = host.chat_line(net::text_in(line));
     }

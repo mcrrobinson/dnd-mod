@@ -33,7 +33,6 @@ pub type AfterAttack = fn(&mut dyn ServerHost, PlayerRef, EntityRef, bool, bool)
 
 static AUTO_CRITS: RwLock<Vec<AutoCrit>> = RwLock::new(Vec::new());
 static MODES: RwLock<Vec<Mode>> = RwLock::new(Vec::new());
-// TODO(merge): items — `d20::attacks::set_weapon_bonus(magic::gear::attack_bonus)`.
 static WEAPON_BONUS: RwLock<Option<WeaponBonus>> = RwLock::new(None);
 static AFTER: RwLock<Vec<AfterAttack>> = RwLock::new(Vec::new());
 /// Flat damage added to a full-strength swing, decided when it rolls (Power Attack's +5).
@@ -97,14 +96,22 @@ pub(crate) fn register() {
     });
     register_auto_crit(|host, player, target| {
         let t = Creature::of(host, target);
-        conditions::effects::auto_crit(host, Creature::player(player), t).then(|| "Paralyzed".to_string())
+        conditions::effects::auto_crit(host, Creature::player(player), t)
+            .then(|| "Paralyzed".to_string())
     });
 }
 
 /// x2.5 for a Half-Orc (Savage Attacks), else x2.
 pub fn crit_multiplier(host: &mut dyn ServerHost, player: u128) -> f32 {
-    let race = CHARACTER.get(host, mod_api::Holder::Player(player)).map(|c| c.race).unwrap_or_default();
-    if race == DndRace::HalfOrc { SAVAGE_CRIT_MULTIPLIER } else { CRIT_MULTIPLIER }
+    let race = CHARACTER
+        .get(host, mod_api::Holder::Player(player))
+        .map(|c| c.race)
+        .unwrap_or_default();
+    if race == DndRace::HalfOrc {
+        SAVAGE_CRIT_MULTIPLIER
+    } else {
+        CRIT_MULTIPLIER
+    }
 }
 
 /// The acting player's swing at `target`. True cancels it (a fumble).
@@ -112,14 +119,19 @@ pub fn on_attack(host: &mut dyn ServerHost, player: PlayerRef, target: EntityRef
     if player.is_spectator(host).unwrap_or(false) || host.living(target).is_none() {
         return false;
     }
-    if target.kind(host).is_some_and(|k| k.id(host) == "minecraft:armor_stand") {
+    if target
+        .kind(host)
+        .is_some_and(|k| k.id(host) == "minecraft:armor_stand")
+    {
         return false;
     }
     if player.attack_strength_scale(host, 0.5).unwrap_or(1.0) < FULL_STRENGTH {
         return false;
     }
     let s = sheet::sheet(host, player);
-    let weapon = host.living(player.entity()).and_then(|l| l.hand_item(host, mod_api::Hand::Main));
+    let weapon = host
+        .living(player.entity())
+        .and_then(|l| l.hand_item(host, mod_api::Hand::Main));
     let bonus = match (WEAPON_BONUS.read().ok().and_then(|w| *w), weapon) {
         (Some(f), Some(stack)) => f(host, &stack),
         _ => 0,
@@ -153,8 +165,18 @@ pub fn on_attack(host: &mut dyn ServerHost, player: PlayerRef, target: EntityRef
         for f in crits {
             if let Some(reason) = f(host, player, target) {
                 // A guaranteed crit can't fumble either.
-                log(format!("[D20] {} attack auto-critical ({reason}), rolled {}", Creature::player(player).name(host), roll.natural));
-                let detail = Label::tr_args("%s (%s)", vec![Label::tr("skill.dndclasses.attack.critical"), Label::literal(reason)]);
+                log(format!(
+                    "[D20] {} attack auto-critical ({reason}), rolled {}",
+                    Creature::player(player).name(host),
+                    roll.natural
+                ));
+                let detail = Label::tr_args(
+                    "%s (%s)",
+                    vec![
+                        Label::tr("skill.dndclasses.attack.critical"),
+                        Label::literal(reason),
+                    ],
+                );
                 hud::show(host, player, &roll, detail);
                 with_swings(|m| m.insert(player.entity().id(), swing(true)));
                 return false;
@@ -162,17 +184,36 @@ pub fn on_attack(host: &mut dyn ServerHost, player: PlayerRef, target: EntityRef
         }
     }
     if roll.outcome == Outcome::Fumble {
-        hud::show(host, player, &roll, Label::tr("skill.dndclasses.attack.fumble"));
+        hud::show(
+            host,
+            player,
+            &roll,
+            Label::tr("skill.dndclasses.attack.fumble"),
+        );
         // TODO(horizon-api): no `resetLastAttackedTicks` route; the fumbled swing still empties the charge bar
         // only because the attack is cancelled before vanilla resets it.
-        if let (Some(level), Some(pos)) = (player.entity().level(host), player.entity().position(host)) {
-            level.play_sound(host, "minecraft:entity.player.attack.nodamage", pos, SoundSource::Players, 1.0, 0.8);
+        if let (Some(level), Some(pos)) =
+            (player.entity().level(host), player.entity().position(host))
+        {
+            level.play_sound(
+                host,
+                "minecraft:entity.player.attack.nodamage",
+                pos,
+                SoundSource::Players,
+                1.0,
+                0.8,
+            );
         }
         return true;
     }
     let critical = roll.outcome == Outcome::Critical;
     if critical {
-        hud::show(host, player, &roll, Label::tr("skill.dndclasses.attack.critical"));
+        hud::show(
+            host,
+            player,
+            &roll,
+            Label::tr("skill.dndclasses.attack.critical"),
+        );
     }
     with_swings(|m| m.insert(player.entity().id(), swing(critical)));
     false
@@ -206,30 +247,46 @@ pub fn is_critical_swing(attacker: u32, target: u32) -> bool {
 
 /// Critical damage for the host-less damage hook; also ends the swing and queues its after-attack effects.
 pub fn critical_damage(attacker: u32, target: u32, amount: f32) -> f32 {
-    let Some(s) = swing(attacker, target) else { return amount };
+    let Some(s) = swing(attacker, target) else {
+        return amount;
+    };
     with_swings(|m| m.remove(&attacker));
     if let Ok(mut q) = ENDED.lock() {
         q.push((s.player, target, s.critical));
     }
     let amount = amount + s.bonus;
-    if s.critical { amount * s.multiplier } else { amount }
+    if s.critical {
+        amount * s.multiplier
+    } else {
+        amount
+    }
 }
 
 /// Swings that landed, for the after-attack hooks and crit effects on the next server tick (they need a host).
 static ENDED: Mutex<Vec<(u128, u32, bool)>> = Mutex::new(Vec::new());
 
 pub(crate) fn tick(host: &mut dyn ServerHost) {
-    let ended: Vec<(u128, u32, bool)> = ENDED.lock().map(|mut v| std::mem::take(&mut *v)).unwrap_or_default();
+    let ended: Vec<(u128, u32, bool)> = ENDED
+        .lock()
+        .map(|mut v| std::mem::take(&mut *v))
+        .unwrap_or_default();
     let hooks = AFTER.read().map(|v| v.clone()).unwrap_or_default();
     for (uuid, target, critical) in ended {
-        let (Some(player), Some(t)) = (host.player(uuid), host.entity(target)) else { continue };
+        let (Some(player), Some(t)) = (host.player(uuid), host.entity(target)) else {
+            continue;
+        };
         for f in &hooks {
             f(host, player, t, critical, true);
         }
-        if critical
-            && let (Some(level), Some(pos)) = (t.level(host), t.position(host))
-        {
-            level.play_sound(host, "minecraft:entity.player.attack.crit", pos, SoundSource::Players, 1.0, 0.8);
+        if critical && let (Some(level), Some(pos)) = (t.level(host), t.position(host)) {
+            level.play_sound(
+                host,
+                "minecraft:entity.player.attack.crit",
+                pos,
+                SoundSource::Players,
+                1.0,
+                0.8,
+            );
             // TODO(horizon-api): no `addCritParticles` route; vanilla's own crit particles show only for jump crits.
         }
     }

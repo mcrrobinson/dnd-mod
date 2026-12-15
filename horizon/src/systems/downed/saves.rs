@@ -9,7 +9,9 @@
 
 use std::sync::RwLock;
 
-use mod_api::{AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, PlayerRef, ServerHost, Text};
+use mod_api::{
+    AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, PlayerRef, ServerHost, Text,
+};
 
 use super::{add_fails, add_pass, revive, stand_up_effects, state};
 use crate::core::nbt;
@@ -69,7 +71,10 @@ impl DeathSaveModifier {
 static MODIFIERS: RwLock<Vec<&'static DeathSaveModifier>> = RwLock::new(Vec::new());
 
 pub fn add_modifier(modifier: &'static DeathSaveModifier) {
-    MODIFIERS.write().unwrap_or_else(|e| e.into_inner()).push(modifier);
+    MODIFIERS
+        .write()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(modifier);
 }
 
 fn modifiers() -> Vec<&'static DeathSaveModifier> {
@@ -78,19 +83,31 @@ fn modifiers() -> Vec<&'static DeathSaveModifier> {
 
 /// Every modifier's bonus, summed and capped at +-5.
 pub fn bonus(host: &mut dyn ServerHost, player: PlayerRef) -> i32 {
-    modifiers().into_iter().map(|m| (m.bonus)(host, player)).sum::<i32>().clamp(-MAX_BONUS, MAX_BONUS)
+    modifiers()
+        .into_iter()
+        .map(|m| (m.bonus)(host, player))
+        .sum::<i32>()
+        .clamp(-MAX_BONUS, MAX_BONUS)
 }
 
 pub fn mode(host: &mut dyn ServerHost, player: PlayerRef) -> Advantage {
-    let modes: Vec<Advantage> = modifiers().into_iter().map(|m| (m.mode)(host, player)).collect();
+    let modes: Vec<Advantage> = modifiers()
+        .into_iter()
+        .map(|m| (m.mode)(host, player))
+        .collect();
     Advantage::resolve(
         modes.iter().filter(|m| **m == Advantage::Advantage).count(),
-        modes.iter().filter(|m| **m == Advantage::Disadvantage).count(),
+        modes
+            .iter()
+            .filter(|m| **m == Advantage::Disadvantage)
+            .count(),
     )
 }
 
 fn reroll_failure(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
-    modifiers().into_iter().any(|m| (m.reroll_failure)(host, player))
+    modifiers()
+        .into_iter()
+        .any(|m| (m.reroll_failure)(host, player))
 }
 
 /// A roll's result.
@@ -143,7 +160,12 @@ pub fn d20(mode: Advantage, mut roll: impl FnMut() -> i32) -> i32 {
 pub fn roll(host: &mut dyn ServerHost, player: PlayerRef, dc: i32, mode: Advantage) -> Roll {
     let bonus = bonus(host, player);
     let natural = d20(mode, || util::roll(20));
-    Roll { natural, bonus, dc, outcome: Outcome::of(natural, bonus, dc) }
+    Roll {
+        natural,
+        bonus,
+        dc,
+        outcome: Outcome::of(natural, bonus, dc),
+    }
 }
 
 /// Shows a roll on the action bar (the d20 HUD stands in, TODO(merge): d20 `D20.show`).
@@ -160,16 +182,28 @@ pub fn roll_save(host: &mut dyn ServerHost, player: PlayerRef) {
     let m = mode(host, player);
     let mut r = roll(host, player, DC, m);
     if !r.outcome.succeeded() && reroll_failure(host, player) {
-        log::info!("[Downed] {} rerolls a failed death save", util::name(host, player));
+        log::info!(
+            "[Downed] {} rerolls a failed death save",
+            util::name(host, player)
+        );
         r = roll(host, player, DC, m);
     }
     let tally = |host: &mut dyn ServerHost, key: &str| {
         let (p, f) = super::saves(host, player.uuid());
-        Text::translate(key, vec![Text::literal(p.to_string()), Text::literal(f.to_string())])
+        Text::translate(
+            key,
+            vec![Text::literal(p.to_string()), Text::literal(f.to_string())],
+        )
     };
     match r.outcome {
         Outcome::Critical => {
-            show(host, player, LABEL, r, Text::translate("skill.dndclasses.death_save.critical", vec![]));
+            show(
+                host,
+                player,
+                LABEL,
+                r,
+                Text::translate("skill.dndclasses.death_save.critical", vec![]),
+            );
             revive(host, player, 1.0);
         }
         Outcome::Fumble => {
@@ -194,7 +228,11 @@ pub fn roll_save(host: &mut dyn ServerHost, player: PlayerRef) {
         }
     }
     let (p, f) = super::saves(host, player.uuid());
-    log::info!("[Downed] {} death save {:?}: {p} passes, {f} fails", util::name(host, player), r.outcome);
+    log::info!(
+        "[Downed] {} death save {:?}: {p} passes, {f} fails",
+        util::name(host, player),
+        r.outcome
+    );
 }
 
 // ---- Last Stand ----
@@ -230,18 +268,42 @@ pub fn last_stand(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
         return false;
     }
     let now = crate::systems::party::now();
-    let ready = LAST_STAND_READY.get(host, Holder::Player(player.uuid())).unwrap_or(0);
+    let ready = LAST_STAND_READY
+        .get(host, Holder::Player(player.uuid()))
+        .unwrap_or(0);
     if now < ready {
-        log::info!("[Downed] {} has no Last Stand for {} more s", util::name(host, player), (ready - now) / 20);
+        log::info!(
+            "[Downed] {} has no Last Stand for {} more s",
+            util::name(host, player),
+            (ready - now) / 20
+        );
         return false;
     }
-    let _ = LAST_STAND_READY.set(host, Holder::Player(player.uuid()), now + LAST_STAND_COOLDOWN);
+    let _ = LAST_STAND_READY.set(
+        host,
+        Holder::Player(player.uuid()),
+        now + LAST_STAND_COOLDOWN,
+    );
     let m = mode(host, player);
     let r = roll(host, player, LAST_STAND_DC, m);
     let stood = r.outcome.succeeded();
-    let key = if stood { "skill.dndclasses.last_stand.success" } else { "skill.dndclasses.last_stand.failure" };
-    show(host, player, LAST_STAND_LABEL, r, Text::translate(key, vec![]));
-    log::info!("[Downed] {} Last Stand {}", util::name(host, player), if stood { "succeeded" } else { "failed" });
+    let key = if stood {
+        "skill.dndclasses.last_stand.success"
+    } else {
+        "skill.dndclasses.last_stand.failure"
+    };
+    show(
+        host,
+        player,
+        LAST_STAND_LABEL,
+        r,
+        Text::translate(key, vec![]),
+    );
+    log::info!(
+        "[Downed] {} Last Stand {}",
+        util::name(host, player),
+        if stood { "succeeded" } else { "failed" }
+    );
     if !stood {
         return false;
     }
@@ -249,11 +311,20 @@ pub fn last_stand(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
         let _ = living.set_health(host, 1.0);
         let _ = player.entity().extinguish_fire(host);
         if let Some(key) = host.effect_key("minecraft:resistance") {
-            let _ = living.add_effect(host, &mod_api::ActiveEffect::new(key, 60, 1, false, true, true));
+            let _ = living.add_effect(
+                host,
+                &mod_api::ActiveEffect::new(key, 60, 1, false, true, true),
+            );
         }
     }
     stand_up_effects(host, player);
-    util::tell(host, player, util::style(util::colored("You refuse to fall!", "gold"), |s| s.bold = Some(true)));
+    util::tell(
+        host,
+        player,
+        util::style(util::colored("You refuse to fall!", "gold"), |s| {
+            s.bold = Some(true)
+        }),
+    );
     true
 }
 

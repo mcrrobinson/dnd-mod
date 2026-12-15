@@ -22,16 +22,26 @@ pub fn party_leader(host: &mut dyn ServerHost, player: PlayerId) -> Option<Playe
 
 /// Party members online, in the same dimension and within `radius` blocks, the player excluded
 /// (Java `PartyManager.nearbyMembers`).
-pub fn nearby_party_members(host: &mut dyn ServerHost, player: PlayerId, radius: f64) -> Vec<PlayerId> {
-    let Some(members) = party_members(host, player) else { return Vec::new() };
-    let Some(me) = host.player(player) else { return Vec::new() };
+pub fn nearby_party_members(
+    host: &mut dyn ServerHost,
+    player: PlayerId,
+    radius: f64,
+) -> Vec<PlayerId> {
+    let Some(members) = party_members(host, player) else {
+        return Vec::new();
+    };
+    let Some(me) = host.player(player) else {
+        return Vec::new();
+    };
     let my_dim = me.dimension(host);
     let my_pos = me.entity().position(host);
     members
         .into_iter()
         .filter(|m| *m != player)
         .filter(|m| {
-            let Some(p) = host.player(*m) else { return false };
+            let Some(p) = host.player(*m) else {
+                return false;
+            };
             if p.dimension(host) != my_dim {
                 return false;
             }
@@ -49,13 +59,23 @@ pub fn nearby_party_members(host: &mut dyn ServerHost, player: PlayerId, radius:
 /// Class XP (Java `Progression.addXp`).
 // TODO(merge): systems — `systems::progression::add_xp`.
 pub fn add_class_xp(_host: &mut dyn ServerHost, player: PlayerId, amount: i32) {
-    super::util::log_info("Quests", format!("class XP {amount} for {} (progression not merged yet)", super::util::uuid_string(player)));
+    super::util::log_info(
+        "Quests",
+        format!(
+            "class XP {amount} for {} (progression not merged yet)",
+            super::util::uuid_string(player)
+        ),
+    );
 }
 
 /// A magic item of a rarity for the player, or None to use the fallback loot table
 /// `dndclasses:gameplay/quest_reward_<rarity>` (Java `QuestHooks.magicItem`).
 // TODO(merge): items — the magic items roller.
-pub fn magic_item(_host: &mut dyn ServerHost, _player: PlayerId, _rarity: &str) -> Option<ItemStack> {
+pub fn magic_item(
+    _host: &mut dyn ServerHost,
+    _player: PlayerId,
+    _rarity: &str,
+) -> Option<ItemStack> {
     None
 }
 
@@ -73,5 +93,9 @@ pub fn lich_soul_fled(_host: &dyn ServerHost, entity: EntityRef) -> bool {
 /// The owner of a tamed pet, so its kills credit the player.
 pub fn pet_owner(host: &dyn ServerHost, entity: EntityRef) -> Option<PlayerId> {
     let living = host.living(entity)?;
-    if living.is_tamed(host)? { living.owner(host) } else { None }
+    if living.is_tamed(host)? {
+        living.owner(host)
+    } else {
+        None
+    }
 }

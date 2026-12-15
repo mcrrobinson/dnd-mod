@@ -50,7 +50,15 @@ pub fn strings(data: &Compound, key: &str) -> Vec<String> {
 }
 
 pub fn put_strings(data: &mut Compound, key: &str, value: &[String]) {
-    data.insert(key.into(), Tag::List(value.iter().map(|s| Tag::String(s.as_str().into())).collect()));
+    data.insert(
+        key.into(),
+        Tag::List(
+            value
+                .iter()
+                .map(|s| Tag::String(s.as_str().into()))
+                .collect(),
+        ),
+    );
 }
 
 pub fn compound<'a>(data: &'a Compound, key: &str) -> Option<&'a Compound> {
@@ -78,12 +86,20 @@ pub fn compounds(data: &Compound, key: &str) -> Vec<Compound> {
 }
 
 pub fn put_compounds(data: &mut Compound, key: &str, value: Vec<Compound>) {
-    data.insert(key.into(), Tag::List(value.into_iter().map(Tag::Compound).collect()));
+    data.insert(
+        key.into(),
+        Tag::List(value.into_iter().map(Tag::Compound).collect()),
+    );
 }
 
 /// A UUID as two longs (most, least), as `NbtHelper` would store it as an int array.
 pub fn put_uuid(data: &mut Compound, key: &str, uuid: u128) {
-    let words = [(uuid >> 96) as i32, (uuid >> 64) as i32, (uuid >> 32) as i32, uuid as i32];
+    let words = [
+        (uuid >> 96) as i32,
+        (uuid >> 64) as i32,
+        (uuid >> 32) as i32,
+        uuid as i32,
+    ];
     put_ints(data, key, &words);
 }
 
@@ -92,7 +108,10 @@ pub fn uuid(data: &Compound, key: &str) -> Option<u128> {
     if w.len() != 4 {
         return None;
     }
-    Some(w.iter().fold(0u128, |acc, x| (acc << 32) | u128::from(*x as u32)))
+    Some(
+        w.iter()
+            .fold(0u128, |acc, x| (acc << 32) | u128::from(*x as u32)),
+    )
 }
 
 #[cfg(test)]

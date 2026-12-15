@@ -11,8 +11,14 @@ use crate::quest::util::{Color, TextExt, lit};
 pub fn register(commands: &mut Vec<Command>) {
     commands.push(Command::new("rep"));
     commands.push(Command::op("rep <player:player>", 2));
-    commands.push(Command::op("rep <player:player> <faction:id> set <value:integer>", 2));
-    commands.push(Command::op("rep <player:player> <faction:id> add <value:integer>", 2));
+    commands.push(Command::op(
+        "rep <player:player> <faction:id> set <value:integer>",
+        2,
+    ));
+    commands.push(Command::op(
+        "rep <player:player> <faction:id> add <value:integer>",
+        2,
+    ));
     commands.push(Command::op("rep <player:player> <faction:id> reset", 2));
 }
 
@@ -30,7 +36,10 @@ fn line(host: &mut dyn ServerHost, player: PlayerRef, faction: &super::Faction) 
     if super::ignored(host, player.uuid()) && tier != ReputationTier::Neutral {
         // A DM's standing is kept, but NPCs treat them as Neutral until /dm off.
         line = line.append(
-            lit(" - DM mode: NPCs treat ").append(display_name(host, player)).append(lit(" as Neutral")).color(Color::Gold),
+            lit(" - DM mode: NPCs treat ")
+                .append(display_name(host, player))
+                .append(lit(" as Neutral"))
+                .color(Color::Gold),
         );
     }
     line
@@ -62,20 +71,39 @@ pub fn run(host: &mut dyn ServerHost, source: &CommandSource, command: &CommandI
                 crate::entities::kobolds::forget_dragon_slayer(host, uuid);
             }
             let l = line(host, player, &faction);
-            let msg = lit("Reset ").append(display_name(host, player)).append(lit("'s ")).append(l);
+            let msg = lit("Reset ")
+                .append(display_name(host, player))
+                .append(lit("'s "))
+                .append(l);
             qh::feedback(host, msg);
         }
         Some(op @ ("set" | "add")) => {
             let value = qh::arg_int(command, "value").unwrap_or(0);
-            let (lo, hi) = if op == "set" { (MIN, MAX) } else { (2 * MIN, 2 * MAX) };
+            let (lo, hi) = if op == "set" {
+                (MIN, MAX)
+            } else {
+                (2 * MIN, 2 * MAX)
+            };
             if !(lo..=hi).contains(&value) {
-                qh::feedback_error(host, lit(format!("Value must be between {lo} and {hi}, found {value}")));
+                qh::feedback_error(
+                    host,
+                    lit(format!(
+                        "Value must be between {lo} and {hi}, found {value}"
+                    )),
+                );
                 return Flow::Cancel;
             }
-            let new = if op == "set" { value } else { super::value(host, uuid, &faction) + value };
+            let new = if op == "set" {
+                value
+            } else {
+                super::value(host, uuid, &faction) + value
+            };
             super::set(host, uuid, &faction, new);
             let l = line(host, player, &faction);
-            let msg = lit("Set ").append(display_name(host, player)).append(lit("'s ")).append(l);
+            let msg = lit("Set ")
+                .append(display_name(host, player))
+                .append(lit("'s "))
+                .append(l);
             qh::feedback(host, msg);
         }
         _ => show(host, player),
@@ -89,7 +117,9 @@ fn show(host: &mut dyn ServerHost, player: PlayerRef) {
         qh::feedback(host, lit("No factions loaded"));
         return;
     }
-    let header = lit("Reputation of ").append(display_name(host, player)).append(lit(":"));
+    let header = lit("Reputation of ")
+        .append(display_name(host, player))
+        .append(lit(":"));
     qh::feedback(host, header);
     for f in factions {
         let l = line(host, player, &f);

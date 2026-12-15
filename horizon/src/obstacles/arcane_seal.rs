@@ -48,7 +48,10 @@ fn hurt_and_weaken(host: &mut dyn ServerHost, player: PlayerRef, damage: f32, we
     if weakness > 0
         && let (Some(l), Some(key)) = (host.living(me), host.effect_key("minecraft:weakness"))
     {
-        l.add_effect(host, &ActiveEffect::new(key, weakness, 0, false, true, true));
+        l.add_effect(
+            host,
+            &ActiveEffect::new(key, weakness, 0, false, true, true),
+        );
     }
 }
 
@@ -59,7 +62,10 @@ impl ObstacleType for ArcaneSeal {
 
     fn look(&self) -> Look {
         // Java: amethyst sounds, light 7 sealed and 2 open
-        Look { sounds: "minecraft:amethyst_block", light: (7, 2) }
+        Look {
+            sounds: "minecraft:amethyst_block",
+            light: (7, 2),
+        }
     }
 
     fn skill(&self) -> Option<Skill> {
@@ -79,7 +85,11 @@ impl ObstacleType for ArcaneSeal {
     }
 
     fn blocked(&self, host: &mut dyn ServerHost, player: PlayerRef) -> bool {
-        ANTI_MAGIC.read().ok().and_then(|a| *a).is_some_and(|f| f(host, player))
+        ANTI_MAGIC
+            .read()
+            .ok()
+            .and_then(|a| *a)
+            .is_some_and(|f| f(host, player))
     }
 
     fn on_failure(&self, host: &mut dyn ServerHost, at: At, player: PlayerRef) {
@@ -124,10 +134,16 @@ mod tests {
     fn eligibility_by_seal() {
         let lesser = ArcaneSeal { greater: false };
         let greater = ArcaneSeal { greater: true };
-        assert_eq!(lesser.eligibility(DndClass::Warlock), Eligibility::Secondary);
+        assert_eq!(
+            lesser.eligibility(DndClass::Warlock),
+            Eligibility::Secondary
+        );
         assert_eq!(greater.eligibility(DndClass::Warlock), Eligibility::None);
         assert_eq!(greater.eligibility(DndClass::Wizard), Eligibility::Primary);
         assert!(lesser.breakable() && !greater.breakable());
-        assert_eq!(crate::obstacles::text::solver_list(&lesser), "A Wizard or Warlock");
+        assert_eq!(
+            crate::obstacles::text::solver_list(&lesser),
+            "A Wizard or Warlock"
+        );
     }
 }

@@ -42,7 +42,9 @@ pub fn proficiency_bonus(level: i32) -> i32 {
 /// Parses "dex", "DEX" or "dexterity" (any prefix longer than 3 of the full name).
 pub fn ability_by_id(text: &str) -> Option<Ability> {
     let upper = text.to_ascii_uppercase();
-    Ability::ALL.into_iter().find(|a| a.short_key() == upper || upper.len() > 3 && full_name(*a).starts_with(&upper))
+    Ability::ALL
+        .into_iter()
+        .find(|a| a.short_key() == upper || upper.len() > 3 && full_name(*a).starts_with(&upper))
 }
 
 fn full_name(a: Ability) -> &'static str {
@@ -121,7 +123,10 @@ impl Skill {
 
     /// Parses "stealth" or "STEALTH".
     pub fn by_id(text: &str) -> Option<Skill> {
-        Skill::ALL.iter().copied().find(|s| s.id().eq_ignore_ascii_case(text))
+        Skill::ALL
+            .iter()
+            .copied()
+            .find(|s| s.id().eq_ignore_ascii_case(text))
     }
 
     /// The Java enum name ("THIEVES_TOOLS"), used in breakdown targets.
@@ -209,11 +214,21 @@ impl RollQuery {
     }
 
     pub fn ability_check(ability: Ability, tags: &[&str]) -> RollQuery {
-        RollQuery { kind: RollKind::Check, ability: Some(ability), skill: None, tags: tags.iter().map(|t| t.to_string()).collect() }
+        RollQuery {
+            kind: RollKind::Check,
+            ability: Some(ability),
+            skill: None,
+            tags: tags.iter().map(|t| t.to_string()).collect(),
+        }
     }
 
     pub fn save(ability: Ability, tags: &[&str]) -> RollQuery {
-        RollQuery { kind: RollKind::Save, ability: Some(ability), skill: None, tags: tags.iter().map(|t| t.to_string()).collect() }
+        RollQuery {
+            kind: RollKind::Save,
+            ability: Some(ability),
+            skill: None,
+            tags: tags.iter().map(|t| t.to_string()).collect(),
+        }
     }
 
     pub fn has_tag(&self, tag: &str) -> bool {
@@ -295,7 +310,9 @@ impl RollFilter {
             RollFilter::Kind(k) => q.kind == *k,
             RollFilter::Check(s) => q.kind == RollKind::Check && q.skill == Some(*s),
             RollFilter::Save(a) => q.kind == RollKind::Save && q.ability == Some(*a),
-            RollFilter::Ability(a) => matches!(q.kind, RollKind::Check | RollKind::Save) && q.ability == Some(*a),
+            RollFilter::Ability(a) => {
+                matches!(q.kind, RollKind::Check | RollKind::Save) && q.ability == Some(*a)
+            }
             RollFilter::Tag(t) => q.has_tag(t),
             RollFilter::Untagged => q.tags.is_empty(),
             RollFilter::And(a, b) => a.test(host, q) && b.test(host, q),
@@ -332,7 +349,11 @@ pub const MIN_SCORE: i32 = 1;
 pub const MAX_SCORE: i32 = 30;
 
 fn signed(n: i32) -> String {
-    if n < 0 { n.to_string() } else { format!("+{n}") }
+    if n < 0 {
+        n.to_string()
+    } else {
+        format!("+{n}")
+    }
 }
 
 /// What the contributors add to a sheet, collected in registration order and turned into a `CharacterSheet`
@@ -388,7 +409,11 @@ impl Contribution {
     }
 
     fn line(&mut self, source: &str, target: impl Into<String>, detail: impl Into<String>) {
-        self.lines.push(Line { source: source.into(), target: target.into(), detail: detail.into() });
+        self.lines.push(Line {
+            source: source.into(),
+            target: target.into(),
+            detail: detail.into(),
+        });
     }
 
     /// Sets the starting score (the class's array).
@@ -415,7 +440,14 @@ impl Contribution {
 
     /// Shifts a score after the natural cap: a raise may pass `NATURAL_CAP` up to `ceiling`, a drop stops at
     /// `floor` (the Deck of Many Things). Shifts add up; the highest floor and ceiling count.
-    pub fn shift(&mut self, a: Ability, amount: i32, floor: i32, ceiling: i32, source: &str) -> &mut Self {
+    pub fn shift(
+        &mut self,
+        a: Ability,
+        amount: i32,
+        floor: i32,
+        ceiling: i32,
+        source: &str,
+    ) -> &mut Self {
         let i = idx(a);
         self.shifts[i] += amount;
         self.shift_floor[i] = self.shift_floor[i].max(floor);
@@ -437,7 +469,9 @@ impl Contribution {
             Some(a) => self.save_flat[idx(a)] += amount,
             None => self.save_flat.iter_mut().for_each(|v| *v += amount),
         }
-        let target = ability.map_or("save:ALL".to_string(), |a| format!("save:{}", a.short_key()));
+        let target = ability.map_or("save:ALL".to_string(), |a| {
+            format!("save:{}", a.short_key())
+        });
         self.line(source, target, signed(amount));
         self
     }
@@ -450,12 +484,19 @@ impl Contribution {
     }
 
     /// Flat bonus to every check using an ability, or every check when None.
-    pub fn check_bonus(&mut self, ability: Option<Ability>, amount: i32, source: &str) -> &mut Self {
+    pub fn check_bonus(
+        &mut self,
+        ability: Option<Ability>,
+        amount: i32,
+        source: &str,
+    ) -> &mut Self {
         match ability {
             Some(a) => self.check_flat[idx(a)] += amount,
             None => self.check_flat.iter_mut().for_each(|v| *v += amount),
         }
-        let target = ability.map_or("check:ALL".to_string(), |a| format!("check:{}", a.short_key()));
+        let target = ability.map_or("check:ALL".to_string(), |a| {
+            format!("check:{}", a.short_key())
+        });
         self.line(source, target, signed(amount));
         self
     }
@@ -485,14 +526,29 @@ impl Contribution {
 
     /// Advantage on matching rolls (Rage: STR saves).
     pub fn advantage(&mut self, filter: RollFilter, description: &str, source: &str) -> &mut Self {
-        self.advantages.push(AdvantageSource { filter, advantage: true, description: description.into(), source: source.into() });
+        self.advantages.push(AdvantageSource {
+            filter,
+            advantage: true,
+            description: description.into(),
+            source: source.into(),
+        });
         self.line(source, "adv", description);
         self
     }
 
     /// Disadvantage on matching rolls (heavy armour on Stealth, Poisoned).
-    pub fn disadvantage(&mut self, filter: RollFilter, description: &str, source: &str) -> &mut Self {
-        self.advantages.push(AdvantageSource { filter, advantage: false, description: description.into(), source: source.into() });
+    pub fn disadvantage(
+        &mut self,
+        filter: RollFilter,
+        description: &str,
+        source: &str,
+    ) -> &mut Self {
+        self.advantages.push(AdvantageSource {
+            filter,
+            advantage: false,
+            description: description.into(),
+            source: source.into(),
+        });
         self.line(source, "dis", description);
         self
     }
@@ -618,7 +674,9 @@ impl CharacterSheet {
 
     /// Saving throw bonus: modifier + proficiency + flat save bonuses.
     pub fn save(&self, a: Ability) -> i32 {
-        self.modifier(a) + self.save_proficiency(a).bonus(self.proficiency_bonus) + self.save_flat[idx(a)]
+        self.modifier(a)
+            + self.save_proficiency(a).bonus(self.proficiency_bonus)
+            + self.save_flat[idx(a)]
     }
 
     /// Proficiency in a skill, including the check floor (Jack of All Trades).
@@ -637,7 +695,9 @@ impl CharacterSheet {
 
     /// Plain ability check (no skill): modifier + the check floor + flat check bonuses.
     pub fn ability_check(&self, a: Ability) -> i32 {
-        self.modifier(a) + self.check_prof_floor.bonus(self.proficiency_bonus) + self.check_flat[idx(a)]
+        self.modifier(a)
+            + self.check_prof_floor.bonus(self.proficiency_bonus)
+            + self.check_flat[idx(a)]
     }
 
     /// Advantage, disadvantage or neither for a roll, from the sheet's sources (they cancel out).
@@ -679,7 +739,10 @@ impl CharacterSheet {
             let d = l.detail.as_str();
             if !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()) {
                 base = d.parse().unwrap_or(base);
-            } else if d.len() > 1 && (d.starts_with('+') || d.starts_with('-')) && d[1..].bytes().all(|b| b.is_ascii_digit()) {
+            } else if d.len() > 1
+                && (d.starts_with('+') || d.starts_with('-'))
+                && d[1..].bytes().all(|b| b.is_ascii_digit())
+            {
                 adds += d.parse::<i32>().unwrap_or(0);
             }
         }
@@ -699,22 +762,40 @@ impl CharacterSheet {
         nbt::put_int(&mut c, "level", self.level);
         nbt::put_ints(&mut c, "scores", &self.scores);
         nbt::put_int(&mut c, "prof", self.proficiency_bonus);
-        nbt::put_ints(&mut c, "saveProf", &self.save_prof.map(Proficiency::ordinal));
+        nbt::put_ints(
+            &mut c,
+            "saveProf",
+            &self.save_prof.map(Proficiency::ordinal),
+        );
         nbt::put_ints(&mut c, "saveFlat", &self.save_flat);
-        nbt::put_ints(&mut c, "skillProf", &self.skill_prof.map(Proficiency::ordinal));
+        nbt::put_ints(
+            &mut c,
+            "skillProf",
+            &self.skill_prof.map(Proficiency::ordinal),
+        );
         nbt::put_ints(&mut c, "skillFlat", &self.skill_flat);
         nbt::put_ints(&mut c, "checkFlat", &self.check_flat);
         nbt::put_int(&mut c, "floor", self.check_prof_floor.ordinal());
         nbt::put_int(&mut c, "crit", self.crit_range);
         nbt::put_bool(&mut c, "reroll", self.reroll_natural_ones);
-        let lines: Vec<String> =
-            self.lines.iter().flat_map(|l| [l.source.clone(), l.target.clone(), l.detail.clone()]).collect();
+        let lines: Vec<String> = self
+            .lines
+            .iter()
+            .flat_map(|l| [l.source.clone(), l.target.clone(), l.detail.clone()])
+            .collect();
         nbt::put_strings(&mut c, "lines", &lines);
-        let saves: Vec<i32> =
-            Ability::ALL.iter().map(|a| self.advantage(host, &RollQuery::save(*a, &[])).ordinal()).collect();
+        let saves: Vec<i32> = Ability::ALL
+            .iter()
+            .map(|a| self.advantage(host, &RollQuery::save(*a, &[])).ordinal())
+            .collect();
         nbt::put_ints(&mut c, "saveAdv", &saves);
-        let passives: Vec<i32> =
-            Skill::ALL.iter().map(|s| self.advantage(host, &RollQuery::check(*s, &[PASSIVE_TAG])).ordinal()).collect();
+        let passives: Vec<i32> = Skill::ALL
+            .iter()
+            .map(|s| {
+                self.advantage(host, &RollQuery::check(*s, &[PASSIVE_TAG]))
+                    .ordinal()
+            })
+            .collect();
         nbt::put_ints(&mut c, "passiveAdv", &passives);
         c
     }
@@ -732,9 +813,11 @@ impl CharacterSheet {
         sheet.level = nbt::int_or(c, "level", 0);
         sheet.scores = arr(nbt::ints(c, "scores"), 10);
         sheet.proficiency_bonus = nbt::int_or(c, "prof", 2);
-        sheet.save_prof = arr::<ABILITIES>(nbt::ints(c, "saveProf"), 0).map(Proficiency::from_ordinal);
+        sheet.save_prof =
+            arr::<ABILITIES>(nbt::ints(c, "saveProf"), 0).map(Proficiency::from_ordinal);
         sheet.save_flat = arr(nbt::ints(c, "saveFlat"), 0);
-        sheet.skill_prof = arr::<SKILLS>(nbt::ints(c, "skillProf"), 0).map(Proficiency::from_ordinal);
+        sheet.skill_prof =
+            arr::<SKILLS>(nbt::ints(c, "skillProf"), 0).map(Proficiency::from_ordinal);
         sheet.skill_flat = arr(nbt::ints(c, "skillFlat"), 0);
         sheet.check_flat = arr(nbt::ints(c, "checkFlat"), 0);
         sheet.check_prof_floor = Proficiency::from_ordinal(nbt::int_or(c, "floor", 0));
@@ -744,7 +827,11 @@ impl CharacterSheet {
             .as_chunks::<3>()
             .0
             .iter()
-            .map(|w| Line { source: w[0].clone(), target: w[1].clone(), detail: w[2].clone() })
+            .map(|w| Line {
+                source: w[0].clone(),
+                target: w[1].clone(),
+                detail: w[2].clone(),
+            })
             .collect();
         let mut synced = |adv: Advantage, filter: RollFilter| {
             if adv != Advantage::Normal {
@@ -757,10 +844,16 @@ impl CharacterSheet {
             }
         };
         for (a, n) in Ability::ALL.iter().zip(nbt::ints(c, "saveAdv")) {
-            synced(Advantage::from_ordinal(n), RollFilter::Save(*a).and(RollFilter::Untagged));
+            synced(
+                Advantage::from_ordinal(n),
+                RollFilter::Save(*a).and(RollFilter::Untagged),
+            );
         }
         for (s, n) in Skill::ALL.iter().zip(nbt::ints(c, "passiveAdv")) {
-            synced(Advantage::from_ordinal(n), RollFilter::Check(*s).and(RollFilter::tag(PASSIVE_TAG)));
+            synced(
+                Advantage::from_ordinal(n),
+                RollFilter::Check(*s).and(RollFilter::tag(PASSIVE_TAG)),
+            );
         }
         sheet
     }
@@ -783,8 +876,13 @@ pub struct ClassAbilities {
 pub const STANDARD_ARRAY: [i32; 6] = [15, 14, 13, 12, 10, 8];
 pub const MAX_SAVES: usize = 2;
 
-const NONE_ABILITIES: ClassAbilities =
-    ClassAbilities { name: "", scores: [10; 6], saves: &[], skills: &[], expertise: &[] };
+const NONE_ABILITIES: ClassAbilities = ClassAbilities {
+    name: "",
+    scores: [10; 6],
+    saves: &[],
+    skills: &[],
+    expertise: &[],
+};
 
 impl ClassAbilities {
     pub fn of(class: DndClass) -> &'static ClassAbilities {
@@ -798,21 +896,118 @@ impl ClassAbilities {
         }
         match class {
             DndClass::None => &NONE_ABILITIES,
-            DndClass::Barbarian => c!("Barbarian", [15, 13, 14, 8, 12, 10], [Str, Con], [Athletics, Survival, Intimidation], []),
-            DndClass::Bard => c!("Bard", [8, 14, 12, 10, 13, 15], [Dex, Cha], [Persuasion, Performance, Insight, AnimalHandling], [Persuasion, Performance]),
-            DndClass::Cleric => c!("Cleric", [13, 10, 14, 8, 15, 12], [Wis, Cha], [Insight, Medicine, Religion], []),
-            DndClass::Druid => c!("Druid", [8, 13, 14, 12, 15, 10], [Int, Wis], [Nature, AnimalHandling, Survival, Perception], []),
-            DndClass::Fighter => c!("Fighter", [15, 12, 14, 10, 13, 8], [Str, Con], [Athletics, Perception, Intimidation], []),
-            DndClass::Monk => c!("Monk", [10, 15, 13, 8, 14, 12], [Str, Dex], [Acrobatics, Athletics, Insight, Stealth], []),
-            DndClass::Paladin => c!("Paladin", [15, 8, 13, 10, 12, 14], [Wis, Cha], [Athletics, Persuasion, Religion], []),
-            DndClass::Ranger => c!("Ranger", [12, 15, 13, 10, 14, 8], [Str, Dex], [Perception, Survival, Stealth, Nature], []),
-            DndClass::Rogue => c!("Rogue", [8, 15, 12, 14, 13, 10], [Dex, Int], [Stealth, ThievesTools, Perception, Acrobatics, Investigation, SleightOfHand], [Stealth, ThievesTools]),
-            DndClass::Necromancer => c!("Necromancer", [8, 14, 10, 15, 12, 13], [Int, Wis], [Arcana, Religion, Intimidation], []),
-            DndClass::Warlock => c!("Warlock", [8, 14, 13, 12, 10, 15], [Wis, Cha], [Arcana, Deception, Intimidation], []),
-            DndClass::Wizard => c!("Wizard", [8, 14, 12, 15, 13, 10], [Int, Wis], [Arcana, Investigation, History], []),
-            DndClass::Artificer => c!("Artificer", [10, 13, 14, 15, 12, 8], [Con, Int], [Arcana, Investigation, ThievesTools, TinkersTools], []),
-            DndClass::BloodHunter => c!("Blood Hunter", [15, 13, 14, 12, 10, 8], [Dex, Int], [Athletics, Survival, Insight], []),
-            DndClass::Alchemist => c!("Alchemist", [8, 13, 14, 15, 12, 10], [Con, Int], [Arcana, Medicine, Nature, AlchemistsSupplies], []),
+            DndClass::Barbarian => c!(
+                "Barbarian",
+                [15, 13, 14, 8, 12, 10],
+                [Str, Con],
+                [Athletics, Survival, Intimidation],
+                []
+            ),
+            DndClass::Bard => c!(
+                "Bard",
+                [8, 14, 12, 10, 13, 15],
+                [Dex, Cha],
+                [Persuasion, Performance, Insight, AnimalHandling],
+                [Persuasion, Performance]
+            ),
+            DndClass::Cleric => c!(
+                "Cleric",
+                [13, 10, 14, 8, 15, 12],
+                [Wis, Cha],
+                [Insight, Medicine, Religion],
+                []
+            ),
+            DndClass::Druid => c!(
+                "Druid",
+                [8, 13, 14, 12, 15, 10],
+                [Int, Wis],
+                [Nature, AnimalHandling, Survival, Perception],
+                []
+            ),
+            DndClass::Fighter => c!(
+                "Fighter",
+                [15, 12, 14, 10, 13, 8],
+                [Str, Con],
+                [Athletics, Perception, Intimidation],
+                []
+            ),
+            DndClass::Monk => c!(
+                "Monk",
+                [10, 15, 13, 8, 14, 12],
+                [Str, Dex],
+                [Acrobatics, Athletics, Insight, Stealth],
+                []
+            ),
+            DndClass::Paladin => c!(
+                "Paladin",
+                [15, 8, 13, 10, 12, 14],
+                [Wis, Cha],
+                [Athletics, Persuasion, Religion],
+                []
+            ),
+            DndClass::Ranger => c!(
+                "Ranger",
+                [12, 15, 13, 10, 14, 8],
+                [Str, Dex],
+                [Perception, Survival, Stealth, Nature],
+                []
+            ),
+            DndClass::Rogue => c!(
+                "Rogue",
+                [8, 15, 12, 14, 13, 10],
+                [Dex, Int],
+                [
+                    Stealth,
+                    ThievesTools,
+                    Perception,
+                    Acrobatics,
+                    Investigation,
+                    SleightOfHand
+                ],
+                [Stealth, ThievesTools]
+            ),
+            DndClass::Necromancer => c!(
+                "Necromancer",
+                [8, 14, 10, 15, 12, 13],
+                [Int, Wis],
+                [Arcana, Religion, Intimidation],
+                []
+            ),
+            DndClass::Warlock => c!(
+                "Warlock",
+                [8, 14, 13, 12, 10, 15],
+                [Wis, Cha],
+                [Arcana, Deception, Intimidation],
+                []
+            ),
+            DndClass::Wizard => c!(
+                "Wizard",
+                [8, 14, 12, 15, 13, 10],
+                [Int, Wis],
+                [Arcana, Investigation, History],
+                []
+            ),
+            DndClass::Artificer => c!(
+                "Artificer",
+                [10, 13, 14, 15, 12, 8],
+                [Con, Int],
+                [Arcana, Investigation, ThievesTools, TinkersTools],
+                []
+            ),
+            DndClass::BloodHunter => c!(
+                "Blood Hunter",
+                [15, 13, 14, 12, 10, 8],
+                [Dex, Int],
+                [Athletics, Survival, Insight],
+                []
+            ),
+            DndClass::Alchemist => c!(
+                "Alchemist",
+                [8, 13, 14, 15, 12, 10],
+                [Con, Int],
+                [Arcana, Medicine, Nature, AlchemistsSupplies],
+                []
+            ),
         }
     }
 
@@ -926,10 +1121,12 @@ mod tests {
     #[test]
     fn shifts_pass_the_cap() {
         let mut c = Contribution::new();
-        c.base(Ability::Str, 19, "x").shift(Ability::Str, 2, 1, 24, "Star");
+        c.base(Ability::Str, 19, "x")
+            .shift(Ability::Str, 2, 1, 24, "Star");
         assert_eq!(c.build(DndClass::None, 0).score(Ability::Str), 21);
         let mut c = Contribution::new();
-        c.base(Ability::Str, 5, "x").shift(Ability::Str, -4, 3, 20, "Idiot");
+        c.base(Ability::Str, 5, "x")
+            .shift(Ability::Str, -4, 3, 20, "Idiot");
         assert_eq!(c.build(DndClass::None, 0).score(Ability::Str), 3);
     }
 
@@ -955,8 +1152,17 @@ mod tests {
         let s = c.build(DndClass::Rogue, 3);
         let back = CharacterSheet::decode(&s.encode(None));
         assert_eq!(back, s);
-        assert_eq!(back.advantage(None, &RollQuery::save(Ability::Dex, &[])), Advantage::Advantage);
-        assert_eq!(back.advantage(None, &RollQuery::save(Ability::Dex, &["poison"])), Advantage::Normal);
-        assert_eq!(back.passive(None, Skill::Stealth), s.passive(None, Skill::Stealth));
+        assert_eq!(
+            back.advantage(None, &RollQuery::save(Ability::Dex, &[])),
+            Advantage::Advantage
+        );
+        assert_eq!(
+            back.advantage(None, &RollQuery::save(Ability::Dex, &["poison"])),
+            Advantage::Normal
+        );
+        assert_eq!(
+            back.passive(None, Skill::Stealth),
+            s.passive(None, Skill::Stealth)
+        );
     }
 }

@@ -2,15 +2,15 @@
 //! [`HEIGHT`] hollowed out of a cave floor of the Grey Reaches or the Faerzress Hollows, a garden of the
 //! basilisk's petrified victims, a chest of their gear against the back wall and one Basilisk.
 
-use super::statues::{self, StatueKind};
 use super::{DEN_LOOT, HORIZONTAL, frame, save_oriented};
 use crate::world::layout::block::BlockSpec;
 use crate::world::layout::builder::Builder;
 use crate::world::layout::canvas::{BBox, Canvas, Pos};
 use crate::world::layout::dir::Dir;
+use crate::world::layout::petrified::{self as statues, StoneVictim as StatueKind};
 use crate::world::layout::random::JavaRandom;
 use crate::world::layout::site::Site;
-use crate::world::layout::{PieceData, Piece, Start};
+use crate::world::layout::{Piece, PieceData, Start};
 use crate::world::underdark::piece::{UnderdarkBuilder, noise, rock};
 use crate::world::underdark::site::{Floors, Rules};
 use std::sync::Arc;
@@ -50,7 +50,7 @@ pub(super) const BLOCKS: &[&str] = &[
     "minecraft:cobweb",
     "minecraft:chest",
     "dndclasses:faerzress_stone",
-    statues::REMAINS,
+    statues::PETRIFIED_REMAINS,
 ];
 
 pub(super) fn locate(site: &mut dyn Site) -> Option<Start> {
@@ -60,14 +60,22 @@ pub(super) fn locate(site: &mut dyn Site) -> Option<Start> {
     let front = HORIZONTAL[random.next_int_bound(4) as usize];
     Some(Start {
         pos: found.center,
-        pieces: vec![Arc::new(DenPiece { center: found.center, front, seed: random.next_long() })],
+        pieces: vec![Arc::new(DenPiece {
+            center: found.center,
+            front,
+            seed: random.next_long(),
+        })],
     })
 }
 
 /// The dome's height at `r` blocks out: HEIGHT in the middle, 3 at the wall.
 pub fn height(r: f64) -> i32 {
     let f = r / (f64::from(RADIUS) + 2.0);
-    if f >= 1.0 { 0 } else { (f64::from(HEIGHT) * (1.0 - f * f).sqrt()).floor() as i32 }
+    if f >= 1.0 {
+        0
+    } else {
+        (f64::from(HEIGHT) * (1.0 - f * f).sqrt()).floor() as i32
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -95,7 +103,11 @@ fn floor(n: f32) -> BlockSpec {
 /// The shell: natural rock, veined with glowing Faerzress Stone (the rock is drawn either way).
 fn wall(b: &mut Builder<'_>, n: f32) -> BlockSpec {
     let rock = rock(b);
-    if n < 0.1 { BlockSpec::new("dndclasses:faerzress_stone") } else { rock }
+    if n < 0.1 {
+        BlockSpec::new("dndclasses:faerzress_stone")
+    } else {
+        rock
+    }
 }
 
 impl DenPiece {
@@ -191,7 +203,14 @@ impl Piece for DenPiece {
             let at = b.pos(a, 0, c);
             let clear = !(c > RADIUS - 4 && a.abs() <= 1) && !(c < CHEST_B + 2 && a.abs() <= 1);
             if clear {
-                statues::statue(b.canvas, at, f64::from(middle[0]), f64::from(middle[2]), victim, &mut b.random);
+                statues::statue(
+                    b.canvas,
+                    at,
+                    f64::from(middle[0]),
+                    f64::from(middle[2]),
+                    victim,
+                    &mut b.random,
+                );
             }
         }
         // Remains kneeling out by the walls.
@@ -202,12 +221,17 @@ impl Piece for DenPiece {
             let c = (angle.sin() * r).round() as i32;
             let air = b.get(a, 0, c).is_some_and(|p| p.air);
             if air && !(c > 0 && a.abs() <= MOUTH_WIDTH) {
-                b.set(a, 0, c, statues::remains_facing([a, c], 0, 0));
+                b.set(a, 0, c, statues::remains_facing([a, 0, c], 0, 0));
             }
         }
         b.chest(0, 0, CHEST_B, Dir::South, DEN_LOOT);
         b.set(-1, 0, CHEST_B, BlockSpec::new("minecraft:bone_block"));
-        b.set(1, 0, CHEST_B, BlockSpec::new("minecraft:skeleton_skull").int("rotation", 8));
+        b.set(
+            1,
+            0,
+            CHEST_B,
+            BlockSpec::new("minecraft:skeleton_skull").int("rotation", 8),
+        );
         b.resident(0, 0, 0, "dndclasses:basilisk", BASILISK_RANGE, &mut |_| {});
     }
 }
@@ -227,8 +251,14 @@ mod tests {
         let rec = testing::build_all(&start);
         testing::assert_declared(&BASILISK_DEN, &rec);
         testing::assert_round_trip(&BASILISK_DEN, &start);
-        assert!(rec.entities.iter().any(|e| e.get("id") == Some(&crate::world::layout::canvas::Nbt::str("dndclasses:basilisk"))));
-        assert!(rec.entities.iter().any(|e| e.get("id") == Some(&crate::world::layout::canvas::Nbt::str("minecraft:armor_stand"))));
+        assert!(rec.entities.iter().any(|e| e.get("id")
+            == Some(&crate::world::layout::canvas::Nbt::str(
+                "dndclasses:basilisk"
+            ))));
+        assert!(rec.entities.iter().any(|e| e.get("id")
+            == Some(&crate::world::layout::canvas::Nbt::str(
+                "minecraft:armor_stand"
+            ))));
         super::super::tests::assert_chunks_match(&start);
     }
 }

@@ -4,8 +4,8 @@
 //! dry, gentle forest floor clear of the trunks.
 
 use super::bridge::Bridge;
-use super::grounds::Grounds;
 use super::ground::{ArcheryGlade, Garden, Moonwell};
+use super::grounds::Grounds;
 use super::heart::{self, HeartTree, SpeakersHall};
 use super::talan::{self, Talan};
 use crate::world::layout::canvas::BBox;
@@ -44,7 +44,10 @@ pub fn is_good_site(t: &mut Columns, x: i32, z: i32) -> bool {
             let angle = (f64::from(i) + f64::from(ring) * 0.5) * PI / 4.0;
             let sx = x + (angle.cos() * f64::from(radius)).round() as i32;
             let sz = z + (angle.sin() * f64::from(radius)).round() as i32;
-            if t.water(sx, sz) || (t.ground(sx, sz) - y).abs() > MAX_RISE || !t.biome_allowed(sx, sz) {
+            if t.water(sx, sz)
+                || (t.ground(sx, sz) - y).abs() > MAX_RISE
+                || !t.biome_allowed(sx, sz)
+            {
                 bad += 1;
                 if bad > MAX_BAD {
                     return false;
@@ -68,7 +71,11 @@ fn site_height(t: &mut Columns, x: i32, z: i32, r: i32, max_slope: i32) -> Optio
         }
     }
     heights.sort_unstable();
-    if heights[8] - heights[0] > max_slope { None } else { Some(heights[4]) }
+    if heights[8] - heights[0] > max_slope {
+        None
+    } else {
+        Some(heights[4])
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -80,8 +87,14 @@ struct TalanSpot {
 
 pub fn plan(t: &mut Columns, cx: i32, cy: i32, cz: i32) -> Start {
     let deck = cy + DECK;
-    let heart = HeartTree { origin: [cx, cy, cz], seed: t.site().next_long() };
-    let hall = SpeakersHall { origin: [cx, cy, cz], seed: t.site().next_long() };
+    let heart = HeartTree {
+        origin: [cx, cy, cz],
+        seed: t.site().next_long(),
+    };
+    let hall = SpeakersHall {
+        origin: [cx, cy, cz],
+        seed: t.site().next_long(),
+    };
 
     // Ground the trunks take up, which the ground pieces keep off.
     let f = heart::FOOTPRINT;
@@ -102,8 +115,22 @@ pub fn plan(t: &mut Columns, cx: i32, cy: i32, cz: i32) -> Start {
     let mut trees: Vec<Arc<dyn Piece>> = vec![Arc::new(heart)];
     let mut bridges: Vec<Arc<dyn Piece>> = Vec::new();
     for s in &talans {
-        trees.push(Arc::new(Talan { origin: [s.x, s.y, s.z], platform: deck - s.y, seed: t.site().next_long() }));
-        bridges.push(Arc::new(bridge(cx, cz, s.x, s.z, cx, cz, &talans, deck, t.site().next_long())));
+        trees.push(Arc::new(Talan {
+            origin: [s.x, s.y, s.z],
+            platform: deck - s.y,
+            seed: t.site().next_long(),
+        }));
+        bridges.push(Arc::new(bridge(
+            cx,
+            cz,
+            s.x,
+            s.z,
+            cx,
+            cz,
+            &talans,
+            deck,
+            t.site().next_long(),
+        )));
     }
     // Neighbouring talans (in angle order round the Heart Tree).
     if talans.len() > 2 {
@@ -114,7 +141,17 @@ pub fn plan(t: &mut Columns, cx: i32, cy: i32, cz: i32) -> Start {
             if length <= MAX_LINK
                 && distance_to_segment(cx, cz, a.x, a.z, b.x, b.z) > f64::from(heart::REACH)
             {
-                bridges.push(Arc::new(bridge(a.x, a.z, b.x, b.z, cx, cz, &talans, deck, t.site().next_long())));
+                bridges.push(Arc::new(bridge(
+                    a.x,
+                    a.z,
+                    b.x,
+                    b.z,
+                    cx,
+                    cz,
+                    &talans,
+                    deck,
+                    t.site().next_long(),
+                )));
             }
         }
     }
@@ -126,17 +163,22 @@ pub fn plan(t: &mut Columns, cx: i32, cy: i32, cz: i32) -> Start {
         (Arc::new(Moonwell { origin: p, seed }) as Arc<dyn Piece>, b)
     });
     add_if_placed(&mut ground, &mut taken, well);
-    let glade = place_ground(t, &taken, cx, cy, cz, ArcheryGlade::REACH, 15, 14, 3).map(|(p, seed)| {
-        let b = ArcheryGlade::bounds(p);
-        (Arc::new(ArcheryGlade { origin: p, seed }) as Arc<dyn Piece>, b)
-    });
+    let glade =
+        place_ground(t, &taken, cx, cy, cz, ArcheryGlade::REACH, 15, 14, 3).map(|(p, seed)| {
+            let b = ArcheryGlade::bounds(p);
+            (
+                Arc::new(ArcheryGlade { origin: p, seed }) as Arc<dyn Piece>,
+                b,
+            )
+        });
     add_if_placed(&mut ground, &mut taken, glade);
     let gardens = 1 + t.site().next_int_bound(2);
     for _ in 0..gardens {
-        let garden = place_ground(t, &taken, cx, cy, cz, Garden::REACH, 13, 16, 3).map(|(p, seed)| {
-            let b = Garden::bounds(p);
-            (Arc::new(Garden { origin: p, seed }) as Arc<dyn Piece>, b)
-        });
+        let garden =
+            place_ground(t, &taken, cx, cy, cz, Garden::REACH, 13, 16, 3).map(|(p, seed)| {
+                let b = Garden::bounds(p);
+                (Arc::new(Garden { origin: p, seed }) as Arc<dyn Piece>, b)
+            });
         add_if_placed(&mut ground, &mut taken, garden);
     }
 
@@ -157,25 +199,39 @@ pub fn plan(t: &mut Columns, cx: i32, cy: i32, cz: i32) -> Start {
     pieces.push(Arc::new(hall));
     pieces.extend(bridges);
     pieces.extend(ground);
-    Start { pos: [cx, cy, cz], pieces }
+    Start {
+        pos: [cx, cy, cz],
+        pieces,
+    }
 }
 
-fn add_if_placed(ground: &mut Vec<Arc<dyn Piece>>, taken: &mut Vec<BBox>, piece: Option<(Arc<dyn Piece>, BBox)>) {
+fn add_if_placed(
+    ground: &mut Vec<Arc<dyn Piece>>,
+    taken: &mut Vec<BBox>,
+    piece: Option<(Arc<dyn Piece>, BBox)>,
+) {
     if let Some((piece, bbox)) = piece {
         ground.push(piece);
         taken.push(bbox);
     }
 }
 
-fn place_talan(t: &mut Columns, talans: &[TalanSpot], cx: i32, cz: i32, deck: i32, angle: f64) -> Option<TalanSpot> {
+fn place_talan(
+    t: &mut Columns,
+    talans: &[TalanSpot],
+    cx: i32,
+    cz: i32,
+    deck: i32,
+    angle: f64,
+) -> Option<TalanSpot> {
     for attempt in 0..12 {
         let a = angle + (t.site().next_double() - 0.5) * 0.6;
         let reach = TALAN_MIN_REACH + t.site().next_int_bound(6) + attempt;
         let x = cx + (a.cos() * f64::from(reach)).round() as i32;
         let z = cz + (a.sin() * f64::from(reach)).round() as i32;
-        let near = talans
-            .iter()
-            .any(|s| f64::from(s.x - x).hypot(f64::from(s.z - z)) < f64::from(2 * talan::REACH + 2));
+        let near = talans.iter().any(|s| {
+            f64::from(s.x - x).hypot(f64::from(s.z - z)) < f64::from(2 * talan::REACH + 2)
+        });
         if near {
             continue;
         }
@@ -224,7 +280,10 @@ fn place_ground(
 }
 
 fn overlaps(a: &BBox, b: &BBox, gap: i32) -> bool {
-    a.max[0] + gap >= b.min[0] && a.min[0] - gap <= b.max[0] && a.max[2] + gap >= b.min[2] && a.min[2] - gap <= b.max[2]
+    a.max[0] + gap >= b.min[0]
+        && a.min[0] - gap <= b.max[0]
+        && a.max[2] + gap >= b.min[2]
+        && a.min[2] - gap <= b.max[2]
 }
 
 fn distance_to_segment(px: i32, pz: i32, ax: i32, az: i32, bx: i32, bz: i32) -> f64 {
@@ -247,12 +306,24 @@ fn on_platform(x: i32, z: i32, cx: i32, cz: i32, talans: &[TalanSpot]) -> bool {
     if c <= heart::DECK_OUT + 1 && (heart::is_deck(x - cx, z - cz) || c < heart::DECK_IN) {
         return true;
     }
-    talans.iter().any(|s| (x - s.x).abs().max((z - s.z).abs()) <= talan::EDGE)
+    talans
+        .iter()
+        .any(|s| (x - s.x).abs().max((z - s.z).abs()) <= talan::EDGE)
 }
 
 /// A bridge along the line from one platform's middle to the other's: the cells off both platforms are the
 /// walkway, and the platform cells next to them are where it lands.
-fn bridge(x0: i32, z0: i32, x1: i32, z1: i32, cx: i32, cz: i32, talans: &[TalanSpot], deck: i32, seed: i64) -> Bridge {
+fn bridge(
+    x0: i32,
+    z0: i32,
+    x1: i32,
+    z1: i32,
+    cx: i32,
+    cz: i32,
+    talans: &[TalanSpot],
+    deck: i32,
+    seed: i64,
+) -> Bridge {
     let line = line4(x0, z0, x1, z1);
     let mut cells = Vec::new();
     let mut landings = Vec::new();
@@ -268,7 +339,12 @@ fn bridge(x0: i32, z0: i32, x1: i32, z1: i32, cx: i32, cz: i32, talans: &[TalanS
             }
         }
     }
-    Bridge { cells, landings, deck, seed }
+    Bridge {
+        cells,
+        landings,
+        deck,
+        seed,
+    }
 }
 
 /// A line from (x0, z0) to (x1, z1) whose cells always share a side.
@@ -280,7 +356,8 @@ fn line4(x0: i32, z0: i32, x1: i32, z1: i32) -> Vec<[i32; 2]> {
     let mut out = vec![[x, z]];
     let (mut ix, mut iz) = (0, 0);
     while ix < dx || iz < dz {
-        let step_x = (0.5 + f64::from(ix)) / f64::from(dx.max(1)) < (0.5 + f64::from(iz)) / f64::from(dz.max(1))
+        let step_x = (0.5 + f64::from(ix)) / f64::from(dx.max(1))
+            < (0.5 + f64::from(iz)) / f64::from(dz.max(1))
             && ix < dx
             || iz >= dz;
         if step_x {

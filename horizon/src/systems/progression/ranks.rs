@@ -45,7 +45,12 @@ pub struct Ranks {
 impl Ranks {
     /// Starts the ranks of a skill, by node id.
     pub fn of(skill: &str) -> Self {
-        Self { skill: skill.to_owned(), stats: Vec::new(), max_rank: 0, levels: DEFAULT_LEVELS.to_vec() }
+        Self {
+            skill: skill.to_owned(),
+            stats: Vec::new(),
+            max_rank: 0,
+            levels: DEFAULT_LEVELS.to_vec(),
+        }
     }
 
     /// An effect level, shown in roman numerals ("Strength II"). Read it with [`Self::amplifier`].
@@ -89,9 +94,22 @@ impl Ranks {
         self
     }
 
-    fn add(mut self, name: &str, format: Format, unit: &str, values: Vec<f64>, texts: Vec<String>) -> Self {
+    fn add(
+        mut self,
+        name: &str,
+        format: Format,
+        unit: &str,
+        values: Vec<f64>,
+        texts: Vec<String>,
+    ) -> Self {
         self.check_count(values.len() as i32);
-        self.stats.push(Stat { name: name.to_owned(), format, unit: unit.to_owned(), values, texts });
+        self.stats.push(Stat {
+            name: name.to_owned(),
+            format,
+            unit: unit.to_owned(),
+            values,
+            texts,
+        });
         self
     }
 
@@ -173,7 +191,9 @@ impl Ranks {
                     Format::Level => format!("{} {}", stat.name, roman(value as i32)),
                     Format::Seconds if stat.name == "Duration" => format!("{} s", number(value)),
                     Format::Seconds => format!("{} {} s", stat.name, number(value)),
-                    Format::Amount if stat.unit.is_empty() => format!("{} {}", stat.name, number(value)),
+                    Format::Amount if stat.unit.is_empty() => {
+                        format!("{} {}", stat.name, number(value))
+                    }
                     Format::Amount => format!("{} {} {}", stat.name, number(value), stat.unit),
                     Format::Percent => format!("{} {}%", stat.name, number(value)),
                     Format::Text => stat.texts[index].clone(),
@@ -187,17 +207,29 @@ impl Ranks {
 /// Class level needed to reach `rank` of a skill with these ranks (`None`: the defaults).
 pub fn level_for(ranks: Option<&Ranks>, rank: i32) -> i32 {
     let levels: &[i32] = ranks.map_or(&DEFAULT_LEVELS, |r| &r.levels);
-    usize::try_from(rank).ok().and_then(|r| levels.get(r).copied()).unwrap_or(i32::MAX)
+    usize::try_from(rank)
+        .ok()
+        .and_then(|r| levels.get(r).copied())
+        .unwrap_or(i32::MAX)
 }
 
 fn number(value: f64) -> String {
-    if value == value.round() { format!("{}", value as i64) } else { format!("{value}") }
+    if value == value.round() {
+        format!("{}", value as i64)
+    } else {
+        format!("{value}")
+    }
 }
 
-const ROMAN: [&str; 11] = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
+const ROMAN: [&str; 11] = [
+    "", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X",
+];
 
 pub fn roman(value: i32) -> String {
-    usize::try_from(value).ok().and_then(|v| ROMAN.get(v)).map_or_else(|| value.to_string(), |s| (*s).to_owned())
+    usize::try_from(value)
+        .ok()
+        .and_then(|v| ROMAN.get(v))
+        .map_or_else(|| value.to_string(), |s| (*s).to_owned())
 }
 
 #[cfg(test)]
@@ -206,7 +238,9 @@ mod tests {
 
     #[test]
     fn rage_ranks() {
-        let rage = Ranks::of("barbarian.rage").value("Strength", &[1, 2, 2, 3]).seconds("Duration", &[8.0, 10.0, 12.0, 12.0]);
+        let rage = Ranks::of("barbarian.rage")
+            .value("Strength", &[1, 2, 2, 3])
+            .seconds("Duration", &[8.0, 10.0, 12.0, 12.0]);
         assert_eq!(rage.max_rank(), 4);
         assert_eq!(rage.amplifier(4, "Strength"), 2);
         assert_eq!(rage.ticks(1, "Duration"), 160);

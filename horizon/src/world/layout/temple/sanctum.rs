@@ -11,7 +11,8 @@ use crate::world::layout::builder::Builder;
 use crate::world::layout::canvas::Pos;
 use crate::world::layout::dir::Dir;
 use crate::world::layout::families::{
-    EMBER_DRAGONSCALE_TILES, FROST_DRAGONSCALE_TILES, STORM_DRAGONSCALE_TILES, TEMPLE_LACQUER_PLANKS,
+    EMBER_DRAGONSCALE_TILES, FROST_DRAGONSCALE_TILES, STORM_DRAGONSCALE_TILES,
+    TEMPLE_LACQUER_PLANKS,
 };
 use crate::world::layout::place::{self, Layer};
 
@@ -41,15 +42,15 @@ fn b_(name: &'static str) -> BlockSpec {
 /// the Dragonscale plinths have red nether brick, blue ice and cut copper (Java `altarOf`).
 pub fn altar_of(name: &str) -> Option<Ancestry> {
     match name {
-        "minecraft:campfire" | "minecraft:red_nether_bricks" | "dndclasses:ember_dragonscale_tiles" => {
-            Some(Ancestry::Ember)
-        }
+        "minecraft:campfire"
+        | "minecraft:red_nether_bricks"
+        | "dndclasses:ember_dragonscale_tiles" => Some(Ancestry::Ember),
         "minecraft:soul_campfire" | "minecraft:blue_ice" | "dndclasses:frost_dragonscale_tiles" => {
             Some(Ancestry::Frost)
         }
-        "minecraft:lightning_rod" | "minecraft:waxed_cut_copper" | "dndclasses:storm_dragonscale_tiles" => {
-            Some(Ancestry::Storm)
-        }
+        "minecraft:lightning_rod"
+        | "minecraft:waxed_cut_copper"
+        | "dndclasses:storm_dragonscale_tiles" => Some(Ancestry::Storm),
         _ => None,
     }
 }
@@ -142,7 +143,12 @@ pub fn build(b: &mut Builder) {
                 continue;
             }
             if pillar_at(x, z) {
-                b.set(x, FLOOR + 1, z, b_("minecraft:chiseled_polished_blackstone"));
+                b.set(
+                    x,
+                    FLOOR + 1,
+                    z,
+                    b_("minecraft:chiseled_polished_blackstone"),
+                );
                 b.fill(x, FLOOR + 2, z, x, FLOOR + 5, z, lacquer.base());
                 b.set(x, FLOOR + 6, z, b_("minecraft:gold_block"));
             } else {
@@ -160,7 +166,15 @@ pub fn build(b: &mut Builder) {
 
     // Inside: lacquered beams across under the clerestory, hung with soul lanterns.
     for z in [5, ALTAR_Z - 1] {
-        b.fill(CLERESTORY, LOWER_EAVE + 1, z, WIDTH - 1 - CLERESTORY, LOWER_EAVE + 1, z, lacquer.base());
+        b.fill(
+            CLERESTORY,
+            LOWER_EAVE + 1,
+            z,
+            WIDTH - 1 - CLERESTORY,
+            LOWER_EAVE + 1,
+            z,
+            lacquer.base(),
+        );
         for x in [MID - 4, MID + 4] {
             b.set(x, LOWER_EAVE, z, b_("minecraft:iron_chain"));
             b.set(x, LOWER_EAVE - 1, z, soul_lantern(true));
@@ -173,7 +187,7 @@ pub fn build(b: &mut Builder) {
     altar(b, Ancestry::Storm);
 
     // The reliquary behind the Ember altar, on a gilded step.
-    // TODO(merge): d20 — the Java locks this chest at DC 15 (lockpicking); the lock belongs to the d20 package.
+    // Locked at DC 15 by d20's lockpicking, which reads the reliquary's loot table (`HARD_TABLES`).
     let rz = DEPTH - 4;
     b.set(MID, FLOOR + 1, rz, b_("minecraft:gilded_blackstone"));
     b.chest(MID, FLOOR + 2, rz, FRONT, RELIQUARY);
@@ -192,13 +206,41 @@ pub fn build(b: &mut Builder) {
             EMBER_DRAGONSCALE_TILES
         }
     };
-    hip_roof(b, 0, 0, WIDTH - 1, DEPTH - 1, LOWER_EAVE, &[0, 0, 1], tiles, true);
-    hip_roof(b, WALL, WALL, WIDTH - 1 - WALL, DEPTH - 1 - WALL, UPPER_EAVE, &[0, 0, 1, 2, 3, 4], tiles, true);
+    hip_roof(
+        b,
+        0,
+        0,
+        WIDTH - 1,
+        DEPTH - 1,
+        LOWER_EAVE,
+        &[0, 0, 1],
+        tiles,
+        true,
+    );
+    hip_roof(
+        b,
+        WALL,
+        WALL,
+        WIDTH - 1 - WALL,
+        DEPTH - 1 - WALL,
+        UPPER_EAVE,
+        &[0, 0, 1, 2, 3, 4],
+        tiles,
+        true,
+    );
     // The ridge: a dark crest between horned, gilded finials, with an incense brazier in the middle.
     let ridge_z = DEPTH / 2;
     let ridge_y = UPPER_EAVE + 5;
     let end = WALL + 5;
-    b.fill(end + 1, ridge_y, ridge_z, WIDTH - 2 - end, ridge_y, ridge_z, b_("minecraft:polished_blackstone_brick_wall"));
+    b.fill(
+        end + 1,
+        ridge_y,
+        ridge_z,
+        WIDTH - 2 - end,
+        ridge_y,
+        ridge_z,
+        b_("minecraft:polished_blackstone_brick_wall"),
+    );
     for x in [end, WIDTH - 1 - end] {
         b.set(x, ridge_y, ridge_z, b_("minecraft:gilded_blackstone"));
         b.set(x, ridge_y + 1, ridge_z, horn(Dir::Up));
@@ -221,7 +263,12 @@ fn walls(b: &mut Builder, lacquer: Family) {
             let front_back = z == WALL || z == DEPTH - 1 - WALL;
             let along = if front_back { x } else { z };
             let corner = (x == WALL || x == WIDTH - 1 - WALL) && front_back;
-            let post = corner || if front_back { PILLARS_X.contains(&x) } else { PILLARS_Z.contains(&z) };
+            let post = corner
+                || if front_back {
+                    PILLARS_X.contains(&x)
+                } else {
+                    PILLARS_Z.contains(&z)
+                };
             for y in FLOOR + 1..=LOWER_EAVE {
                 let state = if y == LOWER_EAVE {
                     b_("minecraft:chiseled_deepslate")
@@ -246,12 +293,59 @@ fn walls(b: &mut Builder, lacquer: Family) {
     // The door: an arched opening framed in lacquer under a gilded lintel.
     b.air(MID - 1, FLOOR + 1, WALL, MID + 1, FLOOR + 3, WALL);
     b.set(MID, FLOOR + 4, WALL, crate::world::layout::block::AIR);
-    b.set(MID - 1, FLOOR + 4, WALL, stairs("minecraft:polished_blackstone_brick_stairs", Dir::East, true));
-    b.set(MID + 1, FLOOR + 4, WALL, stairs("minecraft:polished_blackstone_brick_stairs", Dir::West, true));
-    b.fill(MID - 2, FLOOR + 1, WALL, MID - 2, FLOOR + 5, WALL, lacquer.base());
-    b.fill(MID + 2, FLOOR + 1, WALL, MID + 2, FLOOR + 5, WALL, lacquer.base());
-    b.fill(MID - 1, FLOOR + 5, WALL, MID + 1, FLOOR + 5, WALL, b_("minecraft:gold_block"));
-    b.set(MID, FLOOR + 7, WALL, BlockSpec::new(ANCESTOR_RELIEF).facing(FRONT));
+    b.set(
+        MID - 1,
+        FLOOR + 4,
+        WALL,
+        stairs(
+            "minecraft:polished_blackstone_brick_stairs",
+            Dir::East,
+            true,
+        ),
+    );
+    b.set(
+        MID + 1,
+        FLOOR + 4,
+        WALL,
+        stairs(
+            "minecraft:polished_blackstone_brick_stairs",
+            Dir::West,
+            true,
+        ),
+    );
+    b.fill(
+        MID - 2,
+        FLOOR + 1,
+        WALL,
+        MID - 2,
+        FLOOR + 5,
+        WALL,
+        lacquer.base(),
+    );
+    b.fill(
+        MID + 2,
+        FLOOR + 1,
+        WALL,
+        MID + 2,
+        FLOOR + 5,
+        WALL,
+        lacquer.base(),
+    );
+    b.fill(
+        MID - 1,
+        FLOOR + 5,
+        WALL,
+        MID + 1,
+        FLOOR + 5,
+        WALL,
+        b_("minecraft:gold_block"),
+    );
+    b.set(
+        MID,
+        FLOOR + 7,
+        WALL,
+        BlockSpec::new(ANCESTOR_RELIEF).facing(FRONT),
+    );
 }
 
 /// Whether a lattice window goes at this spot of the walls (`along` the wall).
@@ -271,9 +365,17 @@ fn clerestory(b: &mut Builder, lacquer: Family) {
                 continue;
             }
             let front_back = z == CLERESTORY || z == DEPTH - 1 - CLERESTORY;
-            let along = if front_back { x - CLERESTORY } else { z - CLERESTORY };
+            let along = if front_back {
+                x - CLERESTORY
+            } else {
+                z - CLERESTORY
+            };
             let post = along % 4 == 0
-                || if front_back { x == WIDTH - 1 - CLERESTORY } else { z == DEPTH - 1 - CLERESTORY };
+                || if front_back {
+                    x == WIDTH - 1 - CLERESTORY
+                } else {
+                    z == DEPTH - 1 - CLERESTORY
+                };
             b.set(x, LOWER_EAVE + 1, z, lacquer.base());
             for y in LOWER_EAVE + 2..UPPER_EAVE - 1 {
                 let state = if post {

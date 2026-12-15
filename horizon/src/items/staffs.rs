@@ -7,14 +7,15 @@
 use std::sync::{Mutex, OnceLock};
 
 use mod_api::{
-    ActiveEffect, AttachmentCodec, AttachmentError, AttachmentType, BlockState, BlockUpdateFlags, ClipBlock, ClipFluid,
-    Compound, ExplosionInteraction, ExplosionSettings, Holder, HostSide, InteractionResult, ItemPart, LevelRef,
-    ParticleKey, ParticleOptions, PlayerRef, ServerHost, Tag, Text, UseItemEvent,
+    ActiveEffect, AttachmentCodec, AttachmentError, AttachmentType, BlockState, BlockUpdateFlags,
+    ClipBlock, ClipFluid, Compound, ExplosionInteraction, ExplosionSettings, Holder, HostSide,
+    InteractionResult, ItemPart, LevelRef, ParticleKey, ParticleOptions, PlayerRef, ServerHost,
+    Tag, Text, UseItemEvent,
 };
 
 use mod_api::HostBlockStates;
 
-use crate::core::{CHARACTER, DndClass};
+use crate::core::DndClass;
 use crate::magic::data as magic_data;
 
 pub const STAFF_OF_FIRE: &str = "dndclasses:staff_of_fire";
@@ -60,14 +61,17 @@ pub fn outwards(r: i32) -> Vec<[i32; 3]> {
 }
 
 /// Only Wizards can wield the elemental staffs (Java `ExtendedSwordItem.canWield`).
-// TODO(merge): systems — Java reads `Progression.classOf`; the base class is the same here.
 pub fn can_wield(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
-    CHARACTER.get(host, Holder::Player(player.uuid())).is_ok_and(|c| c.class == DndClass::Wizard)
+    crate::systems::lifecycle::class_of(host, player.uuid()) == DndClass::Wizard
 }
 
 /// An Evocation Wizard's Sculpt Spells spares `entity` (party members, pets).
 // TODO(merge): classes — Java `WizardSkills.isEvoker` / `spares`.
-fn sculpt_spares(_host: &mut dyn ServerHost, _player: PlayerRef, _entity: mod_api::EntityRef) -> bool {
+fn sculpt_spares(
+    _host: &mut dyn ServerHost,
+    _player: PlayerRef,
+    _entity: mod_api::EntityRef,
+) -> bool {
     false
 }
 
@@ -76,15 +80,26 @@ struct Staff(Element);
 #[mod_api::horizon_part]
 impl ItemPart for Staff {
     fn use_item(&self, host: HostSide, event: &mut UseItemEvent<'_>) -> Option<InteractionResult> {
-        let HostSide::Server(host) = host else { return Some(InteractionResult::Success) };
+        let HostSide::Server(host) = host else {
+            return Some(InteractionResult::Success);
+        };
         let player = host.player(event.player)?;
         if !can_wield(host, player) {
-            let line = crate::items::colored(crate::items::tr_or("message.dndclasses.staff.wizard_only", "Only Wizards can wield elemental staffs!"), "red");
+            let line = crate::items::colored(
+                crate::items::tr_or(
+                    "message.dndclasses.staff.wizard_only",
+                    "Only Wizards can wield elemental staffs!",
+                ),
+                "red",
+            );
             let _ = player.action_bar(host, line);
             return Some(InteractionResult::Fail);
         }
         if magic_data::is_dormant(event.stack) {
-            let line = crate::items::colored(Text::translate("magic.dndclasses.tooltip.unidentified", vec![]), "gray");
+            let line = crate::items::colored(
+                Text::translate("magic.dndclasses.tooltip.unidentified", vec![]),
+                "gray",
+            );
             let _ = player.action_bar(host, line);
             return Some(InteractionResult::Fail);
         }
@@ -97,10 +112,17 @@ impl ItemPart for Staff {
 
 /// Hitting with a staff as a non-Wizard: Java cancels the attack with the same message.
 pub fn attack_with(host: &mut dyn ServerHost, player: PlayerRef, held: &str) -> bool {
-    if ![STAFF_OF_FIRE, STAFF_OF_ICE, STAFF_OF_LIGHTNING].contains(&held) || can_wield(host, player) {
+    if ![STAFF_OF_FIRE, STAFF_OF_ICE, STAFF_OF_LIGHTNING].contains(&held) || can_wield(host, player)
+    {
         return true;
     }
-    let line = crate::items::colored(crate::items::tr_or("message.dndclasses.staff.wizard_only", "Only Wizards can wield elemental staffs!"), "red");
+    let line = crate::items::colored(
+        crate::items::tr_or(
+            "message.dndclasses.staff.wizard_only",
+            "Only Wizards can wield elemental staffs!",
+        ),
+        "red",
+    );
     let _ = player.action_bar(host, line);
     false
 }
@@ -112,17 +134,33 @@ fn cast(host: &mut dyn ServerHost, player: PlayerRef, element: Element) -> Optio
     let start = entity.eye_position(host)?;
     let dir = entity.view_vector(host)?;
     let range = f64::from(BEAM_RANGE);
-    let end = [start[0] + dir[0] * range, start[1] + dir[1] * range, start[2] + dir[2] * range];
+    let end = [
+        start[0] + dir[0] * range,
+        start[1] + dir[1] * range,
+        start[2] + dir[2] * range,
+    ];
 
     if let Some(keys) = PARTICLES.get() {
         let key = keys[element as usize];
         let points: Vec<[f64; 3]> = (0..BEAM_RANGE)
             .map(|i| {
                 let i = f64::from(i);
-                [start[0] + dir[0] * i, start[1] + dir[1] * i, start[2] + dir[2] * i]
+                [
+                    start[0] + dir[0] * i,
+                    start[1] + dir[1] * i,
+                    start[2] + dir[2] * i,
+                ]
             })
             .collect();
-        level.send_particles_at(host, &ParticleOptions::simple(key), None, &points, [0.0; 3], 0.0, 1);
+        level.send_particles_at(
+            host,
+            &ParticleOptions::simple(key),
+            None,
+            &points,
+            [0.0; 3],
+            0.0,
+            1,
+        );
     }
 
     let hit = level.clip(host, start, end, ClipBlock::Collider, ClipFluid::None)?;
@@ -134,8 +172,14 @@ fn cast(host: &mut dyn ServerHost, player: PlayerRef, element: Element) -> Optio
     // Solid, breakable (no bedrock or obsidian) and no block entities.
     let mut saved: Vec<([i32; 3], BlockState)> = Vec::new();
     for off in outwards(3) {
-        let pos = [hit_pos[0] + off[0], hit_pos[1] + off[1], hit_pos[2] + off[2]];
-        let Some(state) = level.block_state(host, pos) else { continue };
+        let pos = [
+            hit_pos[0] + off[0],
+            hit_pos[1] + off[1],
+            hit_pos[2] + off[2],
+        ];
+        let Some(state) = level.block_state(host, pos) else {
+            continue;
+        };
         let states = host.block_states();
         let hardness = states.destroy_speed(state).unwrap_or(-1.0);
         if states.replaceable(state).unwrap_or(true)
@@ -147,7 +191,11 @@ fn cast(host: &mut dyn ServerHost, player: PlayerRef, element: Element) -> Optio
         saved.push((pos, state));
     }
 
-    let centre = [f64::from(hit_pos[0]), f64::from(hit_pos[1]), f64::from(hit_pos[2])];
+    let centre = [
+        f64::from(hit_pos[0]),
+        f64::from(hit_pos[1]),
+        f64::from(hit_pos[2]),
+    ];
     match element {
         Element::Fire => {
             let crater: Vec<_> = saved
@@ -162,21 +210,48 @@ fn cast(host: &mut dyn ServerHost, player: PlayerRef, element: Element) -> Optio
                 let _ = level.set_block(host, *pos, air, flags());
             }
             let c = [centre[0] + 0.5, centre[1] + 0.5, centre[2] + 0.5];
-            let _ = level.explode(host, Some(entity), c, 3.0, true, ExplosionInteraction::None, ExplosionSettings::default());
+            let _ = level.explode(
+                host,
+                Some(entity),
+                c,
+                3.0,
+                true,
+                ExplosionInteraction::None,
+                ExplosionSettings::default(),
+            );
             schedule(host, level, crater, air);
         }
         Element::Lightning => {
-            let _ = level.explode(host, Some(entity), centre, 3.0, false, ExplosionInteraction::None, ExplosionSettings::default());
+            let _ = level.explode(
+                host,
+                Some(entity),
+                centre,
+                3.0,
+                false,
+                ExplosionInteraction::None,
+                ExplosionSettings::default(),
+            );
             let mut targets: Vec<[i32; 3]> = saved
                 .iter()
                 .map(|(p, _)| [p[0], p[1] + 1, p[2]])
-                .filter(|up| level.block_state(host, *up).is_some_and(|s| host.block_states().replaceable(s) == Some(true)))
+                .filter(|up| {
+                    level
+                        .block_state(host, *up)
+                        .is_some_and(|s| host.block_states().replaceable(s) == Some(true))
+                })
                 .collect();
             shuffle(host, &mut targets);
-            let dimension = player.dimension(host).map(|d| d.to_string()).unwrap_or_default();
+            let dimension = player
+                .dimension(host)
+                .map(|d| d.to_string())
+                .unwrap_or_default();
             // TODO(horizon-api): no way to set the bolt's channeler (Java `setChanneler`).
             for pos in targets.into_iter().take(MAX_LIGHTNING_BOLTS) {
-                let at = [f64::from(pos[0]) + 0.5, f64::from(pos[1]), f64::from(pos[2]) + 0.5];
+                let at = [
+                    f64::from(pos[0]) + 0.5,
+                    f64::from(pos[1]),
+                    f64::from(pos[2]) + 0.5,
+                ];
                 host.summon(&dimension, "minecraft:lightning_bolt", at, Compound::new());
             }
         }
@@ -190,10 +265,21 @@ fn cast(host: &mut dyn ServerHost, player: PlayerRef, element: Element) -> Optio
                     continue;
                 }
                 if let (Some(living), Some(key)) = (host.living(e), freeze) {
-                    living.add_effect(host, &ActiveEffect::new(key, FREEZE_TICKS, 0, false, true, true));
+                    living.add_effect(
+                        host,
+                        &ActiveEffect::new(key, FREEZE_TICKS, 0, false, true, true),
+                    );
                 }
             }
-            let _ = level.explode(host, Some(entity), centre, 3.0, false, ExplosionInteraction::None, ExplosionSettings::default());
+            let _ = level.explode(
+                host,
+                Some(entity),
+                centre,
+                3.0,
+                false,
+                ExplosionInteraction::None,
+                ExplosionSettings::default(),
+            );
             let ice = host.block_state_id("minecraft:ice")?;
             for (pos, _) in &saved {
                 let _ = level.set_block(host, *pos, ice, flags());
@@ -238,8 +324,20 @@ pub fn per_tick(count: usize, window: i32) -> usize {
     count.div_ceil(window).max(1)
 }
 
-fn schedule(host: &mut dyn ServerHost, level: LevelRef, blocks: Vec<([i32; 3], BlockState)>, placeholder: BlockState) {
-    schedule_restore(host, level, blocks, placeholder, RESTORE_DELAY_TICKS, RESTORE_TICKS);
+fn schedule(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    blocks: Vec<([i32; 3], BlockState)>,
+    placeholder: BlockState,
+) {
+    schedule_restore(
+        host,
+        level,
+        blocks,
+        placeholder,
+        RESTORE_DELAY_TICKS,
+        RESTORE_TICKS,
+    );
 }
 
 /// Java `ScheduledBlockRestore.schedule`: puts `blocks` back after `delay` ticks, spread over
@@ -290,11 +388,16 @@ pub fn server_tick_end(host: &mut dyn ServerHost) {
             && let Some(level) = host.level(&task.dimension)
         {
             for _ in 0..task.per_tick {
-                let Some((pos, state)) = task.blocks.pop() else { break };
-                let Some(target) = host.block_state_id(&state) else { continue };
+                let Some((pos, state)) = task.blocks.pop() else {
+                    break;
+                };
+                let Some(target) = host.block_state_id(&state) else {
+                    continue;
+                };
                 let current = level.block_state(host, pos);
                 let current_str = current.and_then(|c| host.block_state_string(c));
-                let replaceable = current.is_some_and(|c| host.block_states().replaceable(c) == Some(true));
+                let replaceable =
+                    current.is_some_and(|c| host.block_states().replaceable(c) == Some(true));
                 if current_str.as_deref() == Some(task.placeholder.as_str()) || replaceable {
                     let _ = level.set_block(host, pos, target, flags());
                 }
@@ -319,7 +422,10 @@ fn encode(tasks: &Vec<Task>) -> Result<Compound, AttachmentError> {
             c.insert("Dimension".into(), Tag::String(t.dimension.as_str().into()));
             c.insert("Ticks".into(), Tag::Int(t.ticks));
             c.insert("PerTick".into(), Tag::Int(t.per_tick as i32));
-            c.insert("Placeholder".into(), Tag::String(t.placeholder.as_str().into()));
+            c.insert(
+                "Placeholder".into(),
+                Tag::String(t.placeholder.as_str().into()),
+            );
             let blocks = t
                 .blocks
                 .iter()
@@ -341,7 +447,9 @@ fn encode(tasks: &Vec<Task>) -> Result<Compound, AttachmentError> {
 
 fn decode(root: &Compound) -> Result<Vec<Task>, AttachmentError> {
     use crate::items::stack::{get_int, get_string};
-    let Some(Tag::List(list)) = root.get(&"Tasks".into()) else { return Ok(Vec::new()) };
+    let Some(Tag::List(list)) = root.get(&"Tasks".into()) else {
+        return Ok(Vec::new());
+    };
     Ok(list
         .iter()
         .filter_map(|t| {
@@ -351,8 +459,15 @@ fn decode(root: &Compound) -> Result<Vec<Task>, AttachmentError> {
                     .iter()
                     .filter_map(|b| {
                         let Tag::Compound(b) = b else { return None };
-                        let Some(Tag::IntArray(p)) = b.get(&"Pos".into()) else { return None };
-                        (p.len() == 3).then(|| ([p[0], p[1], p[2]], get_string(b, "State").unwrap_or_default()))
+                        let Some(Tag::IntArray(p)) = b.get(&"Pos".into()) else {
+                            return None;
+                        };
+                        (p.len() == 3).then(|| {
+                            (
+                                [p[0], p[1], p[2]],
+                                get_string(b, "State").unwrap_or_default(),
+                            )
+                        })
                     })
                     .collect(),
                 _ => Vec::new(),
@@ -391,7 +506,11 @@ pub fn register(r: &mut dyn mod_api::Registrar) {
         r.particle_key("minecraft:snowflake"),
         r.particle_key("minecraft:explosion"),
     ]);
-    for (id, element) in [(STAFF_OF_FIRE, Element::Fire), (STAFF_OF_ICE, Element::Ice), (STAFF_OF_LIGHTNING, Element::Lightning)] {
+    for (id, element) in [
+        (STAFF_OF_FIRE, Element::Fire),
+        (STAFF_OF_ICE, Element::Ice),
+        (STAFF_OF_LIGHTNING, Element::Lightning),
+    ] {
         let key = r.item_key(id);
         r.item_part(key, Staff(element));
     }
@@ -406,7 +525,13 @@ mod tests {
         let v = outwards(3);
         assert_eq!(v.len(), 343);
         assert_eq!(v[0], [0, 0, 0]);
-        assert_eq!(v[1..7].iter().map(|p| p[0].abs() + p[1].abs() + p[2].abs()).max(), Some(1));
+        assert_eq!(
+            v[1..7]
+                .iter()
+                .map(|p| p[0].abs() + p[1].abs() + p[2].abs())
+                .max(),
+            Some(1)
+        );
     }
 
     #[test]

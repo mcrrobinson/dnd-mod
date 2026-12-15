@@ -10,7 +10,7 @@ use super::{CEILING, CEILING_JAG, FLOOR, dir_from, noise};
 use crate::world::layout::block::{AIR, BlockSpec};
 use crate::world::layout::canvas::{BBox, Canvas, Pos};
 use crate::world::layout::random::JavaRandom;
-use crate::world::layout::{PieceData, Piece};
+use crate::world::layout::{Piece, PieceData};
 
 const HALF_WIDTH: i32 = 3;
 const HALF_LENGTH: i32 = 10;
@@ -37,7 +37,11 @@ pub struct ChasmPiece {
 impl ChasmPiece {
     /// The world position of local (t, s) at height y.
     pub fn at(&self, t: i32, y: i32, s: i32) -> Pos {
-        [self.center[0] + t * self.ux - s * self.uz, y, self.center[2] + t * self.uz + s * self.ux]
+        [
+            self.center[0] + t * self.ux - s * self.uz,
+            y,
+            self.center[2] + t * self.uz + s * self.ux,
+        ]
     }
 
     /// Where someone coming up through a Rift Anchor arrives: on the rubble ledge, feet a block above it.
@@ -98,11 +102,17 @@ impl Piece for ChasmPiece {
 
     fn bbox(&self) -> BBox {
         let [x, _, z] = self.center;
-        BBox::new([x - 15, FLOOR - SHELL - 1, z - 15], [x + 15, CEILING + CEILING_JAG + SHELL + 1, z + 15])
+        BBox::new(
+            [x - 15, FLOOR - SHELL - 1, z - 15],
+            [x + 15, CEILING + CEILING_JAG + SHELL + 1, z + 15],
+        )
     }
 
     fn save(&self, out: &mut PieceData) {
-        out.pos("Center", self.center).int("UX", self.ux).int("UZ", self.uz).long("Seed", self.seed);
+        out.pos("Center", self.center)
+            .int("UX", self.ux)
+            .int("UZ", self.uz)
+            .long("Seed", self.seed);
     }
 
     fn build(&self, c: &mut dyn Canvas) {
@@ -128,10 +138,13 @@ impl Piece for ChasmPiece {
                     } else if y == FLOOR && footprint {
                         c.set(pos, floor(t, s, n));
                     } else {
-                        let d = (s.abs() - hw).max(t.abs() - hl).max((y - ceiling).max(FLOOR - y));
+                        let d = (s.abs() - hw)
+                            .max(t.abs() - hl)
+                            .max((y - ceiling).max(FLOOR - y));
                         if d == 1 {
-                            let under_pool =
-                                y == FLOOR - 1 && (POOL_T0 - 1..=POOL_T1 + 1).contains(&t) && s.abs() <= 2;
+                            let under_pool = y == FLOOR - 1
+                                && (POOL_T0 - 1..=POOL_T1 + 1).contains(&t)
+                                && s.abs() <= 2;
                             let name = if under_pool || n < FAERZRESS_WALL {
                                 "dndclasses:faerzress_stone"
                             } else {
@@ -152,7 +165,8 @@ impl Piece for ChasmPiece {
                 let corner = (t == LEDGE_T0 || t == LEDGE_T1) && (s == LEDGE_S0 || s == LEDGE_S1);
                 c.set(
                     self.at(t, FLOOR + 1, s),
-                    BlockSpec::new("dndclasses:collapsed_rubble").int("layers", if corner { 4 } else { RUBBLE_MAX_LAYERS }),
+                    BlockSpec::new("dndclasses:collapsed_rubble")
+                        .int("layers", if corner { 4 } else { RUBBLE_MAX_LAYERS }),
                 );
             }
         }
@@ -184,7 +198,10 @@ impl Piece for ChasmPiece {
                         .with("thickness", thickness),
                 );
             }
-            c.set(self.at(t, top + 1, s), BlockSpec::new("minecraft:dripstone_block"));
+            c.set(
+                self.at(t, top + 1, s),
+                BlockSpec::new("minecraft:dripstone_block"),
+            );
         }
     }
 }

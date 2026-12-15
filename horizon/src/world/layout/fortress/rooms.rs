@@ -2,9 +2,9 @@
 //! `ForgePiece`, `BarracksPiece`, `BrewhallPiece`, `MinePiece`).
 
 use super::{
-    ALE_KEG_WALL, BARRACKS, BREWHALL, COIN_PILE, Fb, FortressPiece, FORGE, IN, MINE, MITHRAL_LATTICE, OUT,
-    Obstacle, REAGENTS, RUNIC, TAVERN_BENCH, TAVERN_TABLE, TREASURY, VERTICAL_SLAB, WANTED_POSTER, WAYSTONE, bs,
-    chiseled_runic, masonry, mc_hash,
+    ALE_KEG_WALL, BARRACKS, BREWHALL, COIN_PILE, FORGE, Fb, FortressPiece, IN, MINE,
+    MITHRAL_LATTICE, OUT, Obstacle, REAGENTS, RUNIC, TAVERN_BENCH, TAVERN_TABLE, TREASURY,
+    VERTICAL_SLAB, WANTED_POSTER, WAYSTONE, bs, chiseled_runic, masonry, mc_hash,
 };
 use crate::world::layout::block::{AIR, lantern, pillar, slab, stairs};
 use crate::world::layout::builder::item_stack;
@@ -40,7 +40,11 @@ pub fn gate(b: &mut Fb) {
     for x in 0..W {
         for z in 0..FACADE {
             b.foundation(x, z);
-            let pave = if z == 0 || x == 0 || x == W - 1 { "minecraft:deepslate_tiles" } else { "minecraft:polished_deepslate" };
+            let pave = if z == 0 || x == 0 || x == W - 1 {
+                "minecraft:deepslate_tiles"
+            } else {
+                "minecraft:polished_deepslate"
+            };
             b.set(x, 0, z, bs(pave));
             b.air(x, 1, z, x, H - 1, z);
         }
@@ -77,7 +81,15 @@ pub fn gate(b: &mut Fb) {
     // Base course, string course and a gold band.
     b.fill(0, 1, FACADE, W - 1, 1, FACADE, RUNIC.base());
     b.fill(0, 11, FACADE, W - 1, 11, FACADE, chiseled_runic());
-    b.fill(0, 15, FACADE, W - 1, 15, FACADE, bs("minecraft:gilded_blackstone"));
+    b.fill(
+        0,
+        15,
+        FACADE,
+        W - 1,
+        15,
+        FACADE,
+        bs("minecraft:gilded_blackstone"),
+    );
     // A battered plinth.
     for x in 0..W {
         if (x - MID).abs() > 3 {
@@ -86,7 +98,15 @@ pub fn gate(b: &mut Fb) {
     }
     // Buttresses up the facade's corners: vertical slabs on the plinth.
     for x in [0, W - 1] {
-        b.fill(x, 2, FACADE - 1, x, 14, FACADE - 1, bs(VERTICAL_SLAB).facing(OUT));
+        b.fill(
+            x,
+            2,
+            FACADE - 1,
+            x,
+            14,
+            FACADE - 1,
+            bs(VERTICAL_SLAB).facing(OUT),
+        );
     }
     // Corbels under the cornice.
     for x in (1..W).step_by(2) {
@@ -94,7 +114,12 @@ pub fn gate(b: &mut Fb) {
     }
     // Cornice overhanging the terrace, and battlements along the top.
     for x in 0..W {
-        b.set(x, 16, FACADE - 1, stairs("minecraft:deepslate_tile_stairs", OUT, true));
+        b.set(
+            x,
+            16,
+            FACADE - 1,
+            stairs("minecraft:deepslate_tile_stairs", OUT, true),
+        );
         if x % 2 == 1 {
             b.set(x, H - 1, FACADE, AIR);
         } else {
@@ -105,8 +130,24 @@ pub fn gate(b: &mut Fb) {
     // The passage, five wide and seven tall, with a portcullis drawn up into the arch.
     b.air(MID - 2, 1, FACADE, MID + 2, 7, D - 1);
     b.fill(MID - 2, 0, FACADE, MID + 2, 0, D - 1, RUNIC.base());
-    b.fill(MID - 1, 1, FACADE, MID + 1, 1, D - 1, bs("minecraft:red_carpet"));
-    b.fill(MID - 2, 7, FACADE + 1, MID + 2, 7, FACADE + 1, bs("minecraft:iron_bars"));
+    b.fill(
+        MID - 1,
+        1,
+        FACADE,
+        MID + 1,
+        1,
+        D - 1,
+        bs("minecraft:red_carpet"),
+    );
+    b.fill(
+        MID - 2,
+        7,
+        FACADE + 1,
+        MID + 2,
+        7,
+        FACADE + 1,
+        bs("minecraft:iron_bars"),
+    );
     b.arch_top(MID - 2, MID + 2, 7, FACADE);
     b.set(MID, 7, D - 2, lantern(true));
     // Chiseled runic door frame with a gold keystone.
@@ -128,8 +169,22 @@ pub fn gate(b: &mut Fb) {
         b.column(x, FACADE - 1, 14, &[IN]);
         b.set(x, 15, FACADE - 1, bs("minecraft:gold_block"));
     }
-    b.banner(MID - 5, 10, FACADE - 1, OUT, banner, &[clan_anvil("yellow")]);
-    b.banner(MID + 5, 10, FACADE - 1, OUT, banner, &[clan_anvil("yellow")]);
+    b.banner(
+        MID - 5,
+        10,
+        FACADE - 1,
+        OUT,
+        banner,
+        &[clan_anvil("yellow")],
+    );
+    b.banner(
+        MID + 5,
+        10,
+        FACADE - 1,
+        OUT,
+        banner,
+        &[clan_anvil("yellow")],
+    );
     b.set(MID - 5, 6, FACADE - 1, lantern(false));
     b.set(MID - 5, 5, FACADE - 1, RUNIC.wall());
     b.set(MID + 5, 6, FACADE - 1, lantern(false));
@@ -144,15 +199,35 @@ pub fn gate(b: &mut Fb) {
     }
 
     // Wanted Posters either side of the door.
-    b.set(MID - 4, 3, FACADE - 1, bs(WANTED_POSTER).facing(OUT).int("sketch", 1));
-    b.set(MID + 4, 2, FACADE - 1, bs(WANTED_POSTER).facing(OUT).int("sketch", 3));
+    b.set(
+        MID - 4,
+        3,
+        FACADE - 1,
+        bs(WANTED_POSTER).facing(OUT).int("sketch", 1),
+    );
+    b.set(
+        MID + 4,
+        2,
+        FACADE - 1,
+        bs(WANTED_POSTER).facing(OUT).int("sketch", 3),
+    );
 
     b.dwarf(MID - 3, 1, 2);
     b.dwarf(MID + 3, 1, 2);
 
     // The waystone beside the approach.
-    b.set(MID + 2, 1, 1, bs(WAYSTONE).facing(OUT).with("half", "lower"));
-    b.set(MID + 2, 2, 1, bs(WAYSTONE).facing(OUT).with("half", "upper"));
+    b.set(
+        MID + 2,
+        1,
+        1,
+        bs(WAYSTONE).facing(OUT).with("half", "lower"),
+    );
+    b.set(
+        MID + 2,
+        2,
+        1,
+        bs(WAYSTONE).facing(OUT).with("half", "upper"),
+    );
 }
 
 // --- Great hall ---------------------------------------------------------------------------------------------
@@ -196,7 +271,12 @@ pub fn hall(b: &mut Fb, piece: &FortressPiece) {
     let top = HALL_HEIGHT - 1;
     let exits = exit_zs(length);
     let near_exit = |z: i32, margin: i32| exits.iter().any(|e| (e - z).abs() <= margin);
-    let colours = b.pick(&[["red", "yellow"], ["blue", "yellow"], ["black", "orange"], ["purple", "yellow"]]);
+    let colours = b.pick(&[
+        ["red", "yellow"],
+        ["blue", "yellow"],
+        ["black", "orange"],
+        ["purple", "yellow"],
+    ]);
 
     b.shell(W, HALL_HEIGHT, length, bs("minecraft:polished_deepslate"));
     for z in 1..length - 1 {
@@ -211,8 +291,18 @@ pub fn hall(b: &mut Fb, piece: &FortressPiece) {
         // A gold band round the walls and a coved ceiling.
         b.set(0, 6, z, bs("minecraft:gilded_blackstone"));
         b.set(W - 1, 6, z, bs("minecraft:gilded_blackstone"));
-        b.set(1, top - 1, z, stairs("minecraft:deepslate_tile_stairs", Dir::East, true));
-        b.set(W - 2, top - 1, z, stairs("minecraft:deepslate_tile_stairs", Dir::West, true));
+        b.set(
+            1,
+            top - 1,
+            z,
+            stairs("minecraft:deepslate_tile_stairs", Dir::East, true),
+        );
+        b.set(
+            W - 2,
+            top - 1,
+            z,
+            stairs("minecraft:deepslate_tile_stairs", Dir::West, true),
+        );
     }
     for x in 0..W {
         b.set(x, 6, 0, bs("minecraft:gilded_blackstone"));
@@ -255,7 +345,14 @@ pub fn hall(b: &mut Fb, piece: &FortressPiece) {
         for x in PILLAR_X {
             let west = x < MID;
             b.column(x, z, top - 1, &[if west { Dir::West } else { Dir::East }]);
-            b.banner(if west { x + 1 } else { x - 1 }, 9, z, if west { Dir::East } else { Dir::West }, colour, &[anvil]);
+            b.banner(
+                if west { x + 1 } else { x - 1 },
+                9,
+                z,
+                if west { Dir::East } else { Dir::West },
+                colour,
+                &[anvil],
+            );
         }
         b.corbel(1, 5, z, Dir::East);
         b.set(1, 4, z, lantern(true));
@@ -297,8 +394,18 @@ pub fn hall(b: &mut Fb, piece: &FortressPiece) {
         for x in [5, W - 6] {
             b.set(x, 1, z, slab("minecraft:dark_oak_slab", true));
             table_top(b, x, z);
-            b.set(x - 1, 1, z, stairs("minecraft:dark_oak_stairs", Dir::West, false));
-            b.set(x + 1, 1, z, stairs("minecraft:dark_oak_stairs", Dir::East, false));
+            b.set(
+                x - 1,
+                1,
+                z,
+                stairs("minecraft:dark_oak_stairs", Dir::West, false),
+            );
+            b.set(
+                x + 1,
+                1,
+                z,
+                stairs("minecraft:dark_oak_stairs", Dir::East, false),
+            );
         }
     }
 
@@ -347,8 +454,18 @@ pub fn corridor(b: &mut Fb) {
     b.air(1, 1, D - 1, 3, 4, D - 1);
     b.fill(2, 0, 0, 2, 0, D - 1, RUNIC.base());
     for z in 0..D {
-        b.set(1, 4, z, stairs("minecraft:deepslate_tile_stairs", Dir::East, true));
-        b.set(3, 4, z, stairs("minecraft:deepslate_tile_stairs", Dir::West, true));
+        b.set(
+            1,
+            4,
+            z,
+            stairs("minecraft:deepslate_tile_stairs", Dir::East, true),
+        );
+        b.set(
+            3,
+            4,
+            z,
+            stairs("minecraft:deepslate_tile_stairs", Dir::West, true),
+        );
     }
     b.set(2, 4, D / 2, lantern(true));
 }
@@ -420,7 +537,15 @@ pub fn throne_room(b: &mut Fb) {
     b.set(MID + 1, 3, 14, bs("minecraft:gold_block"));
     b.set(MID - 1, 4, 14, RUNIC.slab(false));
     b.set(MID + 1, 4, 14, RUNIC.slab(false));
-    b.fill(MID, 3, back - 1, MID, 6, back - 1, bs("minecraft:gold_block"));
+    b.fill(
+        MID,
+        3,
+        back - 1,
+        MID,
+        6,
+        back - 1,
+        bs("minecraft:gold_block"),
+    );
     b.set(MID, 5, back - 1, bs("minecraft:gilded_blackstone"));
     b.set(MID, 7, back - 1, chiseled_runic());
     b.crest(MID, 8, back - 1, OUT);
@@ -439,7 +564,14 @@ pub fn throne_room(b: &mut Fb) {
     b.brazier(W - 7, 3, 13);
 
     // The treasury door, hidden behind the throne at dais height.
-    b.air(MID - 1, DAIS_HEIGHT + 1, back, MID + 1, DAIS_HEIGHT + 3, back);
+    b.air(
+        MID - 1,
+        DAIS_HEIGHT + 1,
+        back,
+        MID + 1,
+        DAIS_HEIGHT + 3,
+        back,
+    );
     b.set(MID - 1, DAIS_HEIGHT + 1, back - 1, AIR);
     b.set(MID + 1, DAIS_HEIGHT + 1, back - 1, AIR);
 
@@ -468,7 +600,10 @@ fn crown(nbt: &mut Nbt) {
             .with("chest", item_stack("minecraft:golden_chestplate", 1))
             .with("mainhand", item_stack("minecraft:netherite_axe", 1)),
     );
-    nbt.put("drop_chances", Nbt::compound().with("head", Nbt::Float(1.0)));
+    nbt.put(
+        "drop_chances",
+        Nbt::compound().with("head", Nbt::Float(1.0)),
+    );
 }
 
 // --- Treasury -----------------------------------------------------------------------------------------------
@@ -500,9 +635,17 @@ pub fn treasury(b: &mut Fb) {
             let heap = 2 - edge + i32::from(b.chance(0.4));
             for y in 1..=heap {
                 let emerald = b.chance(0.04);
-                let block = if emerald { "minecraft:emerald_block" } else { b.pick(&hoard) };
+                let block = if emerald {
+                    "minecraft:emerald_block"
+                } else {
+                    b.pick(&hoard)
+                };
                 if block == COIN_PILE || (y == heap && !emerald) {
-                    let layers = if y < heap { 8 } else { 3 + (x * 31 + z * 17).rem_euclid(5) };
+                    let layers = if y < heap {
+                        8
+                    } else {
+                        3 + (x * 31 + z * 17).rem_euclid(5)
+                    };
                     b.set(x, y, z, bs(COIN_PILE).int("layers", layers));
                 } else {
                     b.set(x, y, z, bs(block));
@@ -526,7 +669,12 @@ pub fn treasury(b: &mut Fb) {
     b.set(MID, 1, D - 2, bs("minecraft:amethyst_block"));
     b.runic_column(MID - 1, 1, H - 2, D - 2);
     b.runic_column(MID + 1, 1, H - 2, D - 2);
-    b.set(MID, 2, D - 2, bs("minecraft:amethyst_cluster").facing(Dir::Up));
+    b.set(
+        MID,
+        2,
+        D - 2,
+        bs("minecraft:amethyst_cluster").facing(Dir::Up),
+    );
 
     for z in (3..D - 1).step_by(3) {
         b.set(MID, H - 2, z, lantern(true));
@@ -563,12 +711,27 @@ pub fn forge(b: &mut Fb) {
     }
     b.set(1, 0, back - 1, bs("minecraft:magma_block"));
     b.set(W - 2, 0, back - 1, bs("minecraft:magma_block"));
-    b.fill(1, H - 2, back - 1, W - 2, H - 2, back - 1, stairs("minecraft:deepslate_tile_stairs", OUT, true));
+    b.fill(
+        1,
+        H - 2,
+        back - 1,
+        W - 2,
+        H - 2,
+        back - 1,
+        stairs("minecraft:deepslate_tile_stairs", OUT, true),
+    );
 
     // Blast furnaces down the left wall, a chimney breast and hood over them.
     let mut z = 2;
     while z <= back - 3 {
-        b.set(1, 1, z, bs("minecraft:blast_furnace").facing(Dir::East).flag("lit", true));
+        b.set(
+            1,
+            1,
+            z,
+            bs("minecraft:blast_furnace")
+                .facing(Dir::East)
+                .flag("lit", true),
+        );
         b.set(1, 2, z, fb.base());
         b.set(1, 1, z + 1, bs("minecraft:smoker").facing(Dir::East));
         z += 2;
@@ -580,7 +743,11 @@ pub fn forge(b: &mut Fb) {
     }
 
     // Anvils, smithing tables and a grindstone down the right wall.
-    let anvils = ["minecraft:anvil", "minecraft:chipped_anvil", "minecraft:damaged_anvil"];
+    let anvils = [
+        "minecraft:anvil",
+        "minecraft:chipped_anvil",
+        "minecraft:damaged_anvil",
+    ];
     let a1 = b.pick(&anvils);
     b.set(W - 2, 1, 2, bs(a1).facing(IN));
     b.set(W - 2, 1, 3, bs("minecraft:smithing_table"));
@@ -593,7 +760,15 @@ pub fn forge(b: &mut Fb) {
     b.set(W - 2, 1, 7, fb.slab(true));
 
     // The great hearth.
-    b.fill(MID - 1, 1, 5, MID + 1, 1, 7, bs("minecraft:gilded_blackstone"));
+    b.fill(
+        MID - 1,
+        1,
+        5,
+        MID + 1,
+        1,
+        7,
+        bs("minecraft:gilded_blackstone"),
+    );
     b.set(MID, 1, 6, bs("minecraft:lava_cauldron"));
     b.set(MID - 1, 2, 5, bs("minecraft:campfire"));
     b.set(MID + 1, 2, 7, bs("minecraft:campfire"));
@@ -634,7 +809,13 @@ pub fn forge(b: &mut Fb) {
     b.dwarf(MID + 2, 1, 8);
 
     // The reagent cache. Last, so the randoms above match forges generated before it was added.
-    b.b.container(1, 1, back - 1, bs("minecraft:barrel").facing(Dir::Up), REAGENTS);
+    b.b.container(
+        1,
+        1,
+        back - 1,
+        bs("minecraft:barrel").facing(Dir::Up),
+        REAGENTS,
+    );
     b.obstacle(1, 2, back - 1, 1, 2, back - 1, Obstacle::AlchemicalSeal);
 }
 
@@ -672,13 +853,22 @@ pub fn barracks(b: &mut Fb) {
     // Armour stands down the middle.
     let mut z = 3;
     while z <= back - 3 {
-        let helmet = if b.chance(0.3) { "minecraft:golden_helmet" } else { "minecraft:iron_helmet" };
+        let helmet = if b.chance(0.3) {
+            "minecraft:golden_helmet"
+        } else {
+            "minecraft:iron_helmet"
+        };
         b.armor_stand(
             MID,
             1,
             z,
             OUT,
-            &[helmet, "minecraft:iron_chestplate", "minecraft:chainmail_leggings", "minecraft:iron_boots"],
+            &[
+                helmet,
+                "minecraft:iron_chestplate",
+                "minecraft:chainmail_leggings",
+                "minecraft:iron_boots",
+            ],
         );
         b.set(MID, 0, z, bs("minecraft:polished_blackstone_bricks"));
         z += 3;
@@ -687,12 +877,24 @@ pub fn barracks(b: &mut Fb) {
     // The weapon rack and the quartermaster's chest.
     let mut x = 2;
     while x <= W - 3 {
-        let axe = if b.chance(0.25) { "minecraft:golden_axe" } else { "minecraft:iron_axe" };
+        let axe = if b.chance(0.25) {
+            "minecraft:golden_axe"
+        } else {
+            "minecraft:iron_axe"
+        };
         b.item_frame_item(x, 3, back - 1, OUT, axe);
         x += 2;
     }
     b.chest(MID, 1, back - 1, OUT, BARRACKS);
-    b.fill(1, 5, back - 1, W - 2, 5, back - 1, bs("minecraft:spruce_planks"));
+    b.fill(
+        1,
+        5,
+        back - 1,
+        W - 2,
+        5,
+        back - 1,
+        bs("minecraft:spruce_planks"),
+    );
     for x in (1..=W - 2).step_by(2) {
         b.corbel(x, 4, back - 1, OUT);
     }
@@ -763,15 +965,39 @@ pub fn brewhall(b: &mut Fb) {
 
     // Ale kegs filling the back wall either side of the hearth.
     b.fill(1, 1, back, MID - 3, 4, back, bs(ALE_KEG_WALL).facing(OUT));
-    b.fill(MID + 3, 1, back, W - 2, 4, back, bs(ALE_KEG_WALL).facing(OUT));
+    b.fill(
+        MID + 3,
+        1,
+        back,
+        W - 2,
+        4,
+        back,
+        bs(ALE_KEG_WALL).facing(OUT),
+    );
 
     // The hearth in the back wall.
     b.fill(MID - 2, 1, back - 1, MID + 2, 4, back - 1, fb.base());
     b.set(MID, 1, back - 1, bs("minecraft:campfire").facing(OUT));
     b.air(MID, 2, back - 1, MID, 2, back - 1);
     b.fill(MID, 3, back - 1, MID, H - 1, back - 1, fb.base());
-    b.fill(MID - 3, 1, back - 1, MID - 3, 5, back - 1, bs(VERTICAL_SLAB).facing(OUT));
-    b.fill(MID + 3, 1, back - 1, MID + 3, 5, back - 1, bs(VERTICAL_SLAB).facing(OUT));
+    b.fill(
+        MID - 3,
+        1,
+        back - 1,
+        MID - 3,
+        5,
+        back - 1,
+        bs(VERTICAL_SLAB).facing(OUT),
+    );
+    b.fill(
+        MID + 3,
+        1,
+        back - 1,
+        MID + 3,
+        5,
+        back - 1,
+        bs(VERTICAL_SLAB).facing(OUT),
+    );
     b.set(MID - 2, 5, back - 1, fb.stairs(Dir::East, false));
     b.fill(MID - 1, 5, back - 1, MID + 1, 5, back - 1, fb.base());
     b.set(MID + 2, 5, back - 1, fb.stairs(Dir::West, false));
@@ -779,7 +1005,15 @@ pub fn brewhall(b: &mut Fb) {
     b.set(MID + 1, 6, back - 1, fb.stairs(Dir::West, false));
     b.set(MID - 1, 1, back - 1, bs("minecraft:smoker").facing(OUT));
     b.set(MID + 1, 1, back - 1, bs("minecraft:smoker").facing(OUT));
-    b.fill(MID - 2, 5, back - 2, MID + 2, 5, back - 2, fb.stairs(OUT, true));
+    b.fill(
+        MID - 2,
+        5,
+        back - 2,
+        MID + 2,
+        5,
+        back - 2,
+        fb.stairs(OUT, true),
+    );
     b.set(MID - 2, 6, back - 2, lantern(false));
     b.set(MID + 2, 6, back - 2, lantern(false));
 
@@ -834,7 +1068,11 @@ pub fn mine(b: &mut Fb) {
     for x in 0..MINE_W {
         for z in 0..MINE_D {
             b.foundation(x, z);
-            let floor = if b.chance(0.3) { "minecraft:cobbled_deepslate" } else { "minecraft:deepslate" };
+            let floor = if b.chance(0.3) {
+                "minecraft:cobbled_deepslate"
+            } else {
+                "minecraft:deepslate"
+            };
             b.set(x, 0, z, bs(floor));
             for y in 1..MINE_H {
                 let roll = b.next_float();
@@ -854,7 +1092,16 @@ pub fn mine(b: &mut Fb) {
                 } else if exposed && roll < 0.17 {
                     b.set(x, y, z, bs("minecraft:amethyst_block"));
                 } else {
-                    b.set(x, y, z, bs(if roll < 0.3 { "minecraft:tuff" } else { "minecraft:deepslate" }));
+                    b.set(
+                        x,
+                        y,
+                        z,
+                        bs(if roll < 0.3 {
+                            "minecraft:tuff"
+                        } else {
+                            "minecraft:deepslate"
+                        }),
+                    );
                 }
             }
         }
@@ -863,7 +1110,10 @@ pub fn mine(b: &mut Fb) {
     // The rail line in from the corridor, with an ore cart on it. A rail's shape turns with the piece (Java
     // `BlockState.rotate`); `BlockSpec::rotated` only turns properties it is given, so the shape is set here.
     let rail_shape = match b.frame {
-        crate::world::layout::builder::Frame::Facing { facing: Dir::East | Dir::West, .. } => "east_west",
+        crate::world::layout::builder::Frame::Facing {
+            facing: Dir::East | Dir::West,
+            ..
+        } => "east_west",
         _ => "north_south",
     };
     for z in 0..=MINE_D - 3 {
@@ -877,9 +1127,27 @@ pub fn mine(b: &mut Fb) {
         for x in [MID - 3, MID + 3] {
             b.fill(x, 1, z, x, 3, z, pillar("minecraft:dark_oak_log", Axis::Y));
         }
-        b.fill(MID - 3, 4, z, MID + 3, 4, z, pillar("minecraft:dark_oak_log", Axis::X));
-        b.set(MID - 2, 3, z, stairs("minecraft:dark_oak_stairs", Dir::West, true));
-        b.set(MID + 2, 3, z, stairs("minecraft:dark_oak_stairs", Dir::East, true));
+        b.fill(
+            MID - 3,
+            4,
+            z,
+            MID + 3,
+            4,
+            z,
+            pillar("minecraft:dark_oak_log", Axis::X),
+        );
+        b.set(
+            MID - 2,
+            3,
+            z,
+            stairs("minecraft:dark_oak_stairs", Dir::West, true),
+        );
+        b.set(
+            MID + 2,
+            3,
+            z,
+            stairs("minecraft:dark_oak_stairs", Dir::East, true),
+        );
         b.set(MID - 1, 3, z, lantern(true));
         b.set(MID + 1, 3, z, lantern(true));
     }
@@ -911,7 +1179,15 @@ fn ore_pocket(b: &mut Fb) {
     b.fill(1, 3, 10, 4, 3, 11, bs("minecraft:deepslate"));
     b.air(1, 1, 10, 2, 2, 11);
     b.air(5, 1, 10, 5, 2, 11);
-    for [x, y, z] in [[0, 1, 10], [0, 2, 11], [1, 3, 11], [2, 3, 10], [1, 2, 12], [2, 1, 12], [1, 1, 9]] {
+    for [x, y, z] in [
+        [0, 1, 10],
+        [0, 2, 11],
+        [1, 3, 11],
+        [2, 3, 10],
+        [1, 2, 12],
+        [2, 1, 12],
+        [1, 1, 9],
+    ] {
         let ore = b.pick(&ORES);
         b.set(x, y, z, bs(ore));
     }

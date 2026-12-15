@@ -36,7 +36,9 @@ pub fn write_fields(fields: &PieceData, tag: &mut Compound) {
             Field::Pos(p) => Tag::IntArray(p.to_vec()),
             Field::Str(s) => Tag::String(s.as_str().into()),
             Field::Ints(v) => Tag::IntArray(v.clone()),
-            Field::PosList(list) => Tag::IntArray(list.iter().flat_map(|p| p.iter().copied()).collect()),
+            Field::PosList(list) => {
+                Tag::IntArray(list.iter().flat_map(|p| p.iter().copied()).collect())
+            }
         };
         tag.insert(k.as_str().into(), value);
     }
@@ -65,10 +67,7 @@ pub fn read_fields(tag: &Compound) -> PieceData {
 /// A boolean key of a structure JSON (`true` arrives as a byte).
 pub fn config_flag(config: &Tag, key: &str) -> bool {
     match config {
-        Tag::Compound(c) => matches!(
-            c.get(&key.into()),
-            Some(Tag::Byte(1)) | Some(Tag::Int(1))
-        ),
+        Tag::Compound(c) => matches!(c.get(&key.into()), Some(Tag::Byte(1)) | Some(Tag::Int(1))),
         _ => false,
     }
 }

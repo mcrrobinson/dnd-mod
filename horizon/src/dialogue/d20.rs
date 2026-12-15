@@ -26,7 +26,11 @@ pub fn roll_d20() -> i32 {
 /// Two dice, the lower kept, with disadvantage.
 pub fn roll_with(disadvantage: bool, mut die: impl FnMut() -> i32) -> i32 {
     let first = die();
-    if disadvantage { first.min(die()) } else { first }
+    if disadvantage {
+        first.min(die())
+    } else {
+        first
+    }
 }
 
 /// A check outcome from the die and modifier: a natural 20 always passes and a natural 1 always
@@ -34,11 +38,22 @@ pub fn roll_with(disadvantage: bool, mut die: impl FnMut() -> i32) -> i32 {
 pub fn outcome(natural: i32, modifier: i32, dc: i32) -> Roll {
     let total = natural + modifier;
     let passed = natural == 20 || natural != 1 && total >= dc;
-    Roll { natural, modifier, total, passed }
+    Roll {
+        natural,
+        modifier,
+        total,
+        passed,
+    }
 }
 
 /// Rolls `skill` for `player` against `dc`.
-pub fn skill_check(host: &mut dyn ServerHost, player: PlayerId, skill: &str, dc: i32, disadvantage: bool) -> Roll {
+pub fn skill_check(
+    host: &mut dyn ServerHost,
+    player: PlayerId,
+    skill: &str,
+    dc: i32,
+    disadvantage: bool,
+) -> Roll {
     let modifier = skill_modifier(host, player, skill);
     outcome(roll_with(disadvantage, roll_d20), modifier, dc)
 }

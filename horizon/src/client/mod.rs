@@ -3,8 +3,10 @@
 //! `&dyn ClientHost`, and a snapshot of the local player's synced state. Feature UIs live with
 //! their feature; the class picker and mana bar are the systems package's.
 
+pub mod character_tab;
 pub mod downed_hud;
 pub mod events;
+pub mod feat_picker;
 pub mod guidebook;
 pub mod hud;
 pub mod keys;
@@ -26,6 +28,7 @@ pub fn register(r: &mut dyn Registrar) {
     party_hud::register();
     downed_hud::register();
     skill_tree::register();
+    character_tab::register();
 }
 
 /// From `Hooks::client_tick_post`.

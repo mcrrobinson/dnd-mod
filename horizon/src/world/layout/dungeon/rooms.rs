@@ -29,7 +29,16 @@ fn first_door_side(p: &DungeonPiece, default: Dir) -> Dir {
 
 const STAIR_SIZE: i32 = 7;
 const CLEAR_ABOVE: i32 = 7;
-const RING: [[i32; 2]; 8] = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]];
+const RING: [[i32; 2]; 8] = [
+    [-1, -1],
+    [0, -1],
+    [1, -1],
+    [1, 0],
+    [1, 1],
+    [0, 1],
+    [-1, 1],
+    [-1, 0],
+];
 
 /// The spiral stair from the surface down to the antechamber.
 pub fn stair(p: &DungeonPiece, b: &mut DungeonBuilder) {
@@ -56,7 +65,15 @@ pub fn stair(p: &DungeonPiece, b: &mut DungeonBuilder) {
     b.ward(3, -1, 3);
 }
 
-fn stair_block(b: &mut DungeonBuilder, ring: i32, dx: i32, dz: i32, y: i32, top_y: i32, start: i32) -> BlockSpec {
+fn stair_block(
+    b: &mut DungeonBuilder,
+    ring: i32,
+    dx: i32,
+    dz: i32,
+    y: i32,
+    top_y: i32,
+    start: i32,
+) -> BlockSpec {
     let t = b.theme;
     if y == -1 {
         return t.shell();
@@ -70,12 +87,20 @@ fn stair_block(b: &mut DungeonBuilder, ring: i32, dx: i32, dz: i32, y: i32, top_
     }
     if ring == 3 {
         if y <= top_y {
-            return if y > top_y - 3 { b.surface() } else { t.shell() };
+            return if y > top_y - 3 {
+                b.surface()
+            } else {
+                t.shell()
+            };
         }
         // A broken parapet round the top, with gaps to climb out through
         let post = (dx + dz) % 2 == 0;
         let standing = b.chance(0.7);
-        return if y == top_y + 1 && post && standing { t.surface_wall() } else { AIR };
+        return if y == top_y + 1 && post && standing {
+            t.surface_wall()
+        } else {
+            AIR
+        };
     }
     if ring == 2 {
         return if y <= top_y { b.wall() } else { AIR };
@@ -86,7 +111,10 @@ fn stair_block(b: &mut DungeonBuilder, ring: i32, dx: i32, dz: i32, y: i32, top_
         }
         return if y == top_y + 1 { t.light(false) } else { AIR };
     }
-    let cell = RING.iter().position(|c| c[0] == dx && c[1] == dz).map_or(-1, |i| i as i32);
+    let cell = RING
+        .iter()
+        .position(|c| c[0] == dx && c[1] == dz)
+        .map_or(-1, |i| i as i32);
     let n = RING.len() as i32;
     let step = y - 1;
     if y <= top_y && (step + start).rem_euclid(n) == cell {
@@ -146,7 +174,12 @@ pub fn corridor(p: &DungeonPiece, b: &mut DungeonBuilder) {
 pub fn antechamber(p: &DungeonPiece, b: &mut DungeonBuilder) {
     b.room(p);
     let (w, d) = (p.width(), p.depth());
-    b.set(w / 2, 1, d / 2, BlockSpec::new("minecraft:campfire").flag("lit", false));
+    b.set(
+        w / 2,
+        1,
+        d / 2,
+        BlockSpec::new("minecraft:campfire").flag("lit", false),
+    );
     b.light(2, 1, 2, false);
     b.light(w - 3, 1, 2, false);
     b.light(2, 1, d - 3, false);
@@ -241,7 +274,12 @@ pub fn encounter(p: &DungeonPiece, b: &mut DungeonBuilder) {
                     dr::bone_pile(b, c[0], c[1]);
                 }
             }
-            for c in [[inn + 1, inn + 1], [w - 2 - inn, inn + 1], [inn + 1, d - 2 - inn], [w - 2 - inn, d - 2 - inn]] {
+            for c in [
+                [inn + 1, inn + 1],
+                [w - 2 - inn, inn + 1],
+                [inn + 1, d - 2 - inn],
+                [w - 2 - inn, d - 2 - inn],
+            ] {
                 if b.dressing.next_float() < 0.5 {
                     dr::candles(b, c[0], 1, c[1]);
                 }
@@ -253,11 +291,21 @@ pub fn encounter(p: &DungeonPiece, b: &mut DungeonBuilder) {
         Theme::GoblinWarren => {
             for (i, c) in corners.iter().enumerate() {
                 if i != corner && b.dressing.next_float() < 0.75 {
-                    dr::corner_prop(b, c[0], c[1], if i & 1 != 0 { Dir::West } else { Dir::East });
+                    dr::corner_prop(
+                        b,
+                        c[0],
+                        c[1],
+                        if i & 1 != 0 { Dir::West } else { Dir::East },
+                    );
                 }
             }
             // A refuse pit beside one of the columns
-            let pits = [[inn + 1, inn + 1], [w - 3 - inn, inn + 1], [inn + 1, d - 3 - inn], [w - 3 - inn, d - 3 - inn]];
+            let pits = [
+                [inn + 1, inn + 1],
+                [w - 3 - inn, inn + 1],
+                [inn + 1, d - 3 - inn],
+                [w - 3 - inn, d - 3 - inn],
+            ];
             let pit = pits[b.dressing.next_int_bound(4) as usize];
             dr::refuse_pit(b, pit[0], pit[1]);
             dr::corner_cobwebs(b, w, d, top, 0.5);
@@ -270,7 +318,12 @@ pub fn encounter(p: &DungeonPiece, b: &mut DungeonBuilder) {
             }
             // Half the time one of the columns has come down
             if b.dressing.next_boolean() {
-                let columns = [[inn, inn], [w - 1 - inn, inn], [inn, d - 1 - inn], [w - 1 - inn, d - 1 - inn]];
+                let columns = [
+                    [inn, inn],
+                    [w - 1 - inn, inn],
+                    [inn, d - 1 - inn],
+                    [w - 1 - inn, d - 1 - inn],
+                ];
                 let c = columns[b.dressing.next_int_bound(4) as usize];
                 dr::broken_column(b, c[0], c[1], top);
             }
@@ -317,7 +370,11 @@ impl TrapFrame {
 
     fn x(&self, row: i32, col: i32) -> i32 {
         if self.along_x {
-            if self.reversed { self.length - 1 - row } else { row }
+            if self.reversed {
+                self.length - 1 - row
+            } else {
+                row
+            }
         } else {
             col
         }
@@ -392,7 +449,11 @@ fn traps(p: &DungeonPiece, b: &mut DungeonBuilder) {
     while (kinds.len() as i32) < count {
         let mut kind = FLOOR_TRAPS[b.random().next_int_bound(n) as usize];
         if kind == TrapKind::Pit && kinds.contains(&TrapKind::Pit) {
-            kind = if b.random().next_boolean() { TrapKind::Dart } else { TrapKind::Flame };
+            kind = if b.random().next_boolean() {
+                TrapKind::Dart
+            } else {
+                TrapKind::Flame
+            };
         }
         kinds.push(kind);
     }
@@ -423,8 +484,18 @@ fn traps(p: &DungeonPiece, b: &mut DungeonBuilder) {
 fn dart(b: &mut DungeonBuilder, f: &TrapFrame, row: i32) {
     let col = 2 + b.random().next_int_bound(3);
     let wall = if b.random().next_boolean() { 1 } else { 5 };
-    let launcher_row = if row + 2 <= LAST_ROW { row + 2 } else { row - 2 };
-    f.set(b, launcher_row, wall, 2, BlockSpec::new(DART_LAUNCHER).facing(f.inward(wall)));
+    let launcher_row = if row + 2 <= LAST_ROW {
+        row + 2
+    } else {
+        row - 2
+    };
+    f.set(
+        b,
+        launcher_row,
+        wall,
+        2,
+        BlockSpec::new(DART_LAUNCHER).facing(f.inward(wall)),
+    );
     let trigger = f.pos(b, row, col, 0);
     let launcher = f.pos(b, launcher_row, wall, 2);
     b.trap(trigger, TrapKind::Dart, &[launcher], &[], None, f.entry);
@@ -469,7 +540,14 @@ fn pit(b: &mut DungeonBuilder, f: &TrapFrame, row: i32) {
     }
     let trigger = f.pos(b, row, 3, 0);
     let ladder_pos = f.pos(b, ladder_row, 3, 0);
-    b.trap(trigger, TrapKind::Pit, &[], &crumbles, Some(ladder_pos), f.entry);
+    b.trap(
+        trigger,
+        TrapKind::Pit,
+        &[],
+        &crumbles,
+        Some(ladder_pos),
+        f.entry,
+    );
 }
 
 // ================================================================ Gate room
@@ -483,7 +561,11 @@ fn gate_set(b: &mut DungeonBuilder, along_x: bool, along: i32, t: i32, y: i32, s
 }
 
 fn gate_pos(b: &DungeonBuilder, along_x: bool, along: i32, t: i32, y: i32) -> Pos {
-    if along_x { b.pos(along, y, t) } else { b.pos(t, y, along) }
+    if along_x {
+        b.pos(along, y, t)
+    } else {
+        b.pos(t, y, along)
+    }
 }
 
 pub fn gate_room(p: &DungeonPiece, b: &mut DungeonBuilder) {
@@ -502,12 +584,26 @@ pub fn gate_room(p: &DungeonPiece, b: &mut DungeonBuilder) {
             if gateway && y <= DOOR_HEIGHT {
                 continue;
             }
-            let s = if jamb || (gateway && y == DOOR_HEIGHT + 1) { b.theme.accent() } else { b.wall() };
+            let s = if jamb || (gateway && y == DOOR_HEIGHT + 1) {
+                b.theme.accent()
+            } else {
+                b.wall()
+            };
             gate_set(b, along_x, mid, t, y, s);
         }
     }
-    b.light(if along_x { mid - 2 } else { centre }, p.height, if along_x { centre } else { mid - 2 }, true);
-    b.light(if along_x { mid + 2 } else { centre }, p.height, if along_x { centre } else { mid + 2 }, true);
+    b.light(
+        if along_x { mid - 2 } else { centre },
+        p.height,
+        if along_x { centre } else { mid - 2 },
+        true,
+    );
+    b.light(
+        if along_x { mid + 2 } else { centre },
+        p.height,
+        if along_x { centre } else { mid + 2 },
+        true,
+    );
     gate(p, b, along_x, mid, centre, entry);
     let corners = dr::corners(w, d);
     match b.theme {
@@ -540,7 +636,14 @@ pub fn gate_room(p: &DungeonPiece, b: &mut DungeonBuilder) {
     }
 }
 
-fn gate(p: &DungeonPiece, b: &mut DungeonBuilder, along_x: bool, mid: i32, centre: i32, entry: Dir) {
+fn gate(
+    p: &DungeonPiece,
+    b: &mut DungeonBuilder,
+    along_x: bool,
+    mid: i32,
+    centre: i32,
+    entry: Dir,
+) {
     // TODO(merge): campaign — the gate's mechanics (GateState, DungeonGates) live in the campaign package.
     let kind = GateKind::pick(RoomRole::Gate, b.random());
     let group_seed = b.random().next_long();
@@ -568,8 +671,22 @@ fn gate(p: &DungeonPiece, b: &mut DungeonBuilder, along_x: bool, mid: i32, centr
     } else {
         // An iron door in the middle of the gateway, wall either side of it and over it.
         let facing = entry.opposite();
-        gate_set(b, along_x, mid, centre, 1, door("minecraft:iron_door", facing, false));
-        gate_set(b, along_x, mid, centre, 2, door("minecraft:iron_door", facing, true));
+        gate_set(
+            b,
+            along_x,
+            mid,
+            centre,
+            1,
+            door("minecraft:iron_door", facing, false),
+        );
+        gate_set(
+            b,
+            along_x,
+            mid,
+            centre,
+            2,
+            door("minecraft:iron_door", facing, true),
+        );
         let accent = b.theme.accent();
         gate_set(b, along_x, mid, centre, 3, accent);
         door_pos = Some(gate_pos(b, along_x, mid, centre, 1));
@@ -595,7 +712,9 @@ fn gate(p: &DungeonPiece, b: &mut DungeonBuilder, along_x: bool, mid: i32, centr
         );
         key_chest = Some(chest);
     }
-    b.gate = Some(campaign::gate_state(kind, &blocks, door_pos, key_chest, group_seed, tier));
+    b.gate = Some(campaign::gate_state(
+        kind, &blocks, door_pos, key_chest, group_seed, tier,
+    ));
 }
 
 // ================================================================ Puzzle room
@@ -645,13 +764,24 @@ pub fn puzzle(p: &DungeonPiece, b: &mut DungeonBuilder) {
             mx + sx * PILLAR_OFFSET,
             2,
             mz + sz * PILLAR_OFFSET,
-            BlockSpec::new(RUNE_BLOCK).facing(facing).int("glyph", start[i]),
+            BlockSpec::new(RUNE_BLOCK)
+                .facing(facing)
+                .int("glyph", start[i]),
         );
     }
     // TODO(merge): campaign — the lectern's riddle book (`PuzzleRooms.riddleBook`) is not written.
-    b.set(mx, 1, mz, BlockSpec::new("minecraft:lectern").facing(entry).flag("has_book", true));
+    b.set(
+        mx,
+        1,
+        mz,
+        BlockSpec::new("minecraft:lectern")
+            .facing(entry)
+            .flag("has_book", true),
+    );
     b.light(mx, p.height, mz, true);
-    b.puzzle = Some(campaign::puzzle_state(&solution, defaced, &pillars, &seal, &vents, lectern));
+    b.puzzle = Some(campaign::puzzle_state(
+        &solution, defaced, &pillars, &seal, &vents, lectern,
+    ));
     let corners = dr::corners(w, d);
     match b.theme {
         Theme::Crypt => {
@@ -667,7 +797,11 @@ pub fn puzzle(p: &DungeonPiece, b: &mut DungeonBuilder) {
                 let l = b.theme.light(false);
                 b.set_if_air(c[0], 1, c[1], l);
             }
-            let chance = if b.theme == Theme::GoblinWarren { 0.4 } else { 0.6 };
+            let chance = if b.theme == Theme::GoblinWarren {
+                0.4
+            } else {
+                0.6
+            };
             dr::corner_cobwebs(b, w, d, p.height, chance);
         }
     }
@@ -693,21 +827,38 @@ fn mural(p: &DungeonPiece, b: &mut DungeonBuilder, sx: i32, sz: i32, glyph: i32,
 
 fn mural_block(glyph: i32, defaced: bool, row: i32, col: i32) -> BlockSpec {
     if defaced {
-        return BlockSpec::new(if (row + col) % 2 == 0 { "minecraft:cobblestone" } else { "minecraft:mossy_cobblestone" });
+        return BlockSpec::new(if (row + col) % 2 == 0 {
+            "minecraft:cobblestone"
+        } else {
+            "minecraft:mossy_cobblestone"
+        });
     }
     if glyph == campaign::FREE {
         return BlockSpec::new("minecraft:black_terracotta");
     }
     let (paint, pattern) = campaign::glyph(glyph);
     let painted = pattern[row as usize].as_bytes()[col as usize] == b'#';
-    BlockSpec::new(if painted { paint } else { "minecraft:black_terracotta" })
+    BlockSpec::new(if painted {
+        paint
+    } else {
+        "minecraft:black_terracotta"
+    })
 }
 
 // ================================================================ Champion room
 
 /// The Ruin's gallery: the first this many shuffled spots are the champion's mimics.
 pub const GALLERY_MIMICS: usize = 3;
-const GALLERY_SPOTS: [[i32; 2]; 8] = [[2, 4], [2, 10], [12, 4], [12, 10], [4, 2], [10, 2], [4, 12], [10, 12]];
+const GALLERY_SPOTS: [[i32; 2]; 8] = [
+    [2, 4],
+    [2, 10],
+    [12, 4],
+    [12, 10],
+    [4, 2],
+    [10, 2],
+    [4, 12],
+    [10, 12],
+];
 
 /// The gallery's chest spots (local x, z) and facings, scaled to the room.
 pub fn gallery_spots(w: i32, d: i32) -> Vec<(i32, i32, Dir)> {
@@ -744,7 +895,16 @@ pub fn champion(p: &DungeonPiece, b: &mut DungeonBuilder) {
     b.column(w / 2, 3, p.height);
     b.column(w / 2, d - 4, p.height);
     b.light(w / 2, p.height, d / 2, true);
-    for [x, z] in [[4, 5], [w - 5, 5], [4, d - 6], [w - 5, d - 6], [w / 2, 5], [w / 2, d - 6], [5, d / 2], [w - 6, d / 2]] {
+    for [x, z] in [
+        [4, 5],
+        [w - 5, 5],
+        [4, d - 6],
+        [w - 5, d - 6],
+        [w / 2, 5],
+        [w / 2, d - 6],
+        [5, d / 2],
+        [w - 6, d / 2],
+    ] {
         b.spawn_point(x, 1, z);
     }
     match b.theme {
@@ -779,7 +939,16 @@ fn gallery(p: &DungeonPiece, b: &mut DungeonBuilder, w: i32, d: i32) {
 }
 
 fn side_spots(w: i32, d: i32) -> [[i32; 2]; 8] {
-    [[2, 5], [2, d - 6], [w - 3, 5], [w - 3, d - 6], [5, 2], [w - 6, 2], [5, d - 3], [w - 6, d - 3]]
+    [
+        [2, 5],
+        [2, d - 6],
+        [w - 3, 5],
+        [w - 3, d - 6],
+        [5, 2],
+        [w - 6, 2],
+        [5, d - 3],
+        [w - 6, d - 3],
+    ]
 }
 
 fn ossuary(p: &DungeonPiece, b: &mut DungeonBuilder, w: i32, d: i32) {
@@ -831,7 +1000,16 @@ fn pen(p: &DungeonPiece, b: &mut DungeonBuilder, w: i32, d: i32) {
 
 pub const DOME_RADIUS: i32 = 14;
 const DOME_RIM: i32 = 4;
-const BOSS_SPAWNS: [[i32; 2]; 8] = [[-6, -6], [6, -6], [-6, 6], [6, 6], [0, -9], [0, 9], [-9, 0], [9, 0]];
+const BOSS_SPAWNS: [[i32; 2]; 8] = [
+    [-6, -6],
+    [6, -6],
+    [-6, 6],
+    [6, 6],
+    [0, -9],
+    [0, 9],
+    [-9, 0],
+    [9, 0],
+];
 
 pub fn boss(p: &DungeonPiece, b: &mut DungeonBuilder) {
     if p.theme().deep() {
@@ -859,7 +1037,11 @@ pub fn boss(p: &DungeonPiece, b: &mut DungeonBuilder) {
     let t = b.theme;
     b.fill(mx - 3, 1, mz - 3, mx + 3, 1, mz + 3, t.trim());
     // The Lich's dais is topped with its sigil
-    let top = if t == Theme::Crypt { BlockSpec::new(dr::LICH_SIGIL_FLOOR) } else { t.accent() };
+    let top = if t == Theme::Crypt {
+        BlockSpec::new(dr::LICH_SIGIL_FLOOR)
+    } else {
+        t.accent()
+    };
     b.fill(mx - 1, 2, mz - 1, mx + 1, 2, mz + 1, top);
     for [ox, oz] in [[-8, -8], [8, -8], [-8, 8], [8, 8]] {
         b.light(mx + ox, p.height, mz + oz, true);
@@ -884,7 +1066,16 @@ fn tomb(p: &DungeonPiece, b: &mut DungeonBuilder, w: i32, d: i32, mx: i32, mz: i
     for c in dr::corners(w, d) {
         dr::bone_pile(b, c[0], c[1]);
     }
-    for [ox, oz] in [[-6, -5], [6, -5], [-6, 5], [6, 5], [-5, -6], [5, -6], [-5, 6], [5, 6]] {
+    for [ox, oz] in [
+        [-6, -5],
+        [6, -5],
+        [-6, 5],
+        [6, 5],
+        [-5, -6],
+        [5, -6],
+        [-5, 6],
+        [5, 6],
+    ] {
         if b.dressing.next_float() < 0.4 {
             dr::skull(b, mx + ox, 1, mz + oz);
         }
@@ -934,7 +1125,11 @@ fn dome(p: &DungeonPiece, b: &mut DungeonBuilder) {
                 0
             };
             for y in ceiling + 1..=h {
-                let s = if y == 1 && ceiling == 0 { b.theme.trim() } else { b.wall() };
+                let s = if y == 1 && ceiling == 0 {
+                    b.theme.trim()
+                } else {
+                    b.wall()
+                };
                 b.set(x, y, z, s);
             }
         }
@@ -970,7 +1165,11 @@ fn dome(p: &DungeonPiece, b: &mut DungeonBuilder) {
         for _ in 0..10 {
             let angle = b.dressing.next_double() * std::f64::consts::PI * 2.0;
             let r = 12.0 + b.dressing.next_double() * 1.5;
-            dr::rubble(b, mx + jround(angle.cos() * r), mz + jround(angle.sin() * r));
+            dr::rubble(
+                b,
+                mx + jround(angle.cos() * r),
+                mz + jround(angle.sin() * r),
+            );
         }
         dr::corner_cobwebs(b, w, d, DOOR_HEIGHT + 1, 0.5);
     }
@@ -979,7 +1178,11 @@ fn dome(p: &DungeonPiece, b: &mut DungeonBuilder) {
 fn in_passage(p: &DungeonPiece, x: i32, z: i32, w: i32, d: i32) -> bool {
     p.doors.iter().any(|door| {
         let along_x = door.side.axis() == Axis::Z;
-        let centre = if along_x { door.along - p.bbox.min[0] } else { door.along - p.bbox.min[2] };
+        let centre = if along_x {
+            door.along - p.bbox.min[0]
+        } else {
+            door.along - p.bbox.min[2]
+        };
         let lateral = if along_x { x } else { z };
         if (lateral - centre).abs() > DOOR_WIDTH / 2 {
             return false;
@@ -1023,7 +1226,9 @@ pub fn vault(p: &DungeonPiece, b: &mut DungeonBuilder) {
                     blocks.push(b.obstacle(x, y, z, obstacle, tier, false, group_seed));
                 }
             }
-            b.gate = Some(campaign::gate_state(kind, &blocks, None, None, group_seed, tier));
+            b.gate = Some(campaign::gate_state(
+                kind, &blocks, None, None, group_seed, tier,
+            ));
         }
     }
     let corners = dr::corners(w, d);
@@ -1061,7 +1266,12 @@ pub fn reliquary(p: &DungeonPiece, b: &mut DungeonBuilder) {
     b.set(mx, 1, mz, BlockSpec::new(PHYLACTERY_PEDESTAL));
     for [ox, oz] in [[-1, 0], [1, 0], [0, -1], [0, 1]] {
         let facing = dir_from_vector(-ox, -oz).unwrap_or(Dir::North);
-        b.set(mx + ox, 1, mz + oz, stairs("minecraft:polished_deepslate_stairs", facing, false));
+        b.set(
+            mx + ox,
+            1,
+            mz + oz,
+            stairs("minecraft:polished_deepslate_stairs", facing, false),
+        );
     }
     for [ox, oz] in [[-3, -3], [3, -3], [-3, 3], [3, 3]] {
         b.column(mx + ox, mz + oz, p.height);
@@ -1081,11 +1291,19 @@ pub fn reliquary(p: &DungeonPiece, b: &mut DungeonBuilder) {
             dr::bone_pile(b, c[0], c[1]);
         }
         dr::corner_cobwebs(b, w, d, p.height, 0.8);
-        for [ox, oz] in [[-2, -4], [2, -4], [-2, 4], [2, 4], [-4, -2], [-4, 2], [4, -2], [4, 2]] {
+        for [ox, oz] in [
+            [-2, -4],
+            [2, -4],
+            [-2, 4],
+            [2, 4],
+            [-4, -2],
+            [-4, 2],
+            [4, -2],
+            [4, 2],
+        ] {
             if b.dressing.next_float() < 0.3 {
                 dr::skull(b, mx + ox, 1, mz + oz);
             }
         }
     }
 }
-

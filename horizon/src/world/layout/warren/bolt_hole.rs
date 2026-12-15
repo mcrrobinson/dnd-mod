@@ -22,7 +22,11 @@ impl BoltHolePiece {
     pub fn load(f: &PieceData) -> Result<Self, String> {
         Ok(Self {
             cells: f.get_pos_list("Cells")?,
-            exit: if f.has("Exit") { Some(f.get_pos("Exit")?) } else { None },
+            exit: if f.has("Exit") {
+                Some(f.get_pos("Exit")?)
+            } else {
+                None
+            },
         })
     }
 }
@@ -85,7 +89,10 @@ impl Piece for BoltHolePiece {
             }
             c.set(cell, AIR);
             let below = [cell[0], cell[1] - 1, cell[2]];
-            if c.contains(below) && !self.cells.contains(&below) && c.probe(below).is_some_and(|p| p.soft()) {
+            if c.contains(below)
+                && !self.cells.contains(&below)
+                && c.probe(below).is_some_and(|p| p.soft())
+            {
                 c.set(below, BlockSpec::new("minecraft:stone"));
             }
         }
@@ -94,7 +101,10 @@ impl Piece for BoltHolePiece {
         {
             // TODO(horizon-api): `canPlaceAt` is read from the block below's name; a block below in the next
             // chunk can't be read, so no bush goes there.
-            let ground = c.probe([exit[0], exit[1] - 1, exit[2]]).map(|p| p.name).unwrap_or_default();
+            let ground = c
+                .probe([exit[0], exit[1] - 1, exit[2]])
+                .map(|p| p.name)
+                .unwrap_or_default();
             let bush = if dirt(&ground) {
                 Some("minecraft:sweet_berry_bush")
             } else if dead_bush_ground(&ground) {

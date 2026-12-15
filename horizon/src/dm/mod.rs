@@ -20,7 +20,9 @@ pub mod snbt;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use mod_api::{AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, ServerHost, Tag};
+use mod_api::{
+    AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, ServerHost, Tag,
+};
 
 use crate::core::nbt;
 use crate::quest::util::{self, PlayerId};
@@ -67,10 +69,18 @@ pub static GRANTED: AttachmentType<bool> = AttachmentType {
 };
 
 fn flag(host: &mut dyn ServerHost, kind: &'static AttachmentType<bool>, player: PlayerId) -> bool {
-    kind.get_existing(host, Holder::Player(player)).ok().flatten().unwrap_or(false)
+    kind.get_existing(host, Holder::Player(player))
+        .ok()
+        .flatten()
+        .unwrap_or(false)
 }
 
-fn set_flag(host: &mut dyn ServerHost, kind: &'static AttachmentType<bool>, player: PlayerId, on: bool) -> bool {
+fn set_flag(
+    host: &mut dyn ServerHost,
+    kind: &'static AttachmentType<bool>,
+    player: PlayerId,
+    on: bool,
+) -> bool {
     let was = flag(host, kind, player);
     let _ = kind.set(host, Holder::Player(player), on);
     was != on
@@ -118,12 +128,16 @@ pub fn blocks_damage(host: &mut dyn ServerHost, entity: mod_api::EntityRef) -> b
     if freeze::is_frozen(host, entity) {
         return true;
     }
-    entity.known_uuid(host).filter(|u| host.player(*u).is_some()).is_some_and(|u| is_veiled(host, u))
+    entity
+        .known_uuid(host)
+        .filter(|u| host.player(*u).is_some())
+        .is_some_and(|u| is_veiled(host, u))
 }
 
 /// Contract for whoever owns attack / use / break hooks: a frozen player's swings and clicks are cancelled.
 pub fn blocks_interaction(host: &mut dyn ServerHost, player: PlayerId) -> bool {
-    host.player(player).is_some_and(|p| freeze::is_frozen(host, p.entity()))
+    host.player(player)
+        .is_some_and(|p| freeze::is_frozen(host, p.entity()))
 }
 
 /// Contract for mob targeting (Java `ActiveTargetGoalMixin`): mobs never target a DM.
@@ -237,7 +251,11 @@ impl DmState {
                 nbt::put_string(&mut t, "Name", &r.name);
                 nbt::put_string(&mut t, "Dimension", &r.dimension);
                 t.insert("Pos".into(), Tag::IntArray(r.pos.to_vec()));
-                let uuids = r.entities.iter().map(|u| Tag::String(util::uuid_string(*u).as_str().into())).collect();
+                let uuids = r
+                    .entities
+                    .iter()
+                    .map(|u| Tag::String(util::uuid_string(*u).as_str().into()))
+                    .collect();
                 t.insert("Entities".into(), Tag::List(uuids));
                 Tag::Compound(t)
             })
@@ -247,11 +265,16 @@ impl DmState {
     }
 
     pub fn from_nbt(c: &Compound) -> Self {
-        let mut state = Self { next_encounter: nbt::int_or(c, "NextEncounter", 1).max(1), ..Self::default() };
+        let mut state = Self {
+            next_encounter: nbt::int_or(c, "NextEncounter", 1).max(1),
+            ..Self::default()
+        };
         if let Some(Tag::List(list)) = c.get(&"Encounters".into()) {
             for t in list {
                 let Tag::Compound(t) = t else { continue };
-                let (Some(encounter), Some(dimension)) = (nbt::string(t, "Encounter"), nbt::string(t, "Dimension")) else {
+                let (Some(encounter), Some(dimension)) =
+                    (nbt::string(t, "Encounter"), nbt::string(t, "Dimension"))
+                else {
                     continue;
                 };
                 let pos = match t.get(&"Pos".into()) {
@@ -303,7 +326,10 @@ pub static SAVED: AttachmentType<Compound> = AttachmentType {
     namespace: "dndclasses",
     name: "dm",
     default: Compound::new,
-    codec: Some(AttachmentCodec { encode: encode_c, decode: decode_c }),
+    codec: Some(AttachmentCodec {
+        encode: encode_c,
+        decode: decode_c,
+    }),
     copy_on_death: false,
     sync: false,
 };

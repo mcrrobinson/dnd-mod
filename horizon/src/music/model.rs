@@ -61,7 +61,9 @@ impl Event {
             Event::None | Event::BossFight => return None,
             Event::LowHealth => Music::new("dndclasses:music.low_health", 0, 0, true),
             Event::Dungeon => Music::new("dndclasses:music.dungeon", 600, 2400, false),
-            Event::NetherFortress => Music::new("dndclasses:music.nether_fortress", 200, 1200, false),
+            Event::NetherFortress => {
+                Music::new("dndclasses:music.nether_fortress", 200, 1200, false)
+            }
             Event::Underdark => Music::new("dndclasses:music.underdark", 1200, 4800, false),
             Event::Travel => Music::new("dndclasses:music.travel", 1200, 6000, false),
             Event::Night => Music::new("dndclasses:music.night", 1200, 6000, false),
@@ -160,14 +162,25 @@ pub struct LowHealth {
 
 impl Default for LowHealth {
     fn default() -> Self {
-        Self { active: false, last_health: -1.0, ticks_since_hurt: u32::MAX, ticks_since_combat: u32::MAX }
+        Self {
+            active: false,
+            last_health: -1.0,
+            ticks_since_hurt: u32::MAX,
+            ticks_since_combat: u32::MAX,
+        }
     }
 }
 
 impl LowHealth {
     /// One client tick. `monster_nearby` is None on ticks it isn't sampled (every 10 ticks), and then the
     /// last combat state carries over. `exempt`: dead, creative or spectator.
-    pub fn tick(&mut self, health: f32, max_health: f32, monster_nearby: Option<bool>, exempt: bool) -> bool {
+    pub fn tick(
+        &mut self,
+        health: f32,
+        max_health: f32,
+        monster_nearby: Option<bool>,
+        exempt: bool,
+    ) -> bool {
         if self.last_health >= 0.0 && health < self.last_health {
             self.ticks_since_hurt = 0;
         } else {
@@ -176,12 +189,20 @@ impl LowHealth {
         self.last_health = health;
         let monster = monster_nearby.unwrap_or(self.ticks_since_combat == 0);
         let in_combat = self.ticks_since_hurt < COMBAT_HURT_TICKS || monster;
-        self.ticks_since_combat = if in_combat { 0 } else { self.ticks_since_combat.saturating_add(1) };
+        self.ticks_since_combat = if in_combat {
+            0
+        } else {
+            self.ticks_since_combat.saturating_add(1)
+        };
         if exempt {
             self.active = false;
             return false;
         }
-        let fraction = if max_health > 0.0 { health / max_health } else { 1.0 };
+        let fraction = if max_health > 0.0 {
+            health / max_health
+        } else {
+            1.0
+        };
         self.active = if self.active {
             fraction < LOW_HEALTH_STOP && self.ticks_since_combat < LOW_HEALTH_OUT_OF_COMBAT_TICKS
         } else {
@@ -210,7 +231,10 @@ impl Travel {
 
     pub fn sample(&mut self, pos: [f64; 2]) -> bool {
         let size = TRAVEL_WINDOW_SECONDS + 1;
-        if self.last().is_some_and(|last| horizontal(last, pos) > TELEPORT_DISTANCE) {
+        if self
+            .last()
+            .is_some_and(|last| horizontal(last, pos) > TELEPORT_DISTANCE)
+        {
             self.reset();
         }
         if self.positions.len() < size {
@@ -225,8 +249,11 @@ impl Travel {
         }
         // `next` now points at the oldest sample.
         let distance = horizontal(self.positions[self.next], pos);
-        self.travelling =
-            if self.travelling { distance >= TRAVEL_STOP_DISTANCE } else { distance >= TRAVEL_START_DISTANCE };
+        self.travelling = if self.travelling {
+            distance >= TRAVEL_STOP_DISTANCE
+        } else {
+            distance >= TRAVEL_START_DISTANCE
+        };
         self.travelling
     }
 
@@ -235,7 +262,11 @@ impl Travel {
             return None;
         }
         let size = TRAVEL_WINDOW_SECONDS + 1;
-        let i = if self.positions.len() < size { self.positions.len() - 1 } else { (self.next + size - 1) % size };
+        let i = if self.positions.len() < size {
+            self.positions.len() - 1
+        } else {
+            (self.next + size - 1) % size
+        };
         Some(self.positions[i])
     }
 }
@@ -249,7 +280,10 @@ pub struct Duck {
 
 impl Default for Duck {
     fn default() -> Self {
-        Self { ticks_left: 0, factor: 1.0 }
+        Self {
+            ticks_left: 0,
+            factor: 1.0,
+        }
     }
 }
 
@@ -262,7 +296,11 @@ impl Duck {
         if self.ticks_left > 0 {
             self.ticks_left -= 1;
         }
-        let target = if self.ticks_left > 0 { DUCKED_VOLUME } else { 1.0 };
+        let target = if self.ticks_left > 0 {
+            DUCKED_VOLUME
+        } else {
+            1.0
+        };
         self.factor = if self.factor > target {
             (self.factor - DUCK_DOWN_PER_TICK).max(target)
         } else {
@@ -311,9 +349,29 @@ mod tests {
             night: true,
         };
         assert_eq!(pick(all), Event::BossFight);
-        assert_eq!(pick(Facts { boss_fight: false, ..all }), Event::LowHealth);
-        assert_eq!(pick(Facts { overworld: false, travelling: true, ..Facts::default() }), Event::None);
-        assert_eq!(pick(Facts { overworld: true, night: true, ..Facts::default() }), Event::Night);
+        assert_eq!(
+            pick(Facts {
+                boss_fight: false,
+                ..all
+            }),
+            Event::LowHealth
+        );
+        assert_eq!(
+            pick(Facts {
+                overworld: false,
+                travelling: true,
+                ..Facts::default()
+            }),
+            Event::None
+        );
+        assert_eq!(
+            pick(Facts {
+                overworld: true,
+                night: true,
+                ..Facts::default()
+            }),
+            Event::Night
+        );
         assert!(is_night(13000) && is_night(22999) && !is_night(23000) && !is_night(12999));
     }
 

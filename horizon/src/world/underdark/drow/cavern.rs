@@ -30,7 +30,9 @@ pub struct CavernPiece {
 
 impl CavernPiece {
     pub fn new(center: Pos, front: Dir, seed: i64) -> Self {
-        Self { base: Oriented::new(center, front, seed) }
+        Self {
+            base: Oriented::new(center, front, seed),
+        }
     }
 
     pub fn spawner(&self) -> Pos {
@@ -56,10 +58,15 @@ pub fn spawner_nbt() -> Nbt {
         .with(
             "SpawnData",
             Nbt::compound()
-                .with("entity", Nbt::compound().with("id", Nbt::str("minecraft:cave_spider")))
+                .with(
+                    "entity",
+                    Nbt::compound().with("id", Nbt::str("minecraft:cave_spider")),
+                )
                 .with(
                     "custom_spawn_rules",
-                    Nbt::compound().with("block_light_limit", range()).with("sky_light_limit", range()),
+                    Nbt::compound()
+                        .with("block_light_limit", range())
+                        .with("sky_light_limit", range()),
                 ),
         )
         .with("Delay", Nbt::Int(100))
@@ -77,7 +84,8 @@ impl Piece for CavernPiece {
     }
 
     fn bbox(&self) -> BBox {
-        self.base.bbox(-R, -FILL - PIT_DEPTH - 2, -R, R, HEIGHT + SHELL + 1, R)
+        self.base
+            .bbox(-R, -FILL - PIT_DEPTH - 2, -R, R, HEIGHT + SHELL + 1, R)
     }
 
     fn save(&self, out: &mut PieceData) {
@@ -95,7 +103,11 @@ impl Piece for CavernPiece {
                 let r = f64::from(a * a + c * c).sqrt();
                 if r <= f64::from(RADIUS) {
                     let h = height(r);
-                    let top = if noise(seed, a, -1, c) < 0.18 { faerzress } else { fill };
+                    let top = if noise(seed, a, -1, c) < 0.18 {
+                        faerzress
+                    } else {
+                        fill
+                    };
                     b.ground(a, c, FILL, h, fill, top);
                     for y in h + 1..=h + SHELL {
                         let state = rock(&mut b);
@@ -159,7 +171,16 @@ fn pit(b: &mut Builder<'_>, seed: i64) {
                 if edge || y == -PIT_DEPTH - 1 {
                     b.set(a, y, c, bricks);
                 } else {
-                    b.set(a, y, c, if noise(seed, a, y, c) < 0.3 { BlockSpec::new("minecraft:cobweb") } else { AIR });
+                    b.set(
+                        a,
+                        y,
+                        c,
+                        if noise(seed, a, y, c) < 0.3 {
+                            BlockSpec::new("minecraft:cobweb")
+                        } else {
+                            AIR
+                        },
+                    );
                 }
             }
             if edge {
@@ -169,7 +190,12 @@ fn pit(b: &mut Builder<'_>, seed: i64) {
         }
     }
     let spawner = b.pos(PIT_A, -PIT_DEPTH - 1, PIT_B);
-    b.set(PIT_A, -PIT_DEPTH - 1, PIT_B, BlockSpec::new("minecraft:spawner"));
+    b.set(
+        PIT_A,
+        -PIT_DEPTH - 1,
+        PIT_B,
+        BlockSpec::new("minecraft:spawner"),
+    );
     b.set(PIT_A, -PIT_DEPTH, PIT_B, AIR);
     if b.canvas.contains(spawner) {
         b.canvas.block_entity(spawner, spawner_nbt());

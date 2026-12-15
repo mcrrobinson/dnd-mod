@@ -9,7 +9,6 @@ use mod_api::{PlayerRef, ServerHost, Text};
 
 use super::attunement::{self, Bond};
 use super::tier::MagicTier;
-use super::fresh_uuid;
 use crate::core::{CHARACTER, DndClass, mana};
 use crate::items::colored;
 
@@ -40,26 +39,85 @@ fn retry_at<R>(f: impl FnOnce(&mut HashMap<u128, i64>) -> R) -> R {
 }
 
 fn now(host: &mut dyn ServerHost) -> i64 {
-    host.level("minecraft:overworld").and_then(|l| l.game_time(host)).unwrap_or(0)
+    host.level("minecraft:overworld")
+        .and_then(|l| l.game_time(host))
+        .unwrap_or(0)
 }
 
-/// A Wisdom check: d20 + `bonus` against `dc`. TODO(merge): d20 — Java
-/// `D20.roll(player).label(REMOVE_CURSE).ability(WIS).kind(CHECK).modifier(bonus).dc(dc)`, with
-/// the player's WIS modifier, advantage sources and the roll HUD (`D20.show`).
-fn wisdom_check(_host: &mut dyn ServerHost, _player: PlayerRef, bonus: i32, dc: i32) -> bool {
-    let d20 = (fresh_uuid() % 20) as i32 + 1;
-    d20 + bonus >= dc
+/// A Wisdom check: d20 + `bonus` against `dc`, shown on the roll HUD (Java
+/// `D20.roll(player).label(REMOVE_CURSE).ability(WIS).kind(CHECK).modifier(bonus).dc(dc)` + `D20.show`).
+fn wisdom_check(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    bonus: i32,
+    dc: i32,
+    bond: &Bond,
+) -> bool {
+    use crate::d20::{Label, RollBuilder, RollKind};
+    let roll = RollBuilder::new(crate::d20::Creature::player(player))
+        .label(crate::d20::dice::REMOVE_CURSE)
+        .ability(Some(crate::core::Ability::Wis))
+        .kind(RollKind::Check)
+        .modifier(bonus)
+        .dc(dc)
+        .roll(host);
+    let success = roll.succeeded();
+    let name = if bond.name.starts_with("item.") || bond.name.starts_with("block.") {
+        Label::tr(bond.name.clone())
+    } else {
+        Label::literal(bond.name.clone())
+    };
+    let detail = if success {
+        Label::tr_args("magic.dndclasses.remove_curse.success_hud", vec![name])
+    } else {
+        Label::tr("magic.dndclasses.remove_curse.failure_hud")
+    };
+    crate::d20::hud::show(host, player, &roll, detail);
+    success
+}
+
+/// Another curse Remove Curse lifts (Java `RemoveCurse.Lifter`): caster, target; true when it lifted one.
+pub type Lifter = fn(&mut dyn ServerHost, PlayerRef, PlayerRef) -> bool;
+
+static LIFTERS: Mutex<Vec<Lifter>> = Mutex::new(Vec::new());
+
+pub fn register_lifter(f: Lifter) {
+    if let Ok(mut l) = LIFTERS.lock() {
+        l.push(f);
+    }
+}
+
+fn lift_others(host: &mut dyn ServerHost, caster: PlayerRef, target: PlayerRef) -> bool {
+    let lifters = LIFTERS.lock().map(|l| l.clone()).unwrap_or_default();
+    lifters
+        .into_iter()
+        .fold(false, |lifted, f| f(host, caster, target) | lifted)
 }
 
 fn free(host: &mut dyn ServerHost, target: PlayerRef, bond: &Bond) {
     attunement::break_curse(host, target, bond.uuid);
-    let line = Text::translate("magic.dndclasses.remove_curse.freed", vec![attunement::bond_name(bond)]);
+    let line = Text::translate(
+        "magic.dndclasses.remove_curse.freed",
+        vec![attunement::bond_name(bond)],
+    );
     let _ = target.tell(host, colored(line, "aqua"));
     attunement::play(host, target, "minecraft:block.beacon.deactivate", 1.0, 1.2);
     let entity = target.entity();
-    if let (Some(level), Some(pos), Some(key)) = (entity.level(host), entity.position(host), super::END_ROD.get()) {
+    if let (Some(level), Some(pos), Some(key)) = (
+        entity.level(host),
+        entity.position(host),
+        super::END_ROD.get(),
+    ) {
         let at = [pos[0], pos[1] + 1.0, pos[2]];
-        level.send_particles(host, &mod_api::ParticleOptions::simple(*key), None, at, [0.4, 0.6, 0.4], 0.05, 20);
+        level.send_particles(
+            host,
+            &mod_api::ParticleOptions::simple(*key),
+            None,
+            at,
+            [0.4, 0.6, 0.4],
+            0.05,
+            20,
+        );
     }
 }
 
@@ -69,18 +127,28 @@ fn player_name(host: &mut dyn ServerHost, player: PlayerRef) -> Text {
 
 /// A Cleric casts Remove Curse on `target` (themselves when sneaking with an empty hand). Whether
 /// the caster is a Cleric (and the interaction was handled). For the `classes` package's Cleric
-/// key/interaction. Other packages' curses (Java `RemoveCurse.registerLifter`) aren't lifted here.
+/// key/interaction. Registered lifters ([`register_lifter`]) run first.
 pub fn cleric(host: &mut dyn ServerHost, caster: PlayerRef, target: PlayerRef) -> bool {
-    let class = CHARACTER.get(host, mod_api::Holder::Player(caster.uuid())).map(|c| c.class).unwrap_or_default();
+    let class = CHARACTER
+        .get(host, mod_api::Holder::Player(caster.uuid()))
+        .map(|c| c.class)
+        .unwrap_or_default();
     if class != DndClass::Cleric {
         return false;
     }
     let same = caster.uuid() == target.uuid();
+    let lifted = lift_others(host, caster, target);
     let Some(bond) = attunement::cursed_bond(host, target) else {
+        if lifted {
+            return true;
+        }
         let line = if same {
             Text::translate("magic.dndclasses.remove_curse.none_self", vec![])
         } else {
-            Text::translate("magic.dndclasses.remove_curse.none", vec![player_name(host, target)])
+            Text::translate(
+                "magic.dndclasses.remove_curse.none",
+                vec![player_name(host, target)],
+            )
         };
         let _ = caster.action_bar(host, colored(line, "gray"));
         return true;
@@ -90,17 +158,23 @@ pub fn cleric(host: &mut dyn ServerHost, caster: PlayerRef, target: PlayerRef) -
         && now < at
     {
         let secs = (at - now + 19) / 20;
-        let line = Text::translate("magic.dndclasses.remove_curse.retry", vec![Text::literal(secs.to_string())]);
+        let line = Text::translate(
+            "magic.dndclasses.remove_curse.retry",
+            vec![Text::literal(secs.to_string())],
+        );
         let _ = caster.action_bar(host, colored(line, "red"));
         return true;
     }
     let creative = caster.is_creative(host).unwrap_or(false);
     if !creative && !mana::try_spend(host, caster.uuid(), MANA_COST) {
-        let line = Text::translate("magic.dndclasses.remove_curse.mana", vec![Text::literal(MANA_COST.to_string())]);
+        let line = Text::translate(
+            "magic.dndclasses.remove_curse.mana",
+            vec![Text::literal(MANA_COST.to_string())],
+        );
         let _ = caster.action_bar(host, colored(line, "red"));
         return true;
     }
-    let success = wisdom_check(host, caster, CLERIC_BONUS, dc(tier_of(&bond)));
+    let success = wisdom_check(host, caster, CLERIC_BONUS, dc(tier_of(&bond)), &bond);
     if success {
         retry_at(|r| r.remove(&caster.uuid()));
         free(host, target, &bond);
@@ -113,8 +187,10 @@ pub fn cleric(host: &mut dyn ServerHost, caster: PlayerRef, target: PlayerRef) -
         }
     } else {
         retry_at(|r| r.insert(caster.uuid(), now + RETRY_SECONDS * 20));
-        let line =
-            Text::translate("magic.dndclasses.remove_curse.failed", vec![Text::literal(RETRY_SECONDS.to_string())]);
+        let line = Text::translate(
+            "magic.dndclasses.remove_curse.failed",
+            vec![Text::literal(RETRY_SECONDS.to_string())],
+        );
         let _ = caster.tell(host, colored(line, "red"));
     }
     true
@@ -122,13 +198,18 @@ pub fn cleric(host: &mut dyn ServerHost, caster: PlayerRef, target: PlayerRef) -
 
 /// Reading a Scroll of Remove Curse on yourself. Whether the scroll is used up.
 pub fn scroll(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
+    let lifted = lift_others(host, player, player);
     let Some(bond) = attunement::cursed_bond(host, player) else {
+        if lifted {
+            return true;
+        }
         let line = Text::translate("magic.dndclasses.remove_curse.none_self", vec![]);
         let _ = player.action_bar(host, colored(line, "gray"));
         return false;
     };
     let tier = tier_of(&bond);
-    let success = tier <= MagicTier::Rare || wisdom_check(host, player, SCROLL_BONUS, dc(tier));
+    let success =
+        tier <= MagicTier::Rare || wisdom_check(host, player, SCROLL_BONUS, dc(tier), &bond);
     if success {
         free(host, player, &bond);
     } else {
@@ -138,10 +219,15 @@ pub fn scroll(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
     true
 }
 
-/// Reading the scroll on another player: only other packages' curses (Java lifters) can be lifted
-/// that way, and none are wired yet. TODO(merge): classes (Warlock hex etc. lifters).
+/// Reading the scroll on another player: only the registered lifters' curses can be lifted that way.
 pub fn scroll_on(host: &mut dyn ServerHost, reader: PlayerRef, target: PlayerRef) -> bool {
-    let line = Text::translate("magic.dndclasses.remove_curse.none", vec![player_name(host, target)]);
+    if lift_others(host, reader, target) {
+        return true;
+    }
+    let line = Text::translate(
+        "magic.dndclasses.remove_curse.none",
+        vec![player_name(host, target)],
+    );
     let _ = reader.action_bar(host, colored(line, "gray"));
     false
 }

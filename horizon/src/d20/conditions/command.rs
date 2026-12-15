@@ -7,7 +7,10 @@
 //!
 //! The dm package mounts the same tree under `/dm condition` by calling `usages("dm condition")` and `run`.
 
-use mod_api::{ChoiceArgument, Command, CommandArgumentValue, CommandInvocation, EntityRef, Registrar, ServerHost, Text};
+use mod_api::{
+    ChoiceArgument, Command, CommandArgumentValue, CommandInvocation, EntityRef, Registrar,
+    ServerHost, Text,
+};
 
 use crate::core::Ability;
 
@@ -26,14 +29,19 @@ pub(crate) fn register_arguments(r: &mut dyn Registrar) {
     or_all.push("all".into());
     r.register_command_argument("condition", ChoiceArgument::new(ids));
     r.register_command_argument("condition_or_all", ChoiceArgument::new(or_all));
-    r.register_command_argument("ability", ChoiceArgument::new(Ability::ALL.iter().map(|a| a.id())));
+    r.register_command_argument(
+        "ability",
+        ChoiceArgument::new(Ability::ALL.iter().map(|a| a.id())),
+    );
 }
 
 /// The usages under `prefix` ("dndcondition", "dm condition").
 pub fn usages(prefix: &str) -> Vec<Command> {
     let c = CONDITION_ARG;
     let apply = format!("{prefix} apply <targets:entities> <condition:{c}>");
-    let save = format!("{apply} <ticks:integer> save <ability:{ABILITY_ARG}> <dc:integer> <every:integer>");
+    let save = format!(
+        "{apply} <ticks:integer> save <ability:{ABILITY_ARG}> <dc:integer> <every:integer>"
+    );
     [
         format!("{apply} [ticks:integer]"),
         format!("{apply} <ticks:integer> from <source:entity>"),
@@ -83,7 +91,9 @@ fn ok(host: &mut dyn ServerHost, line: String) {
 }
 
 fn styled(host: &mut dyn ServerHost, text: Text, color: &str) {
-    let _ = host.commands().feedback(super::effects::colored(text, color));
+    let _ = host
+        .commands()
+        .feedback(super::effects::colored(text, color));
 }
 
 // TODO(horizon-api): `Commands::feedback` is success feedback only; there is no `sendError`, so failures are red
@@ -98,7 +108,9 @@ fn plural(n: usize) -> &'static str {
 
 /// Runs the command when its literals (after `base` root words) are this tree's. True when handled.
 pub fn run(host: &mut dyn ServerHost, cmd: &CommandInvocation, base: usize) -> bool {
-    let Some(sub) = cmd.literals.get(base) else { return false };
+    let Some(sub) = cmd.literals.get(base) else {
+        return false;
+    };
     match sub.as_str() {
         "apply" => apply(host, cmd, base),
         "remove" => remove(host, cmd),
@@ -110,10 +122,17 @@ pub fn run(host: &mut dyn ServerHost, cmd: &CommandInvocation, base: usize) -> b
 }
 
 pub(crate) fn run_root(host: &mut dyn ServerHost, cmd: &CommandInvocation) -> bool {
-    cmd.literals.first().is_some_and(|r| r.trim_start_matches('/') == ROOT) && run(host, cmd, 1)
+    cmd.literals
+        .first()
+        .is_some_and(|r| r.trim_start_matches('/') == ROOT)
+        && run(host, cmd, 1)
 }
 
-fn condition_arg(host: &mut dyn ServerHost, cmd: &CommandInvocation, name: &str) -> Option<Condition> {
+fn condition_arg(
+    host: &mut dyn ServerHost,
+    cmd: &CommandInvocation,
+    name: &str,
+) -> Option<Condition> {
     let id = word(cmd, name).unwrap_or_default();
     let c = Condition::by_id(&id);
     if c.is_none() {
@@ -123,8 +142,12 @@ fn condition_arg(host: &mut dyn ServerHost, cmd: &CommandInvocation, name: &str)
 }
 
 fn apply(host: &mut dyn ServerHost, cmd: &CommandInvocation, base: usize) {
-    let Some(condition) = condition_arg(host, cmd, "condition") else { return };
-    let ticks = int(cmd, "ticks").unwrap_or(condition.default_ticks()).max(-1);
+    let Some(condition) = condition_arg(host, cmd, "condition") else {
+        return;
+    };
+    let ticks = int(cmd, "ticks")
+        .unwrap_or(condition.default_ticks())
+        .max(-1);
     let mode = cmd.literals.get(base + 1).map(String::as_str);
     let source = match mode {
         Some("from") => entities(cmd, "source").first().copied(),
@@ -136,9 +159,14 @@ fn apply(host: &mut dyn ServerHost, cmd: &CommandInvocation, base: usize) {
             error(host, format!("Unknown ability {id}"));
             return;
         };
-        let (dc, every) = (int(cmd, "dc").unwrap_or(10).clamp(1, 40), int(cmd, "every").unwrap_or(20).max(1));
+        let (dc, every) = (
+            int(cmd, "dc").unwrap_or(10).clamp(1, 40),
+            int(cmd, "every").unwrap_or(20).max(1),
+        );
         let escalate = if cmd.literals.iter().any(|l| l == "escalate") {
-            let Some(next) = condition_arg(host, cmd, "next") else { return };
+            let Some(next) = condition_arg(host, cmd, "next") else {
+                return;
+            };
             Some((next, int(cmd, "nextTicks").unwrap_or(-1).max(-1)))
         } else {
             None
@@ -171,7 +199,14 @@ fn apply(host: &mut dyn ServerHost, cmd: &CommandInvocation, base: usize) {
     if landed == 0 {
         error(host, format!("No target took {}", condition.id()));
     } else {
-        ok(host, format!("Applied {} to {landed} target{}", condition.id(), plural(landed)));
+        ok(
+            host,
+            format!(
+                "Applied {} to {landed} target{}",
+                condition.id(),
+                plural(landed)
+            ),
+        );
     }
 }
 
@@ -180,7 +215,9 @@ fn remove(host: &mut dyn ServerHost, cmd: &CommandInvocation) {
     let condition = if id == "all" {
         None
     } else {
-        let Some(c) = condition_arg(host, cmd, "condition") else { return };
+        let Some(c) = condition_arg(host, cmd, "condition") else {
+            return;
+        };
         Some(c)
     };
     let mut n = 0usize;
@@ -205,7 +242,9 @@ fn remove(host: &mut dyn ServerHost, cmd: &CommandInvocation) {
 }
 
 fn list(host: &mut dyn ServerHost, cmd: &CommandInvocation) {
-    let Some(e) = entities(cmd, "target").first().copied() else { return };
+    let Some(e) = entities(cmd, "target").first().copied() else {
+        return;
+    };
     if host.living(e).is_none() {
         error(host, "Not a living entity".into());
         return;
@@ -218,17 +257,33 @@ fn list(host: &mut dyn ServerHost, cmd: &CommandInvocation) {
         return;
     }
     let now = target.game_time(host);
-    styled(host, Text::literal(format!("{name} conditions (mask {}):", mask(target))), "gold");
+    styled(
+        host,
+        Text::literal(format!("{name} conditions (mask {}):", mask(target))),
+        "gold",
+    );
     for inst in list {
         let mut line = format!(" {} ({}) ", inst.condition.id(), inst.key);
         let left = inst.remaining_ticks(now);
-        line += &if left < 0 { "indefinite".to_string() } else { format!("{left}t") };
+        line += &if left < 0 {
+            "indefinite".to_string()
+        } else {
+            format!("{left}t")
+        };
         if let Some(src) = inst.source_label() {
-            let src = host.text_string(&src.to_text()).unwrap_or_else(|_| src.key_or_text().to_string());
+            let src = host
+                .text_string(&src.to_text())
+                .unwrap_or_else(|_| src.key_or_text().to_string());
             line += &format!(" from {src}");
         }
         if let Some(s) = &inst.save {
-            line += &format!(", save {} {} every {}t (next in {}t)", s.ability.short_key(), s.dc, s.every, (s.next_at - now).max(0));
+            line += &format!(
+                ", save {} {} every {}t (next in {}t)",
+                s.ability.short_key(),
+                s.dc,
+                s.every,
+                (s.next_at - now).max(0)
+            );
             if let Some(next) = s.escalate_to {
                 line += &format!(" -> {} {}t", next.id(), s.escalate_ticks);
             }
@@ -244,8 +299,12 @@ fn list(host: &mut dyn ServerHost, cmd: &CommandInvocation) {
 }
 
 fn immune(host: &mut dyn ServerHost, cmd: &CommandInvocation) {
-    let Some(e) = entities(cmd, "target").first().copied() else { return };
-    let Some(condition) = condition_arg(host, cmd, "condition") else { return };
+    let Some(e) = entities(cmd, "target").first().copied() else {
+        return;
+    };
+    let Some(condition) = condition_arg(host, cmd, "condition") else {
+        return;
+    };
     if host.living(e).is_none() {
         error(host, "Not a living entity".into());
         return;
@@ -255,9 +314,13 @@ fn immune(host: &mut dyn ServerHost, cmd: &CommandInvocation) {
     match immune_reason(host, target, condition, None) {
         None => error(host, format!("{name} is not immune to {}", condition.id())),
         Some(reason) => {
-            let text = Text::literal(format!("{name} is immune to {}: {} (", condition.id(), reason_word(&reason)))
-                .append(Text::translate(&reason, vec![]))
-                .append(Text::literal(")"));
+            let text = Text::literal(format!(
+                "{name} is immune to {}: {} (",
+                condition.id(),
+                reason_word(&reason)
+            ))
+            .append(Text::translate(&reason, vec![]))
+            .append(Text::literal(")"));
             let _ = host.commands().feedback(text);
         }
     }

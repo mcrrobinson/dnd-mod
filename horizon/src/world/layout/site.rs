@@ -153,7 +153,10 @@ pub fn near_generating(
             if best.is_some_and(|(_, d)| distance >= d) || !set.is_grid_start(seed, x, z) {
                 continue;
             }
-            let mut there = AtChunk { inner: site, chunk: [x, z] };
+            let mut there = AtChunk {
+                inner: site,
+                chunk: [x, z],
+            };
             if locate(&mut there).is_some() {
                 best = Some(([x, z], distance));
             }

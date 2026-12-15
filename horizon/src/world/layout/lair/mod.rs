@@ -11,8 +11,8 @@ use super::obstacles::Tier;
 use super::place;
 use super::random::JavaRandom;
 use super::site::{self, Columns, Site};
-use super::spread::{RandomSpread, SpreadType};
-use super::{PieceData, Piece, Start, StructureDef};
+pub use super::spread::{DRAGON_LAIRS, DWARVEN_FORTRESSES, FROST_LAIRS};
+use super::{Piece, PieceData, Start, StructureDef};
 use std::sync::Arc;
 
 pub const DRAGON_LAIR: StructureDef = StructureDef {
@@ -27,33 +27,6 @@ pub const FROST_LAIR: StructureDef = StructureDef {
     blocks: BLOCKS,
     locate: locate_frost,
     load,
-};
-
-/// `dndclasses:dragon_lairs`.
-pub const DRAGON_LAIRS: RandomSpread = RandomSpread {
-    spacing: 12,
-    separation: 4,
-    salt: 1_847_203_916,
-    spread: SpreadType::Linear,
-    exclusion: Some((&DWARVEN_FORTRESSES, 6)),
-};
-
-/// `dndclasses:frost_lairs`.
-pub const FROST_LAIRS: RandomSpread = RandomSpread {
-    spacing: 12,
-    separation: 4,
-    salt: 1_239_847_611,
-    spread: SpreadType::Linear,
-    exclusion: None,
-};
-
-/// `dndclasses:dwarven_fortresses`.
-pub const DWARVEN_FORTRESSES: RandomSpread = RandomSpread {
-    spacing: 16,
-    separation: 6,
-    salt: 1_630_284_471,
-    spread: SpreadType::Linear,
-    exclusion: None,
 };
 
 /// Which dragon's lair.
@@ -171,13 +144,18 @@ fn load(kind: &str, f: &PieceData) -> Result<Arc<dyn Piece>, String> {
         "lair" => Ok(Arc::new(LairPiece {
             center: f.get_pos("Center")?,
             seed: f.get_long("Seed")?,
-            kind: if f.get_str("Kind").is_ok_and(|k| k == "frost") { Kind::Frost } else { Kind::Storm },
+            kind: if f.get_str("Kind").is_ok_and(|k| k == "frost") {
+                Kind::Frost
+            } else {
+                Kind::Storm
+            },
         })),
         other => Err(format!("unknown dragon lair piece {other}")),
     }
 }
 
 const BLOCKS: &[&str] = &[
+    "dndclasses:heavy_boulder",
     "minecraft:air",
     "minecraft:stone",
     "minecraft:andesite",
@@ -280,7 +258,11 @@ fn coins(layers: i32) -> BlockSpec {
 }
 
 fn scales(frost: bool, layers: i32) -> BlockSpec {
-    let name = if frost { "dndclasses:frost_scale_pile" } else { "dndclasses:storm_scale_pile" };
+    let name = if frost {
+        "dndclasses:frost_scale_pile"
+    } else {
+        "dndclasses:storm_scale_pile"
+    };
     BlockSpec::new(name).int("layers", layers.clamp(1, 8))
 }
 
@@ -363,7 +345,11 @@ impl LairPiece {
                     } else if d > 3.6 && drift < 0.18 {
                         // Snow drifted across the floor.
                         let layers = 1 + (drift * 11.0) as i32;
-                        Self::set(b, up(pos, 1), BlockSpec::new("minecraft:snow").int("layers", layers));
+                        Self::set(
+                            b,
+                            up(pos, 1),
+                            BlockSpec::new("minecraft:snow").int("layers", layers),
+                        );
                     } else {
                         self.round_the_nest(b, pos, d, true);
                     }
@@ -404,7 +390,11 @@ impl LairPiece {
             for i in 0..STONES {
                 let [sx, _, sz] = stone_at(i);
                 let broken = b.random.next_float() < 0.25;
-                let height = if broken { 2 + b.random.next_int_bound(2) } else { 5 + b.random.next_int_bound(3) };
+                let height = if broken {
+                    2 + b.random.next_int_bound(2)
+                } else {
+                    5 + b.random.next_int_bound(3)
+                };
                 for y in 1..=height {
                     let r = b.random.next_float();
                     let stone = if y == 1 {
@@ -427,7 +417,11 @@ impl LairPiece {
                         "minecraft:weathered_cut_copper"
                     };
                     Self::set(b, [sx, y0 + height + 1, sz], BlockSpec::new(cap));
-                    Self::set(b, [sx, y0 + height + 2, sz], BlockSpec::new("minecraft:lightning_rod"));
+                    Self::set(
+                        b,
+                        [sx, y0 + height + 2, sz],
+                        BlockSpec::new("minecraft:lightning_rod"),
+                    );
                 }
             }
         }
@@ -442,7 +436,11 @@ impl LairPiece {
                 let n = self.noise(pos, 1);
                 if d > 2.5 && d <= 3.6 {
                     // Logs, and woven nest, round the ring.
-                    let ring = if n < 0.35 { DRAGON_NEST.base() } else { nest_log(dx, dz, r) };
+                    let ring = if n < 0.35 {
+                        DRAGON_NEST.base()
+                    } else {
+                        nest_log(dx, dz, r)
+                    };
                     Self::set(b, up(pos, 1), ring);
                     if h > 0 {
                         let top = if r < 0.5 {
@@ -472,7 +470,11 @@ impl LairPiece {
                             "minecraft:raw_gold_block"
                         })
                     } else {
-                        BlockSpec::new(if r < 0.08 { "minecraft:raw_gold_block" } else { "minecraft:gold_block" })
+                        BlockSpec::new(if r < 0.08 {
+                            "minecraft:raw_gold_block"
+                        } else {
+                            "minecraft:gold_block"
+                        })
                     };
                     Self::set(b, up(pos, 1), state);
                 } else if d <= 2.5 && (dx != 0 || dz != 0) && n < 0.6 {
@@ -484,7 +486,13 @@ impl LairPiece {
         let loot_seed = b.random.next_long();
         let chest = up(self.center, 1);
         let facing = random_horizontal(&mut b.random);
-        place::container(b.canvas, chest, BlockSpec::new("minecraft:chest").facing(facing), self.kind.hoard(), loot_seed);
+        place::container(
+            b.canvas,
+            chest,
+            BlockSpec::new("minecraft:chest").facing(facing),
+            self.kind.hoard(),
+            loot_seed,
+        );
 
         // And its keeper, or a pair of them.
         let dragons = if b.random.next_float() < 0.3 { 2 } else { 1 };
@@ -493,7 +501,11 @@ impl LairPiece {
             let yaw = b.random.next_float() * 360.0;
             let mut nbt = place::mob_nbt(self.kind.dragon(), at, yaw, true);
             // TODO(merge): entities — LairDragonEntity.setLair reads this attachment.
-            place::attach(&mut nbt, "lair", Nbt::compound().with("pos", Nbt::pos(self.center)));
+            place::attach(
+                &mut nbt,
+                "lair",
+                Nbt::compound().with("pos", Nbt::pos(self.center)),
+            );
             place::spawn(b.canvas, at, nbt);
         }
 
@@ -514,11 +526,23 @@ impl LairPiece {
     /// inside. Draws from its own random so older lairs keep their layout.
     fn side_cache(&self, b: &mut Builder<'_>, frost: bool) {
         let mut random = JavaRandom::new(self.seed ^ 0x5ADE_CA11);
-        let side = if random.next_boolean() { Dir::North } else { Dir::South };
+        let side = if random.next_boolean() {
+            Dir::North
+        } else {
+            Dir::South
+        };
         let loot_seed = random.next_long();
         let right = side.cw();
-        let wall = BlockSpec::new(if frost { "minecraft:packed_ice" } else { "minecraft:deepslate_bricks" });
-        let trim = BlockSpec::new(if frost { "minecraft:blue_ice" } else { "minecraft:chiseled_deepslate" });
+        let wall = BlockSpec::new(if frost {
+            "minecraft:packed_ice"
+        } else {
+            "minecraft:deepslate_bricks"
+        });
+        let trim = BlockSpec::new(if frost {
+            "minecraft:blue_ice"
+        } else {
+            "minecraft:chiseled_deepslate"
+        });
         let at = |out: i32, across: i32, upward: i32| {
             [
                 self.center[0] + side.dx() * (CAIRN_OUT + out) + right.dx() * across,
@@ -553,13 +577,24 @@ impl LairPiece {
             loot_seed,
         );
         let from = at(0, -1, 1);
-        obstacle_box(b.canvas, from, at(1, 0, 2), "heavy_boulder", Tier::Hard, false);
+        obstacle_box(
+            b.canvas,
+            from,
+            at(1, 0, 2),
+            "heavy_boulder",
+            Tier::Hard,
+            false,
+        );
     }
 
     /// A spire of ice standing on the rim.
     fn ice_spire(&self, b: &mut Builder<'_>, foot: Pos) {
         let broken = b.random.next_float() < 0.25;
-        let height = if broken { 2 + b.random.next_int_bound(2) } else { 6 + b.random.next_int_bound(4) };
+        let height = if broken {
+            2 + b.random.next_int_bound(2)
+        } else {
+            6 + b.random.next_int_bound(4)
+        };
         let buttress = if broken { 1 } else { 1 + height / 3 };
         for y in 1..=height {
             let r = b.random.next_float();
@@ -639,7 +674,11 @@ fn floor(d: f64, r: f32) -> BlockSpec {
         return DRAGON_NEST.base();
     }
     if d > 6.5 && d <= 7.5 {
-        return BlockSpec::new(if r < 0.25 { "minecraft:chiseled_deepslate" } else { "minecraft:deepslate_tiles" });
+        return BlockSpec::new(if r < 0.25 {
+            "minecraft:chiseled_deepslate"
+        } else {
+            "minecraft:deepslate_tiles"
+        });
     }
     if r < 0.06 {
         return BlockSpec::new("minecraft:blackstone");
@@ -662,7 +701,11 @@ fn frost_floor(d: f64, r: f32) -> BlockSpec {
         return DRAGON_NEST.base();
     }
     if d > 6.5 && d <= 7.5 {
-        return BlockSpec::new(if r < 0.6 { "minecraft:blue_ice" } else { "minecraft:packed_ice" });
+        return BlockSpec::new(if r < 0.6 {
+            "minecraft:blue_ice"
+        } else {
+            "minecraft:packed_ice"
+        });
     }
     if r < 0.2 {
         BlockSpec::new("minecraft:packed_ice")
@@ -674,8 +717,16 @@ fn frost_floor(d: f64, r: f32) -> BlockSpec {
 }
 
 fn nest_log(dx: i32, dz: i32, r: f32) -> BlockSpec {
-    let log = if r < 0.6 { "minecraft:stripped_spruce_log" } else { "minecraft:spruce_log" };
-    let axis = if dx.abs() > dz.abs() { Axis::Z } else { Axis::X };
+    let log = if r < 0.6 {
+        "minecraft:stripped_spruce_log"
+    } else {
+        "minecraft:spruce_log"
+    };
+    let axis = if dx.abs() > dz.abs() {
+        Axis::Z
+    } else {
+        Axis::X
+    };
     pillar(log, axis)
 }
 
@@ -716,11 +767,25 @@ fn foundation(c: &mut dyn Canvas, top: Pos, r: f32, frost: bool) {
     }
 }
 
-/// `ObstaclePlacer.box`: an obstacle of `kind` filling the box between two corners.
-// TODO(merge): d20 — place the obstacle blocks (kind, tier, critical, seeded from `from` as
-// `StructureObstacles.seedAt`). Until then the opening is left open.
-pub(crate) fn obstacle_box(c: &mut dyn Canvas, from: Pos, to: Pos, kind: &str, tier: Tier, critical: bool) {
-    let _ = (c, from, to, kind, tier, critical);
+/// `ObstaclePlacer.box`: an obstacle of `kind` filling the box between two corners, seeded from `from`
+/// (`StructureObstacles.seedAt`).
+pub(crate) fn obstacle_box(
+    c: &mut dyn Canvas,
+    from: Pos,
+    to: Pos,
+    kind: &str,
+    tier: Tier,
+    critical: bool,
+) {
+    crate::obstacles::placer::cuboid(
+        c,
+        from,
+        to,
+        kind,
+        tier,
+        critical,
+        crate::obstacles::placer::seed_at(from),
+    );
 }
 
 #[cfg(test)]
@@ -734,7 +799,11 @@ mod tests {
         let center = [100, 150, -40];
         Start {
             pos: center,
-            pieces: vec![Arc::new(LairPiece { center, seed: 99, kind })],
+            pieces: vec![Arc::new(LairPiece {
+                center,
+                seed: 99,
+                kind,
+            })],
         }
     }
 
@@ -745,9 +814,17 @@ mod tests {
             let rec = testing::build_all(&start);
             testing::assert_declared(def, &rec);
             testing::assert_round_trip(def, &start);
-            let dragons = rec.entities.iter().filter(|e| e.get("id") == Some(&Nbt::str(kind.dragon()))).count();
+            let dragons = rec
+                .entities
+                .iter()
+                .filter(|e| e.get("id") == Some(&Nbt::str(kind.dragon())))
+                .count();
             assert!((1..=2).contains(&dragons));
-            assert!(rec.block_entities.values().any(|n| n.get("LootTable") == Some(&Nbt::str(kind.hoard()))));
+            assert!(
+                rec.block_entities
+                    .values()
+                    .any(|n| n.get("LootTable") == Some(&Nbt::str(kind.hoard())))
+            );
         }
     }
 
@@ -759,7 +836,10 @@ mod tests {
         let mut merged = std::collections::HashMap::new();
         for cx in bbox.min[0].div_euclid(16)..=bbox.max[0].div_euclid(16) {
             for cz in bbox.min[2].div_euclid(16)..=bbox.max[2].div_euclid(16) {
-                let area = BBox::new([cx * 16, whole.area.min[1], cz * 16], [cx * 16 + 15, whole.area.max[1], cz * 16 + 15]);
+                let area = BBox::new(
+                    [cx * 16, whole.area.min[1], cz * 16],
+                    [cx * 16 + 15, whole.area.max[1], cz * 16 + 15],
+                );
                 let mut rec = Recorder::new(area, start.pos[1]);
                 start.pieces[0].build(&mut rec);
                 merged.extend(rec.blocks);

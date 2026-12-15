@@ -12,8 +12,13 @@ pub enum MagicTier {
 }
 
 impl MagicTier {
-    pub const ALL: [MagicTier; 5] =
-        [MagicTier::Common, MagicTier::Uncommon, MagicTier::Rare, MagicTier::VeryRare, MagicTier::Legendary];
+    pub const ALL: [MagicTier; 5] = [
+        MagicTier::Common,
+        MagicTier::Uncommon,
+        MagicTier::Rare,
+        MagicTier::VeryRare,
+        MagicTier::Legendary,
+    ];
 
     /// Lower-case id used in NBT, loot tables and commands.
     pub fn id(self) -> &'static str {
@@ -59,7 +64,9 @@ impl MagicTier {
     /// Parses "rare", "very_rare", also "veryrare" / "VERY-RARE".
     pub fn by_id(id: &str) -> Option<Self> {
         let key = id.to_ascii_lowercase().replace('-', "_");
-        Self::ALL.into_iter().find(|t| t.id() == key || t.id().replace('_', "") == key)
+        Self::ALL
+            .into_iter()
+            .find(|t| t.id() == key || t.id().replace('_', "") == key)
     }
 }
 

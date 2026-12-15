@@ -35,10 +35,20 @@ fn builds_a_whole_village() {
     assert!(kinds.iter().filter(|k| **k == "hobbit_smial").count() >= 2);
     assert!(kinds.contains(&"hobbit_path"));
     // The inn's innkeeper and the elder are there.
-    let has = |id: &str| rec.entities.iter().any(|e| e.get("id") == Some(&Nbt::str(id)));
+    let has = |id: &str| {
+        rec.entities
+            .iter()
+            .any(|e| e.get("id") == Some(&Nbt::str(id)))
+    };
     assert!(has("dndclasses:innkeeper"));
-    assert!(rec.entities.iter().any(|e| matches!(e.get("Tags"), Some(Nbt::List(t)) if t.contains(&Nbt::str(hobbit::ELDER_TAG)))));
-    assert!(rec.block_entities.values().any(|n| n.get("LootTable") == Some(&Nbt::str(hobbit::ALE))));
+    assert!(rec.entities.iter().any(
+        |e| matches!(e.get("Tags"), Some(Nbt::List(t)) if t.contains(&Nbt::str(hobbit::ELDER_TAG)))
+    ));
+    assert!(
+        rec.block_entities
+            .values()
+            .any(|n| n.get("LootTable") == Some(&Nbt::str(hobbit::ALE)))
+    );
 }
 
 #[test]
@@ -50,10 +60,16 @@ fn same_seed_same_village_in_every_chunk() {
     let mut entities = 0;
     for cx in area.min[0].div_euclid(16)..=area.max[0].div_euclid(16) {
         for cz in area.min[2].div_euclid(16)..=area.max[2].div_euclid(16) {
-            let chunk = BBox::new([cx * 16, area.min[1], cz * 16], [cx * 16 + 15, area.max[1], cz * 16 + 15]);
+            let chunk = BBox::new(
+                [cx * 16, area.min[1], cz * 16],
+                [cx * 16 + 15, area.max[1], cz * 16 + 15],
+            );
             let mut rec = Recorder::new(chunk, start.pos[1]);
             for p in &start.pieces {
-                if p.bbox().intersects(&BBox::new([chunk.min[0], i32::MIN, chunk.min[2]], [chunk.max[0], i32::MAX, chunk.max[2]])) {
+                if p.bbox().intersects(&BBox::new(
+                    [chunk.min[0], i32::MIN, chunk.min[2]],
+                    [chunk.max[0], i32::MAX, chunk.max[2]],
+                )) {
                     p.build(&mut rec);
                 }
             }

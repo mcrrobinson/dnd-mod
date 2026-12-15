@@ -10,7 +10,10 @@ const MAX_DEPTH: usize = 512;
 
 /// Parses an SNBT compound (`{a:1b,b:"x",c:[1,2]}`).
 pub fn parse_compound(text: &str) -> Result<Compound, String> {
-    let mut reader = SnbtReader { chars: text.chars().collect(), pos: 0 };
+    let mut reader = SnbtReader {
+        chars: text.chars().collect(),
+        pos: 0,
+    };
     reader.skip_ws();
     let tag = reader.value(0)?;
     reader.skip_ws();
@@ -109,7 +112,11 @@ impl SnbtReader {
         }
         loop {
             self.skip_ws();
-            let key = if matches!(self.peek(), Some('"' | '\'')) { self.quoted()? } else { self.word() };
+            let key = if matches!(self.peek(), Some('"' | '\'')) {
+                self.quoted()?
+            } else {
+                self.word()
+            };
             if key.is_empty() {
                 return Err(format!("expected a key at {}", self.pos));
             }
@@ -138,7 +145,9 @@ impl SnbtReader {
     fn list(&mut self, depth: usize) -> Result<Tag, String> {
         self.expect('[')?;
         // Typed arrays: [B;1b,2b], [I;1,2], [L;1l].
-        if matches!(self.peek(), Some('B' | 'I' | 'L')) && self.chars.get(self.pos + 1) == Some(&';') {
+        if matches!(self.peek(), Some('B' | 'I' | 'L'))
+            && self.chars.get(self.pos + 1) == Some(&';')
+        {
             let kind = self.peek().unwrap_or('I');
             self.pos += 2;
             let mut values = Vec::new();
@@ -150,7 +159,11 @@ impl SnbtReader {
                 }
                 let word = self.word();
                 let digits = word.trim_end_matches(['b', 'B', 'l', 'L']);
-                values.push(digits.parse::<i64>().map_err(|_| format!("bad array element {word}"))?);
+                values.push(
+                    digits
+                        .parse::<i64>()
+                        .map_err(|_| format!("bad array element {word}"))?,
+                );
                 self.skip_ws();
                 if self.peek() == Some(',') {
                     self.pos += 1;
@@ -201,7 +214,10 @@ impl SnbtReader {
 
     fn word(&mut self) -> String {
         let start = self.pos;
-        while self.peek().is_some_and(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.' | '+')) {
+        while self
+            .peek()
+            .is_some_and(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.' | '+'))
+        {
             self.pos += 1;
         }
         self.chars[start..self.pos].iter().collect()
@@ -227,11 +243,13 @@ fn typed_word(word: &str) -> Tag {
         Some('l') => body.parse::<i64>().ok().map(Tag::Long),
         Some('f') => body.parse::<f32>().ok().map(|v| Tag::Float(v.to_bits())),
         Some('d') => body.parse::<f64>().ok().map(|v| Tag::Double(v.to_bits())),
-        _ => body
-            .parse::<i32>()
-            .ok()
-            .map(Tag::Int)
-            .or_else(|| if body.contains('.') { body.parse::<f64>().ok().map(|v| Tag::Double(v.to_bits())) } else { None }),
+        _ => body.parse::<i32>().ok().map(Tag::Int).or_else(|| {
+            if body.contains('.') {
+                body.parse::<f64>().ok().map(|v| Tag::Double(v.to_bits()))
+            } else {
+                None
+            }
+        }),
     };
     tag.unwrap_or_else(|| Tag::String(word.into()))
 }
@@ -241,12 +259,18 @@ mod tests {
     use super::*;
 
     fn get<'a>(c: &'a Compound, key: &str) -> &'a Tag {
-        c.iter().find(|(k, _)| k.to_string_lossy() == key).map(|(_, v)| v).expect(key)
+        c.iter()
+            .find(|(k, _)| k.to_string_lossy() == key)
+            .map(|(_, v)| v)
+            .expect(key)
     }
 
     #[test]
     fn parses_typed_values() {
-        let c = parse_compound("{a:1b, b:2s, c:3, d:4l, e:0.5f, f:1.5, g:\"hi\", h:'x\\'y', i:true, j:word}").unwrap();
+        let c = parse_compound(
+            "{a:1b, b:2s, c:3, d:4l, e:0.5f, f:1.5, g:\"hi\", h:'x\\'y', i:true, j:word}",
+        )
+        .unwrap();
         assert!(matches!(get(&c, "a"), Tag::Byte(1)));
         assert!(matches!(get(&c, "b"), Tag::Short(2)));
         assert!(matches!(get(&c, "c"), Tag::Int(3)));
@@ -261,7 +285,9 @@ mod tests {
 
     #[test]
     fn parses_nested_lists_and_arrays() {
-        let c = parse_compound("{L:[{id:\"minecraft:bow\",Count:1b},{}],A:[I;1,2,3],D:[0f,0.085f],}").unwrap();
+        let c =
+            parse_compound("{L:[{id:\"minecraft:bow\",Count:1b},{}],A:[I;1,2,3],D:[0f,0.085f],}")
+                .unwrap();
         assert!(matches!(get(&c, "L"), Tag::List(v) if v.len() == 2));
         assert!(matches!(get(&c, "A"), Tag::IntArray(v) if v == &[1, 2, 3]));
         assert!(matches!(get(&c, "D"), Tag::List(v) if v.len() == 2));
@@ -271,7 +297,8 @@ mod tests {
 
     #[test]
     fn converts_json() {
-        let v: Value = mod_api::serde_json::from_str(r#"{"a":1,"b":1.5,"c":true,"d":["x"]}"#).unwrap();
+        let v: Value =
+            mod_api::serde_json::from_str(r#"{"a":1,"b":1.5,"c":true,"d":["x"]}"#).unwrap();
         let c = json_compound(&v).unwrap();
         assert!(matches!(get(&c, "a"), Tag::Int(1)));
         assert!(matches!(get(&c, "c"), Tag::Byte(1)));

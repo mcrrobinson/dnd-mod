@@ -12,7 +12,7 @@ mod layout;
 use super::canvas::{Canvas, Nbt, Pos, Probe};
 use super::lair::{self, DRAGON_LAIRS, FROST_LAIRS};
 use super::site::{self, Columns, Site};
-use super::spread::{RandomSpread, SpreadType};
+pub use super::spread::{ANCIENT_LAIRS, DRAGON_TEMPLES, ORC_STRONGHOLDS};
 use super::{Piece, PieceData, Start, StructureDef};
 use caldera::CalderaPiece;
 use hall::HoardHallPiece;
@@ -24,33 +24,6 @@ pub const ANCIENT_LAIR: StructureDef = StructureDef {
     blocks: BLOCKS,
     locate,
     load,
-};
-
-/// `dndclasses:ancient_lairs`.
-pub const ANCIENT_LAIRS: RandomSpread = RandomSpread {
-    spacing: 32,
-    separation: 12,
-    salt: 1_609_283_741,
-    spread: SpreadType::Linear,
-    exclusion: None,
-};
-
-/// `dndclasses:orc_strongholds` (the world stronghold fork owns its locate).
-pub const ORC_STRONGHOLDS: RandomSpread = RandomSpread {
-    spacing: 28,
-    separation: 10,
-    salt: 1_736_250_913,
-    spread: SpreadType::Linear,
-    exclusion: None,
-};
-
-/// `dndclasses:dragon_temples` (the world temple fork owns its locate).
-pub const DRAGON_TEMPLES: RandomSpread = RandomSpread {
-    spacing: 20,
-    separation: 7,
-    salt: 1_907_316_423,
-    spread: SpreadType::Linear,
-    exclusion: None,
 };
 
 const BLOCKS: &[&str] = &[
@@ -206,7 +179,10 @@ fn locate(site: &mut dyn Site) -> Option<Start> {
     };
     Some(Start {
         pos: center,
-        pieces: vec![Arc::new(CalderaPiece::new(layout)), Arc::new(HoardHallPiece { layout })],
+        pieces: vec![
+            Arc::new(CalderaPiece::new(layout)),
+            Arc::new(HoardHallPiece { layout }),
+        ],
     })
 }
 
@@ -260,7 +236,10 @@ pub(super) fn guard_post(c: &mut dyn Canvas, at: Pos, role: &str, lair: Pos) {
                 Nbt::Double(f64::from(at[2]) + 0.5),
             ]),
         )
-        .with("Tags", Nbt::List(vec![Nbt::str("dndclasses.lair_guard_post")]))
+        .with(
+            "Tags",
+            Nbt::List(vec![Nbt::str("dndclasses.lair_guard_post")]),
+        )
         .with(
             "data",
             Nbt::compound().with("Role", Nbt::str(role)).with(
@@ -291,7 +270,10 @@ mod tests {
         };
         Start {
             pos: layout.center,
-            pieces: vec![Arc::new(CalderaPiece::new(layout)), Arc::new(HoardHallPiece { layout })],
+            pieces: vec![
+                Arc::new(CalderaPiece::new(layout)),
+                Arc::new(HoardHallPiece { layout }),
+            ],
         }
     }
 
@@ -302,15 +284,26 @@ mod tests {
             let rec = build_all(&start);
             assert_declared(&ANCIENT_LAIR, &rec);
             assert_round_trip(&ANCIENT_LAIR, &start);
-            let chests = rec.block_entities.values().filter(|n| n.get("LootTable").is_some()).count();
-            assert_eq!(chests, 6, "four hoard chests, the coffer and the workshop chest");
+            let chests = rec
+                .block_entities
+                .values()
+                .filter(|n| n.get("LootTable").is_some())
+                .count();
+            assert_eq!(
+                chests, 6,
+                "four hoard chests, the coffer and the workshop chest"
+            );
             let posts = rec
                 .entities
                 .iter()
                 .filter(|n| format!("{n:?}").contains("dndclasses.lair_guard_post"))
                 .count();
             assert!(posts >= 6, "barracks and stair-foot posts at least");
-            let bosses = rec.entities.iter().filter(|n| format!("{n:?}").contains("pending_boss.ancient.red")).count();
+            let bosses = rec
+                .entities
+                .iter()
+                .filter(|n| format!("{n:?}").contains("pending_boss.ancient.red"))
+                .count();
             assert_eq!(bosses, 1);
             assert!(rec.names().contains("dndclasses:trap_trigger"));
         }
@@ -325,7 +318,10 @@ mod tests {
         let bbox = whole.area;
         for cx in bbox.min[0].div_euclid(16)..=bbox.max[0].div_euclid(16) {
             for cz in bbox.min[2].div_euclid(16)..=bbox.max[2].div_euclid(16) {
-                let area = BBox::new([cx * 16, bbox.min[1], cz * 16], [cx * 16 + 15, bbox.max[1], cz * 16 + 15]);
+                let area = BBox::new(
+                    [cx * 16, bbox.min[1], cz * 16],
+                    [cx * 16 + 15, bbox.max[1], cz * 16 + 15],
+                );
                 let mut rec = Recorder::new(area, start.pos[1]);
                 for p in &start.pieces {
                     p.build(&mut rec);

@@ -134,11 +134,17 @@ impl Piece for WarrenPiece {
             Room::Mouth => f.bbox([-4, -2, -6], [4, 7, 4]),
             Room::Tunnel => {
                 let length = self.extra;
-                f.bbox([-3, -(length - 1) / 3 - 2, -(TUNNEL_START + length)], [3, 5, -TUNNEL_START + 1])
+                f.bbox(
+                    [-3, -(length - 1) / 3 - 2, -(TUNNEL_START + length)],
+                    [3, 5, -TUNNEL_START + 1],
+                )
             }
             Room::Den => {
                 let g = self.guard();
-                f.bbox([if g { -9 } else { -8 }, -2, if g { -7 } else { -6 }], [8, 5 + 2, 6])
+                f.bbox(
+                    [if g { -9 } else { -8 }, -2, if g { -7 } else { -6 }],
+                    [8, 5 + 2, 6],
+                )
             }
             Room::Shrine => f.bbox([-20, -2, -4], [-6, 8, 4]),
             Room::Nursery => f.bbox([6, -2, -4], [17, 6, 4]),
@@ -161,7 +167,8 @@ impl Piece for WarrenPiece {
                 out.int("Length", self.extra);
             }
             Room::Den => {
-                out.int("Guard", i32::from(self.guard())).int("Great", i32::from(self.great()));
+                out.int("Guard", i32::from(self.guard()))
+                    .int("Great", i32::from(self.great()));
             }
             _ => {}
         }
@@ -197,7 +204,9 @@ impl W<'_, '_> {
         for y in y1.min(y2)..=y1.max(y2) {
             for a in a1.min(a2)..=a1.max(a2) {
                 for c in b1.min(b2)..=b1.max(b2) {
-                    let Some(probe) = self.bd.get(a, y, c) else { continue };
+                    let Some(probe) = self.bd.get(a, y, c) else {
+                        continue;
+                    };
                     if probe.fluid {
                         self.bd.set(a, y, c, STONE);
                     } else if falls(&probe.name) {
@@ -244,7 +253,8 @@ impl W<'_, '_> {
 
     /// A torch on the wall behind it (`facing` points out of the wall, local).
     fn wall_torch(&mut self, a: i32, y: i32, c: i32, facing: Dir) {
-        self.bd.set(a, y, c, b("minecraft:wall_torch").facing(facing));
+        self.bd
+            .set(a, y, c, b("minecraft:wall_torch").facing(facing));
     }
 
     /// A kobold living here: persistent, keeping within `range` blocks of where it was placed.
@@ -259,13 +269,22 @@ impl W<'_, '_> {
     /// A rank-and-file kobold: 60% a Kobold, 40% a Slinger.
     fn kobold_or_slinger(&mut self, a: i32, y: i32, c: i32, range: i32) {
         let slinger = self.bd.chance(0.4);
-        let id = if slinger { "dndclasses:kobold_slinger" } else { "dndclasses:kobold" };
+        let id = if slinger {
+            "dndclasses:kobold_slinger"
+        } else {
+            "dndclasses:kobold"
+        };
         self.kobold(a, y, c, id, range);
     }
 
     /// A kobold snare set at generation: it spares kobolds and never falls apart.
     fn snare(&mut self, a: i32, y: i32, c: i32) {
-        self.bd.set(a, y, c, b("dndclasses:kobold_snare").flag("waterlogged", false));
+        self.bd.set(
+            a,
+            y,
+            c,
+            b("dndclasses:kobold_snare").flag("waterlogged", false),
+        );
         let pos = self.bd.pos(a, y, c);
         if self.bd.canvas.contains(pos) {
             // TODO(merge): items — `KoboldSnareBlockEntity.setKoboldOwner(new UUID(0, 0), 0)`, its Java NBT keys.
@@ -304,6 +323,8 @@ impl W<'_, '_> {
             ladder_facing,
             covering,
             buried,
+            faction: Some("dndclasses:kobolds"),
+            drow_poison: false,
         };
         traps::setup(self.bd.canvas, trigger, &trap);
     }
@@ -316,15 +337,32 @@ impl W<'_, '_> {
     }
 
     fn skull(&mut self, a: i32, y: i32, c: i32, rotation: i32) {
-        self.bd.set(a, y, c, b("minecraft:skeleton_skull").with("rotation", int_str(rotation)));
+        self.bd.set(
+            a,
+            y,
+            c,
+            b("minecraft:skeleton_skull").with("rotation", int_str(rotation)),
+        );
     }
 
     fn coins(&mut self, a: i32, y: i32, c: i32, layers: i32) {
-        self.bd.set(a, y, c, b("dndclasses:treasury_coin_pile").with("layers", int_str(layers)));
+        self.bd.set(
+            a,
+            y,
+            c,
+            b("dndclasses:treasury_coin_pile").with("layers", int_str(layers)),
+        );
     }
 
     fn dragon_banner(&mut self, a: i32, y: i32, c: i32, facing: Dir) {
-        self.bd.banner(a, y, c, facing, "red", &[Layer(place::racial("green_dragon"), "black")]);
+        self.bd.banner(
+            a,
+            y,
+            c,
+            facing,
+            "red",
+            &[Layer(place::racial("green_dragon"), "black")],
+        );
     }
 }
 
@@ -374,7 +412,11 @@ impl WarrenPiece {
         }
         for bb in -6..=3 {
             for a in -2..=2 {
-                let floor = if bb == SPIKE_B { b("minecraft:coarse_dirt") } else { w.dirt_floor() };
+                let floor = if bb == SPIKE_B {
+                    b("minecraft:coarse_dirt")
+                } else {
+                    w.dirt_floor()
+                };
                 w.floor(a, 0, bb, floor);
             }
             if bb <= 0 {
@@ -394,13 +436,25 @@ impl WarrenPiece {
         }
         // The lip: rough stone and coarse dirt round the opening.
         for y in 1..=4 {
-            let l = if w.bd.chance(0.5) { "minecraft:cobblestone" } else { "minecraft:mossy_cobblestone" };
+            let l = if w.bd.chance(0.5) {
+                "minecraft:cobblestone"
+            } else {
+                "minecraft:mossy_cobblestone"
+            };
             w.bd.set(-3, y, 1, b(l));
-            let r = if w.bd.chance(0.5) { "minecraft:cobblestone" } else { "minecraft:coarse_dirt" };
+            let r = if w.bd.chance(0.5) {
+                "minecraft:cobblestone"
+            } else {
+                "minecraft:coarse_dirt"
+            };
             w.bd.set(3, y, 1, b(r));
         }
         for a in -2..=2 {
-            let s = if w.bd.chance(0.6) { "minecraft:cobblestone" } else { "minecraft:coarse_dirt" };
+            let s = if w.bd.chance(0.6) {
+                "minecraft:cobblestone"
+            } else {
+                "minecraft:coarse_dirt"
+            };
             w.bd.set(a, 5, 1, b(s));
         }
         // Bone piles either side of the way in.
@@ -424,7 +478,17 @@ impl WarrenPiece {
         w.bd.set(side, 0, SPIKE_B, spike);
         w.bd.set(0, -1, SPIKE_B, STONE);
         let tiles = [self.at(0, 0, SPIKE_B), self.at(side, 0, SPIKE_B)];
-        w.trap(self.at(0, -1, SPIKE_B), TrapKind::Spikes, &tiles, &[], &[], None, Dir::North, Covering::Stone, true);
+        w.trap(
+            self.at(0, -1, SPIKE_B),
+            TrapKind::Spikes,
+            &tiles,
+            &[],
+            &[],
+            None,
+            Dir::North,
+            Covering::Stone,
+            true,
+        );
 
         w.kobold(1, 1, -5, "dndclasses:kobold_slinger", 8);
         if self.great() {
@@ -458,7 +522,12 @@ impl WarrenPiece {
             let rockfall = (k - kr).abs() <= 1;
             if k % 6 == 3 && !rockfall {
                 let west = (k / 6) % 2 == 0;
-                w.wall_torch(if west { -1 } else { 1 }, y + 2, bb, if west { Dir::East } else { Dir::West });
+                w.wall_torch(
+                    if west { -1 } else { 1 },
+                    y + 2,
+                    bb,
+                    if west { Dir::East } else { Dir::West },
+                );
             }
         }
 
@@ -477,7 +546,17 @@ impl WarrenPiece {
             }
         }
         let trigger = self.at(0, floor_y(kr) - 1, local_b(kr));
-        w.trap(trigger, TrapKind::Rockfall, &linked, &[], &rubble, None, Dir::North, Covering::Stone, true);
+        w.trap(
+            trigger,
+            TrapKind::Rockfall,
+            &linked,
+            &[],
+            &rubble,
+            None,
+            Dir::North,
+            Covering::Stone,
+            true,
+        );
     }
 
     /// The den (Java `WarrenDenPiece`): an oval hall 13 x 9 with a domed roof 5 high, a campfire, straw bedding,
@@ -517,15 +596,32 @@ impl WarrenPiece {
             w.bd.set(d.dx(), 0, -d.dz(), b("minecraft:cobblestone"));
         }
         // Straw bedding round the walls.
-        for [a, bb] in [[-5, -1], [-5, 1], [-4, 2], [5, -1], [5, 1], [4, -2], [-3, -3], [3, 3]] {
+        for [a, bb] in [
+            [-5, -1],
+            [-5, 1],
+            [-4, 2],
+            [5, -1],
+            [5, 1],
+            [4, -2],
+            [-3, -3],
+            [3, 3],
+        ] {
             if w.bd.chance(0.75) {
                 w.bd.set(a, 0, bb, b("minecraft:hay_block"));
-                let top = if w.bd.chance(0.5) { b("minecraft:brown_carpet") } else { AIR };
+                let top = if w.bd.chance(0.5) {
+                    b("minecraft:brown_carpet")
+                } else {
+                    AIR
+                };
                 w.bd.set(a, 1, bb, top);
             }
         }
         // Gnawed bones.
-        let bone = if w.bd.chance(0.5) { b("minecraft:bone_block") } else { AIR };
+        let bone = if w.bd.chance(0.5) {
+            b("minecraft:bone_block")
+        } else {
+            AIR
+        };
         w.bd.set(-2, 1, 3, bone);
         if w.bd.chance(0.5) {
             let r = w.bd.next_int(16);
@@ -557,7 +653,11 @@ impl WarrenPiece {
         // The corridor from the den, floored in old stone.
         for a in -10..=-7 {
             for bb in -1..=1 {
-                let s = if w.bd.chance(0.5) { "minecraft:cobblestone" } else { "minecraft:stone" };
+                let s = if w.bd.chance(0.5) {
+                    "minecraft:cobblestone"
+                } else {
+                    "minecraft:stone"
+                };
                 w.floor(a, 0, bb, b(s));
             }
         }
@@ -565,7 +665,11 @@ impl WarrenPiece {
         // The hall.
         for a in -19..=-11 {
             for bb in -3..=3 {
-                let f = if w.bd.chance(0.3) { b("minecraft:cobblestone") } else { w.dirt_floor() };
+                let f = if w.bd.chance(0.3) {
+                    b("minecraft:cobblestone")
+                } else {
+                    w.dirt_floor()
+                };
                 w.floor(a, 0, bb, f);
             }
         }
@@ -598,20 +702,58 @@ impl WarrenPiece {
         }
         // The tribute bowl and two candles.
         w.bd.set(-15, 1, 0, b("dndclasses:dragon_tribute_bowl"));
-        w.bd.set(-15, 1, -2, b("minecraft:red_candle").int("candles", 3).flag("lit", true));
-        w.bd.set(-15, 1, 2, b("minecraft:red_candle").int("candles", 2).flag("lit", true));
+        w.bd.set(
+            -15,
+            1,
+            -2,
+            b("minecraft:red_candle")
+                .int("candles", 3)
+                .flag("lit", true),
+        );
+        w.bd.set(
+            -15,
+            1,
+            2,
+            b("minecraft:red_candle")
+                .int("candles", 2)
+                .flag("lit", true),
+        );
 
         // The dart trap in the corridor: a plate in the floor, a launcher in the south wall facing across.
-        w.bd.set(PLATE_A, 1, 2, b("dndclasses:dart_launcher").facing(Dir::North));
+        w.bd.set(
+            PLATE_A,
+            1,
+            2,
+            b("dndclasses:dart_launcher").facing(Dir::North),
+        );
         let launcher = [self.at(PLATE_A, 1, 2)];
-        w.trap(self.at(PLATE_A, 0, 0), TrapKind::Dart, &launcher, &[], &[], None, Dir::North, Covering::Stone, false);
+        w.trap(
+            self.at(PLATE_A, 0, 0),
+            TrapKind::Dart,
+            &launcher,
+            &[],
+            &[],
+            None,
+            Dir::North,
+            Covering::Stone,
+            false,
+        );
 
         w.kobold(-13, 1, 2, "dndclasses:kobold", 6);
     }
 
     /// The nursery (Java `WarrenNurseryPiece`): a hay-floored room east of the den with 3-6 Kobold Egg Clutches.
     fn nursery(&self, w: &mut W) {
-        const SPOTS: [[i32; 2]; 8] = [[12, -2], [14, -2], [15, 0], [14, 2], [12, 2], [13, 0], [16, -2], [16, 2]];
+        const SPOTS: [[i32; 2]; 8] = [
+            [12, -2],
+            [14, -2],
+            [15, 0],
+            [14, 2],
+            [12, 2],
+            [13, 0],
+            [16, -2],
+            [16, 2],
+        ];
         w.seal(6, -1, -4, 17, 5, 4);
         for a in 7..=9 {
             for bb in -1..=1 {
@@ -651,7 +793,9 @@ impl WarrenPiece {
         w.bd.set(-11, 1, -10, b("minecraft:fletching_table"));
         w.bd.chest(-12, 1, -8, Dir::East, WORKSHOP);
         w.bd.barrel(-12, 1, -6, Dir::Up, WORKSHOP);
-        let hook = b("minecraft:tripwire_hook").facing(Dir::South).flag("attached", false);
+        let hook = b("minecraft:tripwire_hook")
+            .facing(Dir::South)
+            .flag("attached", false);
         w.bd.set(-10, 2, -10, hook);
         w.bd.set(-8, 2, -10, hook);
         w.bd.set(-6, 4, -10, b("minecraft:cobweb"));
@@ -731,9 +875,26 @@ impl WarrenPiece {
         // The covered pit in the corridor.
         let ladder = self.at(0, 0, PIT_NEAR - 1);
         let (forward, side, out) = (w.bd.dir(IN), w.bd.dir(Dir::East), w.bd.dir(OUT));
-        let crumbles = traps::pit(w.bd.canvas, self.at(0, 0, PIT_NEAR), forward, side, ladder, out);
+        let crumbles = traps::pit(
+            w.bd.canvas,
+            self.at(0, 0, PIT_NEAR),
+            forward,
+            side,
+            ladder,
+            out,
+        );
         let trigger = self.at(0, -1, PIT_NEAR + 1);
-        w.trap(trigger, TrapKind::Pit, &[], &crumbles, &[], Some(ladder), out, Covering::Straw, true);
+        w.trap(
+            trigger,
+            TrapKind::Pit,
+            &[],
+            &crumbles,
+            &[],
+            Some(ladder),
+            out,
+            Covering::Straw,
+            true,
+        );
 
         w.kobold(0, 1, -16, "dndclasses:kobold_dragonshield", 6);
         w.kobold(-3, 1, -14, "dndclasses:kobold", 8);
@@ -744,7 +905,16 @@ impl WarrenPiece {
 /// The mouth's walls: rock wherever the slope left air, water or plants (one random draw either way).
 fn mouth_solid(w: &mut W, a: i32, y: i32, c: i32) {
     let dirt = w.bd.chance(0.2);
-    w.solid(a, y, c, b(if dirt { "minecraft:coarse_dirt" } else { "minecraft:stone" }));
+    w.solid(
+        a,
+        y,
+        c,
+        b(if dirt {
+            "minecraft:coarse_dirt"
+        } else {
+            "minecraft:stone"
+        }),
+    );
 }
 
 #[allow(dead_code)]

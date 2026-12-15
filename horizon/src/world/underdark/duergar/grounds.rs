@@ -38,7 +38,11 @@ pub struct GroundsPiece {
 
 /// Air above the floor at square distance `d` from the centre.
 pub fn clear_at(d: i32) -> i32 {
-    if d <= CLEAR_FALLS_FROM { CLEAR } else { RIM_CLEAR.max(CLEAR - (d - CLEAR_FALLS_FROM) * 2) }
+    if d <= CLEAR_FALLS_FROM {
+        CLEAR
+    } else {
+        RIM_CLEAR.max(CLEAR - (d - CLEAR_FALLS_FROM) * 2)
+    }
 }
 
 /// Whether hold-local a/b is in the lava (inside the shore).
@@ -48,7 +52,9 @@ pub fn in_lake(a: i32, b: i32) -> bool {
 
 /// Whether hold-local a/b is on the lake's magma shore.
 pub fn on_shore(a: i32, b: i32) -> bool {
-    !in_lake(a, b) && (LAKE_A1 - 1..=LAKE_A2 + 1).contains(&a) && (LAKE_B1 - 1..=LAKE_B2 + 1).contains(&b)
+    !in_lake(a, b)
+        && (LAKE_A1 - 1..=LAKE_A2 + 1).contains(&a)
+        && (LAKE_B1 - 1..=LAKE_B2 + 1).contains(&b)
 }
 
 impl GroundsPiece {
@@ -95,7 +101,16 @@ fn springs(b: &mut Builder<'_>) {
                 {
                     // TODO(horizon-api): a probe can't read a waterlogged block's fluid type; only liquid blocks
                     // named lava count as lava here.
-                    b.set(a, y, c, if p.name.contains("lava") { basalt } else { stone });
+                    b.set(
+                        a,
+                        y,
+                        c,
+                        if p.name.contains("lava") {
+                            basalt
+                        } else {
+                            stone
+                        },
+                    );
                 }
             }
         }
@@ -135,12 +150,23 @@ impl Piece for GroundsPiece {
     }
 
     fn bbox(&self) -> BBox {
-        self.base.bbox(-HALF - SPRING_RIM, -6, -HALF - SPRING_RIM, HALF + SPRING_RIM, SPRINGS, HALF + SPRING_RIM)
+        self.base.bbox(
+            -HALF - SPRING_RIM,
+            -6,
+            -HALF - SPRING_RIM,
+            HALF + SPRING_RIM,
+            SPRINGS,
+            HALF + SPRING_RIM,
+        )
     }
 
     fn save(&self, out: &mut PieceData) {
         self.base.save(out);
-        let flat: Vec<i32> = self.entrances.iter().flat_map(|e| e.iter().copied()).collect();
+        let flat: Vec<i32> = self
+            .entrances
+            .iter()
+            .flat_map(|e| e.iter().copied())
+            .collect();
         out.ints("Entrances", &flat);
     }
 

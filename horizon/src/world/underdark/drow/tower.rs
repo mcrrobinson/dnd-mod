@@ -3,7 +3,10 @@
 //! spike, slits on every level, a curtained door facing the shrine, a chest, and its guards.
 
 use super::common::{BARREL_UP, Oriented, from_vector};
-use super::{DROW_MAGE, DROW_WARRIOR, FAERIE_LANTERN, SPIDERSILK_CARPET, SPIDERSILK_CURTAIN, TOWER_LOOT, WEB_BRIDGE};
+use super::{
+    DROW_MAGE, DROW_WARRIOR, FAERIE_LANTERN, SPIDERSILK_CARPET, SPIDERSILK_CURTAIN, TOWER_LOOT,
+    WEB_BRIDGE,
+};
 use crate::world::layout::block::{AIR, BlockSpec};
 use crate::world::layout::canvas::{BBox, Canvas, Pos};
 use crate::world::layout::dir::Dir;
@@ -50,8 +53,19 @@ pub struct TowerPiece {
 }
 
 impl TowerPiece {
-    pub fn new(center: Pos, door: Dir, seed: i64, platform: i32, tip: i32, lookout: bool, mage: bool) -> Self {
-        assert!(platform <= MAX_PLATFORM, "A drow tower's platform can be at most {MAX_PLATFORM} up: {platform}");
+    pub fn new(
+        center: Pos,
+        door: Dir,
+        seed: i64,
+        platform: i32,
+        tip: i32,
+        lookout: bool,
+        mage: bool,
+    ) -> Self {
+        assert!(
+            platform <= MAX_PLATFORM,
+            "A drow tower's platform can be at most {MAX_PLATFORM} up: {platform}"
+        );
         Self {
             base: Oriented::new(center, door, seed),
             platform,
@@ -125,7 +139,14 @@ impl Piece for TowerPiece {
     }
 
     fn bbox(&self) -> BBox {
-        self.base.bbox(-HALF, -8, -HALF, HALF, self.tip.max(self.platform + 4), HALF)
+        self.base.bbox(
+            -HALF,
+            -8,
+            -HALF,
+            HALF,
+            self.tip.max(self.platform + 4),
+            HALF,
+        )
     }
 
     fn save(&self, out: &mut PieceData) {
@@ -163,7 +184,14 @@ impl Piece for TowerPiece {
         for a in -HALF..=HALF {
             for c in -HALF..=HALF {
                 if f64::from(a * a + c * c).sqrt() <= BASE_RADIUS + 0.4 {
-                    b.prop_up(a, -1, c, BlockSpec::new("minecraft:cobbled_deepslate"), 7, false);
+                    b.prop_up(
+                        a,
+                        -1,
+                        c,
+                        BlockSpec::new("minecraft:cobbled_deepslate"),
+                        7,
+                        false,
+                    );
                 }
             }
         }
@@ -186,7 +214,12 @@ impl Piece for TowerPiece {
         // The stair, each step on a block of its own.
         for k in 0..=top {
             let cell = step_cell(k);
-            b.set(cell[0], k, cell[1], DROWSTONE_BRICKS.stairs(climb(k), false));
+            b.set(
+                cell[0],
+                k,
+                cell[1],
+                DROWSTONE_BRICKS.stairs(climb(k), false),
+            );
             if k >= 1 {
                 b.set(cell[0], k - 1, cell[1], bricks);
             }

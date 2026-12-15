@@ -10,35 +10,101 @@ use crate::faction::ReputationTier;
 /// One offer: `emeralds` for `count` of `item` (a sale), or `count` of `item` for one emerald (a purchase).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Offer {
-    Sell { emeralds: i32, item: &'static str, count: i32 },
-    Buy { item: &'static str, count: i32 },
+    Sell {
+        emeralds: i32,
+        item: &'static str,
+        count: i32,
+    },
+    Buy {
+        item: &'static str,
+        count: i32,
+    },
 }
 
 /// The standing stock, in the Java order.
 pub const TRADES: [Offer; 13] = [
     // Food and drink.
-    Offer::Sell { emeralds: 1, item: super::ALE, count: 2 },
-    Offer::Sell { emeralds: 1, item: "minecraft:bread", count: 4 },
-    Offer::Sell { emeralds: 1, item: "minecraft:cooked_chicken", count: 3 },
-    Offer::Sell { emeralds: 1, item: "minecraft:pumpkin_pie", count: 2 },
-    Offer::Sell { emeralds: 1, item: "minecraft:cookie", count: 8 },
-    Offer::Sell { emeralds: 1, item: "minecraft:honey_bottle", count: 2 },
-    Offer::Sell { emeralds: 2, item: "minecraft:rabbit_stew", count: 1 },
-    Offer::Sell { emeralds: 3, item: "minecraft:cake", count: 1 },
+    Offer::Sell {
+        emeralds: 1,
+        item: super::ALE,
+        count: 2,
+    },
+    Offer::Sell {
+        emeralds: 1,
+        item: "minecraft:bread",
+        count: 4,
+    },
+    Offer::Sell {
+        emeralds: 1,
+        item: "minecraft:cooked_chicken",
+        count: 3,
+    },
+    Offer::Sell {
+        emeralds: 1,
+        item: "minecraft:pumpkin_pie",
+        count: 2,
+    },
+    Offer::Sell {
+        emeralds: 1,
+        item: "minecraft:cookie",
+        count: 8,
+    },
+    Offer::Sell {
+        emeralds: 1,
+        item: "minecraft:honey_bottle",
+        count: 2,
+    },
+    Offer::Sell {
+        emeralds: 2,
+        item: "minecraft:rabbit_stew",
+        count: 1,
+    },
+    Offer::Sell {
+        emeralds: 3,
+        item: "minecraft:cake",
+        count: 1,
+    },
     // Produce for the kitchen.
-    Offer::Buy { item: "minecraft:wheat", count: 20 },
-    Offer::Buy { item: "minecraft:potato", count: 24 },
-    Offer::Buy { item: "minecraft:carrot", count: 22 },
-    Offer::Buy { item: "minecraft:brown_mushroom", count: 10 },
-    Offer::Buy { item: "minecraft:pumpkin", count: 6 },
+    Offer::Buy {
+        item: "minecraft:wheat",
+        count: 20,
+    },
+    Offer::Buy {
+        item: "minecraft:potato",
+        count: 24,
+    },
+    Offer::Buy {
+        item: "minecraft:carrot",
+        count: 22,
+    },
+    Offer::Buy {
+        item: "minecraft:brown_mushroom",
+        count: 10,
+    },
+    Offer::Buy {
+        item: "minecraft:pumpkin",
+        count: 6,
+    },
 ];
 
 /// Added when missing (Java `addMissing`): a room for the night, and thatch as on the inn's roof.
-pub const ROOM_OFFER: Offer = Offer::Sell { emeralds: super::rooms::PRICE, item: super::ROOM_KEY, count: 1 };
-pub const THATCH_OFFER: Offer = Offer::Sell { emeralds: 1, item: "dndclasses:thatch", count: 8 };
+pub const ROOM_OFFER: Offer = Offer::Sell {
+    emeralds: super::rooms::PRICE,
+    item: super::ROOM_KEY,
+    count: 1,
+};
+pub const THATCH_OFFER: Offer = Offer::Sell {
+    emeralds: 1,
+    item: "dndclasses:thatch",
+    count: 8,
+};
 
 /// The Honored round: 3 ale for 1 emerald.
-pub const HONORED_ROUND: Offer = Offer::Sell { emeralds: 1, item: super::ALE, count: 3 };
+pub const HONORED_ROUND: Offer = Offer::Sell {
+    emeralds: 1,
+    item: super::ALE,
+    count: 3,
+};
 
 /// How much to add to a trade's first price of `base` for a customer of `tier`: Unfriendly +50%
 /// (rounded up, at least +1), Friendly -10%, Honored -25%, Exalted -40% (rounded).
@@ -75,7 +141,14 @@ mod tests {
         assert_eq!(adjusted_price(ReputationTier::Friendly, 10), 9);
         assert_eq!(adjusted_price(ReputationTier::Honored, 3), 2);
         assert_eq!(adjusted_price(ReputationTier::Exalted, 3), 2);
-        assert_eq!(adjusted_price(ReputationTier::Exalted, 1), 1, "never below 1");
-        assert!(refuses_service(ReputationTier::Hostile) && !refuses_service(ReputationTier::Unfriendly));
+        assert_eq!(
+            adjusted_price(ReputationTier::Exalted, 1),
+            1,
+            "never below 1"
+        );
+        assert!(
+            refuses_service(ReputationTier::Hostile)
+                && !refuses_service(ReputationTier::Unfriendly)
+        );
     }
 }

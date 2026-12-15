@@ -22,7 +22,13 @@ fn plans_every_piece_climbing_the_slope() {
     assert_eq!(start.pieces.len(), 10);
     let kinds: Vec<_> = start.pieces.iter().map(|p| p.kind()).collect();
     assert_eq!(kinds[0], "dragon_temple_slope");
-    assert_eq!(kinds.iter().filter(|k| **k == "dragon_temple_statue").count(), 3);
+    assert_eq!(
+        kinds
+            .iter()
+            .filter(|k| **k == "dragon_temple_statue")
+            .count(),
+        3
+    );
     testing::assert_round_trip(&DRAGON_TEMPLE, &start);
 }
 
@@ -33,7 +39,11 @@ fn builds_a_whole_temple() {
     testing::assert_declared(&DRAGON_TEMPLE, &rec);
     // The three altars' tops, and one reliquary.
     let names = rec.names();
-    for top in ["minecraft:campfire", "minecraft:soul_campfire", "minecraft:lightning_rod"] {
+    for top in [
+        "minecraft:campfire",
+        "minecraft:soul_campfire",
+        "minecraft:lightning_rod",
+    ] {
         assert!(names.contains(top), "{top}");
     }
     let reliquaries = rec
@@ -46,10 +56,18 @@ fn builds_a_whole_temple() {
     let dragonborn = rec
         .entities
         .iter()
-        .filter(|e| matches!(e.get("id"), Some(Nbt::Str(s)) if s.starts_with("dndclasses:dragonborn")))
+        .filter(
+            |e| matches!(e.get("id"), Some(Nbt::Str(s)) if s.starts_with("dndclasses:dragonborn")),
+        )
         .count();
     assert!((6..=8).contains(&dragonborn), "{dragonborn}");
-    assert_eq!(rec.entities.iter().filter(|e| e.get("id") == Some(&Nbt::str("minecraft:armor_stand"))).count(), 3);
+    assert_eq!(
+        rec.entities
+            .iter()
+            .filter(|e| e.get("id") == Some(&Nbt::str("minecraft:armor_stand")))
+            .count(),
+        3
+    );
 }
 
 #[test]
@@ -62,8 +80,16 @@ fn same_seed_same_temple_in_every_chunk() {
     for cx in area.min[0].div_euclid(16)..=area.max[0].div_euclid(16) {
         for cz in area.min[2].div_euclid(16)..=area.max[2].div_euclid(16) {
             let chunk = BBox::new(
-                [(cx * 16).max(area.min[0]), area.min[1], (cz * 16).max(area.min[2])],
-                [(cx * 16 + 15).min(area.max[0]), area.max[1], (cz * 16 + 15).min(area.max[2])],
+                [
+                    (cx * 16).max(area.min[0]),
+                    area.min[1],
+                    (cz * 16).max(area.min[2]),
+                ],
+                [
+                    (cx * 16 + 15).min(area.max[0]),
+                    area.max[1],
+                    (cz * 16 + 15).min(area.max[2]),
+                ],
             );
             let mut rec = Recorder::new(chunk, start.pos[1]);
             for p in &start.pieces {

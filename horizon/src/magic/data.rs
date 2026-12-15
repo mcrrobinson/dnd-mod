@@ -14,7 +14,10 @@ use std::sync::OnceLock;
 use mod_api::{Compound, ItemKey, ItemStack};
 
 use super::tier::MagicTier;
-use crate::items::stack::{self, get_bool, get_int, get_long, get_string, get_uuid, put_bool, put_int, put_long, put_string, put_uuid};
+use crate::items::stack::{
+    self, get_bool, get_int, get_long, get_string, get_uuid, put_bool, put_int, put_long,
+    put_string, put_uuid,
+};
 
 pub const KEY: &str = "dndclasses_magic";
 const DAWN_DAY: &str = "dawnDay";
@@ -139,7 +142,10 @@ pub fn set_forge_blessed(stack: &mut ItemStack, blessed: bool) {
 /// The stored +N, whether or not it's active; a built-in +N until the stack stores its own.
 pub fn plus(stack: &ItemStack) -> i32 {
     // A built-in +N wins over the stack's own, as in the Java.
-    if let Some(fixed) = FIXED_PLUS.get().and_then(|v| v.iter().find(|(k, _)| *k == stack.item()).map(|(_, p)| *p)) {
+    if let Some(fixed) = FIXED_PLUS
+        .get()
+        .and_then(|v| v.iter().find(|(k, _)| *k == stack.item()).map(|(_, p)| *p))
+    {
         return fixed;
     }
     read(stack, |c| get_int(c, "plus")).unwrap_or(0)
@@ -210,5 +216,9 @@ pub fn display_plus(stack: &ItemStack) -> i32 {
 
 /// The +N that applies: `display_plus`, or 0 while dormant.
 pub fn active_plus(stack: &ItemStack) -> i32 {
-    if is_dormant(stack) { 0 } else { display_plus(stack) }
+    if is_dormant(stack) {
+        0
+    } else {
+        display_plus(stack)
+    }
 }

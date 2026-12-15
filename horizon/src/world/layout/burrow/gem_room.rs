@@ -31,7 +31,14 @@ pub fn build(bd: &mut Builder) {
         for wall in [-1, 1] {
             let a = wall * (HALF - 1);
             let inward = if wall < 0 { Dir::East } else { Dir::West };
-            bd.set(a, 0, c, b("minecraft:grindstone").with("face", "floor").facing(inward));
+            bd.set(
+                a,
+                0,
+                c,
+                b("minecraft:grindstone")
+                    .with("face", "floor")
+                    .facing(inward),
+            );
             bd.set(a, 0, c + 1, b("minecraft:stonecutter").facing(inward));
             bd.set(a, 0, c + 2, slab("minecraft:smooth_stone_slab", true));
             bd.set(a, 1, c + 2, b("minecraft:end_rod").facing(Dir::Up));
@@ -66,7 +73,13 @@ pub fn build(bd: &mut Builder) {
     bd.set(-3, 0, FAR - 1, g);
     let g = glowcrystal(bd);
     bd.set(3, 0, FAR - 1, g);
-    bd.container(0, 0, FAR - 1, b("minecraft:chest").facing(Dir::North), GEM_LOOT);
+    bd.container(
+        0,
+        0,
+        FAR - 1,
+        b("minecraft:chest").facing(Dir::North),
+        GEM_LOOT,
+    );
     let mut c = NEAR + 3;
     while c < FAR {
         hanging_lantern(bd, 0, TOP - 1, c, 1);

@@ -16,7 +16,13 @@ pub trait ModScreen: Send {
     fn render(&mut self, host: &dyn ClientHost, draw: &mut dyn DrawContext, mouse: [f32; 2]);
 
     /// True when the press was taken.
-    fn mouse_pressed(&mut self, host: &dyn ClientHost, mouse: [f32; 2], button: i32, modifiers: u32) -> bool {
+    fn mouse_pressed(
+        &mut self,
+        host: &dyn ClientHost,
+        mouse: [f32; 2],
+        button: i32,
+        modifiers: u32,
+    ) -> bool {
         let _ = (host, mouse, button, modifiers);
         false
     }
@@ -78,7 +84,10 @@ pub fn close() {
 
 /// The id of the open mod screen.
 pub fn open_id() -> Option<&'static str> {
-    OPEN.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|s| s.id())
+    OPEN.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .map(|s| s.id())
 }
 
 pub fn is_open(id: &str) -> bool {
@@ -89,7 +98,11 @@ fn ours(host: &dyn ClientHost, screen: &ScreenView<'_>) -> bool {
     screen.id == "mod" && host.mod_screen() == Some(MOD_ID)
 }
 
-fn with<R>(host: &dyn ClientHost, screen: &ScreenView<'_>, f: impl FnOnce(&mut dyn ModScreen) -> R) -> Option<R> {
+fn with<R>(
+    host: &dyn ClientHost,
+    screen: &ScreenView<'_>,
+    f: impl FnOnce(&mut dyn ModScreen) -> R,
+) -> Option<R> {
     if !ours(host, screen) {
         return None;
     }
@@ -103,19 +116,38 @@ pub fn render(host: &dyn ClientHost, draw: &mut dyn DrawContext, screen: &Screen
     with(host, screen, |s| s.render(host, draw, screen.mouse));
 }
 
-pub fn mouse_pressed(host: &dyn ClientHost, screen: &ScreenView<'_>, button: i32, modifiers: u32) -> bool {
-    with(host, screen, |s| s.mouse_pressed(host, screen.mouse, button, modifiers)).unwrap_or(false)
+pub fn mouse_pressed(
+    host: &dyn ClientHost,
+    screen: &ScreenView<'_>,
+    button: i32,
+    modifiers: u32,
+) -> bool {
+    with(host, screen, |s| {
+        s.mouse_pressed(host, screen.mouse, button, modifiers)
+    })
+    .unwrap_or(false)
 }
 
 pub fn mouse_released(host: &dyn ClientHost, screen: &ScreenView<'_>, button: i32) -> bool {
-    with(host, screen, |s| s.mouse_released(host, screen.mouse, button)).unwrap_or(false)
+    with(host, screen, |s| {
+        s.mouse_released(host, screen.mouse, button)
+    })
+    .unwrap_or(false)
 }
 
 pub fn mouse_scrolled(host: &dyn ClientHost, screen: &ScreenView<'_>, scroll: [f64; 2]) -> bool {
-    with(host, screen, |s| s.mouse_scrolled(host, screen.mouse, scroll)).unwrap_or(false)
+    with(host, screen, |s| {
+        s.mouse_scrolled(host, screen.mouse, scroll)
+    })
+    .unwrap_or(false)
 }
 
-pub fn key_pressed(host: &dyn ClientHost, screen: &ScreenView<'_>, key: &str, modifiers: u32) -> bool {
+pub fn key_pressed(
+    host: &dyn ClientHost,
+    screen: &ScreenView<'_>,
+    key: &str,
+    modifiers: u32,
+) -> bool {
     with(host, screen, |s| {
         if key == "key.keyboard.escape" && !s.closes_on_escape() {
             return true;

@@ -115,7 +115,11 @@ pub fn box_from(front: Pos, facing: Dir, width: i32, height: i32, depth: i32) ->
     let min_z = front[2] - lz;
     BBox::new(
         [min_x, front[1], min_z],
-        [min_x + size_x - 1, front[1] + height - 1, min_z + size_z - 1],
+        [
+            min_x + size_x - 1,
+            front[1] + height - 1,
+            min_z + size_z - 1,
+        ],
     )
 }
 
@@ -207,7 +211,15 @@ impl<'a> Builder<'a> {
     /// Props local x/z up with `fill` from below y down to solid ground, through air, liquids and replaceable
     /// blocks (and leaves, if `through_leaves`), at most `max` blocks. Returns how many blocks it placed when
     /// it reached ground, -1 if it didn't, or 0 if the column isn't in this chunk.
-    pub fn prop_up(&mut self, x: i32, y: i32, z: i32, fill: BlockSpec, max: i32, through_leaves: bool) -> i32 {
+    pub fn prop_up(
+        &mut self,
+        x: i32,
+        y: i32,
+        z: i32,
+        fill: BlockSpec,
+        max: i32,
+        through_leaves: bool,
+    ) -> i32 {
         let mut pos = self.pos(x, y - 1, z);
         if !self.canvas.contains(pos) {
             return 0;
@@ -235,11 +247,23 @@ impl<'a> Builder<'a> {
     }
 
     pub fn chest(&mut self, x: i32, y: i32, z: i32, facing: Dir, table: &str) {
-        self.container(x, y, z, BlockSpec::new("minecraft:chest").facing(facing), table);
+        self.container(
+            x,
+            y,
+            z,
+            BlockSpec::new("minecraft:chest").facing(facing),
+            table,
+        );
     }
 
     pub fn barrel(&mut self, x: i32, y: i32, z: i32, facing: Dir, table: &str) {
-        self.container(x, y, z, BlockSpec::new("minecraft:barrel").facing(facing), table);
+        self.container(
+            x,
+            y,
+            z,
+            BlockSpec::new("minecraft:barrel").facing(facing),
+            table,
+        );
     }
 
     /// A mimic sitting where a chest would be, holding that chest's loot.
@@ -255,14 +279,21 @@ impl<'a> Builder<'a> {
         place::attach(
             &mut nbt,
             "mimic",
-            Nbt::compound().with("loot", Nbt::str(table)).with("rest_yaw", Nbt::Float(yaw)),
+            Nbt::compound()
+                .with("loot", Nbt::str(table))
+                .with("rest_yaw", Nbt::Float(yaw)),
         );
         place::spawn(self.canvas, pos, nbt);
     }
 
     /// A wall banner (facing in local terms) with patterns, bottom layer first.
     pub fn banner(&mut self, x: i32, y: i32, z: i32, facing: Dir, color: &str, layers: &[Layer]) {
-        self.set(x, y, z, BlockSpec::new(place::dyed(color, "wall_banner")).facing(facing));
+        self.set(
+            x,
+            y,
+            z,
+            BlockSpec::new(place::dyed(color, "wall_banner")).facing(facing),
+        );
         if !layers.is_empty() {
             self.patterns(x, y, z, layers);
         }
@@ -282,7 +313,14 @@ impl<'a> Builder<'a> {
 
     /// A beehive dripping with honey, with a few bees living in it.
     pub fn beehive(&mut self, x: i32, y: i32, z: i32, facing: Dir, bees: i32) {
-        self.set(x, y, z, BlockSpec::new("minecraft:beehive").facing(facing).int("honey_level", 5));
+        self.set(
+            x,
+            y,
+            z,
+            BlockSpec::new("minecraft:beehive")
+                .facing(facing)
+                .int("honey_level", 5),
+        );
         let ticks: Vec<i32> = (0..bees).map(|_| self.random.next_int_bound(599)).collect();
         let pos = self.pos(x, y, z);
         if self.canvas.contains(pos) {
@@ -290,7 +328,10 @@ impl<'a> Builder<'a> {
                 .iter()
                 .map(|t| {
                     Nbt::compound()
-                        .with("entity_data", Nbt::compound().with("id", Nbt::str("minecraft:bee")))
+                        .with(
+                            "entity_data",
+                            Nbt::compound().with("id", Nbt::str("minecraft:bee")),
+                        )
                         .with("min_ticks_in_hive", Nbt::Int(0))
                         .with("ticks_in_hive", Nbt::Int(*t))
                 })
@@ -358,7 +399,10 @@ impl<'a> Builder<'a> {
                     Nbt::Double(f64::from(pos[2]) + 0.5),
                 ]),
             )
-            .with("Rotation", Nbt::List(vec![Nbt::Float(self.dir(facing).yaw()), Nbt::Float(0.0)]))
+            .with(
+                "Rotation",
+                Nbt::List(vec![Nbt::Float(self.dir(facing).yaw()), Nbt::Float(0.0)]),
+            )
             .with("equipment", equipment);
         self.canvas.entity(nbt);
     }
@@ -379,7 +423,9 @@ impl<'a> Builder<'a> {
 
 /// An item stack's saved NBT (26.3: `{id, count}`).
 pub fn item_stack(id: &str, count: i32) -> Nbt {
-    Nbt::compound().with("id", Nbt::str(id)).with("count", Nbt::Int(count))
+    Nbt::compound()
+        .with("id", Nbt::str(id))
+        .with("count", Nbt::Int(count))
 }
 
 #[cfg(test)]
@@ -389,7 +435,10 @@ mod tests {
     #[test]
     fn facing_frame_matches_vanilla_offsets() {
         let bbox = BBox::new([0, 64, 0], [4, 70, 9]);
-        let north = Frame::Facing { bbox, facing: Dir::North };
+        let north = Frame::Facing {
+            bbox,
+            facing: Dir::North,
+        };
         assert_eq!(north.pos(0, 0, 0), [0, 64, 9]);
         let east = Frame::Facing {
             bbox: BBox::new([0, 64, 0], [9, 70, 4]),
@@ -398,17 +447,26 @@ mod tests {
         assert_eq!(east.pos(1, 0, 2), [2, 64, 1]);
         // A state written facing north turns to the piece's facing.
         assert_eq!(east.dir(Dir::North), Dir::East);
-        let south = Frame::Facing { bbox, facing: Dir::South };
+        let south = Frame::Facing {
+            bbox,
+            facing: Dir::South,
+        };
         assert_eq!(south.dir(Dir::North), Dir::South);
     }
 
     #[test]
     fn box_from_centres_the_front() {
         let b = box_from([10, 64, 10], Dir::South, 5, 4, 7);
-        let f = Frame::Facing { bbox: b, facing: Dir::South };
+        let f = Frame::Facing {
+            bbox: b,
+            facing: Dir::South,
+        };
         assert_eq!(f.pos(2, 0, 0), [10, 64, 10]);
         let b = box_from([10, 64, 10], Dir::West, 5, 4, 7);
-        let f = Frame::Facing { bbox: b, facing: Dir::West };
+        let f = Frame::Facing {
+            bbox: b,
+            facing: Dir::West,
+        };
         assert_eq!(f.pos(2, 0, 0), [10, 64, 10]);
     }
 

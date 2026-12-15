@@ -10,7 +10,6 @@
 //! water in its middle. The first point and way that fit win; the bridge is centred on the channel.
 
 use super::{TOLL_LOOT, frame, save_oriented};
-use crate::world::underdark::rift::cell as rift_cell;
 use crate::world::layout::block::{BlockSpec, pillar};
 use crate::world::layout::builder::Builder;
 use crate::world::layout::canvas::{BBox, Canvas, Pos};
@@ -18,8 +17,9 @@ use crate::world::layout::dir::{Axis, Dir};
 use crate::world::layout::families::ZURKHWOOD_PLANKS;
 use crate::world::layout::random::JavaRandom;
 use crate::world::layout::site::{Cell, Site};
-use crate::world::layout::{PieceData, Piece, Start};
+use crate::world::layout::{Piece, PieceData, Start};
 use crate::world::underdark::piece::{UnderdarkBuilder, noise, rock};
+use crate::world::underdark::rift::cell as rift_cell;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -102,7 +102,11 @@ impl Columns<'_> {
         if top > surface + MAX_BANK {
             return -1;
         }
-        if self.air(x, z, top + 1) >= BANK_AIR { top - surface } else { -1 }
+        if self.air(x, z, top + 1) >= BANK_AIR {
+            top - surface
+        } else {
+            -1
+        }
     }
 
     /// Air blocks from y upwards in column x, z (up to 16).
@@ -179,7 +183,11 @@ pub(super) fn locate(site: &mut dyn Site) -> Option<Start> {
     points.sort_by_key(|p| p[0] * p[0] + p[1] * p[1]);
     let mut found = None;
     {
-        let mut cols = Columns { site: &mut *site, min_y, cache: HashMap::new() };
+        let mut cols = Columns {
+            site: &mut *site,
+            min_y,
+            cache: HashMap::new(),
+        };
         'search: for [px, pz] in points {
             let (x, z) = (x0 + px, z0 + pz);
             if !cols.water(x, z, surface, MIN_DEPTH) {
@@ -199,8 +207,16 @@ pub(super) fn locate(site: &mut dyn Site) -> Option<Start> {
     // The front is one way along the bridge, at random.
     let flip = random.next_boolean();
     let front = if flip { c.across.opposite() } else { c.across };
-    let (near, far) = if flip { (c.far_water, c.near_water) } else { (c.near_water, c.far_water) };
-    let (near_bank, far_bank) = if flip { (c.far_bank, c.near_bank) } else { (c.near_bank, c.far_bank) };
+    let (near, far) = if flip {
+        (c.far_water, c.near_water)
+    } else {
+        (c.near_water, c.far_water)
+    };
+    let (near_bank, far_bank) = if flip {
+        (c.far_bank, c.near_bank)
+    } else {
+        (c.near_bank, c.far_bank)
+    };
     let piece_seed = random.next_long();
     Some(Start {
         pos: c.middle,
@@ -236,7 +252,16 @@ pub struct BridgePiece {
 
 impl BridgePiece {
     #[allow(clippy::too_many_arguments)]
-    pub fn new(center: Pos, front: Dir, seed: i64, near: i32, far: i32, near_bank: i32, far_bank: i32, surface: i32) -> Self {
+    pub fn new(
+        center: Pos,
+        front: Dir,
+        seed: i64,
+        near: i32,
+        far: i32,
+        near_bank: i32,
+        far_bank: i32,
+        surface: i32,
+    ) -> Self {
         Self {
             center,
             front,
@@ -251,13 +276,21 @@ impl BridgePiece {
     }
 
     fn nook_land(&self) -> i32 {
-        if self.nook_side > 0 { self.far } else { self.near }
+        if self.nook_side > 0 {
+            self.far
+        } else {
+            self.near
+        }
     }
 
     /// How far the deck runs towards `sign` (+1: +b).
     fn end(&self, sign: i32) -> i32 {
         let land = if sign > 0 { self.far } else { self.near };
-        land + if sign == self.nook_side { NOOK_DEPTH + 1 } else { ONTO_BANK }
+        land + if sign == self.nook_side {
+            NOOK_DEPTH + 1
+        } else {
+            ONTO_BANK
+        }
     }
 
     /// Local b of a spot `d` blocks into the nook from its mouth.
@@ -295,7 +328,14 @@ impl BridgePiece {
             let y = -1 - i;
             for a in -1..=1 {
                 b.set(a, y, c, stair);
-                b.prop_up(a, y, c, BlockSpec::new("minecraft:cobbled_deepslate"), 8, false);
+                b.prop_up(
+                    a,
+                    y,
+                    c,
+                    BlockSpec::new("minecraft:cobbled_deepslate"),
+                    8,
+                    false,
+                );
                 for up in y + 1..=y + CLEAR {
                     b.clear(a, up, c);
                 }
@@ -346,13 +386,43 @@ impl BridgePiece {
             b.set(side, y, back, BlockSpec::new("minecraft:bone_block"));
             b.set(side, y + 1, back, BlockSpec::new("minecraft:cobweb"));
             let r = b.next_int(16);
-            b.set(side, y, self.nook_b(NOOK_DEPTH - 2), BlockSpec::new("minecraft:skeleton_skull").int("rotation", r));
+            b.set(
+                side,
+                y,
+                self.nook_b(NOOK_DEPTH - 2),
+                BlockSpec::new("minecraft:skeleton_skull").int("rotation", r),
+            );
         }
         let r = b.next_int(16);
-        b.set(-half, y, self.nook_b(1), BlockSpec::new("minecraft:skeleton_skull").int("rotation", r));
-        b.set(half, y + 2, self.nook_b(1), BlockSpec::new("minecraft:cobweb"));
-        b.set(half, y, self.nook_b(2), BlockSpec::new("minecraft:soul_lantern"));
-        b.chest(0, y, back, if self.nook_side > 0 { Dir::North } else { Dir::South }, TOLL_LOOT);
+        b.set(
+            -half,
+            y,
+            self.nook_b(1),
+            BlockSpec::new("minecraft:skeleton_skull").int("rotation", r),
+        );
+        b.set(
+            half,
+            y + 2,
+            self.nook_b(1),
+            BlockSpec::new("minecraft:cobweb"),
+        );
+        b.set(
+            half,
+            y,
+            self.nook_b(2),
+            BlockSpec::new("minecraft:soul_lantern"),
+        );
+        b.chest(
+            0,
+            y,
+            back,
+            if self.nook_side > 0 {
+                Dir::North
+            } else {
+                Dir::South
+            },
+            TOLL_LOOT,
+        );
         let nook = self.nook_b(1);
         b.resident(0, y, nook, "dndclasses:troll", TROLL_RANGE, &mut |_| {});
     }
@@ -413,7 +483,8 @@ impl Piece for BridgePiece {
                             side,
                             2,
                             c,
-                            BlockSpec::new("minecraft:skeleton_skull").int("rotation", if c == plus { 0 } else { 8 }),
+                            BlockSpec::new("minecraft:skeleton_skull")
+                                .int("rotation", if c == plus { 0 } else { 8 }),
                         );
                     } else if c.abs() <= POST_EVERY {
                         b.set(side, 2, c, BlockSpec::new("minecraft:soul_lantern"));
@@ -505,7 +576,9 @@ mod tests {
 
     #[test]
     fn spans_a_channel() {
-        let mut site = Channel { inner: crate::world::layout::site::FlatSite::new([1, 1], 8, -230) };
+        let mut site = Channel {
+            inner: crate::world::layout::site::FlatSite::new([1, 1], 8, -230),
+        };
         let start = locate(&mut site).expect("bridge");
         let p = &start.pieces[0];
         let rec = testing::build_all(&start);
@@ -513,7 +586,11 @@ mod tests {
         testing::assert_round_trip(&TROLL_BRIDGE, &start);
         // Deck 4 over the water (surface -223): deck block -219, stand at -218.
         assert_eq!(start.pos[1], -218);
-        assert!(rec.entities.iter().any(|e| e.get("id") == Some(&Nbt::str("dndclasses:troll"))));
+        assert!(
+            rec.entities
+                .iter()
+                .any(|e| e.get("id") == Some(&Nbt::str("dndclasses:troll")))
+        );
         assert!(p.bbox().contains(start.pos));
         super::super::tests::assert_chunks_match(&start);
     }

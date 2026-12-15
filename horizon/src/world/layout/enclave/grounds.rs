@@ -96,7 +96,10 @@ impl Piece for Grounds {
                     continue;
                 };
                 let mut y = top - 1;
-                while y > bottom && c.probe([x, y, z]).is_some_and(|p| p.name == "minecraft:lava") {
+                while y > bottom
+                    && c.probe([x, y, z])
+                        .is_some_and(|p| p.name == "minecraft:lava")
+                {
                     c.set([x, y, z], BlockSpec::new("minecraft:water"));
                     y -= 1;
                 }

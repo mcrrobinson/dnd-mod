@@ -41,7 +41,11 @@ impl FeatSource {
     }
 
     pub fn by_id(id: &str) -> Self {
-        if id == "asi" { FeatSource::Asi } else { FeatSource::Free }
+        if id == "asi" {
+            FeatSource::Asi
+        } else {
+            FeatSource::Free
+        }
     }
 }
 
@@ -57,7 +61,8 @@ pub struct FeatChoice {
 
 impl FeatChoice {
     pub fn matches(&self, feat: &str, ability: Option<Ability>) -> bool {
-        self.feat == feat && (self.ability.is_none() || ability.is_none() || self.ability == ability)
+        self.feat == feat
+            && (self.ability.is_none() || ability.is_none() || self.ability == ability)
     }
 }
 
@@ -129,7 +134,12 @@ impl ClassProgress {
     }
 
     pub fn points_spent(&self) -> i32 {
-        let mut spent: i32 = self.unlocked.iter().filter_map(|id| tree::node(id)).map(|n| n.point_cost).sum();
+        let mut spent: i32 = self
+            .unlocked
+            .iter()
+            .filter_map(|id| tree::node(id))
+            .map(|n| n.point_cost)
+            .sum();
         for (id, rank) in &self.ranks {
             if tree::node(id).is_some() {
                 spent += (rank - 1).max(0) * ranks::POINT_COST;
@@ -149,7 +159,12 @@ impl ClassProgress {
 
     pub fn asi_points_spent(&self) -> i32 {
         self.increases.values().sum::<i32>()
-            + self.feats.iter().filter(|f| f.source == FeatSource::Asi).count() as i32 * FEAT_COST
+            + self
+                .feats
+                .iter()
+                .filter(|f| f.source == FeatSource::Asi)
+                .count() as i32
+                * FEAT_COST
     }
 
     pub fn asi_points(&self) -> i32 {
@@ -161,7 +176,11 @@ impl ClassProgress {
     }
 
     pub fn free_feat_slots_left(&self) -> i32 {
-        let used = self.feats.iter().filter(|f| f.source == FeatSource::Free).count() as i32;
+        let used = self
+            .feats
+            .iter()
+            .filter(|f| f.source == FeatSource::Free)
+            .count() as i32;
         (self.free_feat_slots() - used).max(0)
     }
 
@@ -196,7 +215,10 @@ impl ClassProgress {
     }
 
     pub fn increase(&self, ability: Ability) -> i32 {
-        self.increases.get(ability.short_key()).copied().unwrap_or(0)
+        self.increases
+            .get(ability.short_key())
+            .copied()
+            .unwrap_or(0)
     }
 
     pub fn is_unlocked(&self, id: &str) -> bool {
@@ -239,7 +261,9 @@ impl ClassProgress {
     }
 
     pub fn can_choose_subclass(&self) -> bool {
-        self.subclass.is_empty() && self.level() >= SUBCLASS_LEVEL && !tree::subclasses(self.class).is_empty()
+        self.subclass.is_empty()
+            && self.level() >= SUBCLASS_LEVEL
+            && !tree::subclasses(self.class).is_empty()
     }
 
     /// Takes away the nodes only this subclass can have, then anything that needed them.
@@ -306,12 +330,21 @@ impl ClassProgress {
         };
         self.subclass = subs[winner].id.clone();
         let loser = &subs[1 - winner];
-        if spent[1 - winner] == 0 { 0 } else { self.remove_subclass_nodes(loser) }
+        if spent[1 - winner] == 0 {
+            0
+        } else {
+            self.remove_subclass_nodes(loser)
+        }
     }
 
     /// The node's rank, from 1 (also for locked nodes).
     pub fn rank(&self, id: &str) -> i32 {
-        self.ranks.get(id).copied().unwrap_or(1).min(tree::max_rank(id)).max(1)
+        self.ranks
+            .get(id)
+            .copied()
+            .unwrap_or(1)
+            .min(tree::max_rank(id))
+            .max(1)
     }
 
     pub fn can_rank_up(&self, node: &tree::SkillNode) -> RankUp {
@@ -340,7 +373,9 @@ impl ClassProgress {
     }
 
     pub fn can_unlock_bestiary(&self, entity_id: &str) -> bool {
-        let Some(root) = tree::root(self.class) else { return false };
+        let Some(root) = tree::root(self.class) else {
+            return false;
+        };
         self.uses_bestiary()
             && self.learned.iter().any(|l| l == entity_id)
             && !self.bestiary.iter().any(|b| b == entity_id)
@@ -418,8 +453,12 @@ impl ClassProgress {
         if let Some(Tag::Compound(asi)) = data.get(&"asi".into()) {
             for key in asi.keys() {
                 let k = key.to_string_lossy();
-                if let (Some(a), Some(n)) = (Ability::ALL.iter().find(|a| a.short_key().eq_ignore_ascii_case(&k)), nbt::int(asi, &k))
-                    && n > 0
+                if let (Some(a), Some(n)) = (
+                    Ability::ALL
+                        .iter()
+                        .find(|a| a.short_key().eq_ignore_ascii_case(&k)),
+                    nbt::int(asi, &k),
+                ) && n > 0
                 {
                     p.increases.insert(a.short_key().to_owned(), n);
                 }
@@ -428,9 +467,15 @@ impl ClassProgress {
         if let Some(Tag::List(feats)) = data.get(&"feats".into()) {
             for f in feats {
                 let Tag::Compound(c) = f else { continue };
-                let Some(feat) = nbt::string(c, "id").filter(|s| !s.is_empty()) else { continue };
-                let ability = nbt::string(c, "ability")
-                    .and_then(|k| Ability::ALL.iter().copied().find(|a| a.short_key().eq_ignore_ascii_case(&k)));
+                let Some(feat) = nbt::string(c, "id").filter(|s| !s.is_empty()) else {
+                    continue;
+                };
+                let ability = nbt::string(c, "ability").and_then(|k| {
+                    Ability::ALL
+                        .iter()
+                        .copied()
+                        .find(|a| a.short_key().eq_ignore_ascii_case(&k))
+                });
                 if !p.has_feat(&feat, ability) {
                     p.feats.push(FeatChoice {
                         feat,
@@ -445,7 +490,12 @@ impl ClassProgress {
 }
 
 fn string_list(values: &[String]) -> Tag {
-    Tag::List(values.iter().map(|v| Tag::String(v.as_str().into())).collect())
+    Tag::List(
+        values
+            .iter()
+            .map(|v| Tag::String(v.as_str().into()))
+            .collect(),
+    )
 }
 
 fn strings(data: &Compound, key: &str) -> Vec<String> {
@@ -470,7 +520,10 @@ pub struct AllProgress {
 impl AllProgress {
     /// The progress in a class (a fresh one if none is saved).
     pub fn get(&self, class: DndClass) -> ClassProgress {
-        self.classes.get(&class.value()).cloned().unwrap_or_else(|| ClassProgress::new(class))
+        self.classes
+            .get(&class.value())
+            .cloned()
+            .unwrap_or_else(|| ClassProgress::new(class))
     }
 
     pub fn put(&mut self, progress: ClassProgress) {
@@ -525,8 +578,16 @@ mod tests {
         p.xp = LEVEL_XP[8];
         assert_eq!(p.asi_points_earned(), 4);
         assert_eq!(p.free_feat_slots_left(), 1);
-        p.feats.push(FeatChoice { feat: "tough".into(), ability: None, source: FeatSource::Free });
-        p.feats.push(FeatChoice { feat: "resilient".into(), ability: Some(Ability::Con), source: FeatSource::Asi });
+        p.feats.push(FeatChoice {
+            feat: "tough".into(),
+            ability: None,
+            source: FeatSource::Free,
+        });
+        p.feats.push(FeatChoice {
+            feat: "resilient".into(),
+            ability: Some(Ability::Con),
+            source: FeatSource::Asi,
+        });
         assert_eq!(p.asi_points(), 2);
         assert!(p.feat_available("resilient", true, Some(Ability::Dex)));
         assert!(!p.feat_available("resilient", true, Some(Ability::Con)));
@@ -543,7 +604,11 @@ mod tests {
         p.ranks.insert("wizard.root".into(), 2);
         p.subclass = "wizard.evocation".into();
         p.increases.insert("INT".into(), 1);
-        p.feats.push(FeatChoice { feat: "lucky".into(), ability: None, source: FeatSource::Free });
+        p.feats.push(FeatChoice {
+            feat: "lucky".into(),
+            ability: None,
+            source: FeatSource::Free,
+        });
         assert_eq!(ClassProgress::from_nbt(DndClass::Wizard, &p.to_nbt()), p);
         let mut all = AllProgress::default();
         all.put(p.clone());
@@ -554,9 +619,12 @@ mod tests {
     fn tree_rules() {
         use crate::systems::progression::tree::{self, tests::sample_nodes};
         // A class id no real test uses for its tree.
-        tree::insert(DndClass::Alchemist, sample_nodes(), &["t.right", "t.left"], vec![
-            ranks::Ranks::of("t.root").ranks(3),
-        ]);
+        tree::insert(
+            DndClass::Alchemist,
+            sample_nodes(),
+            &["t.right", "t.left"],
+            vec![ranks::Ranks::of("t.root").ranks(3)],
+        );
         let mut p = ClassProgress::new(DndClass::Alchemist);
         p.xp = LEVEL_XP[3];
         let a1 = tree::node("t.a1").unwrap();

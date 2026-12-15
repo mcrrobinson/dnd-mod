@@ -67,7 +67,8 @@ fn merlon(b: &mut Builder<'_>, a: i32, y: i32, c: i32, merlon: bool, state: Bloc
 /// Whether hold-local a/b is part of the curtain wall's two rows.
 fn curtain(a: i32, c: i32) -> bool {
     let front = (c == WALL_FRONT || c == WALL_FRONT + 1) && a.abs() <= WALL_SIDE + 1;
-    let sides = (a.abs() == WALL_SIDE || a.abs() == WALL_SIDE + 1) && (WALL_BACK..=WALL_FRONT).contains(&c);
+    let sides =
+        (a.abs() == WALL_SIDE || a.abs() == WALL_SIDE + 1) && (WALL_BACK..=WALL_FRONT).contains(&c);
     let back = (c == WALL_BACK || c == WALL_BACK + 1) && a.abs() <= WALL_SIDE;
     front || sides || back
 }
@@ -121,7 +122,14 @@ fn tower(b: &mut Builder<'_>, a1: i32, a2: i32, c1: i32, c2: i32, cut: i32, top:
             }
             b.set(a, top - 1, c, masonry::base_stairs(inward, true));
             b.set(a, top, c, masonry::greysteel());
-            merlon(b, a, top + 1, c, (a + c).rem_euclid(2) == 0, masonry::greysteel());
+            merlon(
+                b,
+                a,
+                top + 1,
+                c,
+                (a + c).rem_euclid(2) == 0,
+                masonry::greysteel(),
+            );
             air(b, a, top + 2, c);
         }
     }
@@ -170,7 +178,14 @@ fn gatehouse(b: &mut Builder<'_>) {
                 };
                 b.set(a, y, c, state);
             }
-            merlon(b, a, ROOF + 1, c, edge && (a + c).rem_euclid(2) == 0, greysteel);
+            merlon(
+                b,
+                a,
+                ROOF + 1,
+                c,
+                edge && (a + c).rem_euclid(2) == 0,
+                greysteel,
+            );
             air(b, a, ROOF + 2, c);
             air(b, a, ROOF + 3, c);
         }
@@ -178,7 +193,11 @@ fn gatehouse(b: &mut Builder<'_>) {
     // The passage, its road and lintel.
     for c in GATE_IN..=GATE_OUT {
         for a in -1..=1 {
-            let road = if (a + c).rem_euclid(3) == 0 { "minecraft:polished_deepslate" } else { "minecraft:smooth_basalt" };
+            let road = if (a + c).rem_euclid(3) == 0 {
+                "minecraft:polished_deepslate"
+            } else {
+                "minecraft:smooth_basalt"
+            };
             b.set(a, -1, c, BlockSpec::new(road));
             b.clear(a, 0, c);
             b.clear(a, 1, c);
@@ -193,11 +212,25 @@ fn gatehouse(b: &mut Builder<'_>) {
         b.set(a, ROOF, c, greysteel);
         merlon(b, a, ROOF + 1, c, a.rem_euclid(2) == 0, greysteel);
         if a.abs() <= 2 {
-            b.set(a, LINTEL, c, if a.abs() == 2 { masonry::base() } else { masonry::base_stairs(Dir::North, true) });
+            b.set(
+                a,
+                LINTEL,
+                c,
+                if a.abs() == 2 {
+                    masonry::base()
+                } else {
+                    masonry::base_stairs(Dir::North, true)
+                },
+            );
             b.set(a, LINTEL + 1, c, masonry::base_stairs(Dir::North, false));
         }
         if a.abs() <= 1 {
-            b.set(a, LINTEL, GATE_IN - 1, masonry::base_stairs(Dir::South, true));
+            b.set(
+                a,
+                LINTEL,
+                GATE_IN - 1,
+                masonry::base_stairs(Dir::South, true),
+            );
         }
     }
     for a in [-2, 2] {
@@ -205,7 +238,10 @@ fn gatehouse(b: &mut Builder<'_>) {
         b.set(a, 1, GATE_OUT + 1, masonry::pillar());
     }
     // The portcullis: open (standing against each cell's west side) while the lever is on.
-    let trapdoor = GREYSTEEL_PLATE.trapdoor(Dir::East, false).flag("open", true).flag("powered", true);
+    let trapdoor = GREYSTEEL_PLATE
+        .trapdoor(Dir::East, false)
+        .flag("open", true)
+        .flag("powered", true);
     for a in -1..=1 {
         b.set(a, 1, GATE_B, trapdoor);
     }
@@ -221,14 +257,20 @@ fn gatehouse(b: &mut Builder<'_>) {
         LEVER_A,
         LINTEL + 1,
         GATE_B,
-        BlockSpec::new("minecraft:lever").with("face", "floor").facing(Dir::North).flag("powered", true),
+        BlockSpec::new("minecraft:lever")
+            .with("face", "floor")
+            .facing(Dir::North)
+            .flag("powered", true),
     );
     for a in -1..=1 {
         b.set(
             a,
             LINTEL + 1,
             GATE_B,
-            BlockSpec::new("minecraft:redstone_wire").with("east", "side").with("west", "side").int("power", 14 - a),
+            BlockSpec::new("minecraft:redstone_wire")
+                .with("east", "side")
+                .with("west", "side")
+                .int("power", 14 - a),
         );
     }
     b.hanging_lantern(0, ROOF - 1, GATE_B - 1, 1, "minecraft:soul_lantern");
@@ -255,7 +297,14 @@ impl Piece for WallPiece {
     }
 
     fn bbox(&self) -> BBox {
-        self.base.bbox(-WALL_SIDE - 4, -1, WALL_BACK - 3, WALL_SIDE + 4, ROOF + 5, GATE_OUT + 2)
+        self.base.bbox(
+            -WALL_SIDE - 4,
+            -1,
+            WALL_BACK - 3,
+            WALL_SIDE + 4,
+            ROOF + 5,
+            GATE_OUT + 2,
+        )
     }
 
     fn save(&self, out: &mut PieceData) {
@@ -300,10 +349,34 @@ impl Piece for WallPiece {
         // Towers on the four corners, and two bastions flanking the gate.
         let tower_top = 9 + b.next_int(2);
         for s in [-1, 1] {
-            tower(&mut b, s * (side + 1) - 2, s * (side + 1) + 2, WALL_FRONT - 1, WALL_FRONT + 3, 1, tower_top);
-            tower(&mut b, s * (side + 1) - 2, s * (side + 1) + 2, WALL_BACK - 2, WALL_BACK + 2, 1, tower_top);
+            tower(
+                &mut b,
+                s * (side + 1) - 2,
+                s * (side + 1) + 2,
+                WALL_FRONT - 1,
+                WALL_FRONT + 3,
+                1,
+                tower_top,
+            );
+            tower(
+                &mut b,
+                s * (side + 1) - 2,
+                s * (side + 1) + 2,
+                WALL_BACK - 2,
+                WALL_BACK + 2,
+                1,
+                tower_top,
+            );
             let (x1, x2) = (s * (GATE_HALF + 1), s * (GATE_HALF + 4));
-            tower(&mut b, x1.min(x2), x1.max(x2), GATE_IN + 1, GATE_OUT + 1, 2, ROOF + 1);
+            tower(
+                &mut b,
+                x1.min(x2),
+                x1.max(x2),
+                GATE_IN + 1,
+                GATE_OUT + 1,
+                2,
+                ROOF + 1,
+            );
         }
         gatehouse(&mut b);
     }

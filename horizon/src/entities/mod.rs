@@ -22,9 +22,9 @@ pub mod interop;
 pub mod underdark;
 
 use mod_api::{
-    ClientHost, EntityJoinLevelEvent, EntityLeaveLevelEvent, Flow, LevelRandomHost, LivingDamagePostEvent,
-    LivingDeathEvent, LivingExperienceDropEvent, LivingIncomingDamageEvent, Registrar, RegisterEntityRenderersEvent,
-    ServerHost,
+    ClientHost, EntityJoinLevelEvent, EntityLeaveLevelEvent, Flow, LevelRandomHost,
+    LivingDamagePostEvent, LivingDeathEvent, LivingExperienceDropEvent, LivingIncomingDamageEvent,
+    RegisterEntityRenderersEvent, Registrar, ServerHost,
 };
 
 use beasts::owlbear;
@@ -126,7 +126,10 @@ pub fn entity_leave(host: &mut dyn ServerHost, event: &mut EntityLeaveLevelEvent
 }
 
 /// `Hooks::living_incoming_damage`.
-pub fn incoming_damage(level: &mut dyn LevelRandomHost, event: &mut LivingIncomingDamageEvent<'_>) -> Flow {
+pub fn incoming_damage(
+    level: &mut dyn LevelRandomHost,
+    event: &mut LivingIncomingDamageEvent<'_>,
+) -> Flow {
     for f in SPECS.iter().filter_map(|s| s.on_incoming) {
         f(level, event);
         if event.cancelled {

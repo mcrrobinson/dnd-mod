@@ -30,7 +30,10 @@ pub enum Source {
 
 impl Source {
     pub fn rivals(self) -> bool {
-        matches!(self, Source::Bounty | Source::Trade | Source::Quest | Source::Rescue | Source::Tribute)
+        matches!(
+            self,
+            Source::Bounty | Source::Trade | Source::Quest | Source::Rescue | Source::Tribute
+        )
     }
 }
 
@@ -87,15 +90,20 @@ pub struct ReputationData {
 
 impl ReputationData {
     pub fn start_of(faction: &Faction, race: Option<&str>) -> i32 {
-        race.and_then(|r| faction.start_by_race.get(r).copied()).unwrap_or(faction.start)
+        race.and_then(|r| faction.start_by_race.get(r).copied())
+            .unwrap_or(faction.start)
     }
 
     pub fn get(&self, faction: &Faction, race: Option<&str>) -> i32 {
-        self.values.get(&faction.id).copied().unwrap_or_else(|| Self::start_of(faction, race))
+        self.values
+            .get(&faction.id)
+            .copied()
+            .unwrap_or_else(|| Self::start_of(faction, race))
     }
 
     pub fn store(&mut self, faction: &str, value: i32) {
-        self.values.insert(faction.to_owned(), value.clamp(MIN, MAX));
+        self.values
+            .insert(faction.to_owned(), value.clamp(MIN, MAX));
     }
 
     /// Drops the stored value so the standing reads as the start again.
@@ -141,14 +149,17 @@ impl ReputationData {
     ) -> Vec<(Faction, i32, i32)> {
         self.roll_caps(today);
         let mut deltas: Vec<(String, i32)> = Vec::new();
-        let merge = |deltas: &mut Vec<(String, i32)>, id: &str, d: i32| {
-            match deltas.iter_mut().find(|(f, _)| f == id) {
-                Some((_, v)) => *v += d,
-                None => deltas.push((id.to_owned(), d)),
-            }
+        let merge = |deltas: &mut Vec<(String, i32)>, id: &str, d: i32| match deltas
+            .iter_mut()
+            .find(|(f, _)| f == id)
+        {
+            Some((_, v)) => *v += d,
+            None => deltas.push((id.to_owned(), d)),
         };
         for entry in entries {
-            let Some(faction) = factions(&entry.faction) else { continue };
+            let Some(faction) = factions(&entry.faction) else {
+                continue;
+            };
             let mut delta = entry.delta;
             if delta > 0 && entry.cap != Cap::None && entry.limit > 0 {
                 let key = format!("{}/{}", faction.id, entry.cap.key());
@@ -175,7 +186,9 @@ impl ReputationData {
         }
         let mut applied = Vec::new();
         for (id, delta) in deltas {
-            let Some(faction) = factions(&id) else { continue };
+            let Some(faction) = factions(&id) else {
+                continue;
+            };
             let before = self.get(&faction, race);
             self.store(&id, before + delta);
             let after = self.get(&faction, race);
@@ -200,7 +213,10 @@ impl ReputationData {
         for faction in all {
             let value = self.get(faction, race);
             if faction.decay_per_day > 0 && value < 0 {
-                self.store(&faction.id, (i64::from(value) + days * i64::from(faction.decay_per_day)).min(0) as i32);
+                self.store(
+                    &faction.id,
+                    (i64::from(value) + days * i64::from(faction.decay_per_day)).min(0) as i32,
+                );
                 changed = true;
             }
         }
@@ -210,7 +226,12 @@ impl ReputationData {
     pub fn refresh_view(&mut self, all: &[Faction], race: Option<&str>) {
         self.view = all
             .iter()
-            .map(|f| FactionView { id: f.id.clone(), name: f.name.clone(), color: f.color, value: self.get(f, race) })
+            .map(|f| FactionView {
+                id: f.id.clone(),
+                name: f.name.clone(),
+                color: f.color,
+                value: self.get(f, race),
+            })
             .collect();
     }
 }
@@ -248,8 +269,15 @@ pub fn action_bar_line(deltas: &[(Faction, i32)]) -> Text {
             top = i;
         }
     }
-    line = line.append(delta_text(&deltas[top].0, deltas[top].1)).append(lit(", ").color(Color::Gray));
-    let others: Vec<i32> = deltas.iter().enumerate().filter(|(i, _)| *i != top).map(|(_, (_, d))| *d).collect();
+    line = line
+        .append(delta_text(&deltas[top].0, deltas[top].1))
+        .append(lit(", ").color(Color::Gray));
+    let others: Vec<i32> = deltas
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| *i != top)
+        .map(|(_, (_, d))| *d)
+        .collect();
     let shared = others[0];
     if others.iter().all(|d| *d == shared) {
         line.append(
@@ -260,7 +288,13 @@ pub fn action_bar_line(deltas: &[(Faction, i32)]) -> Text {
             .color(if shared > 0 { Color::Green } else { Color::Red }),
         )
     } else {
-        line.append(tr("faction.dndclasses.actionbar.others_mixed", vec![lit(others.len().to_string())]).color(Color::Gray))
+        line.append(
+            tr(
+                "faction.dndclasses.actionbar.others_mixed",
+                vec![lit(others.len().to_string())],
+            )
+            .color(Color::Gray),
+        )
     }
 }
 
@@ -271,7 +305,13 @@ pub fn tier_change(faction: &Faction, before: i32, after: i32) -> Option<(Text, 
     if was == now {
         return None;
     }
-    Some((tr("faction.dndclasses.tier_change", vec![faction.display_name(), now.display_name()]), now > was))
+    Some((
+        tr(
+            "faction.dndclasses.tier_change",
+            vec![faction.display_name(), now.display_name()],
+        ),
+        now > was,
+    ))
 }
 
 // ------------------------------------------------------------------ codec
@@ -390,7 +430,9 @@ mod tests {
             members: Matcher::Tag(id.into()),
             settlements: None,
             start: 0,
-            start_by_race: [("dndclasses:halfling".to_owned(), 150)].into_iter().collect(),
+            start_by_race: [("dndclasses:halfling".to_owned(), 150)]
+                .into_iter()
+                .collect(),
             rivals: rivals.into_iter().map(|(r, f)| (r.to_owned(), f)).collect(),
             decay_per_day: 5,
             hit_member: 0,
@@ -424,14 +466,22 @@ mod tests {
     #[test]
     fn start_by_race() {
         let d = ReputationData::default();
-        assert_eq!(d.get(&lookup("h").unwrap(), Some("dndclasses:halfling")), 150);
+        assert_eq!(
+            d.get(&lookup("h").unwrap(), Some("dndclasses:halfling")),
+            150
+        );
         assert_eq!(d.get(&lookup("h").unwrap(), None), 0);
     }
 
     #[test]
     fn rivals_carry_fractions() {
         let mut d = ReputationData::default();
-        let e = |delta| Entry { faction: "h".into(), delta, cap: Cap::None, limit: 0 };
+        let e = |delta| Entry {
+            faction: "h".into(),
+            delta,
+            cap: Cap::None,
+            limit: 0,
+        };
         let r = d.apply(&lookup, None, Source::Trade, &[e(1)], 0);
         assert_eq!(r.len(), 1);
         assert_eq!(d.values.get("g"), None);
@@ -445,7 +495,12 @@ mod tests {
     #[test]
     fn daily_caps() {
         let mut d = ReputationData::default();
-        let e = Entry { faction: "h".into(), delta: 20, cap: Cap::Kill, limit: 30 };
+        let e = Entry {
+            faction: "h".into(),
+            delta: 20,
+            cap: Cap::Kill,
+            limit: 30,
+        };
         d.apply(&lookup, None, Source::Kill, std::slice::from_ref(&e), 0);
         d.apply(&lookup, None, Source::Kill, std::slice::from_ref(&e), 0);
         assert_eq!(d.values.get("h"), Some(&30));

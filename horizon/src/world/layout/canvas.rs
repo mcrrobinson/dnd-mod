@@ -12,7 +12,9 @@ pub fn add(a: Pos, b: Pos) -> Pos {
 
 /// `BlockPos.asLong`: x in the top 26 bits, z in the next 26, y in the low 12.
 pub fn as_long(x: i32, y: i32, z: i32) -> i64 {
-    ((i64::from(x) & 0x3FF_FFFF) << 38) | (i64::from(y) & 0xFFF) | ((i64::from(z) & 0x3FF_FFFF) << 12)
+    ((i64::from(x) & 0x3FF_FFFF) << 38)
+        | (i64::from(y) & 0xFFF)
+        | ((i64::from(z) & 0x3FF_FFFF) << 12)
 }
 
 pub fn up(p: Pos, n: i32) -> Pos {
@@ -149,7 +151,6 @@ pub trait Canvas {
     fn contains(&self, pos: Pos) -> bool {
         self.chunk_box().contains(pos)
     }
-
 }
 
 /// A canvas that records everything (tests, and site previews): one big "chunk".
@@ -197,11 +198,15 @@ impl Canvas for Recorder {
         if !self.area.contains(pos) {
             return None;
         }
-        let block = self.blocks.get(&pos).copied().unwrap_or(if pos[1] <= self.ground {
-            BlockSpec::new("minecraft:stone")
-        } else {
-            super::block::AIR
-        });
+        let block = self
+            .blocks
+            .get(&pos)
+            .copied()
+            .unwrap_or(if pos[1] <= self.ground {
+                BlockSpec::new("minecraft:stone")
+            } else {
+                super::block::AIR
+            });
         Some(Probe {
             name: block.name.to_string(),
             air: block.name == "minecraft:air",

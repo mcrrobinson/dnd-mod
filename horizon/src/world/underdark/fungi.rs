@@ -17,7 +17,14 @@ pub const FAERZRESS_STONE: &str = "dndclasses:faerzress_stone";
 pub const BLUECAP: &str = "dndclasses:bluecap";
 
 /// Every block id the features place.
-pub const BLOCKS: &[&str] = &[ZURKHWOOD_STEM, ZURKHWOOD_CAP, ZURKHWOOD_GILLS, NIGHTLIGHT_CAP, SPORE_DRIP, RIPPLEBARK];
+pub const BLOCKS: &[&str] = &[
+    ZURKHWOOD_STEM,
+    ZURKHWOOD_CAP,
+    ZURKHWOOD_GILLS,
+    NIGHTLIGHT_CAP,
+    SPORE_DRIP,
+    RIPPLEBARK,
+];
 
 /// Ripplebark's highest age (Java `RipplebarkBlock.MAX_AGE`).
 const RIPPLEBARK_MAX_AGE: i32 = 2;
@@ -113,7 +120,10 @@ pub fn can_replace(w: &mut dyn FungusWorld, pos: Pos) -> bool {
     let Some(name) = w.name(pos) else {
         return false;
     };
-    if matches!(name.as_str(), "minecraft:air" | "minecraft:cave_air" | "minecraft:void_air") {
+    if matches!(
+        name.as_str(),
+        "minecraft:air" | "minecraft:cave_air" | "minecraft:void_air"
+    ) {
         return true;
     }
     if w.fluid(pos) {
@@ -145,9 +155,17 @@ fn place(w: &mut dyn FungusWorld, pos: Pos, state: BlockSpec) -> bool {
 fn dress_caps(w: &mut dyn FungusWorld, cap: &'static str, caps: &[Pos]) {
     for &pos in caps {
         let mut state = BlockSpec::new(cap);
-        for d in [Dir::Down, Dir::Up, Dir::North, Dir::South, Dir::West, Dir::East] {
+        for d in [
+            Dir::Down,
+            Dir::Up,
+            Dir::North,
+            Dir::South,
+            Dir::West,
+            Dir::East,
+        ] {
             let neighbour = w.name(add(pos, d.offset())).unwrap_or_default();
-            let hidden = neighbour == cap || neighbour == ZURKHWOOD_STEM || neighbour == ZURKHWOOD_GILLS;
+            let hidden =
+                neighbour == cap || neighbour == ZURKHWOOD_STEM || neighbour == ZURKHWOOD_GILLS;
             state = state.flag(d.name(), !hidden);
         }
         w.set(pos, state, false);
@@ -175,7 +193,11 @@ pub mod zurkhwood {
             return false;
         }
         let thick = w.next_float() < 0.4 && fits_2x2(w, origin);
-        let mut height = if thick { 15 + w.next_int(10) } else { 9 + w.next_int(6) };
+        let mut height = if thick {
+            15 + w.next_int(10)
+        } else {
+            9 + w.next_int(6)
+        };
         let mut radius = 4 + w.next_int(4);
         // The cap sits on the stem's top, with CLEARANCE free blocks above it.
         let room = room(w, origin, height + 1 + CLEARANCE);
@@ -232,7 +254,15 @@ pub mod zurkhwood {
             let side = HORIZONTAL[w.next_int(4) as usize];
             let shelf_radius = 1 + w.next_int(2);
             let positive = matches!(side, Dir::East | Dir::South);
-            let shelf_centre = offset(at, side, if positive { size + shelf_radius - 1 } else { shelf_radius });
+            let shelf_centre = offset(
+                at,
+                side,
+                if positive {
+                    size + shelf_radius - 1
+                } else {
+                    shelf_radius
+                },
+            );
             for dx in -shelf_radius..=shelf_radius {
                 for dz in -shelf_radius..=shelf_radius {
                     if dx * dx + dz * dz <= shelf_radius * shelf_radius + 1 {
@@ -266,7 +296,12 @@ pub mod nightlight {
     const MIN_HEIGHT: i32 = 4;
 
     /// `min_height`/`max_height`: 10-22 in the forests, 6-9 for one a Bluecap grows into.
-    pub fn place_at(w: &mut dyn FungusWorld, origin: Pos, min_height: i32, max_height: i32) -> bool {
+    pub fn place_at(
+        w: &mut dyn FungusWorld,
+        origin: Pos,
+        min_height: i32,
+        max_height: i32,
+    ) -> bool {
         if w.in_settlement(origin) {
             return false;
         }
@@ -329,7 +364,9 @@ pub mod nightlight {
         let mut tries = 0;
         while tries < 12 && drips > 0 && !caps.is_empty() {
             let under = add(caps[w.next_int(caps.len() as i32) as usize], [0, -1, 0]);
-            let air = w.name(under).is_some_and(|n| n.ends_with(":air") || n == "minecraft:air");
+            let air = w
+                .name(under)
+                .is_some_and(|n| n.ends_with(":air") || n == "minecraft:air");
             if air && place(w, under, BlockSpec::new(SPORE_DRIP)) {
                 drips -= 1;
             }
@@ -366,7 +403,13 @@ pub mod shelf {
                 continue;
             }
             let age = w.next_int(RIPPLEBARK_MAX_AGE + 1);
-            w.set(pos, BlockSpec::new(RIPPLEBARK).facing(wall).with("age", int_str(age)), false);
+            w.set(
+                pos,
+                BlockSpec::new(RIPPLEBARK)
+                    .facing(wall)
+                    .with("age", int_str(age)),
+                false,
+            );
             placed += 1;
         }
         placed > 0
@@ -375,7 +418,9 @@ pub mod shelf {
     /// Java `RipplebarkBlock.canHang`: the wall block has a solid face towards the shelf, and isn't magma.
     pub fn can_hang(w: &mut dyn FungusWorld, pos: Pos, wall: Dir) -> bool {
         let support = add(pos, wall.offset());
-        w.name(support).is_some_and(|n| n != "minecraft:magma_block") && w.solid_face(support, wall.opposite())
+        w.name(support)
+            .is_some_and(|n| n != "minecraft:magma_block")
+            && w.solid_face(support, wall.opposite())
     }
 }
 
@@ -449,7 +494,11 @@ mod tests {
     fn nightlight_tower_has_a_dome_and_dressed_caps() {
         let mut w = cave(60, 5);
         assert!(nightlight::place_at(&mut w, [0, 1, 0], 10, 22));
-        let caps: Vec<_> = w.blocks.values().filter(|b| b.name == NIGHTLIGHT_CAP).collect();
+        let caps: Vec<_> = w
+            .blocks
+            .values()
+            .filter(|b| b.name == NIGHTLIGHT_CAP)
+            .collect();
         assert!(!caps.is_empty());
         // A cap with a cap above it hides its top face.
         assert!(caps.iter().any(|b| b.prop("up") == Some("false")));
@@ -461,7 +510,8 @@ mod tests {
         // A wall at x = 2.
         for y in 1..4 {
             for z in -5..=5 {
-                w.blocks.insert([2, y, z], BlockSpec::new("minecraft:deepslate"));
+                w.blocks
+                    .insert([2, y, z], BlockSpec::new("minecraft:deepslate"));
             }
         }
         let placed = shelf::place_at(&mut w, [0, 2, 0]);

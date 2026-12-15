@@ -16,7 +16,10 @@ pub fn slots(host: &dyn mod_api::Host, player: PlayerRef) -> Vec<(u32, ItemStack
 }
 
 pub fn get(host: &dyn mod_api::Host, player: PlayerRef, slot: u32) -> Option<ItemStack> {
-    slots(host, player).into_iter().find(|(s, _)| *s == slot).map(|(_, st)| st)
+    slots(host, player)
+        .into_iter()
+        .find(|(s, _)| *s == slot)
+        .map(|(_, st)| st)
 }
 
 pub fn selected(host: &dyn mod_api::Host, player: PlayerRef) -> u32 {

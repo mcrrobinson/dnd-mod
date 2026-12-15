@@ -1,7 +1,9 @@
 //! Host glue the campaign systems share: messaging, sounds, inventory counts, tag checks and the
 //! game day. Every function tolerates an offline player or a stale handle by doing nothing.
 
-use mod_api::{EntityRef, Host, ItemStack, PlayerRef, RegistryEntry, ServerHost, SoundSource, Text};
+use mod_api::{
+    EntityRef, Host, ItemStack, PlayerRef, RegistryEntry, ServerHost, SoundSource, Text,
+};
 
 use super::model::IdOrTag;
 use super::util::PlayerId;
@@ -46,11 +48,17 @@ pub fn name(host: &dyn ServerHost, uuid: PlayerId) -> String {
 
 /// The day number on the overworld clock (Java `GameTime.day(server)`).
 pub fn day(host: &dyn ServerHost) -> i64 {
-    host.level("minecraft:overworld").and_then(|l| l.day_time(host)).unwrap_or(0) / TICKS_PER_DAY
+    host.level("minecraft:overworld")
+        .and_then(|l| l.day_time(host))
+        .unwrap_or(0)
+        / TICKS_PER_DAY
 }
 
 pub fn race(host: &mut dyn ServerHost, uuid: PlayerId) -> DndRace {
-    CHARACTER.get(host, mod_api::Holder::Player(uuid)).map(|c| c.race).unwrap_or_default()
+    CHARACTER
+        .get(host, mod_api::Holder::Player(uuid))
+        .map(|c| c.race)
+        .unwrap_or_default()
 }
 
 /// The race id `start_by_race` and rep actions use (`dndclasses:dwarf`), or `None` without one.
@@ -63,9 +71,10 @@ pub fn race_id(host: &mut dyn ServerHost, uuid: PlayerId) -> Option<String> {
 
 /// Whether a registry entry is in a tag of that registry, false when the host can't say.
 pub fn in_tag(host: &dyn Host, registry: &str, id: &str, tag: &str) -> bool {
-    let (Ok(registry_id), Ok(entry_id)) =
-        (mod_api::Identifier::parse(registry), mod_api::Identifier::parse(id))
-    else {
+    let (Ok(registry_id), Ok(entry_id)) = (
+        mod_api::Identifier::parse(registry),
+        mod_api::Identifier::parse(id),
+    ) else {
         return false;
     };
     let entry = RegistryEntry::new(registry_id, entry_id);
@@ -125,7 +134,9 @@ pub fn stack(host: &dyn Host, item: &str, count: i32) -> Option<ItemStack> {
 
 /// Gives items as `/give` does (overflow dropped at the player), splitting into full stacks.
 pub fn give(host: &mut dyn ServerHost, uuid: PlayerId, item: &str, count: i32) -> bool {
-    let Some(p) = host.player(uuid) else { return false };
+    let Some(p) = host.player(uuid) else {
+        return false;
+    };
     let mut left = count;
     while left > 0 {
         let n = left.min(64);
@@ -155,7 +166,11 @@ pub struct LiveEntity<'h> {
 impl<'h> LiveEntity<'h> {
     pub fn of(host: &'h dyn Host, entity: EntityRef) -> Option<Self> {
         let kind = entity.kind(host)?.id(host).to_string();
-        Some(LiveEntity { host, kind, tags: entity.tags(host).unwrap_or_default() })
+        Some(LiveEntity {
+            host,
+            kind,
+            tags: entity.tags(host).unwrap_or_default(),
+        })
     }
 }
 
@@ -173,15 +188,25 @@ impl EntityFacts for LiveEntity<'_> {
 
 /// The NPC role a command tag gives (`dndclasses.role.<role>`), Java `NpcRoles`.
 pub fn roles_of(tags: &[String]) -> Vec<String> {
-    tags.iter().filter_map(|t| t.strip_prefix("dndclasses.role.")).map(str::to_owned).collect()
+    tags.iter()
+        .filter_map(|t| t.strip_prefix("dndclasses.role."))
+        .map(str::to_owned)
+        .collect()
 }
 
 /// Whether `pos` in `level` is inside a structure matching `m` (by its pieces, as
 /// `getStructureContaining(...).hasChildren()` asks).
 pub fn in_structure(host: &dyn Host, level: mod_api::LevelRef, pos: [i32; 3], m: &IdOrTag) -> bool {
-    level.structures_at(host, pos).unwrap_or_default().iter().any(|s| {
-        s.in_piece && m.matches(&s.structure, |tag| in_tag(host, "minecraft:worldgen/structure", &s.structure, tag))
-    })
+    level
+        .structures_at(host, pos)
+        .unwrap_or_default()
+        .iter()
+        .any(|s| {
+            s.in_piece
+                && m.matches(&s.structure, |tag| {
+                    in_tag(host, "minecraft:worldgen/structure", &s.structure, tag)
+                })
+        })
 }
 
 // ------------------------------------------------------------------ commands
@@ -193,7 +218,10 @@ pub fn feedback(host: &mut dyn ServerHost, text: Text) {
 
 /// A failure line in red (`source.sendError`).
 pub fn feedback_error(host: &mut dyn ServerHost, text: Text) {
-    feedback(host, super::util::TextExt::color(text, super::util::Color::Red));
+    feedback(
+        host,
+        super::util::TextExt::color(text, super::util::Color::Red),
+    );
 }
 
 /// The player who ran the command, if a player did.

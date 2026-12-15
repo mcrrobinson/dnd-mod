@@ -27,7 +27,11 @@ use super::families::GNOMISH_BRICKS;
 use super::place;
 use super::random::{JavaRandom, java_round};
 use super::site::{Heightmap, Site};
-use super::spread::{self, RandomSpread, SpreadType};
+use super::spread::{self, RandomSpread};
+pub use super::spread::{
+    ANCIENT_LAIRS, BEHOLDER_LAIRS, COGSDEEPS, CRYPTS, DRAGON_LAIRS, DWARVEN_FORTRESSES,
+    DWARVEN_RUINS, GOBLIN_WARRENS, ORC_STRONGHOLDS,
+};
 use super::{Piece, PieceData, Start, StructureDef};
 use std::sync::Arc;
 
@@ -46,8 +50,7 @@ pub const GEM_LOOT: &str = "dndclasses:chests/cogsdeep_gems";
 pub const VAULT_LOOT: &str = "dndclasses:chests/cogsdeep_vault";
 /// The chest in the Commons and the observatory's. Not locked.
 pub const COMMONS_LOOT: &str = "dndclasses:chests/cogsdeep_commons";
-// TODO(merge): d20 — the Java locks the gem chest (DC 10) and the strongbox (DC 15) elsewhere (`CogsdeepLocks`);
-// the lock data isn't placed here.
+// The gem chest (DC 10) and the strongbox (DC 15) are locked by d20's lockpicking, from their loot tables.
 
 /// The burrow's floor (where you stand) lies between these heights.
 pub const MIN_FLOOR: i32 = 11;
@@ -60,34 +63,16 @@ pub const MAX_SURFACE: i32 = 150;
 pub const MAX_OPEN: f64 = 0.3;
 pub const CLEARANCE: i32 = 5;
 /// Burrow sample columns (a, b) for the rock check: the middle of each room.
-const ROCK_SAMPLES: [[i32; 2]; 8] = [[0, 0], [17, 0], [-17, 0], [0, -17], [0, 15], [37, 0], [12, 12], [-12, -12]];
-
-const fn set(spacing: i32, separation: i32, salt: i32) -> RandomSpread {
-    RandomSpread {
-        spacing,
-        separation,
-        salt,
-        spread: SpreadType::Linear,
-        exclusion: None,
-    }
-}
-// TODO(merge): world — these restate structure sets from their JSON; fold them into `spread.rs` with the other
-// packages' copies when the structure forks merge.
-pub const CRYPTS: RandomSpread = set(28, 10, 1_742_093_318);
-pub const GOBLIN_WARRENS: RandomSpread = set(32, 12, 1_286_094_417);
-pub const DWARVEN_RUINS: RandomSpread = set(36, 14, 1_398_270_461);
-pub const DWARVEN_FORTRESSES: RandomSpread = set(16, 6, 1_630_284_471);
-pub const BEHOLDER_LAIRS: RandomSpread = set(40, 16, 593_017_264);
-pub const ORC_STRONGHOLDS: RandomSpread = set(28, 10, 1_736_250_913);
-pub const ANCIENT_LAIRS: RandomSpread = set(32, 12, 1_609_283_741);
-pub const DRAGON_LAIRS: RandomSpread = RandomSpread {
-    exclusion: Some((&DWARVEN_FORTRESSES, 6)),
-    ..set(12, 4, 1_847_203_916)
-};
-pub const COGSDEEPS: RandomSpread = RandomSpread {
-    exclusion: Some((&spread::VILLAGES, 5)),
-    ..set(28, 10, 1_593_827_461)
-};
+const ROCK_SAMPLES: [[i32; 2]; 8] = [
+    [0, 0],
+    [17, 0],
+    [-17, 0],
+    [0, -17],
+    [0, 15],
+    [37, 0],
+    [12, 12],
+    [-12, -12],
+];
 
 /// Other structure sets that must not generate within `CLEARANCE` chunks.
 const KEEP_CLEAR_OF: [&RandomSpread; 8] = [
@@ -242,7 +227,10 @@ fn locate(site: &mut dyn Site) -> Option<Start> {
     // TODO(horizon-api): the Java only counts other sets' starts that really generate (it runs their site
     // checks: `StructureProximity.nearGenerating`); a Horizon structure can't run another's, so any grid start
     // counts here, which keeps burrows clear of a few more places than the Java did.
-    if KEEP_CLEAR_OF.iter().any(|set| set.near(seed, cx, cz, CLEARANCE)) {
+    if KEEP_CLEAR_OF
+        .iter()
+        .any(|set| set.near(seed, cx, cz, CLEARANCE))
+    {
         return None;
     }
     let burrow = desolation::chunk_key(cx, cz);
@@ -250,7 +238,16 @@ fn locate(site: &mut dyn Site) -> Option<Start> {
     let desolate = site.flag("desolate");
     Some(Start {
         pos: [x, surface, z],
-        pieces: plan(JavaRandom::new(piece_seed), x, z, surface, floor, door, burrow, desolate),
+        pieces: plan(
+            JavaRandom::new(piece_seed),
+            x,
+            z,
+            surface,
+            floor,
+            door,
+            burrow,
+            desolate,
+        ),
     })
 }
 
@@ -292,7 +289,10 @@ fn solid_rock(site: &mut dyn Site, x: i32, z: i32, floor: i32, door: Dir) -> boo
         let column = site.solid_column(px, pz);
         for y in floor - 1..=floor + 6 {
             total += 1;
-            let solid = usize::try_from(y - min_y).ok().and_then(|i| column.get(i).copied()).unwrap_or(false);
+            let solid = usize::try_from(y - min_y)
+                .ok()
+                .and_then(|i| column.get(i).copied())
+                .unwrap_or(false);
             if !solid {
                 open += 1;
             }
@@ -427,10 +427,21 @@ impl Piece for CogsPiece {
                 [clocktower::HALF, clocktower::TOP, clocktower::NEAR],
             ),
             Room::GemRoom => f.bbox([-7, -1, gem_room::NEAR], [7, gem_room::TOP, gem_room::FAR]),
-            Room::Grotto => f.bbox([grotto::TUNNEL_FROM, -4, -14], [grotto::CENTER + 12, 11, 14]),
+            Room::Grotto => f.bbox(
+                [grotto::TUNNEL_FROM, -4, -14],
+                [grotto::CENTER + 12, 11, 14],
+            ),
             Room::Observatory => f.bbox(
-                [-observatory::CLEAR_RADIUS, -8, -observatory::CLEAR_RADIUS - 4],
-                [observatory::CLEAR_RADIUS, observatory::CLEAR_HEIGHT, observatory::CLEAR_RADIUS + 4],
+                [
+                    -observatory::CLEAR_RADIUS,
+                    -8,
+                    -observatory::CLEAR_RADIUS - 4,
+                ],
+                [
+                    observatory::CLEAR_RADIUS,
+                    observatory::CLEAR_HEIGHT,
+                    observatory::CLEAR_RADIUS + 4,
+                ],
             ),
             Room::Shaft => f.bbox([-3, -1, -3], [3, self.top + 3, 3]),
         }
@@ -616,7 +627,10 @@ mod tests {
         let a = whole.area;
         for cx in a.min[0].div_euclid(16)..=a.max[0].div_euclid(16) {
             for cz in a.min[2].div_euclid(16)..=a.max[2].div_euclid(16) {
-                let area = BBox::new([cx * 16, a.min[1], cz * 16], [cx * 16 + 15, a.max[1], cz * 16 + 15]);
+                let area = BBox::new(
+                    [cx * 16, a.min[1], cz * 16],
+                    [cx * 16 + 15, a.max[1], cz * 16 + 15],
+                );
                 let mut rec = Recorder::new(area, start.pos[1]);
                 for p in &start.pieces {
                     p.build(&mut rec);
@@ -635,7 +649,11 @@ mod tests {
         let rec = testing::build_all(&start);
         testing::assert_declared(&COGSDEEP, &rec);
         testing::assert_round_trip(&COGSDEEP, &start);
-        let loot: Vec<_> = rec.block_entities.values().filter_map(|n| n.get("LootTable")).collect();
+        let loot: Vec<_> = rec
+            .block_entities
+            .values()
+            .filter_map(|n| n.get("LootTable"))
+            .collect();
         assert!(loot.contains(&&Nbt::str(VAULT_LOOT)));
         assert!(loot.contains(&&Nbt::str(GEM_LOOT)));
         let tinkers = rec
@@ -668,7 +686,10 @@ mod tests {
                 load(p.kind(), &f).unwrap()
             })
             .collect();
-        let desolate = Start { pos: start.pos, pieces };
+        let desolate = Start {
+            pos: start.pos,
+            pieces,
+        };
         let rec = testing::build_all(&desolate);
         assert!(rec.entities.is_empty());
         testing::assert_declared(&COGSDEEP, &rec);

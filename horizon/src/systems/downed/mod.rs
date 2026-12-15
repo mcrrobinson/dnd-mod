@@ -16,8 +16,8 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use mod_api::{
-    AttachmentCodec, AttachmentError, AttachmentType, AttributeModifier, AttributeOperation, Compound, Holder,
-    Identifier, ModifierLifetime, PlayerRef, ServerHost, SoundSource, Text,
+    AttachmentCodec, AttachmentError, AttachmentType, AttributeModifier, AttributeOperation,
+    Compound, Holder, Identifier, ModifierLifetime, PlayerRef, ServerHost, SoundSource, Text,
 };
 
 use super::{log, party, util};
@@ -118,7 +118,11 @@ impl State {
             bits: BIT_DOWNED | if self.stable { BIT_STABLE } else { 0 },
             passes: self.passes,
             fails: self.fails,
-            ticks_left: if self.stable { self.stable_left } else { self.next_save },
+            ticks_left: if self.stable {
+                self.stable_left
+            } else {
+                self.next_save
+            },
             give_up_held: self.give_up_held,
             stable_left: self.stable_left,
             attacker: self.attacker,
@@ -135,7 +139,11 @@ impl State {
             stable: s.stable(),
             stable_left: s.stable_left,
             attacker: s.attacker,
-            damage_type: if s.damage_type.is_empty() { "minecraft:generic".into() } else { s.damage_type.clone() },
+            damage_type: if s.damage_type.is_empty() {
+                "minecraft:generic".into()
+            } else {
+                s.damage_type.clone()
+            },
             ..Self::default()
         }
     }
@@ -208,11 +216,17 @@ static STATES: Mutex<Option<HashMap<u128, State>>> = Mutex::new(None);
 static GRACE: Mutex<Option<HashMap<u128, u64>>> = Mutex::new(None);
 
 fn with_states<R>(f: impl FnOnce(&mut HashMap<u128, State>) -> R) -> R {
-    f(STATES.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(HashMap::new))
+    f(STATES
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_or_insert_with(HashMap::new))
 }
 
 fn with_grace<R>(f: impl FnOnce(&mut HashMap<u128, u64>) -> R) -> R {
-    f(GRACE.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(HashMap::new))
+    f(GRACE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_or_insert_with(HashMap::new))
 }
 
 /// The player's state, if Downed (a copy).
@@ -247,7 +261,11 @@ pub fn is_stable(host: &mut dyn ServerHost, player: u128) -> bool {
 /// A Downed player's death saves so far: (passes, fails).
 pub fn saves(host: &mut dyn ServerHost, player: u128) -> (i32, i32) {
     let _ = host;
-    with_states(|s| s.get(&player).map(|st| (st.passes, st.fails)).unwrap_or((0, 0)))
+    with_states(|s| {
+        s.get(&player)
+            .map(|st| (st.passes, st.fails))
+            .unwrap_or((0, 0))
+    })
 }
 
 /// The tally for the HUDs, or `None` if not Downed.
@@ -279,13 +297,21 @@ pub type AfterDowned = fn(&mut dyn ServerHost, PlayerRef, &str);
 static AFTER_DOWNED: std::sync::RwLock<Vec<AfterDowned>> = std::sync::RwLock::new(Vec::new());
 
 pub fn add_after_downed(f: AfterDowned) {
-    AFTER_DOWNED.write().unwrap_or_else(|e| e.into_inner()).push(f);
+    AFTER_DOWNED
+        .write()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(f);
 }
 
 // ---- State changes ----
 
 /// Downs a player: 1 HP, crawling, death saves every 6 s. Does nothing if already Downed.
-pub fn down(host: &mut dyn ServerHost, player: PlayerRef, damage_type: &str, attacker: Option<u128>) {
+pub fn down(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    damage_type: &str,
+    attacker: Option<u128>,
+) {
     if is_downed_now(player.uuid()) {
         return;
     }
@@ -316,9 +342,17 @@ pub fn down(host: &mut dyn ServerHost, player: PlayerRef, damage_type: &str, att
     ));
     util::tell(host, player, line);
     let name = util::name(host, player);
-    tell_party(host, player, util::colored(format!("{name} is Downed!"), "red"));
+    tell_party(
+        host,
+        player,
+        util::colored(format!("{name} is Downed!"), "red"),
+    );
     log::info!("[Downed] {name} downed by {damage_type}");
-    for f in AFTER_DOWNED.read().unwrap_or_else(|e| e.into_inner()).clone() {
+    for f in AFTER_DOWNED
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+    {
         f(host, player, damage_type);
     }
 }
@@ -340,11 +374,23 @@ pub fn stabilise_for(host: &mut dyn ServerHost, player: PlayerRef, stand_up_tick
         return;
     };
     apply(host, player, &state);
-    let line = util::style(util::colored("You're stable. ", "yellow"), |s| s.bold = Some(true))
-        .append(util::colored(format!("You'll stand up in {} s, unless you're hit.", (stand_up_ticks + 19) / 20), "gray"));
+    let line = util::style(util::colored("You're stable. ", "yellow"), |s| {
+        s.bold = Some(true)
+    })
+    .append(util::colored(
+        format!(
+            "You'll stand up in {} s, unless you're hit.",
+            (stand_up_ticks + 19) / 20
+        ),
+        "gray",
+    ));
     util::tell(host, player, line);
     let name = util::name(host, player);
-    tell_party(host, player, util::colored(format!("{name} is stable."), "yellow"));
+    tell_party(
+        host,
+        player,
+        util::colored(format!("{name} is stable."), "yellow"),
+    );
     log::info!("[Downed] {name} is stable");
 }
 
@@ -359,17 +405,33 @@ pub fn revive(host: &mut dyn ServerHost, player: PlayerRef, health: f32) {
         let _ = living.set_health(host, health.min(max).max(1.0));
     }
     stand_up_effects(host, player);
-    util::tell(host, player, util::style(util::colored("You're back on your feet!", "green"), |s| s.bold = Some(true)));
+    util::tell(
+        host,
+        player,
+        util::style(util::colored("You're back on your feet!", "green"), |s| {
+            s.bold = Some(true)
+        }),
+    );
     let name = util::name(host, player);
-    tell_party(host, player, util::colored(format!("{name} is back up."), "green"));
+    tell_party(
+        host,
+        player,
+        util::colored(format!("{name} is back up."), "green"),
+    );
     log::info!("[Downed] {name} stood up");
 }
 
 /// Resistance I for 3 s, a moment of damage immunity, and a little fanfare (also Last Stand).
 pub fn stand_up_effects(host: &mut dyn ServerHost, player: PlayerRef) {
     start_grace(player.uuid());
-    if let (Some(living), Some(key)) = (util::living(host, player), host.effect_key("minecraft:resistance")) {
-        let _ = living.add_effect(host, &mod_api::ActiveEffect::new(key, 60, 0, false, true, true));
+    if let (Some(living), Some(key)) = (
+        util::living(host, player),
+        host.effect_key("minecraft:resistance"),
+    ) {
+        let _ = living.add_effect(
+            host,
+            &mod_api::ActiveEffect::new(key, 60, 0, false, true, true),
+        );
     }
     play_at(host, player, SOUND_REVIVED, 0.8, 1.0);
     // TODO(horizon-api): heart particles need a registered particle key (`Registrar::particle_key`).
@@ -380,25 +442,40 @@ static BLEEDING: Mutex<Vec<u128>> = Mutex::new(Vec::new());
 
 /// Whether the player is bleeding out right now (the death hook must not down them again).
 pub fn bleeding_out(player: u128) -> bool {
-    BLEEDING.lock().unwrap_or_else(|e| e.into_inner()).contains(&player)
+    BLEEDING
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .contains(&player)
 }
 
 /// The player dies from their wounds with the damage type that downed them. A Totem of Undying
 /// in hand still saves them (the game's hurt path pops it).
 pub fn bleed_out(host: &mut dyn ServerHost, player: PlayerRef) {
-    let Some(state) = with_states(|s| s.remove(&player.uuid())) else { return };
+    let Some(state) = with_states(|s| s.remove(&player.uuid())) else {
+        return;
+    };
     release(host, player);
     let name = util::name(host, player);
     log::info!("[Downed] {name} died ({})", state.damage_type);
     let attacker = state.attacker.and_then(|a| entity_by_uuid(host, a));
-    BLEEDING.lock().unwrap_or_else(|e| e.into_inner()).push(player.uuid());
+    BLEEDING
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(player.uuid());
     // TODO(horizon-api): no direct `die(source)`: hurt for far more than max health with the
     // stored type; an invulnerability window could swallow it, so health is zeroed first.
-    let hit = player.entity().hurt(host, &state.damage_type, f32::MAX / 4.0, attacker, attacker);
+    let hit = player
+        .entity()
+        .hurt(host, &state.damage_type, f32::MAX / 4.0, attacker, attacker);
     if hit != Some(true) {
-        let _ = player.entity().hurt(host, "minecraft:generic_kill", f32::MAX / 4.0, None, None);
+        let _ = player
+            .entity()
+            .hurt(host, "minecraft:generic_kill", f32::MAX / 4.0, None, None);
     }
-    BLEEDING.lock().unwrap_or_else(|e| e.into_inner()).retain(|p| *p != player.uuid());
+    BLEEDING
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|p| *p != player.uuid());
     if util::living(host, player).and_then(|l| l.alive(host)) == Some(true) {
         // A totem saved them.
         start_grace(player.uuid());
@@ -420,7 +497,10 @@ pub fn forget(host: &mut dyn ServerHost, player: PlayerRef) {
 /// Clears the synced state and the speed modifier.
 fn release(host: &mut dyn ServerHost, player: PlayerRef) {
     let _ = DOWNED.set(host, Holder::Player(player.uuid()), Snapshot::default());
-    if let (Some(living), Ok(id)) = (util::living(host, player), Identifier::parse(SPEED_MODIFIER)) {
+    if let (Some(living), Ok(id)) = (
+        util::living(host, player),
+        Identifier::parse(SPEED_MODIFIER),
+    ) {
         living.remove_attribute_modifier(host, "minecraft:movement_speed", &id);
     }
 }
@@ -430,23 +510,38 @@ fn apply(host: &mut dyn ServerHost, player: PlayerRef, state: &State) {
     let mut snapshot = state.snapshot();
     if let Some(helper) = stabilise::helper_of(player.uuid()).and_then(|h| host.player(h)) {
         snapshot.helper = util::name(host, helper);
-        snapshot.helper_ticks = (stabilise::progress(helper.uuid()) * stabilise::HOLD_TICKS as f32) as i32;
+        snapshot.helper_ticks =
+            (stabilise::progress(helper.uuid()) * stabilise::HOLD_TICKS as f32) as i32;
     }
     if DOWNED.get(host, Holder::Player(player.uuid())).ok() != Some(snapshot.clone()) {
         let _ = DOWNED.set(host, Holder::Player(player.uuid()), snapshot);
     }
-    let Some(living) = util::living(host, player) else { return };
-    let Ok(id) = Identifier::parse(SPEED_MODIFIER) else { return };
-    let present = living.attribute_modifiers(host, "minecraft:movement_speed").is_some_and(|m| m.iter().any(|m| m.id == id));
+    let Some(living) = util::living(host, player) else {
+        return;
+    };
+    let Ok(id) = Identifier::parse(SPEED_MODIFIER) else {
+        return;
+    };
+    let present = living
+        .attribute_modifiers(host, "minecraft:movement_speed")
+        .is_some_and(|m| m.iter().any(|m| m.id == id));
     if !present {
-        let modifier = AttributeModifier::new(id, SPEED_PENALTY, AttributeOperation::AddMultipliedTotal);
-        living.add_attribute_modifier(host, "minecraft:movement_speed", modifier, ModifierLifetime::Transient);
+        let modifier =
+            AttributeModifier::new(id, SPEED_PENALTY, AttributeOperation::AddMultipliedTotal);
+        living.add_attribute_modifier(
+            host,
+            "minecraft:movement_speed",
+            modifier,
+            ModifierLifetime::Transient,
+        );
     }
 }
 
 /// On join: resumes a state saved by a server stop, with a fresh 6 s timer.
 pub fn resume(host: &mut dyn ServerHost, player: PlayerRef) {
-    let saved = DOWNED.get(host, Holder::Player(player.uuid())).unwrap_or_default();
+    let saved = DOWNED
+        .get(host, Holder::Player(player.uuid()))
+        .unwrap_or_default();
     if !saved.downed() {
         return;
     }
@@ -462,7 +557,12 @@ pub fn resume(host: &mut dyn ServerHost, player: PlayerRef) {
     }
     apply(host, player, &state);
     util::tell(host, player, util::colored("You're still Downed.", "red"));
-    log::info!("[Downed] {} resumed Downed ({} passes, {} fails)", util::name(host, player), state.passes, state.fails);
+    log::info!(
+        "[Downed] {} resumed Downed ({} passes, {} fails)",
+        util::name(host, player),
+        state.passes,
+        state.fails
+    );
 }
 
 /// A new player entity for the same player (leaving the End): keep the state on it.
@@ -474,7 +574,9 @@ pub fn reapply(host: &mut dyn ServerHost, player: PlayerRef) {
 
 /// Adds fails (from a roll or a hit); three and the player bleeds out.
 pub fn add_fails(host: &mut dyn ServerHost, player: PlayerRef, count: i32) {
-    let Some((dead, state)) = edit(player.uuid(), |st| (st.add_fails(count), st.clone())) else { return };
+    let Some((dead, state)) = edit(player.uuid(), |st| (st.add_fails(count), st.clone())) else {
+        return;
+    };
     apply(host, player, &state);
     if dead {
         bleed_out(host, player);
@@ -482,7 +584,9 @@ pub fn add_fails(host: &mut dyn ServerHost, player: PlayerRef, count: i32) {
 }
 
 pub fn add_pass(host: &mut dyn ServerHost, player: PlayerRef) {
-    let Some((stable, state)) = edit(player.uuid(), |st| (st.add_pass(), st.clone())) else { return };
+    let Some((stable, state)) = edit(player.uuid(), |st| (st.add_pass(), st.clone())) else {
+        return;
+    };
     apply(host, player, &state);
     if stable {
         stabilise(host, player);
@@ -508,7 +612,9 @@ pub fn tick(host: &mut dyn ServerHost) {
         return;
     }
     for id in ids {
-        let Some(player) = host.player(id) else { continue };
+        let Some(player) = host.player(id) else {
+            continue;
+        };
         if util::living(host, player).and_then(|l| l.alive(host)) != Some(true) {
             forget(host, player);
             continue;
@@ -562,13 +668,23 @@ pub fn tick(host: &mut dyn ServerHost) {
         }
         match next {
             Next::GiveUp => {
-                util::tell(host, player, util::colored("You give in to your wounds.", "dark_red"));
+                util::tell(
+                    host,
+                    player,
+                    util::colored("You give in to your wounds.", "dark_red"),
+                );
                 bleed_out(host, player);
             }
             Next::StandUp => {
                 revive(host, player, 1.0);
-                if let (Some(living), Some(key)) = (util::living(host, player), host.effect_key("minecraft:weakness")) {
-                    let _ = living.add_effect(host, &mod_api::ActiveEffect::new(key, 200, 0, false, true, true));
+                if let (Some(living), Some(key)) = (
+                    util::living(host, player),
+                    host.effect_key("minecraft:weakness"),
+                ) {
+                    let _ = living.add_effect(
+                        host,
+                        &mod_api::ActiveEffect::new(key, 200, 0, false, true, true),
+                    );
                 }
             }
             Next::Save => saves::roll_save(host, player),
@@ -611,7 +727,10 @@ mod tests {
         assert!(!st.add_pass());
         assert!(!st.add_pass());
         assert!(st.add_pass());
-        let mut st = State { stable: true, ..State::default() };
+        let mut st = State {
+            stable: true,
+            ..State::default()
+        };
         assert!(!st.add_fails(1));
         assert!(!st.stable);
         assert_eq!(st.next_save, SAVE_INTERVAL);
@@ -624,13 +743,28 @@ mod tests {
 
     #[test]
     fn snapshot_round_trips() {
-        let st = State { passes: 1, fails: 2, stable: true, stable_left: 77, attacker: Some(9), ..State::default() };
+        let st = State {
+            passes: 1,
+            fails: 2,
+            stable: true,
+            stable_left: 77,
+            attacker: Some(9),
+            ..State::default()
+        };
         let snap = st.snapshot();
         assert!(snap.downed() && snap.stable());
         assert_eq!(snap.ticks_left, 77);
         let back = decode(&encode(&snap).unwrap()).unwrap();
         assert_eq!(back, snap);
         let restored = State::from_snapshot(&back);
-        assert_eq!((restored.passes, restored.fails, restored.stable, restored.attacker), (1, 2, true, Some(9)));
+        assert_eq!(
+            (
+                restored.passes,
+                restored.fails,
+                restored.stable,
+                restored.attacker
+            ),
+            (1, 2, true, Some(9))
+        );
     }
 }

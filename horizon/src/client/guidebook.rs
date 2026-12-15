@@ -7,8 +7,8 @@
 
 use std::sync::RwLock;
 
-use mod_api::text::TextContent;
 use mod_api::client::hud_layout::Blend;
+use mod_api::text::TextContent;
 use mod_api::{ClientHost, DrawContext, GuiDraw, HostSide, Identifier, RightClickItemEvent, Text};
 
 use super::picker::role_text;
@@ -45,7 +45,7 @@ pub type Codex = fn(Option<DndClass>) -> Vec<Vec<Text>>;
 static FEATS: RwLock<Option<FeatEntries>> = RwLock::new(None);
 static CODEX: RwLock<Option<Codex>> = RwLock::new(None);
 
-/// TODO(merge): feats — `Feat.values()` for the Feats pages.
+/// Set by `client::character_tab` from d20's `Feat::ALL`.
 pub fn set_feat_entries(f: FeatEntries) {
     *FEATS.write().unwrap_or_else(|e| e.into_inner()) = Some(f);
 }
@@ -88,12 +88,23 @@ struct Pages<'a> {
 
 impl<'a> Pages<'a> {
     fn new(host: &'a dyn ClientHost) -> Self {
-        Pages { host, pages: Vec::new(), current: Vec::new() }
+        Pages {
+            host,
+            pages: Vec::new(),
+            current: Vec::new(),
+        }
     }
 
     fn wrap(&self, paragraph: &Text) -> Vec<Text> {
-        let lines = self.host.text_split(paragraph, PAGE_WIDTH).unwrap_or_else(|_| vec![paragraph.clone()]);
-        if lines.is_empty() { vec![blank()] } else { lines }
+        let lines = self
+            .host
+            .text_split(paragraph, PAGE_WIDTH)
+            .unwrap_or_else(|_| vec![paragraph.clone()]);
+        if lines.is_empty() {
+            vec![blank()]
+        } else {
+            lines
+        }
     }
 
     fn section(&mut self, paragraphs: Vec<Text>) {
@@ -142,14 +153,19 @@ pub fn with_bold(point: &str) -> Text {
         && let Some(end) = rest.find("**")
         && end > 0
     {
-        return bold(Text::literal(&rest[..end])).append(Text::literal(rest[end + 2..].replace('*', "")));
+        return bold(Text::literal(&rest[..end]))
+            .append(Text::literal(rest[end + 2..].replace('*', "")));
     }
     Text::literal(class_info::for_game(text))
 }
 
 fn bullet_list(header: &str, color: &str, points: &[String]) -> Vec<Text> {
     let mut lines = vec![styled(tr(header), color, true, false)];
-    lines.extend(points.iter().map(|p| Text::literal("• ").append(with_bold(p))));
+    lines.extend(
+        points
+            .iter()
+            .map(|p| Text::literal("• ").append(with_bold(p))),
+    );
     lines
 }
 
@@ -182,21 +198,49 @@ fn build_pages(host: &dyn ClientHost) -> Vec<Vec<Text>> {
 fn class_pages(pages: &mut Pages<'_>, info: &ClassInfo, yours: bool, progress: &ClassProgress) {
     let mut intro = vec![styled(Text::literal(&info.name), "dark_blue", true, false)];
     if yours {
-        intro.push(util::style(tr("book.dndclasses.class_guidebook.your_class"), |s| s.italic = Some(true)));
+        intro.push(util::style(
+            tr("book.dndclasses.class_guidebook.your_class"),
+            |s| s.italic = Some(true),
+        ));
         intro.push(blank());
         intro.push(tr("book.dndclasses.class_guidebook.intro"));
     }
     intro.push(blank());
-    intro.extend(bullet_list("book.dndclasses.class_guidebook.pros", "dark_green", &info.pros));
+    intro.extend(bullet_list(
+        "book.dndclasses.class_guidebook.pros",
+        "dark_green",
+        &info.pros,
+    ));
     pages.section(intro);
-    pages.section(bullet_list("book.dndclasses.class_guidebook.cons", "dark_red", &info.cons));
-    let mut special = bullet_list("book.dndclasses.class_guidebook.special", "dark_purple", &info.special);
+    pages.section(bullet_list(
+        "book.dndclasses.class_guidebook.cons",
+        "dark_red",
+        &info.cons,
+    ));
+    let mut special = bullet_list(
+        "book.dndclasses.class_guidebook.special",
+        "dark_purple",
+        &info.special,
+    );
     special.push(blank());
     if info.special_on_key {
-        let key = styled(Text::new(TextContent::Keybind(keys::label(keys::POWER_UP))), "dark_purple", true, false);
-        special.push(Text::translate("book.dndclasses.class_guidebook.key", vec![key]));
+        let key = styled(
+            Text::new(TextContent::Keybind(keys::label(keys::POWER_UP))),
+            "dark_purple",
+            true,
+            false,
+        );
+        special.push(Text::translate(
+            "book.dndclasses.class_guidebook.key",
+            vec![key],
+        ));
         special.push(blank());
-        special.push(styled(tr("book.dndclasses.class_guidebook.rebind"), "gray", false, false));
+        special.push(styled(
+            tr("book.dndclasses.class_guidebook.rebind"),
+            "gray",
+            false,
+            false,
+        ));
     } else {
         special.push(tr("book.dndclasses.class_guidebook.passive"));
     }
@@ -208,16 +252,31 @@ fn class_pages(pages: &mut Pages<'_>, info: &ClassInfo, yours: bool, progress: &
     }
     if !info.subclasses.is_empty() {
         pages.section(vec![
-            styled(tr("book.dndclasses.class_guidebook.subclasses"), "dark_aqua", true, false),
-            Text::translate("book.dndclasses.class_guidebook.subclasses_intro", vec![Text::literal(SUBCLASS_LEVEL.to_string())]),
+            styled(
+                tr("book.dndclasses.class_guidebook.subclasses"),
+                "dark_aqua",
+                true,
+                false,
+            ),
+            Text::translate(
+                "book.dndclasses.class_guidebook.subclasses_intro",
+                vec![Text::literal(SUBCLASS_LEVEL.to_string())],
+            ),
         ]);
         for sub in &info.subclasses {
             let mut lines = vec![styled(Text::literal(&sub.name), "dark_purple", true, false)];
             if yours && progress.class == info.id && progress.has_subclass(&sub.id) {
-                lines.push(styled(tr("book.dndclasses.class_guidebook.your_subclass"), "dark_green", false, true));
+                lines.push(styled(
+                    tr("book.dndclasses.class_guidebook.your_subclass"),
+                    "dark_green",
+                    false,
+                    true,
+                ));
             }
             if !sub.flavour.is_empty() {
-                lines.push(util::style(Text::literal(&sub.flavour), |s| s.italic = Some(true)));
+                lines.push(util::style(Text::literal(&sub.flavour), |s| {
+                    s.italic = Some(true)
+                }));
             }
             lines.push(blank());
             lines.push(Text::translate(
@@ -232,24 +291,57 @@ fn class_pages(pages: &mut Pages<'_>, info: &ClassInfo, yours: bool, progress: &
 
 fn role_pages(pages: &mut Pages<'_>, info: &ClassInfo) {
     let mut role = vec![
-        styled(tr("book.dndclasses.class_guidebook.role"), "dark_aqua", true, false),
-        Text::translate("book.dndclasses.class_guidebook.role.primary", vec![bold(role_text(info.role))]),
-        Text::translate("book.dndclasses.class_guidebook.role.secondary", vec![role_text(info.secondary_role)]),
+        styled(
+            tr("book.dndclasses.class_guidebook.role"),
+            "dark_aqua",
+            true,
+            false,
+        ),
+        Text::translate(
+            "book.dndclasses.class_guidebook.role.primary",
+            vec![bold(role_text(info.role))],
+        ),
+        Text::translate(
+            "book.dndclasses.class_guidebook.role.secondary",
+            vec![role_text(info.secondary_role)],
+        ),
     ];
     if !info.role_blurb.is_empty() {
         role.push(blank());
-        role.push(Text::literal(format!("{}.", class_info::for_game(&info.role_blurb))));
+        role.push(Text::literal(format!(
+            "{}.",
+            class_info::for_game(&info.role_blurb)
+        )));
     }
     role.push(blank());
-    role.push(styled(tr(&format!("{}.description", info.role.translation_key())), "gray", false, false));
+    role.push(styled(
+        tr(&format!("{}.description", info.role.translation_key())),
+        "gray",
+        false,
+        false,
+    ));
     role.push(blank());
-    role.push(styled(tr("book.dndclasses.class_guidebook.role.party"), "dark_aqua", true, false));
+    role.push(styled(
+        tr("book.dndclasses.class_guidebook.role.party"),
+        "dark_aqua",
+        true,
+        false,
+    ));
     role.push(tr(&format!("{}.synergy", info.role.translation_key())));
     pages.section(role);
     if !info.obstacles.is_empty() {
-        let mut obstacles = bullet_list("book.dndclasses.class_guidebook.obstacles", "gold", &info.obstacles);
+        let mut obstacles = bullet_list(
+            "book.dndclasses.class_guidebook.obstacles",
+            "gold",
+            &info.obstacles,
+        );
         obstacles.push(blank());
-        obstacles.push(styled(tr("book.dndclasses.class_guidebook.obstacles.note"), "gray", false, false));
+        obstacles.push(styled(
+            tr("book.dndclasses.class_guidebook.obstacles.note"),
+            "gray",
+            false,
+            false,
+        ));
         pages.section(obstacles);
     }
 }
@@ -264,24 +356,69 @@ fn skill_name(skill: &str) -> Text {
 }
 
 fn abilities_pages(pages: &mut Pages<'_>, info: &ClassInfo) {
-    let mut lines = vec![styled(tr("book.dndclasses.class_guidebook.your_abilities"), "dark_aqua", true, false)];
+    let mut lines = vec![styled(
+        tr("book.dndclasses.class_guidebook.your_abilities"),
+        "dark_aqua",
+        true,
+        false,
+    )];
     for a in Ability::ALL {
         let score = info.abilities.get(a.short_key()).copied().unwrap_or(10);
         let m = modifier(score);
         let value = format!("{score} ({}{m})", if m < 0 { "" } else { "+" });
-        lines.push(tr(&a.translation_key()).append(Text::literal(" ")).append(bold(Text::literal(value))));
+        lines.push(
+            tr(&a.translation_key())
+                .append(Text::literal(" "))
+                .append(bold(Text::literal(value))),
+        );
     }
     lines.push(blank());
-    let saves: Vec<Text> = info.saves.iter().map(|s| tr(&format!("ability.dndclasses.{}.short", s.to_ascii_lowercase()))).collect();
-    lines.push(styled(Text::translate("book.dndclasses.class_guidebook.saves", vec![join(saves)]), "dark_green", false, false));
+    let saves: Vec<Text> = info
+        .saves
+        .iter()
+        .map(|s| {
+            tr(&format!(
+                "ability.dndclasses.{}.short",
+                s.to_ascii_lowercase()
+            ))
+        })
+        .collect();
+    lines.push(styled(
+        Text::translate("book.dndclasses.class_guidebook.saves", vec![join(saves)]),
+        "dark_green",
+        false,
+        false,
+    ));
     // TODO(merge): abilities — Java lists skills in `Skill.values()` order; this keeps the file's.
-    let mut skills: Vec<Text> = info.skills.iter().filter(|s| !info.expertise.contains(s)).map(|s| skill_name(s)).collect();
-    skills.extend(info.expertise.iter().map(|s| skill_name(s).append(Text::literal(" ◆"))));
-    lines.push(styled(Text::translate("book.dndclasses.class_guidebook.skills", vec![join(skills)]), "dark_purple", false, false));
+    let mut skills: Vec<Text> = info
+        .skills
+        .iter()
+        .filter(|s| !info.expertise.contains(s))
+        .map(|s| skill_name(s))
+        .collect();
+    skills.extend(
+        info.expertise
+            .iter()
+            .map(|s| skill_name(s).append(Text::literal(" ◆"))),
+    );
+    lines.push(styled(
+        Text::translate("book.dndclasses.class_guidebook.skills", vec![join(skills)]),
+        "dark_purple",
+        false,
+        false,
+    ));
     pages.section(lines);
     pages.section(vec![Text::translate(
         "book.dndclasses.class_guidebook.ability_points",
-        [ASI_POINTS_PER_LEVEL, ASI_LEVELS[0], ASI_LEVELS[1], NATURAL_CAP].iter().map(|n| Text::literal(n.to_string())).collect(),
+        [
+            ASI_POINTS_PER_LEVEL,
+            ASI_LEVELS[0],
+            ASI_LEVELS[1],
+            NATURAL_CAP,
+        ]
+        .iter()
+        .map(|n| Text::literal(n.to_string()))
+        .collect(),
     )]);
 }
 
@@ -302,17 +439,34 @@ fn join(parts: Vec<Text>) -> Text {
 
 fn feats_pages(pages: &mut Pages<'_>, progress: &ClassProgress) {
     let mut lines = vec![
-        styled(tr("book.dndclasses.class_guidebook.feats"), "dark_aqua", true, false),
+        styled(
+            tr("book.dndclasses.class_guidebook.feats"),
+            "dark_aqua",
+            true,
+            false,
+        ),
         Text::translate(
             "book.dndclasses.class_guidebook.feats_intro",
-            [FEAT_LEVEL, ASI_LEVELS[0], ASI_LEVELS[1], FEAT_COST].iter().map(|n| Text::literal(n.to_string())).collect(),
+            [FEAT_LEVEL, ASI_LEVELS[0], ASI_LEVELS[1], FEAT_COST]
+                .iter()
+                .map(|n| Text::literal(n.to_string()))
+                .collect(),
         ),
     ];
     let feats = *FEATS.read().unwrap_or_else(|e| e.into_inner());
     for feat in feats.map(|f| f(progress)).unwrap_or_default() {
         lines.push(blank());
         let title = format!("{}{}", feat.name, if feat.taken { " (taken)" } else { "" });
-        lines.push(styled(Text::literal(title), if feat.taken { "dark_green" } else { "dark_purple" }, true, false));
+        lines.push(styled(
+            Text::literal(title),
+            if feat.taken {
+                "dark_green"
+            } else {
+                "dark_purple"
+            },
+            true,
+            false,
+        ));
         for sentence in split_sentences(&feat.description) {
             lines.push(Text::literal(sentence));
         }
@@ -336,13 +490,23 @@ pub fn split_sentences(text: &str) -> Vec<String> {
 
 fn heritage_pages(pages: &mut Pages<'_>, race: &RaceInfo, ancestry: DragonAncestry) {
     let mut lines = vec![
-        styled(Text::literal(class_info::race_display_name(race, ancestry)), "dark_blue", true, false),
-        util::style(tr("book.dndclasses.class_guidebook.your_heritage"), |s| s.italic = Some(true)),
+        styled(
+            Text::literal(class_info::race_display_name(race, ancestry)),
+            "dark_blue",
+            true,
+            false,
+        ),
+        util::style(tr("book.dndclasses.class_guidebook.your_heritage"), |s| {
+            s.italic = Some(true)
+        }),
         blank(),
         Text::literal(format!("{}.", race.summary)),
         blank(),
         styled(
-            Text::translate("book.dndclasses.class_guidebook.abilities", vec![Text::literal(race.ability_text())]),
+            Text::translate(
+                "book.dndclasses.class_guidebook.abilities",
+                vec![Text::literal(race.ability_text())],
+            ),
             "dark_aqua",
             false,
             false,
@@ -350,19 +514,38 @@ fn heritage_pages(pages: &mut Pages<'_>, race: &RaceInfo, ancestry: DragonAncest
     ];
     let stats = race.stats.describe();
     if !stats.is_empty() {
-        lines.push(styled(Text::literal(stats.join(", ")), "dark_green", false, false));
+        lines.push(styled(
+            Text::literal(stats.join(", ")),
+            "dark_green",
+            false,
+            false,
+        ));
     }
     pages.section(lines);
-    pages.section(bullet_list("book.dndclasses.class_guidebook.traits", "dark_purple", &race.traits));
+    pages.section(bullet_list(
+        "book.dndclasses.class_guidebook.traits",
+        "dark_purple",
+        &race.traits,
+    ));
 }
 
 fn codex_pages(pages: &mut Pages<'_>, yours: Option<DndClass>) {
     pages.section(vec![
-        styled(tr("book.dndclasses.class_guidebook.codex"), "dark_aqua", true, false),
+        styled(
+            tr("book.dndclasses.class_guidebook.codex"),
+            "dark_aqua",
+            true,
+            false,
+        ),
         blank(),
         tr("book.dndclasses.class_guidebook.codex.intro"),
         blank(),
-        styled(tr("book.dndclasses.class_guidebook.codex.key"), "gray", false, false),
+        styled(
+            tr("book.dndclasses.class_guidebook.codex.key"),
+            "gray",
+            false,
+            false,
+        ),
     ]);
     let codex = *CODEX.read().unwrap_or_else(|e| e.into_inner());
     for block in codex.map(|f| f(yours)).unwrap_or_default() {
@@ -380,7 +563,11 @@ pub struct Guidebook {
 
 impl Guidebook {
     pub fn new() -> Self {
-        Guidebook { pages: None, page: 0, origin: [0.0, 0.0] }
+        Guidebook {
+            pages: None,
+            page: 0,
+            origin: [0.0, 0.0],
+        }
     }
 
     fn forward(&self) -> [f32; 4] {
@@ -435,7 +622,10 @@ impl ModScreen for Guidebook {
         let indicator = host
             .text_string(&Text::translate(
                 "book.pageIndicator",
-                vec![Text::literal((self.page + 1).to_string()), Text::literal(count.to_string())],
+                vec![
+                    Text::literal((self.page + 1).to_string()),
+                    Text::literal(count.to_string()),
+                ],
             ))
             .unwrap_or_default();
         let width = draw.text_width(&indicator);
@@ -448,7 +638,13 @@ impl ModScreen for Guidebook {
         });
         if let Some(page) = self.pages.as_ref().and_then(|p| p.get(self.page)) {
             for (i, line) in page.iter().enumerate() {
-                draws.push(GuiDraw::Text { text: line.clone(), x: xi + 36, y: yi + 32 + i as i32 * 9, color: 0xFF00_0000, shadow: false });
+                draws.push(GuiDraw::Text {
+                    text: line.clone(),
+                    x: xi + 36,
+                    y: yi + 32 + i as i32 * 9,
+                    color: 0xFF00_0000,
+                    shadow: false,
+                });
             }
         }
         for (rect, shown, sprite) in [
@@ -456,7 +652,11 @@ impl ModScreen for Guidebook {
             (self.backward(), self.page > 0, "widget/page_backward"),
         ] {
             if shown {
-                let sprite = if over(rect, mouse) { format!("{sprite}_highlighted") } else { sprite.to_owned() };
+                let sprite = if over(rect, mouse) {
+                    format!("{sprite}_highlighted")
+                } else {
+                    sprite.to_owned()
+                };
                 draws.push(GuiDraw::AtlasSprite {
                     sprite: format!("minecraft:{sprite}").into(),
                     x: rect[0] as i32,
@@ -470,7 +670,13 @@ impl ModScreen for Guidebook {
         let _ = draw.gui_paint(&draws);
     }
 
-    fn mouse_pressed(&mut self, _host: &dyn ClientHost, mouse: [f32; 2], button: i32, _modifiers: u32) -> bool {
+    fn mouse_pressed(
+        &mut self,
+        _host: &dyn ClientHost,
+        mouse: [f32; 2],
+        button: i32,
+        _modifiers: u32,
+    ) -> bool {
         if button != 0 {
             return false;
         }
@@ -503,8 +709,13 @@ impl ModScreen for Guidebook {
 /// From `right_click_item` on the client: using the guidebook opens it (Java
 /// `ClassGuidebookItem.clientOpener`).
 pub fn right_click_item(host: &HostSide<'_>, event: &RightClickItemEvent<'_>) -> bool {
-    let HostSide::Client(host) = host else { return false };
-    let is_book = Identifier::parse(ITEM_ID).ok().and_then(|id| host.item_key(&id)) == Some(event.click.stack.item());
+    let HostSide::Client(host) = host else {
+        return false;
+    };
+    let is_book = Identifier::parse(ITEM_ID)
+        .ok()
+        .and_then(|id| host.item_key(&id))
+        == Some(event.click.stack.item());
     if is_book {
         screens::open(Box::new(Guidebook::new()));
     }
@@ -525,7 +736,10 @@ mod tests {
 
     #[test]
     fn sentences() {
-        assert_eq!(split_sentences("One. Two. Three"), vec!["One.", "Two.", "Three"]);
+        assert_eq!(
+            split_sentences("One. Two. Three"),
+            vec!["One.", "Two.", "Three"]
+        );
         assert_eq!(split_sentences("No split"), vec!["No split"]);
     }
 

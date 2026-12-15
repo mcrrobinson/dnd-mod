@@ -4,7 +4,9 @@
 
 use crate::world::layout::block::{BlockSpec, pillar, slab};
 use crate::world::layout::dir::{Axis, Dir};
-use crate::world::layout::families::{CRACKED_RUNIC_DEEPSLATE_BRICKS, OSSUARY_BRICKS, SCRAP_LASHED_PLANKS};
+use crate::world::layout::families::{
+    CRACKED_RUNIC_DEEPSLATE_BRICKS, OSSUARY_BRICKS, SCRAP_LASHED_PLANKS,
+};
 
 use super::piece::DungeonBuilder;
 use super::theme::{GRAVE_MOSS, HORIZONTAL};
@@ -28,7 +30,12 @@ const OCCUPIED_CHANCE: f32 = 0.35;
 
 /// The four floor corners just inside the walls (ring 2).
 pub fn corners(width: i32, depth: i32) -> [[i32; 2]; 4] {
-    [[2, 2], [width - 3, 2], [2, depth - 3], [width - 3, depth - 3]]
+    [
+        [2, 2],
+        [width - 3, 2],
+        [2, depth - 3],
+        [width - 3, depth - 3],
+    ]
 }
 
 /// Cobwebs in the room's four top corners, each with `chance`.
@@ -43,18 +50,34 @@ pub fn corner_cobwebs(b: &mut DungeonBuilder, width: i32, depth: i32, top: i32, 
 /// 1-4 lit candles.
 pub fn candles(b: &mut DungeonBuilder, x: i32, y: i32, z: i32) {
     let count = 1 + b.dressing.next_int_bound(4);
-    b.set_if_air(x, y, z, BlockSpec::new("minecraft:candle").int("candles", count).flag("lit", true));
+    b.set_if_air(
+        x,
+        y,
+        z,
+        BlockSpec::new("minecraft:candle")
+            .int("candles", count)
+            .flag("lit", true),
+    );
 }
 
 /// A skeleton skull on the floor at a random angle.
 pub fn skull(b: &mut DungeonBuilder, x: i32, y: i32, z: i32) {
     let r = b.dressing.next_int_bound(16);
-    b.set_if_air(x, y, z, BlockSpec::new("minecraft:skeleton_skull").int("rotation", r));
+    b.set_if_air(
+        x,
+        y,
+        z,
+        BlockSpec::new("minecraft:skeleton_skull").int("rotation", r),
+    );
 }
 
 /// A heap of bones: a bone block on its side, sometimes a second on top, and a skull.
 pub fn bone_pile(b: &mut DungeonBuilder, x: i32, z: i32) {
-    let axis = if b.dressing.next_boolean() { Axis::X } else { Axis::Z };
+    let axis = if b.dressing.next_boolean() {
+        Axis::X
+    } else {
+        Axis::Z
+    };
     if !b.set_if_air(x, 1, z, pillar("minecraft:bone_block", axis)) {
         return;
     }
@@ -69,7 +92,10 @@ pub fn bone_pile(b: &mut DungeonBuilder, x: i32, z: i32) {
 }
 
 fn sarcophagus_half(to_head: Dir, part: &'static str, occupied: bool) -> BlockSpec {
-    BlockSpec::new(SARCOPHAGUS).facing(to_head).with("part", part).flag("occupied", occupied)
+    BlockSpec::new(SARCOPHAGUS)
+        .facing(to_head)
+        .with("part", part)
+        .flag("occupied", occupied)
 }
 
 /// A sarcophagus two blocks long from local (x, z) (its head) running `along` to its foot.
@@ -77,7 +103,12 @@ pub fn sarcophagus(b: &mut DungeonBuilder, x: i32, z: i32, along: Dir, candles_a
     let occupied = b.dressing.next_float() < OCCUPIED_CHANCE;
     let to_head = along.opposite();
     b.set_if_air(x, 1, z, sarcophagus_half(to_head, "head", occupied));
-    b.set_if_air(x + along.dx(), 1, z + along.dz(), sarcophagus_half(to_head, "foot", occupied));
+    b.set_if_air(
+        x + along.dx(),
+        1,
+        z + along.dz(),
+        sarcophagus_half(to_head, "foot", occupied),
+    );
     if b.dressing.next_float() < 0.5 {
         let step = if candles_at_foot { 2 } else { -1 };
         let cx = x + along.dx() * step;
@@ -109,7 +140,14 @@ pub fn moss_patches(b: &mut DungeonBuilder, width: i32, depth: i32, count: i32) 
 }
 
 /// Funerary Reliefs set into the inner wall at height `y`, `offsets` either side of each wall's middle.
-pub fn wall_reliefs(b: &mut DungeonBuilder, width: i32, depth: i32, y: i32, offsets: &[i32], chance: f32) {
+pub fn wall_reliefs(
+    b: &mut DungeonBuilder,
+    width: i32,
+    depth: i32,
+    y: i32,
+    offsets: &[i32],
+    chance: f32,
+) {
     for wall in HORIZONTAL {
         for &offset in offsets {
             if b.dressing.next_float() >= chance {
@@ -121,7 +159,13 @@ pub fn wall_reliefs(b: &mut DungeonBuilder, width: i32, depth: i32, y: i32, offs
                 Dir::West => (1, depth / 2 + offset),
                 _ => (width - 2, depth / 2 + offset),
             };
-            set_if_plain_wall(b, x, y, z, BlockSpec::new(FUNERARY_RELIEF).facing(wall.opposite()));
+            set_if_plain_wall(
+                b,
+                x,
+                y,
+                z,
+                BlockSpec::new(FUNERARY_RELIEF).facing(wall.opposite()),
+            );
         }
     }
 }
@@ -130,7 +174,9 @@ pub fn wall_reliefs(b: &mut DungeonBuilder, width: i32, depth: i32, y: i32, offs
 pub fn is_plain_wall(name: &str) -> bool {
     matches!(
         name,
-        "minecraft:stone_bricks" | "minecraft:mossy_stone_bricks" | "minecraft:cracked_stone_bricks"
+        "minecraft:stone_bricks"
+            | "minecraft:mossy_stone_bricks"
+            | "minecraft:cracked_stone_bricks"
     ) || name == OSSUARY_BRICKS.base
         || name == GRAVE_MOSS
 }
@@ -160,7 +206,11 @@ pub fn corridor_niches(b: &mut DungeonBuilder, axis: Axis, length: i32, chance: 
             } else {
                 Dir::West
             };
-            let (x, z) = if axis == Axis::X { (i, side) } else { (side, i) };
+            let (x, z) = if axis == Axis::X {
+                (i, side)
+            } else {
+                (side, i)
+            };
             set_if_plain_wall(b, x, 2, z, BlockSpec::new(BURIAL_NICHE_WALL).facing(front));
         }
         i += 3;
@@ -199,7 +249,11 @@ pub fn wall_sarcophagi(b: &mut DungeonBuilder, width: i32, depth: i32, from: i32
                 continue;
             }
             let along = if along_x { Dir::East } else { Dir::South };
-            let (x, z) = if along_x { (start, fixed) } else { (fixed, start) };
+            let (x, z) = if along_x {
+                (start, fixed)
+            } else {
+                (fixed, start)
+            };
             sarcophagus(b, x, z, along, start != from);
         }
     }
@@ -222,8 +276,14 @@ fn hide(b: &mut DungeonBuilder) -> BlockSpec {
 
 /// A straw bedroll: a hay bale, sometimes with a patchwork rug beside it towards `side`.
 pub fn bedroll(b: &mut DungeonBuilder, x: i32, z: i32, side: Dir) {
-    if b.set_if_air(x, 1, z, BlockSpec::new("minecraft:hay_block")) && b.dressing.next_float() < 0.5 {
-        b.set_if_air(x + side.dx(), 1, z + side.dz(), BlockSpec::new(PATCHWORK_HIDE_CARPET));
+    if b.set_if_air(x, 1, z, BlockSpec::new("minecraft:hay_block")) && b.dressing.next_float() < 0.5
+    {
+        b.set_if_air(
+            x + side.dx(),
+            1,
+            z + side.dz(),
+            BlockSpec::new(PATCHWORK_HIDE_CARPET),
+        );
     }
 }
 
@@ -236,7 +296,12 @@ pub fn junk_pile(b: &mut DungeonBuilder, x: i32, z: i32, side: Dir) {
     if r < 0.3 {
         skull(b, x + side.dx(), 1, z + side.dz());
     } else if r < 0.5 {
-        b.set_if_air(x + side.dx(), 1, z + side.dz(), BlockSpec::new("minecraft:bone_block"));
+        b.set_if_air(
+            x + side.dx(),
+            1,
+            z + side.dz(),
+            BlockSpec::new("minecraft:bone_block"),
+        );
     }
 }
 
@@ -247,7 +312,12 @@ pub fn platform(b: &mut DungeonBuilder, x0: i32, z0: i32, x1: i32, z1: i32, y: i
 
 /// The War Order Board in the room's north-east inner corner, facing into the room.
 pub fn war_orders(b: &mut DungeonBuilder, width: i32) {
-    b.set_if_air(width - 3, 2, 2, BlockSpec::new(WAR_ORDER_BOARD).facing(Dir::South));
+    b.set_if_air(
+        width - 3,
+        2,
+        2,
+        BlockSpec::new(WAR_ORDER_BOARD).facing(Dir::South),
+    );
 }
 
 /// A skull on a spruce stake two fences high.
@@ -256,7 +326,11 @@ pub fn totem(b: &mut DungeonBuilder, x: i32, z: i32) {
         return;
     }
     b.set_if_air(x, 2, z, BlockSpec::new("minecraft:spruce_fence"));
-    let name = if b.dressing.next_float() < 0.2 { "minecraft:zombie_head" } else { "minecraft:skeleton_skull" };
+    let name = if b.dressing.next_float() < 0.2 {
+        "minecraft:zombie_head"
+    } else {
+        "minecraft:skeleton_skull"
+    };
     let r = b.dressing.next_int_bound(16);
     b.set_if_air(x, 3, z, BlockSpec::new(name).int("rotation", r));
 }
@@ -266,7 +340,12 @@ pub fn stores(b: &mut DungeonBuilder, x: i32, z: i32) {
     let r = b.dressing.next_float();
     if r < 0.25 {
         let level = 1 + b.dressing.next_int_bound(7);
-        b.set_if_air(x, 1, z, BlockSpec::new("minecraft:composter").int("level", level));
+        b.set_if_air(
+            x,
+            1,
+            z,
+            BlockSpec::new("minecraft:composter").int("level", level),
+        );
         return;
     }
     if b.set_if_air(x, 1, z, BlockSpec::new("minecraft:barrel")) && r > 0.7 {
@@ -298,7 +377,11 @@ pub fn chain(b: &mut DungeonBuilder, x: i32, z: i32, top: i32) {
 fn is_warren_floor(name: &str) -> bool {
     matches!(
         name,
-        "minecraft:coarse_dirt" | "minecraft:packed_mud" | "minecraft:rooted_dirt" | "minecraft:cobblestone" | "minecraft:dirt"
+        "minecraft:coarse_dirt"
+            | "minecraft:packed_mud"
+            | "minecraft:rooted_dirt"
+            | "minecraft:cobblestone"
+            | "minecraft:dirt"
     )
 }
 
@@ -312,7 +395,11 @@ pub fn refuse_pit(b: &mut DungeonBuilder, x: i32, z: i32) {
                 && above.air
                 && is_warren_floor(&floor.name)
             {
-                let s = if b.dressing.next_float() < 0.8 { "minecraft:mud" } else { "minecraft:soul_soil" };
+                let s = if b.dressing.next_float() < 0.8 {
+                    "minecraft:mud"
+                } else {
+                    "minecraft:soul_soil"
+                };
                 b.set(x + dx, 0, z + dz, BlockSpec::new(s));
             }
         }
@@ -321,7 +408,12 @@ pub fn refuse_pit(b: &mut DungeonBuilder, x: i32, z: i32) {
 
 /// A fire pit: a lit campfire on a cobblestone hearth.
 pub fn fire_pit(b: &mut DungeonBuilder, x: i32, z: i32) {
-    if b.set_if_air(x, 1, z, BlockSpec::new("minecraft:campfire").flag("lit", true)) {
+    if b.set_if_air(
+        x,
+        1,
+        z,
+        BlockSpec::new("minecraft:campfire").flag("lit", true),
+    ) {
         b.set(x, 0, z, BlockSpec::new("minecraft:cobblestone"));
     }
 }
@@ -334,8 +426,16 @@ pub fn lean_to(b: &mut DungeonBuilder, x: i32, z: i32, along: Dir, inward: Dir) 
         let bz = z + along.dz() * i;
         let fx = bx + inward.dx();
         let fz = bz + inward.dz();
-        let patch = if b.dressing.next_float() < 0.15 { hide(b) } else { roof };
-        let bed = if i == 0 { "minecraft:hay_block" } else { PATCHWORK_HIDE_CARPET };
+        let patch = if b.dressing.next_float() < 0.15 {
+            hide(b)
+        } else {
+            roof
+        };
+        let bed = if i == 0 {
+            "minecraft:hay_block"
+        } else {
+            PATCHWORK_HIDE_CARPET
+        };
         b.set_if_air(bx, 1, bz, BlockSpec::new(bed));
         b.set_if_air(bx, 3, bz, patch);
         if i == 0 {
@@ -367,7 +467,14 @@ pub fn cage(b: &mut DungeonBuilder, x: i32, z: i32) {
 }
 
 /// Along each wall, either side of its middle: a lean-to or (with `cages`) sometimes a cage.
-pub fn warren_wall_props(b: &mut DungeonBuilder, width: i32, depth: i32, from: i32, chance: f32, cages: bool) {
+pub fn warren_wall_props(
+    b: &mut DungeonBuilder,
+    width: i32,
+    depth: i32,
+    from: i32,
+    chance: f32,
+    cages: bool,
+) {
     for wall in HORIZONTAL {
         let along_x = wall.axis() == Axis::Z;
         let length = if along_x { width } else { depth };
@@ -378,9 +485,19 @@ pub fn warren_wall_props(b: &mut DungeonBuilder, width: i32, depth: i32, from: i
             if b.dressing.next_float() >= chance {
                 continue;
             }
-            let (x, z) = if along_x { (start, fixed) } else { (fixed, start) };
+            let (x, z) = if along_x {
+                (start, fixed)
+            } else {
+                (fixed, start)
+            };
             if cages && b.dressing.next_float() < 0.5 {
-                let cx = if along_x { start } else if wall == Dir::West { fixed } else { fixed - 2 };
+                let cx = if along_x {
+                    start
+                } else if wall == Dir::West {
+                    fixed
+                } else {
+                    fixed - 2
+                };
                 let cz = if along_x {
                     if wall == Dir::North { fixed } else { fixed - 2 }
                 } else {
@@ -453,7 +570,11 @@ pub fn rubble(b: &mut DungeonBuilder, x: i32, z: i32) {
 
 /// A cracked anvil (chipped or damaged) facing `facing`.
 pub fn anvil(b: &mut DungeonBuilder, x: i32, z: i32, facing: Dir) {
-    let name = if b.dressing.next_boolean() { "minecraft:chipped_anvil" } else { "minecraft:damaged_anvil" };
+    let name = if b.dressing.next_boolean() {
+        "minecraft:chipped_anvil"
+    } else {
+        "minecraft:damaged_anvil"
+    };
     b.set_if_air(x, 1, z, BlockSpec::new(name).facing(facing));
 }
 
@@ -462,7 +583,9 @@ pub fn wall_prop(b: &mut DungeonBuilder, x: i32, z: i32, facing: Dir) {
     match b.dressing.next_int_bound(3) {
         0 => anvil(b, x, z, facing),
         1 => {
-            if b.set_if_air(x, 1, z, BlockSpec::new("minecraft:barrel")) && b.dressing.next_float() < 0.3 {
+            if b.set_if_air(x, 1, z, BlockSpec::new("minecraft:barrel"))
+                && b.dressing.next_float() < 0.3
+            {
                 b.set_if_air(x, 2, z, BlockSpec::new("minecraft:barrel"));
             }
         }
@@ -482,7 +605,12 @@ pub fn broken_column(b: &mut DungeonBuilder, x: i32, z: i32, top: i32) {
         }
     }
     let side = Dir::from_horizontal(b.dressing.next_int_bound(4));
-    b.set_if_air(x + side.dx(), 1, z + side.dz(), pillar(pillar_id, side.axis()));
+    b.set_if_air(
+        x + side.dx(),
+        1,
+        z + side.dz(),
+        pillar(pillar_id, side.axis()),
+    );
     if b.dressing.next_boolean() {
         let other = side.cw();
         let s = rubble_slab(b);
@@ -493,7 +621,12 @@ pub fn broken_column(b: &mut DungeonBuilder, x: i32, z: i32, top: i32) {
 
 /// A headless statue of a dwarf lord, now and then fallen.
 pub fn statue(b: &mut DungeonBuilder, x: i32, z: i32) {
-    if !b.set_if_air(x, 1, z, BlockSpec::new("minecraft:polished_blackstone_bricks")) {
+    if !b.set_if_air(
+        x,
+        1,
+        z,
+        BlockSpec::new("minecraft:polished_blackstone_bricks"),
+    ) {
         return;
     }
     if b.dressing.next_float() < 0.25 {
@@ -527,7 +660,11 @@ pub fn ruin_wall_props(b: &mut DungeonBuilder, width: i32, depth: i32, from: i32
             if b.dressing.next_float() >= chance {
                 continue;
             }
-            let (x, z) = if along_x { (start, fixed) } else { (fixed, start) };
+            let (x, z) = if along_x {
+                (start, fixed)
+            } else {
+                (fixed, start)
+            };
             wall_prop(b, x, z, wall.opposite());
         }
     }

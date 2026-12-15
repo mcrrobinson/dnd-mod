@@ -41,7 +41,14 @@ pub struct Post {
 const SCAN_UP: i32 = 100;
 /// The fill under the cone stops this far down, whatever is below.
 const MAX_FILL: i32 = 90;
-const CRATER_ROLES: [&str; 6] = ["warrior", "warrior", "slinger", "slinger", "trapmaker", "warrior"];
+const CRATER_ROLES: [&str; 6] = [
+    "warrior",
+    "warrior",
+    "slinger",
+    "slinger",
+    "trapmaker",
+    "warrior",
+];
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct CalderaPiece {
@@ -100,7 +107,10 @@ impl CalderaPiece {
             let along = -4 + random.next_int_bound(25);
             let side = -20 + random.next_int_bound(41);
             let d = f64::from(along * along + side * side).sqrt();
-            if d < 8.0 || d + f64::from(radius) + 2.0 > f64::from(FLOOR_RADIUS - 1) || in_mouth_lane(along, side, radius + 4) {
+            if d < 8.0
+                || d + f64::from(radius) + 2.0 > f64::from(FLOOR_RADIUS - 1)
+                || in_mouth_lane(along, side, radius + 4)
+            {
                 continue;
             }
             let clear = self
@@ -108,7 +118,11 @@ impl CalderaPiece {
                 .iter()
                 .all(|o| dist(along, side, o.along, o.side) >= f64::from(radius + o.radius + 4));
             if clear {
-                self.pools.push(Pool { along, side, radius });
+                self.pools.push(Pool {
+                    along,
+                    side,
+                    radius,
+                });
             }
         }
         let spire_count = 4 + random.next_int_bound(3) as usize;
@@ -127,9 +141,16 @@ impl CalderaPiece {
             {
                 continue;
             }
-            let clear = self.spires.iter().all(|o| dist(along, side, o.along, o.side) >= 6.0);
+            let clear = self
+                .spires
+                .iter()
+                .all(|o| dist(along, side, o.along, o.side) >= 6.0);
             if clear {
-                self.spires.push(Spire { along, side, height });
+                self.spires.push(Spire {
+                    along,
+                    side,
+                    height,
+                });
             }
         }
         let mut tries = 0;
@@ -146,7 +167,11 @@ impl CalderaPiece {
             {
                 continue;
             }
-            self.posts.push(Post { along, side, role: CRATER_ROLES[self.posts.len()] });
+            self.posts.push(Post {
+                along,
+                side,
+                role: CRATER_ROLES[self.posts.len()],
+            });
         }
     }
 
@@ -182,7 +207,9 @@ impl CalderaPiece {
         let rough = f64::from(l.smooth(x, z, 5, 1)) * 3.0 - 1.0;
         if d <= f64::from(RIM_RADIUS) {
             let t = (d - f64::from(FLOOR_RADIUS)) / f64::from(RIM_RADIUS - FLOOR_RADIUS);
-            return Some((floor + t * (rim - floor) + if t > 0.3 { rough } else { 0.0 }).round() as i32);
+            return Some(
+                (floor + t * (rim - floor) + if t > 0.3 { rough } else { 0.0 }).round() as i32,
+            );
         }
         let foot = f64::from(BASE_RADIUS) + f64::from(l.smooth(x, z, 7, 2)) * 4.0 - 2.0;
         if d > foot {
@@ -204,22 +231,26 @@ impl CalderaPiece {
         let mouth = in_mouth(along, side);
         let scan_top = l.floor_y() + SCAN_UP;
         // Below this nothing the column does depends on what's there (the fill stops MAX_FILL down).
-        let scan_bottom = (l.base - 3).min(l.floor_y() - MOUTH_REACH).saturating_sub(MAX_FILL + 1).max(c.min_y());
+        let scan_bottom = (l.base - 3)
+            .min(l.floor_y() - MOUTH_REACH)
+            .saturating_sub(MAX_FILL + 1)
+            .max(c.min_y());
         // Scan down once: the first thing in the column, and the solid ground under trees and water.
         let mut first_solid = None;
         let mut ground = scan_bottom;
         let mut y = scan_top;
         while y > scan_bottom {
             if let Some(p) = c.probe([x, y, z])
-                && !p.air {
-                    if first_solid.is_none() {
-                        first_solid = Some(y);
-                    }
-                    if is_terrain(&p) {
-                        ground = y;
-                        break;
-                    }
+                && !p.air
+            {
+                if first_solid.is_none() {
+                    first_solid = Some(y);
                 }
+                if is_terrain(&p) {
+                    ground = y;
+                    break;
+                }
+            }
             y -= 1;
         }
         if mouth {
@@ -237,13 +268,14 @@ impl CalderaPiece {
             let mut y = first;
             while y > top {
                 if let Some(p) = c.probe([x, y, z])
-                    && !p.air {
-                        if !open && is_terrain(&p) {
-                            // A hill higher than the cone here: leave it be.
-                            return;
-                        }
-                        c.set([x, y, z], AIR);
+                    && !p.air
+                {
+                    if !open && is_terrain(&p) {
+                        // A hill higher than the cone here: leave it be.
+                        return;
                     }
+                    c.set([x, y, z], AIR);
+                }
                 y -= 1;
             }
         }
@@ -258,21 +290,36 @@ impl CalderaPiece {
             y -= 1;
             depth += 1;
         }
-        if d <= f64::from(FLOOR_RADIUS) - 0.5 && top == l.floor_y()
-            && let Some(dressing) = self.dressing(x, z, along, side) {
-                c.set([x, top + 1, z], dressing);
-            }
+        if d <= f64::from(FLOOR_RADIUS) - 0.5
+            && top == l.floor_y()
+            && let Some(dressing) = self.dressing(x, z, along, side)
+        {
+            c.set([x, top + 1, z], dressing);
+        }
     }
 
     /// What the cone is made of at depth `depth` below its surface.
-    fn material(&self, x: i32, y: i32, z: i32, depth: i32, d: f64, along: i32, mouth: bool) -> BlockSpec {
+    fn material(
+        &self,
+        x: i32,
+        y: i32,
+        z: i32,
+        depth: i32,
+        d: f64,
+        along: i32,
+        mouth: bool,
+    ) -> BlockSpec {
         let l = &self.layout;
         let h = l.hash(x, y, z, 11);
         if depth == 0 {
             if mouth && along >= RIM_RADIUS {
                 // The mouth's stair: each step's top block a stair up towards the crater.
                 return if self.mouth_path(along + 1) < self.mouth_path(along) {
-                    stairs("minecraft:polished_blackstone_brick_stairs", l.back(), false)
+                    stairs(
+                        "minecraft:polished_blackstone_brick_stairs",
+                        l.back(),
+                        false,
+                    )
                 } else {
                     BlockSpec::new("minecraft:polished_blackstone_bricks")
                 };
@@ -282,7 +329,11 @@ impl CalderaPiece {
                 if l.smooth(x, z, 3, 3) > 0.78 && h < 0.8 {
                     return BlockSpec::new("minecraft:magma_block");
                 }
-                return if h < 0.55 { BlockSpec::new("minecraft:smooth_basalt") } else { basalt() };
+                return if h < 0.55 {
+                    BlockSpec::new("minecraft:smooth_basalt")
+                } else {
+                    basalt()
+                };
             }
             return if h < 0.4 {
                 BlockSpec::new("minecraft:blackstone")
@@ -303,13 +354,20 @@ impl CalderaPiece {
             0 | 3 => BlockSpec::new("minecraft:blackstone"),
             1 => basalt(),
             2 => BlockSpec::new("minecraft:tuff"),
-            _ => BlockSpec::new(if h < 0.5 { "minecraft:smooth_basalt" } else { "minecraft:blackstone" }),
+            _ => BlockSpec::new(if h < 0.5 {
+                "minecraft:smooth_basalt"
+            } else {
+                "minecraft:blackstone"
+            }),
         }
     }
 
     /// What lies on the crater floor: shed scales and charred bones, here and there.
     fn dressing(&self, x: i32, z: i32, along: i32, side: i32) -> Option<BlockSpec> {
-        if near_perch(along, side, 1) || self.near_pool(along, side, 2) || self.near_spire(along, side, 1) {
+        if near_perch(along, side, 1)
+            || self.near_pool(along, side, 2)
+            || self.near_spire(along, side, 1)
+        {
             return None;
         }
         let n = self.layout.hash(x, 0, z, 21);
@@ -317,7 +375,11 @@ impl CalderaPiece {
             return Some(red_scales(1 + (n * 60.0) as i32));
         }
         if n < 0.065 {
-            return Some(BlockSpec::new("minecraft:bone_block").axis(if n < 0.057 { Axis::X } else { Axis::Z }));
+            return Some(BlockSpec::new("minecraft:bone_block").axis(if n < 0.057 {
+                Axis::X
+            } else {
+                Axis::Z
+            }));
         }
         None
     }
@@ -353,9 +415,20 @@ impl CalderaPiece {
                 if y > spire.height - 2 && i > 0 {
                     continue;
                 }
-                let at = l.at(spire.along + (i & 1), spire.side + (i >> 1), l.floor_y() + y);
+                let at = l.at(
+                    spire.along + (i & 1),
+                    spire.side + (i >> 1),
+                    l.floor_y() + y,
+                );
                 let n = l.hash(at[0], at[1], at[2], 31);
-                c.set(at, BlockSpec::new(if n < 0.15 { "minecraft:crying_obsidian" } else { "minecraft:obsidian" }));
+                c.set(
+                    at,
+                    BlockSpec::new(if n < 0.15 {
+                        "minecraft:crying_obsidian"
+                    } else {
+                        "minecraft:obsidian"
+                    }),
+                );
             }
         }
     }
@@ -381,7 +454,11 @@ impl CalderaPiece {
                         }
                     } else if h == top {
                         let edge = a.abs() == half || b.abs() == half;
-                        BlockSpec::new(if edge { "minecraft:smooth_basalt" } else { "minecraft:polished_blackstone" })
+                        BlockSpec::new(if edge {
+                            "minecraft:smooth_basalt"
+                        } else {
+                            "minecraft:polished_blackstone"
+                        })
                     } else if n < 0.06 {
                         BlockSpec::new("minecraft:magma_block")
                     } else if n < 0.4 {
@@ -395,7 +472,14 @@ impl CalderaPiece {
                 if pillar && (a.abs() == half || b.abs() == half) {
                     let above = l.stair(a, b, PERCH_HEIGHT + 1);
                     let n = l.hash(above[0], above[1], above[2], 43);
-                    c.set(above, if n < 0.3 { red_scales(1 + (n * 10.0) as i32) } else { AIR });
+                    c.set(
+                        above,
+                        if n < 0.3 {
+                            red_scales(1 + (n * 10.0) as i32)
+                        } else {
+                            AIR
+                        },
+                    );
                 } else if !pillar {
                     c.set(l.stair(a, b, PLINTH_HEIGHT + 1), AIR);
                 }
@@ -416,8 +500,14 @@ fn ancient_marker(c: &mut dyn Canvas, perch: Pos, yaw: f32, color: &str, lair: P
         entries.retain(|(k, _)| k != "horizon:finalize");
     }
     place::tag(&mut nbt, "dndclasses.pending_boss");
-    place::tag(&mut nbt, &format!("dndclasses.pending_boss.ancient.{color}"));
-    place::tag(&mut nbt, &format!("dndclasses.lair={},{},{}", lair[0], lair[1], lair[2]));
+    place::tag(
+        &mut nbt,
+        &format!("dndclasses.pending_boss.ancient.{color}"),
+    );
+    place::tag(
+        &mut nbt,
+        &format!("dndclasses.lair={},{},{}", lair[0], lair[1], lair[2]),
+    );
     c.entity(nbt);
 }
 
@@ -432,7 +522,11 @@ impl Piece for CalderaPiece {
         let r = MOUTH_REACH;
         BBox::new(
             [cx - r, l.base - 20, cz - r],
-            [cx + r, (l.rim_y() + 4).max(l.floor_y() + PERCH_HEIGHT + 12), cz + r],
+            [
+                cx + r,
+                (l.rim_y() + 4).max(l.floor_y() + PERCH_HEIGHT + 12),
+                cz + r,
+            ],
         )
     }
 

@@ -11,8 +11,10 @@ use crate::core::{DndClass, DndRace};
 
 // TODO(merge): assets — switch to `../../data/dndclasses/*.json` once horizon/data/ lands; the
 // Java resources stay in the branch until the port is done, so they are the source for now.
-const CLASS_INFO_JSON: &str = include_str!("../../../src/main/resources/data/dndclasses/class_info.json");
-const RACE_INFO_JSON: &str = include_str!("../../../src/main/resources/data/dndclasses/race_info.json");
+const CLASS_INFO_JSON: &str =
+    include_str!("../../../src/main/resources/data/dndclasses/class_info.json");
+const RACE_INFO_JSON: &str =
+    include_str!("../../../src/main/resources/data/dndclasses/race_info.json");
 
 /// A class's job in a party (Java `PartyRole`), in the Java order (icon strip order).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -25,8 +27,13 @@ pub enum PartyRole {
 }
 
 impl PartyRole {
-    pub const ALL: [PartyRole; 5] =
-        [PartyRole::Tank, PartyRole::Healer, PartyRole::Damage, PartyRole::Support, PartyRole::Utility];
+    pub const ALL: [PartyRole; 5] = [
+        PartyRole::Tank,
+        PartyRole::Healer,
+        PartyRole::Damage,
+        PartyRole::Support,
+        PartyRole::Utility,
+    ];
     /// Role icons in `textures/gui/roles.png`: 7x7 each, 8 pixels apart.
     pub const ICON_TEXTURE: &'static str = "dndclasses:textures/gui/roles.png";
     pub const ICON_SIZE: i32 = 7;
@@ -54,7 +61,9 @@ impl PartyRole {
     }
 
     pub fn by_id(id: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|r| r.id().eq_ignore_ascii_case(id))
+        Self::ALL
+            .into_iter()
+            .find(|r| r.id().eq_ignore_ascii_case(id))
     }
 
     pub fn translation_key(self) -> String {
@@ -125,11 +134,18 @@ impl RaceStats {
         }
         if self.max_health != 0.0 {
             let hearts = self.max_health / 2.0;
-            let unit = if hearts.abs() == 1.0 { " heart" } else { " hearts" };
+            let unit = if hearts.abs() == 1.0 {
+                " heart"
+            } else {
+                " hearts"
+            };
             lines.push(format!("Max health {}{unit}", signed(hearts)));
         }
         if self.knockback_resistance != 0.0 {
-            lines.push(format!("Knockback resistance {}%", signed((self.knockback_resistance * 100.0).round())));
+            lines.push(format!(
+                "Knockback resistance {}%",
+                signed((self.knockback_resistance * 100.0).round())
+            ));
         }
         if self.attack_range != 0.0 {
             lines.push(format!("Attack reach {} blocks", signed(self.attack_range)));
@@ -188,8 +204,12 @@ pub enum DragonAncestry {
 }
 
 impl DragonAncestry {
-    pub const ALL: [DragonAncestry; 4] =
-        [DragonAncestry::None, DragonAncestry::Ember, DragonAncestry::Frost, DragonAncestry::Storm];
+    pub const ALL: [DragonAncestry; 4] = [
+        DragonAncestry::None,
+        DragonAncestry::Ember,
+        DragonAncestry::Frost,
+        DragonAncestry::Storm,
+    ];
 
     pub fn value(self) -> i32 {
         self as i32
@@ -228,7 +248,9 @@ impl DragonAncestry {
     }
 
     pub fn by_id(id: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|a| a.id().eq_ignore_ascii_case(id))
+        Self::ALL
+            .into_iter()
+            .find(|a| a.id().eq_ignore_ascii_case(id))
     }
 }
 
@@ -245,7 +267,10 @@ pub fn class(class: DndClass) -> Option<&'static ClassInfo> {
 
 /// A subclass's text by id ("barbarian.berserker").
 pub fn subclass(id: &str) -> Option<&'static SubclassInfo> {
-    classes().iter().flat_map(|c| c.subclasses.iter()).find(|s| s.id == id)
+    classes()
+        .iter()
+        .flat_map(|c| c.subclasses.iter())
+        .find(|s| s.id == id)
 }
 
 /// Every race in picker order.
@@ -269,15 +294,28 @@ pub fn race_display_name(info: &RaceInfo, ancestry: DragonAncestry) -> String {
 
 /// Drops markdown emphasis and any "(done)" marker, for in-game text.
 pub fn for_game(text: &str) -> String {
-    text.replace(" (done)", "").replace("(done)", "").replace('*', "").trim().to_owned()
+    text.replace(" (done)", "")
+        .replace("(done)", "")
+        .replace('*', "")
+        .trim()
+        .to_owned()
 }
 
 pub fn join_for_game(points: &[String]) -> String {
-    points.iter().map(|p| for_game(p)).collect::<Vec<_>>().join(". ") + "."
+    points
+        .iter()
+        .map(|p| for_game(p))
+        .collect::<Vec<_>>()
+        .join(". ")
+        + "."
 }
 
 fn signed(v: f64) -> String {
-    let s = if v == v.round() { format!("{}", v.round() as i64) } else { format!("{v}") };
+    let s = if v == v.round() {
+        format!("{}", v.round() as i64)
+    } else {
+        format!("{v}")
+    };
     if v > 0.0 { format!("+{s}") } else { s }
 }
 
@@ -296,7 +334,12 @@ fn str_of(v: &Value, key: &str) -> Option<String> {
 fn strings(v: &Value, key: &str) -> Vec<String> {
     v.get(key)
         .and_then(Value::as_array)
-        .map(|a| a.iter().filter_map(Value::as_str).map(str::to_owned).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_owned)
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -309,7 +352,12 @@ fn parse_classes(json: &str) -> Vec<ClassInfo> {
         }
     };
     let mut out = Vec::new();
-    for e in root.get("classes").and_then(Value::as_array).into_iter().flatten() {
+    for e in root
+        .get("classes")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
         let Some(id) = str_of(e, "id").and_then(|id| DndClass::by_id(&id)) else {
             crate::systems::log::error!("class_info.json: unknown class {:?}", e.get("id"));
             continue;
@@ -322,7 +370,10 @@ fn parse_classes(json: &str) -> Vec<ClassInfo> {
             .map(|sub| {
                 let feature = for_game(&str_of(sub, "feature").unwrap_or_default());
                 let (feature_name, feature_description) = match feature.find(": ") {
-                    Some(colon) => (feature[..colon].to_owned(), capitalize(&feature[colon + 2..])),
+                    Some(colon) => (
+                        feature[..colon].to_owned(),
+                        capitalize(&feature[colon + 2..]),
+                    ),
                     None => (feature.clone(), String::new()),
                 };
                 SubclassInfo {
@@ -332,17 +383,26 @@ fn parse_classes(json: &str) -> Vec<ClassInfo> {
                     flavour: str_of(sub, "flavour").unwrap_or_default(),
                     feature_name,
                     feature_description,
-                    feature_ready: sub.get("featureReady").and_then(Value::as_bool).unwrap_or(false),
+                    feature_ready: sub
+                        .get("featureReady")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false),
                 }
             })
             .collect();
         let abilities = e
             .get("abilities")
             .and_then(Value::as_object)
-            .map(|m| m.iter().filter_map(|(k, v)| Some((k.clone(), v.as_i64()? as i32))).collect())
+            .map(|m| {
+                m.iter()
+                    .filter_map(|(k, v)| Some((k.clone(), v.as_i64()? as i32)))
+                    .collect()
+            })
             .unwrap_or_default();
         let role = |key: &str, default: PartyRole| {
-            str_of(e, key).and_then(|r| PartyRole::by_id(&r)).unwrap_or(default)
+            str_of(e, key)
+                .and_then(|r| PartyRole::by_id(&r))
+                .unwrap_or(default)
         };
         out.push(ClassInfo {
             id,
@@ -350,7 +410,10 @@ fn parse_classes(json: &str) -> Vec<ClassInfo> {
             pros: strings(e, "pros"),
             cons: strings(e, "cons"),
             special: strings(e, "special"),
-            special_on_key: e.get("specialOnKey").and_then(Value::as_bool).unwrap_or(true),
+            special_on_key: e
+                .get("specialOnKey")
+                .and_then(Value::as_bool)
+                .unwrap_or(true),
             role: role("role", PartyRole::Damage),
             secondary_role: role("secondaryRole", PartyRole::Utility),
             role_blurb: str_of(e, "roleBlurb").unwrap_or_default(),
@@ -375,7 +438,12 @@ fn parse_races(json: &str) -> Vec<RaceInfo> {
         }
     };
     let mut out = Vec::new();
-    for e in root.get("races").and_then(Value::as_array).into_iter().flatten() {
+    for e in root
+        .get("races")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
         let Some(id) = str_of(e, "id").and_then(|id| DndRace::by_id(&id.replace('_', ""))) else {
             crate::systems::log::error!("race_info.json: unknown race {:?}", e.get("id"));
             continue;
@@ -386,14 +454,21 @@ fn parse_races(json: &str) -> Vec<RaceInfo> {
                 if ABILITY_KEYS.contains(&ability.as_str()) {
                     ability_bonuses.push((ability.clone(), n.as_i64().unwrap_or(0) as i32));
                 } else {
-                    crate::systems::log::error!("race_info.json: {id:?} has unknown ability {ability}");
+                    crate::systems::log::error!(
+                        "race_info.json: {id:?} has unknown ability {ability}"
+                    );
                 }
             }
         }
         // serde_json's map is sorted unless preserve_order is on; keep sheet order instead.
         ability_bonuses.sort_by_key(|(a, _)| ABILITY_KEYS.iter().position(|k| k == a));
         let stats = e.get("stats").and_then(Value::as_object);
-        let stat = |key: &str| stats.and_then(|s| s.get(key)).and_then(Value::as_f64).unwrap_or(0.0);
+        let stat = |key: &str| {
+            stats
+                .and_then(|s| s.get(key))
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0)
+        };
         let scale = e.get("scale").and_then(Value::as_f64).unwrap_or(1.0);
         out.push(RaceInfo {
             id,
@@ -403,7 +478,10 @@ fn parse_races(json: &str) -> Vec<RaceInfo> {
             ability_bonuses,
             size: str_of(e, "size").unwrap_or_else(|| "Medium".to_owned()),
             scale,
-            hitbox_width: e.get("hitboxWidth").and_then(Value::as_f64).unwrap_or(scale),
+            hitbox_width: e
+                .get("hitboxWidth")
+                .and_then(Value::as_f64)
+                .unwrap_or(scale),
             model_width: e.get("modelWidth").and_then(Value::as_f64).unwrap_or(scale),
             stats: RaceStats {
                 speed: stat("speed"),
@@ -440,10 +518,20 @@ mod tests {
 
     #[test]
     fn race_text() {
-        assert_eq!(race(DndRace::Human).unwrap().ability_text(), "+1 to all six");
+        assert_eq!(
+            race(DndRace::Human).unwrap().ability_text(),
+            "+1 to all six"
+        );
         assert_eq!(race(DndRace::Elf).unwrap().ability_text(), "DEX +2, WIS +1");
-        assert_eq!(RaceStats { speed: 0.05, max_health: 2.0, ..Default::default() }.describe(),
-            vec!["Speed +5%".to_owned(), "Max health +1 heart".to_owned()]);
+        assert_eq!(
+            RaceStats {
+                speed: 0.05,
+                max_health: 2.0,
+                ..Default::default()
+            }
+            .describe(),
+            vec!["Speed +5%".to_owned(), "Max health +1 heart".to_owned()]
+        );
     }
 
     #[test]

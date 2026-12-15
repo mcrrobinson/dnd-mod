@@ -9,11 +9,11 @@
 use std::sync::OnceLock;
 
 use mod_api::{
-    ActiveEffect, Holder, HostSide, InteractionResult, ItemPart, ParticleKey, ParticleOptions, PlayerRef, ServerHost,
-    SoundSource, Text, TooltipEvent, UseItemEvent,
+    ActiveEffect, HostSide, InteractionResult, ItemPart, ParticleKey, ParticleOptions, PlayerRef,
+    ServerHost, SoundSource, Text, TooltipEvent, UseItemEvent,
 };
 
-use crate::core::{CHARACTER, DndClass};
+use crate::core::DndClass;
 
 pub const LUTE: &str = "dndclasses:lute";
 pub const DRUM: &str = "dndclasses:drum";
@@ -52,9 +52,21 @@ impl Instrument {
 }
 
 pub const INSTRUMENTS: [Instrument; 3] = [
-    Instrument { item: LUTE, song: "dndclasses:instrument.lute", buff: "minecraft:regeneration" },
-    Instrument { item: DRUM, song: "dndclasses:instrument.drum", buff: "minecraft:strength" },
-    Instrument { item: FLUTE, song: "dndclasses:instrument.flute", buff: "minecraft:speed" },
+    Instrument {
+        item: LUTE,
+        song: "dndclasses:instrument.lute",
+        buff: "minecraft:regeneration",
+    },
+    Instrument {
+        item: DRUM,
+        song: "dndclasses:instrument.drum",
+        buff: "minecraft:strength",
+    },
+    Instrument {
+        item: FLUTE,
+        song: "dndclasses:instrument.flute",
+        buff: "minecraft:speed",
+    },
 ];
 
 /// The instrument registered as `item`.
@@ -85,9 +97,8 @@ struct Particles {
 
 static PARTICLES: OnceLock<Particles> = OnceLock::new();
 
-// TODO(merge): systems — Java reads `PlayerEntityExt.getDndClass`; the base class is the same here.
-fn is_bard(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
-    CHARACTER.get(host, Holder::Player(player.uuid())).is_ok_and(|c| c.class == DndClass::Bard)
+pub fn is_bard(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
+    crate::systems::lifecycle::class_of(host, player.uuid()) == DndClass::Bard
 }
 
 /// Starts `ticks` of cooldown on every instrument.
@@ -100,24 +111,47 @@ pub fn set_cooldown(host: &mut dyn ServerHost, player: PlayerRef, ticks: i32) {
 }
 
 /// The song itself: the sound, music ducking and note particles (Java `playSong`).
-pub fn play_song(host: &mut dyn ServerHost, player: PlayerRef, instrument: &Instrument, bard: bool) {
+pub fn play_song(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    instrument: &Instrument,
+    bard: bool,
+) {
     let entity = player.entity();
-    let (Some(level), Some(pos)) = (entity.level(host), entity.position(host)) else { return };
+    let (Some(level), Some(pos)) = (entity.level(host), entity.position(host)) else {
+        return;
+    };
     level.play_sound(host, instrument.song, pos, SoundSource::Records, 2.0, 1.0);
     // TODO(merge): music — Java `InstrumentSongs.sendDuck(world, pos)` ducks campaign music nearby.
     if let Some(p) = PARTICLES.get() {
         let count = if bard { 8 } else { 3 };
-        level.send_particles(host, &ParticleOptions::simple(p.note), None, [pos[0], pos[1] + 2.2, pos[2]], [0.6, 0.3, 0.6], 1.0, count);
+        level.send_particles(
+            host,
+            &ParticleOptions::simple(p.note),
+            None,
+            [pos[0], pos[1] + 2.2, pos[2]],
+            [0.6, 0.3, 0.6],
+            1.0,
+            count,
+        );
     }
 }
 
 /// A Bard plays `instrument`: the song, `amplifier` of the buff for every player within
 /// `radius`, the Bard's song features and the shared Bard cooldown (Java `playAsBard`; the Doss
 /// Lute passes amplifier 1 or a wider radius). Server side; the caller checks the class.
-pub fn play_as_bard(host: &mut dyn ServerHost, player: PlayerRef, instrument: &Instrument, amplifier: i32, radius: f64) {
+pub fn play_as_bard(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    instrument: &Instrument,
+    amplifier: i32,
+    radius: f64,
+) {
     play_song(host, player, instrument, true);
     let entity = player.entity();
-    let (Some(level), Some(centre)) = (entity.level(host), entity.position(host)) else { return };
+    let (Some(level), Some(centre)) = (entity.level(host), entity.position(host)) else {
+        return;
+    };
     let listeners: Vec<PlayerRef> = host
         .players()
         .server_players()
@@ -127,9 +161,16 @@ pub fn play_as_bard(host: &mut dyn ServerHost, player: PlayerRef, instrument: &I
             if e.level(host) != Some(level) {
                 return false;
             }
-            let Some(at) = e.position(host) else { return false };
+            let Some(at) = e.position(host) else {
+                return false;
+            };
             let alive = host.living(e).and_then(|l| l.alive(host)).unwrap_or(false);
-            hears(dist_sq(at, centre), radius, alive, e.spectator(host) == Some(true))
+            hears(
+                dist_sq(at, centre),
+                radius,
+                alive,
+                e.spectator(host) == Some(true),
+            )
         })
         .collect();
     let key = host.effect_key(instrument.buff);
@@ -137,15 +178,29 @@ pub fn play_as_bard(host: &mut dyn ServerHost, player: PlayerRef, instrument: &I
         let e = listener.entity();
         if let (Some(living), Some(key)) = (host.living(e), key) {
             // TODO(horizon-api): Java passes the Bard as the effect's source entity.
-            living.add_effect(host, &ActiveEffect::new(key, BUFF_TICKS, amplifier, false, true, true));
+            living.add_effect(
+                host,
+                &ActiveEffect::new(key, BUFF_TICKS, amplifier, false, true, true),
+            );
         }
         if let (Some(at), Some(p)) = (e.position(host), PARTICLES.get()) {
-            level.send_particles(host, &ParticleOptions::simple(p.happy), None, [at[0], at[1] + 1.0, at[2]], [0.4, 0.5, 0.4], 0.0, 6);
+            level.send_particles(
+                host,
+                &ParticleOptions::simple(p.happy),
+                None,
+                [at[0], at[1] + 1.0, at[2]],
+                [0.4, 0.5, 0.4],
+                0.0,
+                6,
+            );
         }
     }
     let line = Text::translate(
         "message.dndclasses.instrument.bard",
-        vec![Text::translate(instrument.buff_key(), vec![]), Text::literal(listeners.len().to_string())],
+        vec![
+            Text::translate(instrument.buff_key(), vec![]),
+            Text::literal(listeners.len().to_string()),
+        ],
     );
     let _ = player.action_bar(host, line);
     set_cooldown(host, player, BARD_COOLDOWN_TICKS);
@@ -160,7 +215,10 @@ pub fn play(host: &mut dyn ServerHost, player: PlayerRef, instrument: &Instrumen
         play_as_bard(host, player, instrument, 0, BUFF_RADIUS);
     } else {
         play_song(host, player, instrument, false);
-        let _ = player.action_bar(host, Text::translate("message.dndclasses.instrument.not_bard", vec![]));
+        let _ = player.action_bar(
+            host,
+            Text::translate("message.dndclasses.instrument.not_bard", vec![]),
+        );
         set_cooldown(host, player, OTHER_COOLDOWN_TICKS);
     }
     // TODO(horizon-api): Java `incrementStat(Stats.USED)`; no stat write.
@@ -186,7 +244,9 @@ struct InstrumentPart(&'static Instrument);
 #[mod_api::horizon_part]
 impl ItemPart for InstrumentPart {
     fn use_item(&self, host: HostSide, event: &mut UseItemEvent<'_>) -> Option<InteractionResult> {
-        let HostSide::Server(host) = host else { return Some(InteractionResult::Success) };
+        let HostSide::Server(host) = host else {
+            return Some(InteractionResult::Success);
+        };
         let player = host.player(event.player)?;
         play(host, player, self.0);
         Some(InteractionResult::Success)
@@ -198,7 +258,10 @@ impl ItemPart for InstrumentPart {
 }
 
 pub fn register(r: &mut dyn mod_api::Registrar) {
-    let _ = PARTICLES.set(Particles { note: r.particle_key("minecraft:note"), happy: r.particle_key("minecraft:happy_villager") });
+    let _ = PARTICLES.set(Particles {
+        note: r.particle_key("minecraft:note"),
+        happy: r.particle_key("minecraft:happy_villager"),
+    });
     for instrument in &INSTRUMENTS {
         let key = r.item_key(instrument.item);
         r.item_part(key, InstrumentPart(instrument));
@@ -221,8 +284,14 @@ mod tests {
 
     #[test]
     fn effect_keys() {
-        assert_eq!(effect_translation_key("minecraft:speed"), "effect.minecraft.speed");
-        assert_eq!(effect_translation_key("dndclasses:freeze"), "effect.dndclasses.freeze");
+        assert_eq!(
+            effect_translation_key("minecraft:speed"),
+            "effect.minecraft.speed"
+        );
+        assert_eq!(
+            effect_translation_key("dndclasses:freeze"),
+            "effect.dndclasses.freeze"
+        );
     }
 
     #[test]

@@ -9,10 +9,10 @@
 
 use mod_api::{Compound, ItemStack, ServerHost, Tag};
 
-use super::{item_data, long, put_long, set_item_data, ROOM_KEY};
+use super::{ROOM_KEY, item_data, long, put_long, set_item_data};
 use crate::core::nbt;
 use crate::quest::host as qh;
-use crate::quest::util::{tr, Color, PlayerId, TextExt};
+use crate::quest::util::{Color, PlayerId, TextExt, tr};
 
 pub const ASLEEP_TICKS: i32 = 200;
 pub const PRICE: i32 = 3;
@@ -39,18 +39,42 @@ impl InnBox {
 
 /// Stamps a key with its inn, the inn's box and the day it is good for (the innkeeper does this as
 /// it sells one).
-pub fn stamp(host: &dyn mod_api::Host, stack: &mut ItemStack, inn: &str, inn_box: InnBox, day: i64) {
+pub fn stamp(
+    host: &dyn mod_api::Host,
+    stack: &mut ItemStack,
+    inn: &str,
+    inn_box: InnBox,
+    day: i64,
+) {
     let mut data = item_data(stack);
     nbt::put_string(&mut data, INN, inn);
-    data.insert(BOX.into(), Tag::IntArray(vec![inn_box.min[0], inn_box.min[1], inn_box.min[2], inn_box.max[0], inn_box.max[1], inn_box.max[2]]));
+    data.insert(
+        BOX.into(),
+        Tag::IntArray(vec![
+            inn_box.min[0],
+            inn_box.min[1],
+            inn_box.min[2],
+            inn_box.max[0],
+            inn_box.max[1],
+            inn_box.max[2],
+        ]),
+    );
     put_long(&mut data, DAY, day);
     set_item_data(stack, data);
     // TODO(horizon-api): no dynamic tooltip; the lore says it opens a room today, and turns stale
     // with the day only when the key is next stamped.
-    let name = tr("item.dndclasses.room_key.named", vec![crate::quest::util::lit(inn)]).not_italic();
+    let name = tr(
+        "item.dndclasses.room_key.named",
+        vec![crate::quest::util::lit(inn)],
+    )
+    .not_italic();
     let lore = [
-        tr("item.dndclasses.room_key.valid", vec![]).color(Color::Green).not_italic(),
-        tr("item.dndclasses.room_key.how", vec![]).color(Color::Gray).not_italic(),
+        tr("item.dndclasses.room_key.valid", vec![])
+            .color(Color::Green)
+            .not_italic(),
+        tr("item.dndclasses.room_key.how", vec![])
+            .color(Color::Gray)
+            .not_italic(),
     ];
     let _ = stack.set_display(host, Some(&name), &lore);
 }
@@ -58,7 +82,10 @@ pub fn stamp(host: &dyn mod_api::Host, stack: &mut ItemStack, inn: &str, inn_box
 /// The key's data as (box, day), from its stack data.
 pub fn key_box(data: &Compound) -> Option<InnBox> {
     match data.get(&BOX.into()) {
-        Some(Tag::IntArray(b)) if b.len() == 6 => Some(InnBox { min: [b[0], b[1], b[2]], max: [b[3], b[4], b[5]] }),
+        Some(Tag::IntArray(b)) if b.len() == 6 => Some(InnBox {
+            min: [b[0], b[1], b[2]],
+            max: [b[3], b[4], b[5]],
+        }),
         _ => None,
     }
 }
@@ -102,10 +129,18 @@ pub fn after_rest(host: &mut dyn ServerHost, player: PlayerId, bed: [i32; 3]) {
     let name = qh::name(host, player);
     let seconds = WELL_RESTED_TICKS / 20;
     // The effect first: re-adding it to a player who still has it clears the old temporary charge.
-    host.commands().run_command(&format!("effect give {name} dndclasses:well_rested {seconds} 0"));
-    host.commands().run_command(&format!("effect give {name} minecraft:absorption {seconds} 0"));
+    host.commands().run_command(&format!(
+        "effect give {name} dndclasses:well_rested {seconds} 0"
+    ));
+    host.commands().run_command(&format!(
+        "effect give {name} minecraft:absorption {seconds} 0"
+    ));
     grant_temp_charge(host, player);
-    qh::tell(host, player, tr("tavern.dndclasses.room.well_rested", vec![]).color(Color::Gold));
+    qh::tell(
+        host,
+        player,
+        tr("tavern.dndclasses.room.well_rested", vec![]).color(Color::Gold),
+    );
 }
 
 /// At least one temporary charge (Java `RestState.tempCharges`). TODO(merge): rests.

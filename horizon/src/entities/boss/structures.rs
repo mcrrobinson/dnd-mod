@@ -17,8 +17,8 @@
 //! the boss modules read them on their first tick.
 
 use mod_api::{
-    AttachmentCodec, AttributeModifier, AttachmentType, AttributeOperation, Compound, EntityRef, Holder, LevelRef,
-    LivingRef, MobRef, ModifierLifetime, ServerHost, SpawnReason,
+    AttachmentCodec, AttachmentType, AttributeModifier, AttributeOperation, Compound, EntityRef,
+    Holder, LevelRef, LivingRef, MobRef, ModifierLifetime, ServerHost, SpawnReason,
 };
 
 use crate::core::nbt;
@@ -80,7 +80,10 @@ pub struct Pending {
 
 impl Pending {
     fn encode(&self) -> String {
-        let extra = self.extra.map(|e| format!("{},{},{}", e[0], e[1], e[2])).unwrap_or_default();
+        let extra = self
+            .extra
+            .map(|e| format!("{},{},{}", e[0], e[1], e[2]))
+            .unwrap_or_default();
         format!(
             "{}|{}|{},{},{}|{}|{}",
             self.kind, self.dimension, self.pos[0], self.pos[1], self.pos[2], self.yaw, extra
@@ -94,7 +97,13 @@ impl Pending {
         let pos = parse_pos(parts.next()?)?;
         let yaw = parts.next()?.parse().ok()?;
         let extra = parts.next().and_then(parse_pos);
-        Some(Self { kind, dimension, pos, yaw, extra })
+        Some(Self {
+            kind,
+            dimension,
+            pos,
+            yaw,
+            extra,
+        })
     }
 }
 
@@ -106,11 +115,17 @@ fn parse_pos(s: &str) -> Option<[i32; 3]> {
 }
 
 fn encode_all(list: &[Pending]) -> String {
-    list.iter().map(Pending::encode).collect::<Vec<_>>().join(";")
+    list.iter()
+        .map(Pending::encode)
+        .collect::<Vec<_>>()
+        .join(";")
 }
 
 fn decode_all(s: &str) -> Vec<Pending> {
-    s.split(';').filter(|p| !p.is_empty()).filter_map(Pending::decode).collect()
+    s.split(';')
+        .filter(|p| !p.is_empty())
+        .filter_map(Pending::decode)
+        .collect()
 }
 
 /// The world's pending bosses (Java: the pending-boss marker entities).
@@ -201,13 +216,33 @@ pub fn place(
 
 /// Places an Ancient dragon on its lair's perch (`placeAncient`). Unlike the other bosses it
 /// always goes down pending first, raised within a second of its block loading.
-pub fn place_ancient(host: &mut dyn ServerHost, dimension: &str, kind: &str, perch: [i32; 3], yaw: f32, lair: [i32; 3]) {
+pub fn place_ancient(
+    host: &mut dyn ServerHost,
+    dimension: &str,
+    kind: &str,
+    perch: [i32; 3],
+    yaw: f32,
+    lair: [i32; 3],
+) {
     add_pending(host, dimension, kind, perch, yaw, Some(lair));
 }
 
-fn add_pending(host: &mut dyn ServerHost, dimension: &str, kind: &str, pos: [i32; 3], yaw: f32, extra: Option<[i32; 3]>) {
+fn add_pending(
+    host: &mut dyn ServerHost,
+    dimension: &str,
+    kind: &str,
+    pos: [i32; 3],
+    yaw: f32,
+    extra: Option<[i32; 3]>,
+) {
     let mut list = PENDING.get(host, Holder::Level).unwrap_or_default();
-    list.push(Pending { kind: kind.to_owned(), dimension: dimension.to_owned(), pos, yaw, extra });
+    list.push(Pending {
+        kind: kind.to_owned(),
+        dimension: dimension.to_owned(),
+        pos,
+        yaw,
+        extra,
+    });
     let _ = PENDING.set(host, Holder::Level, list);
 }
 
@@ -272,7 +307,12 @@ pub fn scale_health(host: &mut dyn ServerHost, mob: EntityRef, mult: f64) {
         return;
     }
     let modifier = AttributeModifier::new(id, mult - 1.0, AttributeOperation::AddMultipliedBase);
-    living.add_attribute_modifier(host, "minecraft:max_health", modifier, ModifierLifetime::Permanent);
+    living.add_attribute_modifier(
+        host,
+        "minecraft:max_health",
+        modifier,
+        ModifierLifetime::Permanent,
+    );
     if let Some(max) = living.max_health(host) {
         living.set_health(host, max);
     }
@@ -381,7 +421,10 @@ pub fn tick(host: &mut dyn ServerHost) {
     let mut keep = Vec::with_capacity(list.len());
     for pending in list.iter() {
         if slain.is_some_and(|f| f(host, pending)) {
-            log::info!("[StructureBosses] dropped the pending {} of a slain lair", pending.kind);
+            log::info!(
+                "[StructureBosses] dropped the pending {} of a slain lair",
+                pending.kind
+            );
             continue;
         }
         let Some(level) = host.level(&pending.dimension) else {
@@ -392,7 +435,16 @@ pub fn tick(host: &mut dyn ServerHost) {
             keep.push(pending.clone());
             continue;
         }
-        if spawn_at(host, level, &pending.kind, pending.pos, pending.yaw, pending.extra).is_none() {
+        if spawn_at(
+            host,
+            level,
+            &pending.kind,
+            pending.pos,
+            pending.yaw,
+            pending.extra,
+        )
+        .is_none()
+        {
             keep.push(pending.clone());
             continue;
         }

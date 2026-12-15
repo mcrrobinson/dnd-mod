@@ -20,7 +20,11 @@ const GEM: f32 = 7.0;
 pub const BAR_RIGHT: f32 = 91.0;
 
 pub fn register() {
-    super::hud::add_layer("mana", GuiLayerPlacement::Above("minecraft:player_health".into()), draw);
+    super::hud::add_layer(
+        "mana",
+        GuiLayerPlacement::Above("minecraft:player_health".into()),
+        draw,
+    );
 }
 
 /// Most gems drawn (Java `Charges.MAX_SHOWN`).
@@ -44,13 +48,18 @@ pub fn bar_y(scaled_height: f32, mount_max_health: Option<f32>, air_showing: boo
 }
 
 fn draw(host: &dyn ClientHost, draw: &mut dyn DrawContext) {
-    let Some(player) = host.local_player() else { return };
+    let Some(player) = host.local_player() else {
+        return;
+    };
     if player.is_creative(host) == Some(true) || player.is_spectator(host) == Some(true) {
         return;
     }
     let state = super::state::get();
     let entity = player.entity();
-    let mount = entity.vehicle(host).and_then(|v| host.living(v)).and_then(|l| l.max_health(host));
+    let mount = entity
+        .vehicle(host)
+        .and_then(|v| host.living(v))
+        .and_then(|l| l.max_health(host));
     let air = entity.is_under_water(host) == Some(true)
         || matches!((entity.air_supply(host), entity.max_air_supply(host)), (Some(a), Some(m)) if a < m);
     let [w, h] = draw.size();
@@ -58,19 +67,35 @@ fn draw(host: &dyn ClientHost, draw: &mut dyn DrawContext) {
     let y = bar_y(h, mount, air);
     let mana = state.mana;
     for i in 0..MANA_ICONS {
-        let sprite = if i < mana.min(MANA_ICONS) { FULL_POWER } else { EMPTY_POWER };
-        draw.sprite(sprite, [0.0, 0.0, 9.0, 9.0], [x + (i * 9) as f32 + 10.0, y, 9.0, 9.0], None);
+        let sprite = if i < mana.min(MANA_ICONS) {
+            FULL_POWER
+        } else {
+            EMPTY_POWER
+        };
+        draw.sprite(
+            sprite,
+            [0.0, 0.0, 9.0, 9.0],
+            [x + (i * 9) as f32 + 10.0, y, 9.0, 9.0],
+            None,
+        );
     }
     let rest = state.rest;
     let charges = rest.enabled && rest.max > 0;
     if charges {
         draw_charges(draw, rest, x, y);
     }
-    // TODO(merge): classes — the Dragonborn Breath Weapon cooldown icon at x + BAR_RIGHT + 2.
+    // The Dragonborn Breath Weapon cooldown icon, right of the bar.
+    let now = player
+        .level(host)
+        .and_then(|l| l.game_time(host))
+        .unwrap_or(0);
+    crate::races::breath::draw_icon(draw, x + BAR_RIGHT + 2.0, y, now);
     let progress = state.progress();
     if let Some(active) = progress.active_node() {
         let cost = specials::mana_cost_for(&progress, &active).min(MANA_ICONS);
-        let affordable = mana >= cost && (!charges || rest.charges + rest.temp >= crate::systems::rest::charges::cost(Some(&active)));
+        let affordable = mana >= cost
+            && (!charges
+                || rest.charges + rest.temp >= crate::systems::rest::charges::cost(Some(&active)));
         let color = if affordable { 0xFFE0_B040 } else { 0xFF50_5050 };
         // In the 1px gap below the pips.
         draw.fill([x + 10.0, y + 9.0, (cost * 9 - 1) as f32, 1.0], color);
@@ -85,17 +110,34 @@ fn draw_charges(draw: &mut dyn DrawContext, rest: RestView, x: f32, y: f32) {
     let gem_y = y - GEM - 1.0;
     let right = x + BAR_RIGHT;
     for i in 0..temp + max {
-        let sprite = if i < full { CHARGE_FULL } else if i < max { CHARGE_EMPTY } else { CHARGE_TEMP };
-        draw.sprite(sprite, [0.0, 0.0, GEM, GEM], [right - (i + 1) as f32 * (GEM + 1.0) + 1.0, gem_y, GEM, GEM], None);
+        let sprite = if i < full {
+            CHARGE_FULL
+        } else if i < max {
+            CHARGE_EMPTY
+        } else {
+            CHARGE_TEMP
+        };
+        draw.sprite(
+            sprite,
+            [0.0, 0.0, GEM, GEM],
+            [right - (i + 1) as f32 * (GEM + 1.0) + 1.0, gem_y, GEM, GEM],
+            None,
+        );
     }
     if rest.session_kind != 0 && rest.session_total > 0 {
         let bar_right = right - (temp + max) as f32 * (GEM + 1.0) - 2.0;
         let bar_left = x + 10.0;
         if bar_right - bar_left > 10.0 {
-            let filled = ((bar_right - bar_left) as i32 * rest.session_progress.min(rest.session_total) / rest.session_total) as f32;
+            let filled = ((bar_right - bar_left) as i32
+                * rest.session_progress.min(rest.session_total)
+                / rest.session_total) as f32;
             let bar_y = gem_y + (GEM / 2.0).floor() - 1.0;
             draw.fill([bar_left, bar_y, bar_right - bar_left, 3.0], 0xA000_0000);
-            let color = if rest.session_kind == 1 { 0xFFE0_B040 } else { 0xFF60_A0F0 };
+            let color = if rest.session_kind == 1 {
+                0xFFE0_B040
+            } else {
+                0xFF60_A0F0
+            };
             draw.fill([bar_left, bar_y, filled, 3.0], color);
         }
     }

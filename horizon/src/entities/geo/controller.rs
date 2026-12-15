@@ -75,7 +75,9 @@ impl Layer {
     fn switch(&mut self, asset: &GeoAsset, anim: Option<usize>, age: f32) {
         self.fading = self.current.map(|p| Fading {
             anim: p.anim,
-            at: asset.animations[p.anim].local_time((age - p.start) / 20.0).0,
+            at: asset.animations[p.anim]
+                .local_time((age - p.start) / 20.0)
+                .0,
             since: age,
         });
         if self.transition <= 0.0 {
@@ -102,7 +104,8 @@ impl Layer {
                 1.0
             }
         };
-        let mut samples: Vec<Option<(Option<BoneSample>, Option<BoneSample>)>> = vec![None; pose.len()];
+        let mut samples: Vec<Option<(Option<BoneSample>, Option<BoneSample>)>> =
+            vec![None; pose.len()];
         if let Some(f) = self.fading {
             let anim = &asset.animations[f.anim];
             for (track, bone) in anim.bones.iter().zip(&asset.bindings[f.anim]) {
@@ -126,14 +129,38 @@ impl Layer {
             let Some((from, to)) = sample else {
                 continue;
             };
-            blend(&mut pose[b].rot, from.and_then(|s| s.rot), to.and_then(|s| s.rot), [0.0; 3], alpha);
-            blend(&mut pose[b].pos, from.and_then(|s| s.pos), to.and_then(|s| s.pos), [0.0; 3], alpha);
-            blend(&mut pose[b].scale, from.and_then(|s| s.scale), to.and_then(|s| s.scale), [1.0; 3], alpha);
+            blend(
+                &mut pose[b].rot,
+                from.and_then(|s| s.rot),
+                to.and_then(|s| s.rot),
+                [0.0; 3],
+                alpha,
+            );
+            blend(
+                &mut pose[b].pos,
+                from.and_then(|s| s.pos),
+                to.and_then(|s| s.pos),
+                [0.0; 3],
+                alpha,
+            );
+            blend(
+                &mut pose[b].scale,
+                from.and_then(|s| s.scale),
+                to.and_then(|s| s.scale),
+                [1.0; 3],
+                alpha,
+            );
         }
     }
 }
 
-fn blend(out: &mut [f32; 3], from: Option<[f32; 3]>, to: Option<[f32; 3]>, rest: [f32; 3], alpha: f32) {
+fn blend(
+    out: &mut [f32; 3],
+    from: Option<[f32; 3]>,
+    to: Option<[f32; 3]>,
+    rest: [f32; 3],
+    alpha: f32,
+) {
     if from.is_none() && to.is_none() {
         return;
     }
@@ -168,7 +195,10 @@ mod tests {
     #[test]
     fn transitions_ease_between_loops() {
         let asset = owlbear();
-        let (idle, walk) = (asset.animation("idle").unwrap(), asset.animation("walk").unwrap());
+        let (idle, walk) = (
+            asset.animation("idle").unwrap(),
+            asset.animation("walk").unwrap(),
+        );
         let mut layer = Layer::new(4.0);
         layer.set(&asset, Some(idle), 0.0);
         layer.set(&asset, Some(walk), 40.0);

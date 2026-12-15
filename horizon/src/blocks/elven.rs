@@ -6,8 +6,8 @@
 use std::sync::OnceLock;
 
 use mod_api::{
-    BlockKey, BlockState, Flow, ItemPart, LevelDimension, LevelHost, LevelWriteHost, OnBlockPlacedByEvent,
-    RandomTickEvent, ServerHost, StateForPlacementEvent, TickBlockEvent,
+    BlockKey, BlockState, Flow, ItemPart, LevelDimension, LevelHost, LevelWriteHost,
+    OnBlockPlacedByEvent, RandomTickEvent, ServerHost, StateForPlacementEvent, TickBlockEvent,
 };
 
 use super::{day_time, defer_tick, dim_id, notify_listeners, prop_bool, with};
@@ -34,7 +34,12 @@ pub fn is_night(dimension: LevelDimension, day_time: Option<i64>) -> bool {
     day_time.is_some_and(|t| (13000..23000).contains(&(t % 24000)))
 }
 
-fn update(level: &mut dyn LevelWriteHost, dimension: LevelDimension, pos: [i32; 3], state: BlockState) {
+fn update(
+    level: &mut dyn LevelWriteHost,
+    dimension: LevelDimension,
+    pos: [i32; 3],
+    state: BlockState,
+) {
     let night = is_night(dimension, day_time(&dim_id(dimension)));
     if prop_bool(level, state, "open") != night
         && let Some(next) = with(level, state, "open", if night { "true" } else { "false" })
@@ -47,9 +52,18 @@ struct Moonpetal;
 
 #[mod_api::horizon_part]
 impl mod_api::BlockPart for Moonpetal {
-    fn state_for_placement(&self, level: &dyn LevelHost, event: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
+    fn state_for_placement(
+        &self,
+        level: &dyn LevelHost,
+        event: &mut StateForPlacementEvent<'_>,
+    ) -> Option<Option<BlockState>> {
         let night = is_night(event.dimension, day_time(&dim_id(event.dimension)));
-        Some(with(level, event.state, "open", if night { "true" } else { "false" }))
+        Some(with(
+            level,
+            event.state,
+            "open",
+            if night { "true" } else { "false" },
+        ))
     }
 
     fn tick_block(&self, level: &mut dyn LevelWriteHost, event: &mut TickBlockEvent) -> Flow {
@@ -77,7 +91,13 @@ struct MoonpetalItem;
 #[mod_api::horizon_part]
 impl ItemPart for MoonpetalItem {
     fn on_block_placed_by(&self, host: &mut dyn ServerHost, event: &mut OnBlockPlacedByEvent<'_>) {
-        let Some(dimension) = event.placer.and_then(|p| p.dimension(host)).map(|d| d.to_string()) else { return };
+        let Some(dimension) = event
+            .placer
+            .and_then(|p| p.dimension(host))
+            .map(|d| d.to_string())
+        else {
+            return;
+        };
         defer_tick(host, &dimension, event.pos, MOONPETAL, CHECK_TICKS);
     }
 }

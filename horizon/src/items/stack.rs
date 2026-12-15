@@ -58,7 +58,10 @@ pub fn custom_data(stack: &ItemStack) -> Compound {
 pub fn set_custom_data(stack: &mut ItemStack, data: Compound) {
     let mut patch = Compound::new();
     if data.is_empty() {
-        patch.insert("!minecraft:custom_data".into(), Tag::Compound(Compound::new()));
+        patch.insert(
+            "!minecraft:custom_data".into(),
+            Tag::Compound(Compound::new()),
+        );
     } else {
         patch.insert("minecraft:custom_data".into(), Tag::Compound(data));
     }
@@ -132,15 +135,19 @@ pub fn put_string(data: &mut Compound, key: &str, value: &str) {
 /// A UUID as Java's `NbtCompound.putUuid` stores it: an int array of four.
 pub fn get_uuid(data: &Compound, key: &str) -> Option<u128> {
     match data.get(&key.into()) {
-        Some(Tag::IntArray(v)) if v.len() == 4 => {
-            Some(v.iter().fold(0u128, |acc, part| (acc << 32) | u128::from(*part as u32)))
-        }
+        Some(Tag::IntArray(v)) if v.len() == 4 => Some(
+            v.iter()
+                .fold(0u128, |acc, part| (acc << 32) | u128::from(*part as u32)),
+        ),
         _ => None,
     }
 }
 
 pub fn put_uuid(data: &mut Compound, key: &str, value: u128) {
-    let parts = (0..4).rev().map(|i| (value >> (32 * i)) as u32 as i32).collect();
+    let parts = (0..4)
+        .rev()
+        .map(|i| (value >> (32 * i)) as u32 as i32)
+        .collect();
     data.insert(key.into(), Tag::IntArray(parts));
 }
 

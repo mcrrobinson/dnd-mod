@@ -6,8 +6,8 @@ use crate::world::layout::canvas::Pos;
 use crate::world::layout::dir::Dir;
 use crate::world::underdark::fungi::{self, FungusWorld};
 use mod_api::{
-    BlockState, BlockUpdateFlags, DatapackField, DatapackFieldKind, DatapackValue, FeatureContext, FeatureError,
-    FeatureType, Registrar, StateConstraint,
+    BlockState, BlockUpdateFlags, DatapackField, DatapackFieldKind, DatapackValue, FeatureContext,
+    FeatureError, FeatureType, Registrar, StateConstraint,
 };
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -32,10 +32,38 @@ impl<'a> World<'a> {
 // TODO(horizon-api): FeatureContext has no face-shape read; this name test stands in for it.
 fn partial(name: &str) -> bool {
     const SUFFIXES: &[&str] = &[
-        "_slab", "_stairs", "_fence", "_fence_gate", "_wall", "_pane", "_door", "_trapdoor", "_carpet", "_button",
-        "_pressure_plate", "_sign", "_banner", "_candle", "_torch", "_lantern", "_rail", "_bars", "chain", "_lichen",
-        "_vine", "_vines", "_roots", "_sapling", "_mushroom", "_fungus", "dripstone", "_bud", "_cluster", "_head",
-        "_skull", "_bed",
+        "_slab",
+        "_stairs",
+        "_fence",
+        "_fence_gate",
+        "_wall",
+        "_pane",
+        "_door",
+        "_trapdoor",
+        "_carpet",
+        "_button",
+        "_pressure_plate",
+        "_sign",
+        "_banner",
+        "_candle",
+        "_torch",
+        "_lantern",
+        "_rail",
+        "_bars",
+        "chain",
+        "_lichen",
+        "_vine",
+        "_vines",
+        "_roots",
+        "_sapling",
+        "_mushroom",
+        "_fungus",
+        "dripstone",
+        "_bud",
+        "_cluster",
+        "_head",
+        "_skull",
+        "_bed",
     ];
     SUFFIXES.iter().any(|s| name.ends_with(s))
 }
@@ -43,7 +71,11 @@ fn partial(name: &str) -> bool {
 impl FungusWorld for World<'_> {
     fn name(&mut self, pos: Pos) -> Option<String> {
         let state = self.ctx.block(pos)?;
-        self.ctx.metadata().name(state.block()).ok().map(str::to_string)
+        self.ctx
+            .metadata()
+            .name(state.block())
+            .ok()
+            .map(str::to_string)
     }
 
     fn fluid(&mut self, pos: Pos) -> bool {
@@ -75,8 +107,11 @@ impl FungusWorld for World<'_> {
             Some(s) => *s,
             None => {
                 let resolved = self.palette.key(block.name).and_then(|key| {
-                    let constraints: Vec<StateConstraint> =
-                        block.props().iter().map(|(k, v)| StateConstraint::new(*k, *v)).collect();
+                    let constraints: Vec<StateConstraint> = block
+                        .props()
+                        .iter()
+                        .map(|(k, v)| StateConstraint::new(*k, *v))
+                        .collect();
                     BlockState::of(self.ctx.metadata(), key, &constraints).ok()
                 });
                 self.states.insert(block, resolved);
@@ -121,30 +156,57 @@ struct NightlightTower(Arc<Palette>);
 struct ShelfFungus(Arc<Palette>);
 
 impl FeatureType for GiantZurkhwood {
-    fn place(&self, context: &mut dyn FeatureContext, origin: [i32; 3]) -> Result<bool, FeatureError> {
-        Ok(fungi::zurkhwood::place_at(&mut World::new(context, &self.0), origin))
+    fn place(
+        &self,
+        context: &mut dyn FeatureContext,
+        origin: [i32; 3],
+    ) -> Result<bool, FeatureError> {
+        Ok(fungi::zurkhwood::place_at(
+            &mut World::new(context, &self.0),
+            origin,
+        ))
     }
 }
 
 impl FeatureType for NightlightTower {
-    fn place(&self, context: &mut dyn FeatureContext, origin: [i32; 3]) -> Result<bool, FeatureError> {
+    fn place(
+        &self,
+        context: &mut dyn FeatureContext,
+        origin: [i32; 3],
+    ) -> Result<bool, FeatureError> {
         let int = |ctx: &dyn FeatureContext, key: &str| match ctx.config().get(key) {
             Some(DatapackValue::Int(v)) => *v as i32,
             _ => 3,
         };
         let (min, max) = (int(context, "min_height"), int(context, "max_height"));
-        Ok(fungi::nightlight::place_at(&mut World::new(context, &self.0), origin, min, max))
+        Ok(fungi::nightlight::place_at(
+            &mut World::new(context, &self.0),
+            origin,
+            min,
+            max,
+        ))
     }
 }
 
 impl FeatureType for ShelfFungus {
-    fn place(&self, context: &mut dyn FeatureContext, origin: [i32; 3]) -> Result<bool, FeatureError> {
-        Ok(fungi::shelf::place_at(&mut World::new(context, &self.0), origin))
+    fn place(
+        &self,
+        context: &mut dyn FeatureContext,
+        origin: [i32; 3],
+    ) -> Result<bool, FeatureError> {
+        Ok(fungi::shelf::place_at(
+            &mut World::new(context, &self.0),
+            origin,
+        ))
     }
 }
 
 pub fn register(registrar: &mut dyn Registrar, palette: Arc<Palette>) {
-    registrar.register_feature_type("giant_zurkhwood", Vec::new(), GiantZurkhwood(palette.clone()));
+    registrar.register_feature_type(
+        "giant_zurkhwood",
+        Vec::new(),
+        GiantZurkhwood(palette.clone()),
+    );
     let height = DatapackFieldKind::Int { min: 3, max: 40 };
     registrar.register_feature_type(
         "nightlight_tower",

@@ -25,11 +25,16 @@ pub enum Lore {
 
 /// Java `Identify.lore`.
 pub fn lore(host: &mut dyn ServerHost, player: u128) -> Lore {
-    let class = CHARACTER.get(host, mod_api::Holder::Player(player)).map(|c| c.class).unwrap_or_default();
+    let class = CHARACTER
+        .get(host, mod_api::Holder::Player(player))
+        .map(|c| c.class)
+        .unwrap_or_default();
     match class {
         DndClass::Wizard | DndClass::Artificer => Lore::All,
         DndClass::Bard if attunement::has_subclass(host, player, BARD_LORE) => Lore::All,
-        DndClass::Alchemist if attunement::has_subclass(host, player, ALCHEMIST_TRANSMUTER) => Lore::Potions,
+        DndClass::Alchemist if attunement::has_subclass(host, player, ALCHEMIST_TRANSMUTER) => {
+            Lore::Potions
+        }
         _ => Lore::None,
     }
 }
@@ -41,11 +46,15 @@ pub fn is_unidentified(host: &dyn mod_api::Host, stack: &ItemStack) -> bool {
 /// "<item> (Rare, cursed: Frailty)".
 pub fn summary(host: &dyn mod_api::Host, stack: &ItemStack) -> Text {
     let mut text = Text::literal("").append(inv::name(host, stack));
-    let Some(info) = registry::info(host, stack) else { return text };
+    let Some(info) = registry::info(host, stack) else {
+        return text;
+    };
     let mut detail = Text::literal(" (").append(info.tier.display_name());
     if let Some(curse) = Curse::by_id(&data::curse(stack)) {
         let cursed = Text::translate("magic.dndclasses.curse.cursed", vec![curse.display_name()]);
-        detail = detail.append(Text::literal(", ")).append(colored(cursed, "red"));
+        detail = detail
+            .append(Text::literal(", "))
+            .append(colored(cursed, "red"));
     }
     text = text.append(colored(detail.append(Text::literal(")")), "gray"));
     text
@@ -53,12 +62,27 @@ pub fn summary(host: &dyn mod_api::Host, stack: &ItemStack) -> Text {
 
 /// Java `Identify.reveal`: identifies the stack in `slot` (and reveals its curse), tells the
 /// player `how` (`arcane`, `alchemy`, `scroll`, `rest`, `innkeeper`, `dwarf`), and writes it back.
-pub fn reveal(host: &mut dyn ServerHost, player: PlayerRef, slot: u32, mut stack: ItemStack, how: &str) {
+pub fn reveal(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    slot: u32,
+    mut stack: ItemStack,
+    how: &str,
+) {
     reveal_stack(&mut stack);
-    let line = Text::translate(format!("magic.dndclasses.identify.{how}"), vec![summary(host, &stack)]);
+    let line = Text::translate(
+        format!("magic.dndclasses.identify.{how}"),
+        vec![summary(host, &stack)],
+    );
     inv::write(host, player, slot, stack);
     let _ = player.tell(host, colored(line, "light_purple"));
-    attunement::play(host, player, "minecraft:block.amethyst_block.chime", 0.8, 1.3);
+    attunement::play(
+        host,
+        player,
+        "minecraft:block.amethyst_block.chime",
+        0.8,
+        1.3,
+    );
 }
 
 /// The data side of a reveal, for callers holding the stack elsewhere.
@@ -83,26 +107,40 @@ pub fn second_tick(host: &mut dyn ServerHost, player: PlayerRef) {
         if lore == Lore::Potions && !potion {
             continue;
         }
-        reveal(host, player, slot, stack, if lore == Lore::Potions { "alchemy" } else { "arcane" });
+        reveal(
+            host,
+            player,
+            slot,
+            stack,
+            if lore == Lore::Potions {
+                "alchemy"
+            } else {
+                "arcane"
+            },
+        );
     }
 }
 
 /// After a short rest, the first unidentified item is identified. Called by the rest system.
-/// TODO(merge): systems (RestEvents).
+/// From `magic::after_rest`.
 pub fn short_rest(host: &mut dyn ServerHost, player: PlayerRef) {
-    let found = inv::rest_order(host, player).into_iter().find(|(_, s)| is_unidentified(host, s));
+    let found = inv::rest_order(host, player)
+        .into_iter()
+        .find(|(_, s)| is_unidentified(host, s));
     if let Some((slot, stack)) = found {
         reveal(host, player, slot, stack, "rest");
     }
 }
 
 /// At the Attunement Table: identifies the stack in `slot`, spending a Scroll of Identify (Java
-/// `Identify.identifyAtTable`). For the table screen. TODO(merge): systems.
+/// `Identify.identifyAtTable`). For the Magic Items tab.
 pub fn identify_at_table(host: &mut dyn ServerHost, player: PlayerRef, slot: u32) {
     if !attunement::at_attunement_table(host, player) {
         return;
     }
-    let Some(stack) = inv::get(host, player, slot) else { return };
+    let Some(stack) = inv::get(host, player, slot) else {
+        return;
+    };
     if !is_unidentified(host, &stack) {
         return;
     }
@@ -144,7 +182,9 @@ pub fn innkeeper_service(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
     let sel = inv::selected(host, player);
     let emeralds = inv::get(host, player, sel);
     let sneaking = player.entity().is_shift_key_down(host).unwrap_or(false);
-    let Some(emeralds) = emeralds.filter(|e| sneaking && crate::items::stack::is(host, e, "minecraft:emerald")) else {
+    let Some(emeralds) =
+        emeralds.filter(|e| sneaking && crate::items::stack::is(host, e, "minecraft:emerald"))
+    else {
         return false;
     };
     let item = inv::get(host, player, inv::OFF_HAND_SLOT).filter(|s| is_unidentified(host, s));
@@ -157,7 +197,10 @@ pub fn innkeeper_service(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
     let price = price(tier);
     let creative = player.is_creative(host).unwrap_or(false);
     if emeralds.count() < price && !creative {
-        let line = Text::translate("magic.dndclasses.identify.innkeeper_price", vec![Text::literal(price.to_string())]);
+        let line = Text::translate(
+            "magic.dndclasses.identify.innkeeper_price",
+            vec![Text::literal(price.to_string())],
+        );
         let _ = player.tell(host, colored(line, "red"));
         return true;
     }

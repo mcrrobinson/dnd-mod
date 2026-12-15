@@ -7,7 +7,8 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use mod_api::{
-    AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, ItemStack, PlayerRef, ServerHost, Tag, Text,
+    AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, ItemStack, PlayerRef,
+    ServerHost, Tag, Text,
 };
 
 use super::registry::{self, Info};
@@ -21,8 +22,6 @@ pub const ARTIFICER_ADEPT_LEVEL: i32 = 5;
 pub const ARTIFICER_MASTER_LEVEL: i32 = 10;
 pub const THIEF_SUBCLASS: &str = "rogue.thief";
 pub const CHANNEL_TICKS: i64 = 60;
-/// Java `Progression.ATTUNEMENT_REACH_SQ`, for the stand-in table check.
-const TABLE_REACH: i32 = 4;
 
 /// One bond (Java `AttunementSnapshot.Bond`). `name` is the item's custom name, or its translation
 /// key when it has none (see [`bond_name`]).
@@ -57,7 +56,9 @@ fn encode(bonds: &Vec<Bond>) -> Result<Compound, AttachmentError> {
 }
 
 fn decode(data: &Compound) -> Result<Vec<Bond>, AttachmentError> {
-    let Some(Tag::List(list)) = data.get(&"bonds".into()) else { return Ok(Vec::new()) };
+    let Some(Tag::List(list)) = data.get(&"bonds".into()) else {
+        return Ok(Vec::new());
+    };
     Ok(list
         .iter()
         .filter_map(|t| match t {
@@ -117,49 +118,44 @@ fn stack_bond_name(host: &dyn mod_api::Host, stack: &ItemStack) -> String {
 }
 
 pub fn is_bonded_to(host: &mut dyn ServerHost, player: u128, stack: &ItemStack) -> bool {
-    let Some(uuid) = data::uuid(stack) else { return false };
+    let Some(uuid) = data::uuid(stack) else {
+        return false;
+    };
     data::attuned_to(stack) == Some(player) && bond(host, player, uuid).is_some()
 }
 
 fn class_of(host: &mut dyn ServerHost, player: u128) -> DndClass {
-    CHARACTER.get(host, Holder::Player(player)).map(|c| c.class).unwrap_or_default()
+    CHARACTER
+        .get(host, Holder::Player(player))
+        .map(|c| c.class)
+        .unwrap_or_default()
 }
 
-/// The player's class level. TODO(merge): systems — Java `Progression.current(player).level()`.
-fn class_level(_host: &mut dyn ServerHost, _player: u128) -> i32 {
-    1
+/// The player's class level (Java `Progression.current(player).level()`).
+fn class_level(host: &mut dyn ServerHost, player: u128) -> i32 {
+    crate::systems::progression::current(host, player).level()
 }
 
-/// Whether the player took `subclass` (`rogue.thief`, `bard.lore`). TODO(merge): systems — Java
-/// `ClassProgress.hasSubclass`.
-pub fn has_subclass(_host: &mut dyn ServerHost, _player: u128, _subclass: &str) -> bool {
-    false
+/// Whether the player took `subclass` (`rogue.thief`, `bard.lore`).
+pub fn has_subclass(host: &mut dyn ServerHost, player: u128, subclass: &str) -> bool {
+    crate::systems::progression::current(host, player).has_subclass(subclass)
 }
 
-/// Whether Anti-Magic suppresses the player's items. TODO(merge): d20 — Java
-/// `AntiMagicEffect.isSuppressed`.
-fn suppressed(_host: &mut dyn ServerHost, _player: u128) -> bool {
-    false
+/// Whether Anti-Magic suppresses the player's items (Java `AntiMagicEffect.isSuppressed`: the
+/// `dndclasses:anti_magic` effect, which the Beholder's cone gives).
+pub fn suppressed(host: &mut dyn ServerHost, player: u128) -> bool {
+    let Some(key) = host.effect_key("dndclasses:anti_magic") else {
+        return false;
+    };
+    host.player(player)
+        .and_then(|p| host.living(p.entity()))
+        .and_then(|l| l.effect(host, key))
+        .is_some()
 }
 
 /// Java `Progression.atAttunementTable`: the player has the table open and is in reach.
-/// TODO(merge): systems — owns the table screen; this stand-in accepts any Attunement Table
-/// within 4 blocks.
 pub fn at_attunement_table(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
-    let entity = player.entity();
-    let (Some(level), Some(pos)) = (entity.level(host), entity.position(host)) else { return false };
-    let base = pos.map(|c| c.floor() as i32);
-    for dx in -TABLE_REACH..=TABLE_REACH {
-        for dy in -TABLE_REACH..=TABLE_REACH {
-            for dz in -TABLE_REACH..=TABLE_REACH {
-                let p = [base[0] + dx, base[1] + dy, base[2] + dz];
-                if level.block(host, p).is_some_and(|b| b.id(host) == "dndclasses:attunement_table") {
-                    return true;
-                }
-            }
-        }
-    }
-    false
+    crate::systems::progression::actions::at_attunement_table(host, player)
 }
 
 /// Java `Attunement.slots`: three, an Artificer one more at level 5 and two at level 10.
@@ -191,7 +187,9 @@ pub fn class_allowed(host: &mut dyn ServerHost, player: u128, info: &Info) -> bo
 /// Java `Attunement.isActive`: identified, not suppressed, the class may use it and, if it needs
 /// attunement, the player is bonded to it.
 pub fn is_active(host: &mut dyn ServerHost, player: u128, stack: &ItemStack) -> bool {
-    let Some(info) = registry::info(host, stack) else { return false };
+    let Some(info) = registry::info(host, stack) else {
+        return false;
+    };
     if data::is_dormant(stack) || suppressed(host, player) || !class_allowed(host, player, &info) {
         return false;
     }
@@ -200,7 +198,10 @@ pub fn is_active(host: &mut dyn ServerHost, player: u128, stack: &ItemStack) -> 
 
 /// "Wizards", "Clerics or Paladins".
 pub fn class_list(classes: &[DndClass]) -> String {
-    let names: Vec<String> = classes.iter().map(|c| format!("{}s", super::names::class_name(*c))).collect();
+    let names: Vec<String> = classes
+        .iter()
+        .map(|c| format!("{}s", super::names::class_name(*c)))
+        .collect();
     match names.as_slice() {
         [] => String::new(),
         [one] => one.clone(),
@@ -212,7 +213,9 @@ pub fn class_list(classes: &[DndClass]) -> String {
 pub fn refusal(host: &mut dyn ServerHost, player: PlayerRef, stack: &ItemStack) -> Option<Text> {
     let me = player.uuid();
     let info = registry::info(host, stack).filter(|i| i.attunement);
-    let Some(info) = info else { return Some(Text::literal("That item doesn't need attunement.")) };
+    let Some(info) = info else {
+        return Some(Text::literal("That item doesn't need attunement."));
+    };
     let uuid = data::uuid(stack);
     if uuid.is_some_and(|u| bond(host, me, u).is_some()) {
         return Some(Text::literal("You're already attuned to that."));
@@ -224,20 +227,34 @@ pub fn refusal(host: &mut dyn ServerHost, player: PlayerRef, stack: &ItemStack) 
         // A bond the owner released while the item was away from them is stale and can be taken over.
         let stale = other.is_some() && uuid.is_none_or(|u| bond(host, owner, u).is_none());
         if !stale {
-            let name = other.and_then(|o| o.name(host)).unwrap_or_else(|| data::attuned_name(stack));
-            let name = if name.is_empty() { "someone else".to_owned() } else { name };
+            let name = other
+                .and_then(|o| o.name(host))
+                .unwrap_or_else(|| data::attuned_name(stack));
+            let name = if name.is_empty() {
+                "someone else".to_owned()
+            } else {
+                name
+            };
             return Some(Text::literal(format!("That item is attuned to {name}.")));
         }
     }
     if !class_allowed(host, me, &info) {
-        return Some(Text::literal(format!("Only {} can attune to that.", class_list(info.classes))));
+        return Some(Text::literal(format!(
+            "Only {} can attune to that.",
+            class_list(info.classes)
+        )));
     }
     let slots = slots(host, me);
     if bonds(host, me).len() >= slots {
-        return Some(Text::literal(format!("You can only be attuned to {slots} items.")));
+        return Some(Text::literal(format!(
+            "You can only be attuned to {slots} items."
+        )));
     }
     if suppressed(host, me) {
-        return Some(Text::translate("effect.dndclasses.anti_magic.blocked", vec![]));
+        return Some(Text::translate(
+            "effect.dndclasses.anti_magic.blocked",
+            vec![],
+        ));
     }
     None
 }
@@ -246,17 +263,32 @@ fn tell(host: &mut dyn ServerHost, player: PlayerRef, line: Text) {
     let _ = player.tell(host, line);
 }
 
-pub(crate) fn play(host: &mut dyn ServerHost, player: PlayerRef, sound: &str, volume: f32, pitch: f32) {
+pub(crate) fn play(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    sound: &str,
+    volume: f32,
+    pitch: f32,
+) {
     let entity = player.entity();
     if let (Some(level), Some(pos)) = (entity.level(host), entity.position(host)) {
-        level.play_sound(host, sound, pos, mod_api::SoundSource::Players, volume, pitch);
+        level.play_sound(
+            host,
+            sound,
+            pos,
+            mod_api::SoundSource::Players,
+            volume,
+            pitch,
+        );
     }
 }
 
 /// Java `Attunement.attune` on the stack in `slot`: checks the refusal, bonds, reports, and puts
 /// the stack back. Whether it bonded.
 pub fn attune(host: &mut dyn ServerHost, player: PlayerRef, slot: u32) -> bool {
-    let Some(mut stack) = inv::get(host, player, slot) else { return false };
+    let Some(mut stack) = inv::get(host, player, slot) else {
+        return false;
+    };
     if let Some(why) = refusal(host, player, &stack) {
         tell(host, player, colored(why, "red"));
         return false;
@@ -268,12 +300,21 @@ pub fn attune(host: &mut dyn ServerHost, player: PlayerRef, slot: u32) -> bool {
     let slots = slots(host, player.uuid());
     let line = colored(Text::literal("You attune to "), "aqua")
         .append(name.clone())
-        .append(colored(Text::literal(format!(". ({count}/{slots} bonds)")), "aqua"));
+        .append(colored(
+            Text::literal(format!(". ({count}/{slots} bonds)")),
+            "aqua",
+        ));
     tell(host, player, line);
     if let Some(curse) = curse {
         curse::announce(host, player, name, curse);
     }
-    play(host, player, "minecraft:block.enchantment_table.use", 1.0, 0.8);
+    play(
+        host,
+        player,
+        "minecraft:block.enchantment_table.use",
+        1.0,
+        0.8,
+    );
     true
 }
 
@@ -290,7 +331,9 @@ pub fn add_bond(host: &mut dyn ServerHost, player: PlayerRef, stack: &mut ItemSt
     }
     let name = player.name(host).unwrap_or_default();
     data::set_attuned_to(stack, Some((me, &name)));
-    let tier = registry::info(host, stack).map(|i| i.tier.id().to_owned()).unwrap_or_default();
+    let tier = registry::info(host, stack)
+        .map(|i| i.tier.id().to_owned())
+        .unwrap_or_default();
     let mut list = bonds(host, me);
     list.retain(|b| b.uuid != uuid);
     list.push(Bond {
@@ -342,7 +385,10 @@ pub fn break_curse(host: &mut dyn ServerHost, player: PlayerRef, uuid: u128) -> 
             continue;
         }
         inv::clear(host, player, slot);
-        let used: Vec<u32> = inv::slots(host, player).into_iter().map(|(s, _)| s).collect();
+        let used: Vec<u32> = inv::slots(host, player)
+            .into_iter()
+            .map(|(s, _)| s)
+            .collect();
         match (inv::HOTBAR_SIZE..inv::MAIN_SIZE).find(|s| !used.contains(s)) {
             Some(free) => {
                 let _ = player.set_inventory_slot(host, free, Some(stack));
@@ -359,20 +405,31 @@ pub fn break_curse(host: &mut dyn ServerHost, player: PlayerRef, uuid: u128) -> 
 pub fn cursed_bond(host: &mut dyn ServerHost, player: PlayerRef) -> Option<Bond> {
     let list = bonds(host, player.uuid());
     let held = inv::get(host, player, inv::selected(host, player)).and_then(|s| data::uuid(&s));
-    list.iter().find(|b| b.cursed && Some(b.uuid) == held).or_else(|| list.iter().find(|b| b.cursed)).cloned()
+    list.iter()
+        .find(|b| b.cursed && Some(b.uuid) == held)
+        .or_else(|| list.iter().find(|b| b.cursed))
+        .cloned()
 }
 
 /// Java `Attunement.uncurseBond`: the stack's curse was lifted for good; its bond stops being
 /// cursed, or ends for an item that doesn't need attunement. Edits `stack` in place.
 pub fn uncurse_bond(host: &mut dyn ServerHost, player: PlayerRef, stack: &mut ItemStack) {
     let me = player.uuid();
-    let Some(uuid) = data::uuid(stack) else { return };
-    let Some(old) = bond(host, me, uuid) else { return };
+    let Some(uuid) = data::uuid(stack) else {
+        return;
+    };
+    let Some(old) = bond(host, me, uuid) else {
+        return;
+    };
     let attunement = registry::info(host, stack).is_some_and(|i| i.attunement);
     let mut list = bonds(host, me);
     list.retain(|b| b.uuid != uuid);
     if attunement {
-        list.push(Bond { cursed: false, curse: String::new(), ..old });
+        list.push(Bond {
+            cursed: false,
+            curse: String::new(),
+            ..old
+        });
     } else {
         data::set_attuned_to(stack, None);
     }
@@ -383,10 +440,19 @@ pub fn uncurse_bond(host: &mut dyn ServerHost, player: PlayerRef, stack: &mut It
 /// bond.
 pub fn release(host: &mut dyn ServerHost, player: PlayerRef, uuid: u128, force: bool) -> bool {
     let me = player.uuid();
-    let Some(bond) = bond(host, me, uuid) else { return false };
+    let Some(bond) = bond(host, me, uuid) else {
+        return false;
+    };
     if !force {
         if !at_attunement_table(host, player) {
-            tell(host, player, colored(Text::literal("Bonds can only be released at an Attunement Table."), "red"));
+            tell(
+                host,
+                player,
+                colored(
+                    Text::literal("Bonds can only be released at an Attunement Table."),
+                    "red",
+                ),
+            );
             return false;
         }
         if bond.cursed {
@@ -405,7 +471,13 @@ pub fn release(host: &mut dyn ServerHost, player: PlayerRef, uuid: u128, force: 
         .append(bond_name(&bond))
         .append(colored(Text::literal("."), "gray"));
     tell(host, player, line);
-    play(host, player, "minecraft:block.amethyst_block.chime", 1.0, 0.6);
+    play(
+        host,
+        player,
+        "minecraft:block.amethyst_block.chime",
+        1.0,
+        0.6,
+    );
     true
 }
 
@@ -426,16 +498,27 @@ fn channels<R>(f: impl FnOnce(&mut HashMap<u128, Channel>) -> R) -> R {
 }
 
 fn now(host: &mut dyn ServerHost) -> i64 {
-    host.level("minecraft:overworld").and_then(|l| l.game_time(host)).unwrap_or(0)
+    host.level("minecraft:overworld")
+        .and_then(|l| l.game_time(host))
+        .unwrap_or(0)
 }
 
 /// Java `Attunement.startChannel`: begins the 3 s channel for the stack in `slot`.
 pub fn start_channel(host: &mut dyn ServerHost, player: PlayerRef, slot: u32) {
     if !at_attunement_table(host, player) {
-        tell(host, player, colored(Text::literal("Items are attuned at an Attunement Table."), "red"));
+        tell(
+            host,
+            player,
+            colored(
+                Text::literal("Items are attuned at an Attunement Table."),
+                "red",
+            ),
+        );
         return;
     }
-    let Some(mut stack) = inv::get(host, player, slot) else { return };
+    let Some(mut stack) = inv::get(host, player, slot) else {
+        return;
+    };
     if let Some(why) = refusal(host, player, &stack) {
         tell(host, player, colored(why, "red"));
         return;
@@ -447,7 +530,16 @@ pub fn start_channel(host: &mut dyn ServerHost, player: PlayerRef, slot: u32) {
         inv::write(host, player, slot, stack);
     }
     let end = now(host) + CHANNEL_TICKS;
-    channels(|c| c.insert(player.uuid(), Channel { slot, item: uuid, end }));
+    channels(|c| {
+        c.insert(
+            player.uuid(),
+            Channel {
+                slot,
+                item: uuid,
+                end,
+            },
+        )
+    });
     let line = colored(Text::literal("Attuning to "), "light_purple")
         .append(name)
         .append(colored(Text::literal("..."), "light_purple"));
@@ -469,7 +561,9 @@ pub fn server_tick_end(host: &mut dyn ServerHost) {
             continue;
         };
         let stack = inv::get(host, player, channel.slot);
-        let alive = host.living(player.entity()).is_some_and(|l| l.alive(host).unwrap_or(false));
+        let alive = host
+            .living(player.entity())
+            .is_some_and(|l| l.alive(host).unwrap_or(false));
         let interrupted = if !at_attunement_table(host, player) {
             Some("Attunement interrupted: you left the table.")
         } else if stack.as_ref().and_then(data::uuid) != Some(channel.item) {
@@ -486,9 +580,21 @@ pub fn server_tick_end(host: &mut dyn ServerHost) {
         }
         if now % 4 == 0 {
             let entity = player.entity();
-            if let (Some(level), Some(pos), Some(key)) = (entity.level(host), entity.position(host), super::ENCHANT.get()) {
+            if let (Some(level), Some(pos), Some(key)) = (
+                entity.level(host),
+                entity.position(host),
+                super::ENCHANT.get(),
+            ) {
                 let at = [pos[0], pos[1] + 1.2, pos[2]];
-                level.send_particles(host, &mod_api::ParticleOptions::simple(*key), None, at, [0.5, 0.6, 0.5], 0.6, 6);
+                level.send_particles(
+                    host,
+                    &mod_api::ParticleOptions::simple(*key),
+                    None,
+                    at,
+                    [0.5, 0.6, 0.5],
+                    0.6,
+                    6,
+                );
             }
         }
         if now >= channel.end {
@@ -502,21 +608,28 @@ pub fn forget(player: u128) {
     channels(|c| c.remove(&player));
 }
 
-/// The remaining channel ticks and slot, for the table screen. TODO(merge): systems.
+/// The remaining channel ticks and slot, for the Magic Items tab.
 pub fn channel_of(host: &mut dyn ServerHost, player: u128) -> Option<(u32, i64)> {
     let now = now(host);
     channels(|c| c.get(&player).map(|ch| (ch.slot, (ch.end - now).max(0))))
 }
 
 /// Java `Attunement.shortRestAttune`: after a short rest, attunes to the first carried item that
-/// needs it and can be bonded. Called by the rest system. TODO(merge): systems (RestEvents).
+/// needs it and can be bonded. Called by `magic::after_rest`.
 pub fn short_rest_attune(host: &mut dyn ServerHost, player: PlayerRef) {
     for (slot, stack) in inv::rest_order(host, player) {
         let needs = registry::info(host, &stack).is_some_and(|i| i.attunement);
         if !needs || refusal(host, player, &stack).is_some() {
             continue;
         }
-        tell(host, player, colored(Text::literal("While you rest, you study your gear."), "gray"));
+        tell(
+            host,
+            player,
+            colored(
+                Text::literal("While you rest, you study your gear."),
+                "gray",
+            ),
+        );
         attune(host, player, slot);
         return;
     }
@@ -567,7 +680,10 @@ mod tests {
     #[test]
     fn class_lists_read_naturally() {
         assert_eq!(class_list(&[DndClass::Wizard]), "Wizards");
-        assert_eq!(class_list(&[DndClass::Cleric, DndClass::Paladin]), "Clerics or Paladins");
+        assert_eq!(
+            class_list(&[DndClass::Cleric, DndClass::Paladin]),
+            "Clerics or Paladins"
+        );
         assert_eq!(
             class_list(&[DndClass::Wizard, DndClass::Necromancer, DndClass::Warlock]),
             "Wizards, Necromancers or Warlocks"

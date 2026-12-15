@@ -40,7 +40,9 @@ pub fn forget(player: u128) {
 
 pub fn tick_player(host: &mut dyn ServerHost, player: PlayerRef, level: u32) {
     let entity = player.entity();
-    let Some(living) = host.living(entity) else { return };
+    let Some(living) = host.living(entity) else {
+        return;
+    };
     let y = entity.position(host).map_or(0.0, |p| p[1]);
     let abilities_flying = player.abilities(host).is_some_and(|a| a.flying);
     let airborne = entity.on_ground(host) == Some(false)
@@ -57,7 +59,10 @@ pub fn tick_player(host: &mut dyn ServerHost, player: PlayerRef, level: u32) {
     let Ok(mut falls) = FALLS.lock() else { return };
     let fall = falls.entry(player.uuid()).or_default();
     if !airborne {
-        *fall = Fall { last_y: Some(y), ..Fall::default() };
+        *fall = Fall {
+            last_y: Some(y),
+            ..Fall::default()
+        };
         return;
     }
     if let Some(last) = fall.last_y
@@ -77,7 +82,9 @@ pub fn tick_player(host: &mut dyn ServerHost, player: PlayerRef, level: u32) {
         fall.slow_falling = true;
     }
     drop(falls);
-    let Some(key) = host.effect_key("minecraft:slow_falling") else { return };
+    let Some(key) = host.effect_key("minecraft:slow_falling") else {
+        return;
+    };
     let current = living.effect(host, key);
     if current.is_none_or(|e| e.duration >= 0 && e.duration < EFFECT_TICKS / 2) {
         living.add_effect(

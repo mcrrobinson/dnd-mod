@@ -8,8 +8,8 @@
 //! damage, particles) happen in the part's tick, which has a server host.
 
 use mod_api::{
-    AttachmentCodec, AttachmentType, Compound, EntityPart, EntityRef, GeneralEntityTickEvent, Goal, GoalContext,
-    GoalFlags, GoalRegistrar, Holder, LivingRef, ServerHost,
+    AttachmentCodec, AttachmentType, Compound, EntityPart, EntityRef, GeneralEntityTickEvent, Goal,
+    GoalContext, GoalFlags, GoalRegistrar, Holder, LivingRef, ServerHost,
 };
 
 use crate::core::{Ability, nbt};
@@ -123,7 +123,10 @@ static SAVED: AttachmentType<Saved> = AttachmentType {
         encode: |s| {
             let mut c = Compound::new();
             nbt::put_int(&mut c, "StunTicks", s.stun_ticks);
-            c.insert("HugChance".into(), mod_api::Tag::Float(s.hug_chance.to_bits()));
+            c.insert(
+                "HugChance".into(),
+                mod_api::Tag::Float(s.hug_chance.to_bits()),
+            );
             Ok(c)
         },
         decode: |c| {
@@ -208,11 +211,16 @@ pub static SPEC: MobSpec = MobSpec {
         #[cfg(not(target_arch = "wasm32"))]
         _r.entity_part(ID, OwlbearPart);
     }),
-    renderer: Some(|e| crate::entities::geo::renderer::register(e, ID, std::sync::Arc::new(OwlbearVisual))),
+    renderer: Some(|e| {
+        crate::entities::geo::renderer::register(e, ID, std::sync::Arc::new(OwlbearVisual))
+    }),
     on_hit: Some(|h| on_damage(h.victim, h.attacker, h.damage_type, h.amount)),
     on_incoming: Some(|_, e| {
         let attacker = e.source.causing;
-        if attacker > 0 && e.source.damage_type == "minecraft:mob_attack" && refuses_attack(attacker as u32) {
+        if attacker > 0
+            && e.source.damage_type == "minecraft:mob_attack"
+            && refuses_attack(attacker as u32)
+        {
             e.cancelled = true;
         }
     }),
@@ -224,7 +232,9 @@ pub static SPEC: MobSpec = MobSpec {
 
 fn game_time_of(cx: &GoalContext<'_>) -> i64 {
     let mob = cx.mob().entity();
-    mob.level(cx.host()).and_then(|l| l.game_time(cx.host())).unwrap_or(0)
+    mob.level(cx.host())
+        .and_then(|l| l.game_time(cx.host()))
+        .unwrap_or(0)
 }
 
 /// Keeps the owlbear rooted while it's hugging something or stunned.
@@ -232,7 +242,9 @@ struct HoldStill;
 
 impl Goal for HoldStill {
     fn flags(&self) -> GoalFlags {
-        GoalFlags::MOVE.union(GoalFlags::JUMP).union(GoalFlags::LOOK)
+        GoalFlags::MOVE
+            .union(GoalFlags::JUMP)
+            .union(GoalFlags::LOOK)
     }
     fn name(&self) -> &'static str {
         "OwlbearHoldStill"
@@ -258,7 +270,9 @@ struct ChargeGoal;
 
 impl Goal for ChargeGoal {
     fn flags(&self) -> GoalFlags {
-        GoalFlags::MOVE.union(GoalFlags::LOOK).union(GoalFlags::JUMP)
+        GoalFlags::MOVE
+            .union(GoalFlags::LOOK)
+            .union(GoalFlags::JUMP)
     }
     fn name(&self) -> &'static str {
         "OwlbearCharge"
@@ -268,14 +282,24 @@ impl Goal for ChargeGoal {
         let me = mob.entity();
         let now = game_time_of(cx);
         let host = cx.host();
-        let (busy, next) = BRAINS.read(me.id(), |b| (b.hugged.is_some() || b.stun_ticks > 0 || b.charge.is_some(), b.next_charge_time));
+        let (busy, next) = BRAINS.read(me.id(), |b| {
+            (
+                b.hugged.is_some() || b.stun_ticks > 0 || b.charge.is_some(),
+                b.next_charge_time,
+            )
+        });
         if now < next || busy || !me.on_ground(host).unwrap_or(false) {
             return false;
         }
         let Some(target) = mob.target(host) else {
             return false;
         };
-        if !target.alive(host).unwrap_or(false) || !mob.living().has_line_of_sight(host, target.entity()).unwrap_or(false) {
+        if !target.alive(host).unwrap_or(false)
+            || !mob
+                .living()
+                .has_line_of_sight(host, target.entity())
+                .unwrap_or(false)
+        {
             return false;
         }
         let (Some(a), Some(b)) = (me.position(host), target.entity().position(host)) else {
@@ -286,11 +310,15 @@ impl Goal for ChargeGoal {
     }
     fn start(&mut self, cx: &mut GoalContext<'_>) {
         cx.stop_navigation();
-        BRAINS.with(cx.mob().entity().id(), |b| b.charge = Some(Charge::default()));
+        BRAINS.with(cx.mob().entity().id(), |b| {
+            b.charge = Some(Charge::default())
+        });
     }
     fn can_continue(&mut self, cx: &mut GoalContext<'_>) -> bool {
         BRAINS.read(cx.mob().entity().id(), |b| {
-            b.charge.as_ref().is_some_and(|c| !c.done && !c.stopped) && b.hugged.is_none() && b.stun_ticks <= 0
+            b.charge.as_ref().is_some_and(|c| !c.done && !c.stopped)
+                && b.hugged.is_none()
+                && b.stun_ticks <= 0
         })
     }
     fn requires_update_every_tick(&self) -> bool {
@@ -298,13 +326,16 @@ impl Goal for ChargeGoal {
     }
     fn tick(&mut self, cx: &mut GoalContext<'_>) {
         let mob = cx.mob();
-        let winding = BRAINS.read(mob.entity().id(), |b| b.charge.as_ref().is_some_and(|c| c.ticks < WINDUP_TICKS));
+        let winding = BRAINS.read(mob.entity().id(), |b| {
+            b.charge.as_ref().is_some_and(|c| c.ticks < WINDUP_TICKS)
+        });
         if winding {
             cx.stop_navigation();
             if let Some(target) = mob.target(cx.host())
-                && let Some(eye) = target.entity().eye_position(cx.host()) {
-                    cx.look_at(eye);
-                }
+                && let Some(eye) = target.entity().eye_position(cx.host())
+            {
+                cx.look_at(eye);
+            }
         }
     }
     fn stop(&mut self, cx: &mut GoalContext<'_>) {
@@ -327,7 +358,11 @@ impl EntityPart for OwlbearPart {
         goals.add_goal(2, ChargeGoal);
     }
 
-    fn general_entity_tick(&self, host: &mut dyn ServerHost, event: &mut GeneralEntityTickEvent<'_>) {
+    fn general_entity_tick(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut GeneralEntityTickEvent<'_>,
+    ) {
         tick(host, event.entity);
     }
 }
@@ -352,17 +387,32 @@ fn save(host: &mut dyn ServerHost, me: EntityRef) {
     let (now, before) = BRAINS.read(me.id(), |b| ((b.stun_ticks, b.hug_chance), b.saved));
     // Write on a stun starting or ending, not every tick of it.
     if (now.0 > 0) != (before.0 > 0) || now.1 != before.1 {
-        let _ = SAVED.set(host, Holder::Entity(me.id()), Saved { stun_ticks: now.0, hug_chance: now.1 });
+        let _ = SAVED.set(
+            host,
+            Holder::Entity(me.id()),
+            Saved {
+                stun_ticks: now.0,
+                hug_chance: now.1,
+            },
+        );
         BRAINS.with(me.id(), |b| b.saved = now);
     }
 }
 
 /// `chargeCooldown()`: shorter for a furious owlbear below half health.
 fn charge_cooldown(host: &mut dyn ServerHost, me: EntityRef) -> i64 {
-    let furious = me.tags(host).unwrap_or_default().iter().any(|t| t == FURY_TAG);
+    let furious = me
+        .tags(host)
+        .unwrap_or_default()
+        .iter()
+        .any(|t| t == FURY_TAG);
     let living = LivingRef::new(me);
     let low = living.health(host).unwrap_or(0.0) < living.max_health(host).unwrap_or(0.0) * 0.5;
-    if furious && low { FURY_CHARGE_COOLDOWN } else { CHARGE_COOLDOWN }
+    if furious && low {
+        FURY_CHARGE_COOLDOWN
+    } else {
+        CHARGE_COOLDOWN
+    }
 }
 
 pub fn tick(host: &mut dyn ServerHost, me: EntityRef) {
@@ -390,7 +440,15 @@ pub fn tick(host: &mut dyn ServerHost, me: EntityRef) {
         if me.tick_count(host).unwrap_or(0) % 5 == 0 {
             let p = c::pos(host, me);
             let y = c::eye_y(host, me) + 0.4;
-            c::particles(host, me, "minecraft:crit", [p[0], y, p[2]], 2, [0.4, 0.1, 0.4], 0.0);
+            c::particles(
+                host,
+                me,
+                "minecraft:crit",
+                [p[0], y, p[2]],
+                2,
+                [0.4, 0.1, 0.4],
+                0.0,
+            );
         }
     }
     if stunned || hugging {
@@ -416,7 +474,10 @@ fn tick_charge(host: &mut dyn ServerHost, me: EntityRef) {
     let Some(mut charge) = BRAINS.read(me.id(), |b| b.charge.clone()) else {
         return;
     };
-    let target = host.mob(me).and_then(|m| m.target(host)).map(|t| t.entity());
+    let target = host
+        .mob(me)
+        .and_then(|m| m.target(host))
+        .map(|t| t.entity());
     if charge.stopped {
         // OwlbearChargeGoal.stop
         let _ = sync::set_flag(host, me, FLAG_CHARGING, false);
@@ -455,7 +516,12 @@ fn tick_charge(host: &mut dyn ServerHost, me: EntityRef) {
     });
 }
 
-fn wind_up(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityRef>, charge: &mut Charge) {
+fn wind_up(
+    host: &mut dyn ServerHost,
+    me: EntityRef,
+    target: Option<EntityRef>,
+    charge: &mut Charge,
+) {
     let Some(target) = target.filter(|t| c::is_alive(host, *t)) else {
         charge.done = true;
         return;
@@ -515,25 +581,45 @@ fn rush(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityRef>, cha
 
     // `horizontalCollision`: the rush made almost no headway since last tick.
     // TODO(horizon-api): no read of `Entity.horizontalCollision`; the stalled distance stands in.
-    let stalled = charge
-        .last_pos
-        .is_some_and(|last| ((p[0] - last[0]).powi(2) + (p[2] - last[2]).powi(2)).sqrt() < CHARGE_SPEED * 0.25);
+    let stalled = charge.last_pos.is_some_and(|last| {
+        ((p[0] - last[0]).powi(2) + (p[2] - last[2]).powi(2)).sqrt() < CHARGE_SPEED * 0.25
+    });
     charge.last_pos = Some(p);
     if stalled && charge.ticks > WINDUP_TICKS + 2 {
         // Head first into a tree or wall.
         c::sound(host, me, "minecraft:entity.generic.big_fall", 1.5, 0.6);
         let eye = c::eye_y(host, me);
-        c::particles(host, me, "minecraft:poof", [p[0], eye, p[2]], 10, [0.5, 0.3, 0.5], 0.02);
+        c::particles(
+            host,
+            me,
+            "minecraft:poof",
+            [p[0], eye, p[2]],
+            10,
+            [0.5, 0.3, 0.5],
+            0.02,
+        );
         stun(host, me, STUN_TICKS);
         charge.done = true;
     }
 }
 
 fn ram(host: &mut dyn ServerHost, me: EntityRef, hit: EntityRef, dir: [f64; 3]) {
-    let damage = LivingRef::new(me).attribute_value(host, "minecraft:attack_damage").unwrap_or(8.0) as f32 * DAMAGE_MULTIPLIER;
+    let damage = LivingRef::new(me)
+        .attribute_value(host, "minecraft:attack_damage")
+        .unwrap_or(8.0) as f32
+        * DAMAGE_MULTIPLIER;
     let before = hit.velocity(host).unwrap_or([0.0; 3]);
     if hit.hurt(host, "minecraft:mob_attack", damage, Some(me), Some(me)) == Some(true) {
-        let save = d20::roll_save(host, hit, Ability::Str, OWLBEAR_CHARGE_DC, SaveContext { source: Some(me), ..CHARGE_SAVE });
+        let save = d20::roll_save(
+            host,
+            hit,
+            Ability::Str,
+            OWLBEAR_CHARGE_DC,
+            SaveContext {
+                source: Some(me),
+                ..CHARGE_SAVE
+            },
+        );
         if save.succeeded {
             // Stands their ground: full damage, but not thrown (undo the hurt's own knockback too).
             hit.set_velocity(host, before);
@@ -563,7 +649,16 @@ fn on_claw_hit(host: &mut dyn ServerHost, me: EntityRef, victim: EntityRef) {
     if c::rand_f32() >= chance {
         return;
     }
-    let save = d20::roll_save(host, victim, Ability::Str, OWLBEAR_HUG_DC, SaveContext { source: Some(me), ..HUG_SAVE });
+    let save = d20::roll_save(
+        host,
+        victim,
+        Ability::Str,
+        OWLBEAR_HUG_DC,
+        SaveContext {
+            source: Some(me),
+            ..HUG_SAVE
+        },
+    );
     if save.succeeded {
         // Shrugs off the arms: just the swipe. Wait out the cooldown before the next try.
         let name = victim.name(host).unwrap_or_default();
@@ -596,7 +691,13 @@ fn start_hug(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef) {
     }
     let name = target.name(host).unwrap_or_default();
     log::info!("[Grapple] the owlbear hugs {name}");
-    d20::grapple_hold(host, target, me, OWLBEAR_HUG_DC, "grapple.dndclasses.owlbear");
+    d20::grapple_hold(
+        host,
+        target,
+        me,
+        OWLBEAR_HUG_DC,
+        "grapple.dndclasses.owlbear",
+    );
     c::sound(host, me, "minecraft:entity.polar_bear.warning", 1.5, 0.8);
 }
 
@@ -649,18 +750,40 @@ fn tick_hug(host: &mut dyn ServerHost, me: EntityRef) {
     let yaw = me.body_yaw(host).unwrap_or(0.0).to_radians() as f64;
     // The model reaches further forward than the hitbox: hold the target at the end of its arms.
     let reach = c::width(host, me) / 2.0 + c::width(host, target) / 2.0 + 0.6;
-    let hold = [mp[0] - yaw.sin() * reach, mp[1] + 0.3, mp[2] + yaw.cos() * reach];
+    let hold = [
+        mp[0] - yaw.sin() * reach,
+        mp[1] + 0.3,
+        mp[2] + yaw.cos() * reach,
+    ];
     let pull = [hold[0] - tp[0], hold[1] - tp[1], hold[2] - tp[2]];
     let v = target.velocity(host).unwrap_or([0.0; 3]);
-    target.set_velocity(host, [pull[0] * 0.5, v[1].min(0.0) + pull[1] * 0.3, pull[2] * 0.5]);
+    target.set_velocity(
+        host,
+        [pull[0] * 0.5, v[1].min(0.0) + pull[1] * 0.3, pull[2] * 0.5],
+    );
     c::effect(host, target, "minecraft:slowness", 10, 6, false, false);
 
     if ticks % HUG_CRUSH_INTERVAL == 0 {
         target.set_invulnerable_time(host, 0);
-        if target.hurt(host, "minecraft:mob_attack", HUG_CRUSH_DAMAGE, Some(me), Some(me)) == Some(true) {
+        if target.hurt(
+            host,
+            "minecraft:mob_attack",
+            HUG_CRUSH_DAMAGE,
+            Some(me),
+            Some(me),
+        ) == Some(true)
+        {
             c::sound(host, me, "minecraft:entity.player.attack.crit", 1.0, 0.6);
             let y = c::body_y(host, target, 0.5);
-            c::particles(host, me, "minecraft:damage_indicator", [tp[0], y, tp[2]], 3, [0.2; 3], 0.1);
+            c::particles(
+                host,
+                me,
+                "minecraft:damage_indicator",
+                [tp[0], y, tp[2]],
+                3,
+                [0.2; 3],
+                0.1,
+            );
         }
     }
 }
@@ -761,7 +884,10 @@ mod tests {
         assert_eq!(BRAINS.read(900, |b| b.hits.clone()), vec![901]);
         BRAINS.with(900, |b| {
             b.hits.clear();
-            b.charge = Some(Charge { ticks: WINDUP_TICKS + 3, ..Charge::default() });
+            b.charge = Some(Charge {
+                ticks: WINDUP_TICKS + 3,
+                ..Charge::default()
+            });
         });
         on_damage(901, 900, "minecraft:mob_attack", 12.0);
         assert!(BRAINS.read(900, |b| b.hits.is_empty()));
@@ -775,7 +901,10 @@ mod tests {
         on_damage(950, 951, "minecraft:player_attack", 4.0);
         assert!(!BRAINS.read(950, |b| b.break_free));
         on_damage(950, 777, "minecraft:player_attack", 5.0);
-        assert!(!BRAINS.read(950, |b| b.break_free), "other attackers don't count");
+        assert!(
+            !BRAINS.read(950, |b| b.break_free),
+            "other attackers don't count"
+        );
         on_damage(950, 951, "minecraft:player_attack", 2.0);
         assert!(BRAINS.read(950, |b| b.break_free));
         assert!(refuses_attack(950));

@@ -25,15 +25,22 @@ pub fn rock(b: &mut Builder<'_>) -> BlockSpec {
 
 /// Java `MathHelper.hashCode(x, y, z)`.
 pub fn mc_hash(x: i32, y: i32, z: i32) -> i64 {
-    let mut l = i64::from(x.wrapping_mul(3_129_871)) ^ i64::from(z).wrapping_mul(116_129_781) ^ i64::from(y);
-    l = l.wrapping_mul(l).wrapping_mul(42_317_861).wrapping_add(l.wrapping_mul(11));
+    let mut l = i64::from(x.wrapping_mul(3_129_871))
+        ^ i64::from(z).wrapping_mul(116_129_781)
+        ^ i64::from(y);
+    l = l
+        .wrapping_mul(l)
+        .wrapping_mul(42_317_861)
+        .wrapping_add(l.wrapping_mul(11));
     l >> 16
 }
 
 /// A cheap, repeatable hash of a local position, in [0, 1): the same in every chunk that builds the piece.
 pub fn noise(seed: i64, a: i32, y: i32, b: i32) -> f32 {
     let mut h = mc_hash(a, y, b) ^ seed;
-    h = h.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+    h = h
+        .wrapping_mul(6_364_136_223_846_793_005)
+        .wrapping_add(1_442_695_040_888_963_407);
     h ^= ((h as u64) >> 29) as i64;
     h = h.wrapping_mul(0xBF58_476D_1CE4_E5B9_u64 as i64);
     (((h as u64) >> 40) & 0xFF_FFFF) as f32 / 0x100_0000 as f32
@@ -55,7 +62,15 @@ pub trait UnderdarkBuilder {
     /// Replaces a liquid at local a/y/b with `with`.
     fn seal(&mut self, a: i32, y: i32, b: i32, with: BlockSpec);
     /// Levels the cave floor in column a/b (Java `ground`).
-    fn ground(&mut self, a: i32, b: i32, depth: i32, clear_to: i32, fill: BlockSpec, top: BlockSpec);
+    fn ground(
+        &mut self,
+        a: i32,
+        b: i32,
+        depth: i32,
+        clear_to: i32,
+        fill: BlockSpec,
+        top: BlockSpec,
+    );
     /// Sets `state` at local a/y/b only where it's open.
     fn solidify(&mut self, a: i32, y: i32, b: i32, state: BlockSpec);
     /// A lantern hanging on a chain `chain` long from the ceiling block above `top`.
@@ -63,7 +78,15 @@ pub trait UnderdarkBuilder {
     /// A standing lantern.
     fn standing_lantern(&mut self, a: i32, y: i32, b: i32, lantern: &'static str);
     /// A persistent resident of `id` kept within `range` blocks of this spot.
-    fn resident(&mut self, a: i32, y: i32, b: i32, id: &str, range: i32, setup: &mut dyn FnMut(&mut Nbt));
+    fn resident(
+        &mut self,
+        a: i32,
+        y: i32,
+        b: i32,
+        id: &str,
+        range: i32,
+        setup: &mut dyn FnMut(&mut Nbt),
+    );
     /// A kneeling captive of `id`, facing `facing` (local).
     fn captive(&mut self, a: i32, y: i32, b: i32, id: &str, facing: Dir);
 }
@@ -92,7 +115,15 @@ impl UnderdarkBuilder for Builder<'_> {
         }
     }
 
-    fn ground(&mut self, a: i32, b: i32, depth: i32, clear_to: i32, fill: BlockSpec, top: BlockSpec) {
+    fn ground(
+        &mut self,
+        a: i32,
+        b: i32,
+        depth: i32,
+        clear_to: i32,
+        fill: BlockSpec,
+        top: BlockSpec,
+    ) {
         for y in -depth..=-1 {
             if self.get(a, y, b).is_some_and(|p| open(&p)) {
                 self.set(a, y, b, if y == -1 { top } else { fill });
@@ -115,14 +146,27 @@ impl UnderdarkBuilder for Builder<'_> {
             self.set(a, y, b, BlockSpec::new(CHAIN));
             y -= 1;
         }
-        self.set(a, top - chain, b, BlockSpec::new(lantern).flag("hanging", true));
+        self.set(
+            a,
+            top - chain,
+            b,
+            BlockSpec::new(lantern).flag("hanging", true),
+        );
     }
 
     fn standing_lantern(&mut self, a: i32, y: i32, b: i32, lantern: &'static str) {
         self.set(a, y, b, BlockSpec::new(lantern).flag("hanging", false));
     }
 
-    fn resident(&mut self, a: i32, y: i32, b: i32, id: &str, range: i32, setup: &mut dyn FnMut(&mut Nbt)) {
+    fn resident(
+        &mut self,
+        a: i32,
+        y: i32,
+        b: i32,
+        id: &str,
+        range: i32,
+        setup: &mut dyn FnMut(&mut Nbt),
+    ) {
         let home = self.pos(a, y, b);
         self.npc(a, y, b, id, |nbt| {
             nbt.put("PersistenceRequired", Nbt::Byte(1));
@@ -136,12 +180,19 @@ impl UnderdarkBuilder for Builder<'_> {
     fn captive(&mut self, a: i32, y: i32, b: i32, id: &str, facing: Dir) {
         let yaw = self.dir(facing).yaw();
         self.npc(a, y, b, id, |nbt| {
-            nbt.put("Rotation", Nbt::List(vec![Nbt::Float(yaw), Nbt::Float(0.0)]));
+            nbt.put(
+                "Rotation",
+                Nbt::List(vec![Nbt::Float(yaw), Nbt::Float(0.0)]),
+            );
             nbt.put("NoAI", Nbt::Byte(1));
             nbt.put("PersistenceRequired", Nbt::Byte(1));
             // TODO(merge): campaign — Captives (freeing, reputation, walking off) reads this attachment; the Java
             // also crouched the mob (EntityPose.CROUCHING), which vanilla NBT can't carry.
-            place::attach(nbt, "captive", Nbt::compound().with("captive", Nbt::Byte(1)));
+            place::attach(
+                nbt,
+                "captive",
+                Nbt::compound().with("captive", Nbt::Byte(1)),
+            );
         });
     }
 }

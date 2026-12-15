@@ -12,7 +12,10 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use mod_api::{ClientHost, EntityRef, PayloadCodec, PayloadId, PlayerRef, Registrar, ServerHost, ToClient, ToServer};
+use mod_api::{
+    ClientHost, EntityRef, PayloadCodec, PayloadId, PlayerRef, Registrar, ServerHost, ToClient,
+    ToServer,
+};
 
 use super::conditions::{self, Condition, EndReason};
 use super::label::Label;
@@ -80,15 +83,39 @@ fn same(a: &Arc<dyn Holder>, b: &Arc<dyn Holder>) -> bool {
 
 /// `holder` now holds `victim`; a player can struggle against `dc`. `name_key` names the hold in the escape
 /// check's result ("Mimic's jaws").
-pub fn hold(host: &mut dyn ServerHost, victim: Creature, holder: Arc<dyn Holder>, dc: i32, name_key: &str) {
+pub fn hold(
+    host: &mut dyn ServerHost,
+    victim: Creature,
+    holder: Arc<dyn Holder>,
+    dc: i32,
+    name_key: &str,
+) {
     hold_with_key(host, victim, holder, dc, name_key, CONDITION_KEY);
 }
 
 /// As [`hold`], with the key of the Restrained condition it applies (the Gelatinous Cube uses "engulf").
-pub fn hold_with_key(host: &mut dyn ServerHost, victim: Creature, holder: Arc<dyn Holder>, dc: i32, name_key: &str, condition_key: &str) {
+pub fn hold_with_key(
+    host: &mut dyn ServerHost,
+    victim: Creature,
+    holder: Arc<dyn Holder>,
+    dc: i32,
+    name_key: &str,
+    condition_key: &str,
+) {
     restrain(host, victim, holder.clone(), condition_key);
     let Some(uuid) = victim.player else { return };
-    let was_held = with(|s| s.holds.insert(uuid, Hold { holder, dc, name_key: name_key.to_string() }).is_some());
+    let was_held = with(|s| {
+        s.holds
+            .insert(
+                uuid,
+                Hold {
+                    holder,
+                    dc,
+                    name_key: name_key.to_string(),
+                },
+            )
+            .is_some()
+    });
     if !was_held && let Some(p) = host.player(uuid) {
         send_held(host, p, true);
     }
@@ -112,15 +139,35 @@ pub fn release(host: &mut dyn ServerHost, victim: Creature, holder: &Arc<dyn Hol
 }
 
 fn restrain(host: &mut dyn ServerHost, victim: Creature, holder: Arc<dyn Holder>, key: &str) {
-    let applied = conditions::of(victim, Condition::Restrained).key(key).transient_instance().source(host, holder.entity()).apply(host);
+    let applied = conditions::of(victim, Condition::Restrained)
+        .key(key)
+        .transient_instance()
+        .source(host, holder.entity())
+        .apply(host);
     if applied.is_some() {
-        with(|s| s.restrained.insert(victim.entity.id(), Restraint { victim, holder, key: key.to_string() }));
+        with(|s| {
+            s.restrained.insert(
+                victim.entity.id(),
+                Restraint {
+                    victim,
+                    holder,
+                    key: key.to_string(),
+                },
+            )
+        });
     }
 }
 
 fn unrestrain(host: &mut dyn ServerHost, victim: Creature, holder: &Arc<dyn Holder>) {
     let r = with(|s| {
-        if s.restrained.get(&victim.entity.id()).is_some_and(|r| same(&r.holder, holder)) { s.restrained.remove(&victim.entity.id()) } else { None }
+        if s.restrained
+            .get(&victim.entity.id())
+            .is_some_and(|r| same(&r.holder, holder))
+        {
+            s.restrained.remove(&victim.entity.id())
+        } else {
+            None
+        }
     });
     if let Some(r) = r {
         drop_condition(host, &r);
@@ -146,14 +193,19 @@ pub fn is_held(player: u128) -> bool {
 /// A held player pressed jump: an escape check, if the cooldown allows.
 pub fn struggle(host: &mut dyn ServerHost, player: PlayerRef) {
     let uuid = player.uuid();
-    let Some(hold) = with(|s| s.holds.get(&uuid).cloned()) else { return };
+    let Some(hold) = with(|s| s.holds.get(&uuid).cloned()) else {
+        return;
+    };
     let me = Creature::player(player);
     if !hold.holder.is_holding(host, me) {
         return;
     }
     let now = sheet::now_ticks();
     let ready = with(|s| {
-        if s.last_struggle.get(&uuid).is_some_and(|t| now.saturating_sub(*t) < STRUGGLE_COOLDOWN) {
+        if s.last_struggle
+            .get(&uuid)
+            .is_some_and(|t| now.saturating_sub(*t) < STRUGGLE_COOLDOWN)
+        {
             false
         } else {
             s.last_struggle.insert(uuid, now);
@@ -174,8 +226,17 @@ pub fn struggle(host: &mut dyn ServerHost, player: PlayerRef) {
         hold.dc,
         if free { "breaks free" } else { "still held" }
     ));
-    let key = if free { "grapple.dndclasses.escaped" } else { "grapple.dndclasses.still_held" };
-    hud::show(host, player, &roll, Label::tr_args(key, vec![Label::tr(hold.name_key.clone())]));
+    let key = if free {
+        "grapple.dndclasses.escaped"
+    } else {
+        "grapple.dndclasses.still_held"
+    };
+    hud::show(
+        host,
+        player,
+        &roll,
+        Label::tr_args(key, vec![Label::tr(hold.name_key.clone())]),
+    );
     if free {
         hold.holder.break_free(host, me);
         release(host, me, &hold.holder);
@@ -185,21 +246,40 @@ pub fn struggle(host: &mut dyn ServerHost, player: PlayerRef) {
 /// The better of the player's Athletics and Acrobatics (Athletics on a tie).
 pub fn escape_skill(host: &mut dyn ServerHost, player: PlayerRef) -> Skill {
     let s = sheet::sheet(host, player);
-    if s.check(Skill::Acrobatics) > s.check(Skill::Athletics) { Skill::Acrobatics } else { Skill::Athletics }
+    if s.check(Skill::Acrobatics) > s.check(Skill::Athletics) {
+        Skill::Acrobatics
+    } else {
+        Skill::Athletics
+    }
 }
 
 /// A Prone player pressed jump: stands up at least [`STAND_UP_DELAY`] ticks after falling, not while held.
 pub fn stand_up(host: &mut dyn ServerHost, player: PlayerRef) {
     let me = Creature::player(player);
-    let Some(prone) = conditions::all(me).into_iter().filter(|i| i.condition == Condition::Prone).max_by_key(|i| i.applied_at) else { return };
-    if conditions::has(me, Condition::Restrained) || !conditions::can_act(me) || !conditions::can_move(me) {
+    let Some(prone) = conditions::all(me)
+        .into_iter()
+        .filter(|i| i.condition == Condition::Prone)
+        .max_by_key(|i| i.applied_at)
+    else {
+        return;
+    };
+    if conditions::has(me, Condition::Restrained)
+        || !conditions::can_act(me)
+        || !conditions::can_move(me)
+    {
         let _ = player.action_bar(host, Label::tr("condition.dndclasses.prone.held").to_text());
         return;
     }
     if me.game_time(host) - prone.applied_at < STAND_UP_DELAY {
         return;
     }
-    conditions::end_matching(host, me, |i| i.condition == Condition::Prone, EndReason::Removed, Some("stood up"));
+    conditions::end_matching(
+        host,
+        me,
+        |i| i.condition == Condition::Prone,
+        EndReason::Removed,
+        Some("stood up"),
+    );
 }
 
 pub(crate) fn tick(host: &mut dyn ServerHost) {
@@ -229,7 +309,10 @@ pub(crate) fn tick(host: &mut dyn ServerHost) {
         }
     }
     let now = sheet::now_ticks();
-    with(|s| s.last_struggle.retain(|_, t| now.saturating_sub(*t) <= STRUGGLE_COOLDOWN));
+    with(|s| {
+        s.last_struggle
+            .retain(|_, t| now.saturating_sub(*t) <= STRUGGLE_COOLDOWN)
+    });
 }
 
 /// Drops a player's hold and cooldown; called on disconnect.
@@ -269,27 +352,36 @@ static JUMP_WAS_DOWN: AtomicBool = AtomicBool::new(false);
 pub(crate) fn register(r: &mut dyn Registrar) {
     let mut payloads = r.payload_handlers();
     let view = payloads.registrar("1");
-    let struggle_token = view.optional().play_to_server_typed::<JumpPacket>(PayloadId(STRUGGLE_PAYLOAD.into()), |_, cx| {
-        let player = cx.player().map_err(|e| format!("{e:?}"))?;
-        let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
-        struggle(host, player);
-        Ok(())
-    });
+    let struggle_token = view.optional().play_to_server_typed::<JumpPacket>(
+        PayloadId(STRUGGLE_PAYLOAD.into()),
+        |_, cx| {
+            let player = cx.player().map_err(|e| format!("{e:?}"))?;
+            let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
+            struggle(host, player);
+            Ok(())
+        },
+    );
     let _ = STRUGGLE_TOKEN.set(struggle_token);
-    let stand = view.optional().play_to_server_typed::<JumpPacket>(PayloadId(STAND_UP_PAYLOAD.into()), |_, cx| {
-        let player = cx.player().map_err(|e| format!("{e:?}"))?;
-        let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
-        stand_up(host, player);
-        Ok(())
-    });
+    let stand = view.optional().play_to_server_typed::<JumpPacket>(
+        PayloadId(STAND_UP_PAYLOAD.into()),
+        |_, cx| {
+            let player = cx.player().map_err(|e| format!("{e:?}"))?;
+            let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
+            stand_up(host, player);
+            Ok(())
+        },
+    );
     let _ = STAND_UP_TOKEN.set(stand);
-    let held = view.optional().play_to_client_typed::<HeldPacket>(PayloadId(HELD_PAYLOAD.into()), |v, _| {
-        if v.held && !CLIENT_HELD.load(Ordering::Relaxed) {
-            HINT_PENDING.store(true, Ordering::Relaxed);
-        }
-        CLIENT_HELD.store(v.held, Ordering::Relaxed);
-        Ok(())
-    });
+    let held = view.optional().play_to_client_typed::<HeldPacket>(
+        PayloadId(HELD_PAYLOAD.into()),
+        |v, _| {
+            if v.held && !CLIENT_HELD.load(Ordering::Relaxed) {
+                HINT_PENDING.store(true, Ordering::Relaxed);
+            }
+            CLIENT_HELD.store(v.held, Ordering::Relaxed);
+            Ok(())
+        },
+    );
     let _ = HELD_TOKEN.set(held);
 }
 
@@ -318,7 +410,9 @@ pub(crate) fn client_tick(host: &mut dyn ClientHost) {
     if !pressed || !host.playing() {
         return;
     }
-    let prone = conditions::client_mask(host, mod_api::Holder::Player(me.uuid())) & Condition::Prone.bit() != 0;
+    let prone = conditions::client_mask(host, mod_api::Holder::Player(me.uuid()))
+        & Condition::Prone.bit()
+        != 0;
     if prone && let Some(t) = STAND_UP_TOKEN.get() {
         let _ = t.send(host, &JumpPacket { pressed: true });
     }

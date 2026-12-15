@@ -42,7 +42,8 @@ impl Piece for BarracksPiece {
     }
 
     fn bbox(&self) -> BBox {
-        self.base.bbox(-HALF_A - 3, -2, -HALF_B - 2, HALF_A + 3, 12, HALF_B + 2)
+        self.base
+            .bbox(-HALF_A - 3, -2, -HALF_B - 2, HALF_A + 3, 12, HALF_B + 2)
     }
 
     fn save(&self, out: &mut PieceData) {

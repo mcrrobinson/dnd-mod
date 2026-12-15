@@ -50,15 +50,31 @@ fn builds_a_whole_fortress() {
         .filter(|e| e.get("id") == Some(&Nbt::str("dndclasses:mimic")))
         .count();
     assert!(treasury_chests + mimics >= 4);
-    assert!(rec.entities.iter().any(|e| e.get("id") == Some(&Nbt::str("dndclasses:mountain_dwarf"))));
+    assert!(
+        rec.entities
+            .iter()
+            .any(|e| e.get("id") == Some(&Nbt::str("dndclasses:mountain_dwarf")))
+    );
     assert!(rec.names().contains("dndclasses:clan_crest"));
 }
 
 #[test]
 fn every_room_kind_builds_and_round_trips() {
     for room in Room::ALL {
-        let bbox = box_from([0, 64, 0], Dir::West, room.size().0, room.size().1, room.size().2.max(31));
-        let piece = FortressPiece { room, bbox, facing: Dir::West, seed: 3, desolate: false };
+        let bbox = box_from(
+            [0, 64, 0],
+            Dir::West,
+            room.size().0,
+            room.size().1,
+            room.size().2.max(31),
+        );
+        let piece = FortressPiece {
+            room,
+            bbox,
+            facing: Dir::West,
+            seed: 3,
+            desolate: false,
+        };
         let mut rec = Recorder::new(BBox::new([-80, 0, -80], [80, 120, 80]), 63);
         piece.build(&mut rec);
         assert!(!rec.blocks.is_empty(), "{room:?}");
@@ -71,8 +87,16 @@ fn every_room_kind_builds_and_round_trips() {
 #[test]
 fn rooms_are_the_same_built_chunk_by_chunk() {
     let start = fortress(23);
-    let rooms: Vec<_> = start.pieces.iter().filter(|p| p.kind() != "cladding").cloned().collect();
-    let rooms = Start { pos: start.pos, pieces: rooms };
+    let rooms: Vec<_> = start
+        .pieces
+        .iter()
+        .filter(|p| p.kind() != "cladding")
+        .cloned()
+        .collect();
+    let rooms = Start {
+        pos: start.pos,
+        pieces: rooms,
+    };
     let whole = testing::build_all(&rooms);
     let mut area = rooms.pieces[0].bbox();
     for p in &rooms.pieces {
@@ -82,7 +106,10 @@ fn rooms_are_the_same_built_chunk_by_chunk() {
     let mut entities = 0;
     for cx in area.min[0].div_euclid(16)..=area.max[0].div_euclid(16) {
         for cz in area.min[2].div_euclid(16)..=area.max[2].div_euclid(16) {
-            let chunk = BBox::new([cx * 16, whole.area.min[1], cz * 16], [cx * 16 + 15, whole.area.max[1], cz * 16 + 15]);
+            let chunk = BBox::new(
+                [cx * 16, whole.area.min[1], cz * 16],
+                [cx * 16 + 15, whole.area.max[1], cz * 16 + 15],
+            );
             let mut rec = Recorder::new(chunk, rooms.pos[1]);
             for p in &rooms.pieces {
                 p.build(&mut rec);
@@ -111,7 +138,10 @@ fn desolate_fortress_has_no_dwarves() {
             load(p.kind(), &f).unwrap()
         })
         .collect();
-    let rec = testing::build_all(&Start { pos: start.pos, pieces });
+    let rec = testing::build_all(&Start {
+        pos: start.pos,
+        pieces,
+    });
     assert!(rec.entities.is_empty());
 }
 
@@ -120,5 +150,11 @@ fn hash_matches_minecraft() {
     // MathHelper.hashCode(0, 0, 0) = 0; small inputs computed by hand from the Java formula.
     assert_eq!(mc_hash(0, 0, 0), 0);
     let l: i64 = 3_129_871;
-    assert_eq!(mc_hash(1, 0, 0), l.wrapping_mul(l).wrapping_mul(42_317_861).wrapping_add(l * 11) >> 16);
+    assert_eq!(
+        mc_hash(1, 0, 0),
+        l.wrapping_mul(l)
+            .wrapping_mul(42_317_861)
+            .wrapping_add(l * 11)
+            >> 16
+    );
 }

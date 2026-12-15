@@ -65,7 +65,10 @@ static EXCLUDED: RwLock<Vec<Excluded>> = RwLock::new(Vec::new());
 
 /// Hirelings: the campaign package adds its `sideHirelings` here.
 pub fn add_side_roles(f: SideRoles) {
-    SIDE_ROLES.write().unwrap_or_else(|e| e.into_inner()).push(f);
+    SIDE_ROLES
+        .write()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(f);
 }
 
 /// Dungeon Masters: the campaign package adds its `isDm` here.
@@ -81,7 +84,10 @@ pub fn is_excluded(host: &mut dyn ServerHost, player: u128) -> bool {
 
 fn side_roles(host: &mut dyn ServerHost, player: PlayerRef, radius: f64) -> Vec<RoleHolder> {
     let sources = SIDE_ROLES.read().unwrap_or_else(|e| e.into_inner()).clone();
-    sources.into_iter().flat_map(|f| f(host, player, radius)).collect()
+    sources
+        .into_iter()
+        .flat_map(|f| f(host, player, radius))
+        .collect()
 }
 
 // ---- Roles ----
@@ -96,7 +102,12 @@ pub fn class_role(class: DndClass) -> Option<PartyRole> {
 
 /// A player's primary role, `None` with no class.
 pub fn role_of(host: &mut dyn ServerHost, player: u128) -> Option<PartyRole> {
-    class_role(CHARACTER.get(host, mod_api::Holder::Player(player)).unwrap_or_default().class)
+    class_role(
+        CHARACTER
+            .get(host, mod_api::Holder::Player(player))
+            .unwrap_or_default()
+            .class,
+    )
 }
 
 /// Whether a member can give or take synergies: not a DM, not Downed.
@@ -106,7 +117,10 @@ pub fn active(host: &mut dyn ServerHost, player: u128) -> bool {
 
 /// Party members within `radius` who can take part (excluding the player).
 pub fn members(host: &mut dyn ServerHost, player: PlayerRef, radius: f64) -> Vec<PlayerRef> {
-    nearby_members(host, player, radius).into_iter().filter(|m| active(host, m.uuid())).collect()
+    nearby_members(host, player, radius)
+        .into_iter()
+        .filter(|m| active(host, m.uuid()))
+        .collect()
 }
 
 /// The roles around the player within `radius`: their own, their active party members' and the
@@ -118,7 +132,12 @@ pub fn roles_near(host: &mut dyn ServerHost, player: PlayerRef, radius: f64) -> 
     }
     for p in std::iter::once(player).chain(members(host, player, radius)) {
         if let Some(role) = role_of(host, p.uuid()) {
-            roles.push(RoleHolder { name: util::name(host, p), role, entity: p.entity(), hireling: false });
+            roles.push(RoleHolder {
+                name: util::name(host, p),
+                role,
+                entity: p.entity(),
+                hireling: false,
+            });
         }
     }
     roles.extend(side_roles(host, player, radius));
@@ -133,7 +152,9 @@ static HITS: Mutex<Vec<(u128, EntityRef)>> = Mutex::new(Vec::new());
 
 /// A mob hurt a player: it may turn on a nearby party Tank.
 pub fn record_hit(victim: u128, mob: EntityRef) {
-    HITS.lock().unwrap_or_else(|e| e.into_inner()).push((victim, mob));
+    HITS.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push((victim, mob));
 }
 
 pub fn server_tick(host: &mut dyn ServerHost) {
@@ -148,8 +169,12 @@ pub fn server_tick(host: &mut dyn ServerHost) {
 /// With a party Tank (not the victim) within 12 blocks of the mob, the mob may switch its target
 /// to the nearest such Tank.
 pub fn bodyguard(host: &mut dyn ServerHost, victim: PlayerRef, mob_entity: EntityRef) {
-    let Some(mob) = host.mob(mob_entity) else { return };
-    let Some(mob_living) = host.living(mob_entity) else { return };
+    let Some(mob) = host.mob(mob_entity) else {
+        return;
+    };
+    let Some(mob_living) = host.living(mob_entity) else {
+        return;
+    };
     if mob_entity.classification(host) != Some(MobCategory::Monster)
         || !mob_living.alive(host).unwrap_or(false)
         || !active(host, victim.uuid())
@@ -160,34 +185,50 @@ pub fn bodyguard(host: &mut dyn ServerHost, victim: PlayerRef, mob_entity: Entit
     if let Some(current) = mob.target(host) {
         let current = current.entity();
         let on_party_tank = player_by_entity(current.id()).is_some_and(|p| {
-            p.uuid != victim.uuid() && p.role == Some(PartyRole::Tank) && same_party(host, p.uuid, victim.uuid())
+            p.uuid != victim.uuid()
+                && p.role == Some(PartyRole::Tank)
+                && same_party(host, p.uuid, victim.uuid())
         });
-        let on_tank_hireling = tank_hirelings.iter().any(|h| h.role == PartyRole::Tank && h.entity == current);
+        let on_tank_hireling = tank_hirelings
+            .iter()
+            .any(|h| h.role == PartyRole::Tank && h.entity == current);
         if on_party_tank || on_tank_hireling {
             return; // already on a Tank
         }
     }
-    let Some(mob_pos) = mob_entity.position(host) else { return };
+    let Some(mob_pos) = mob_entity.position(host) else {
+        return;
+    };
     let dist = |host: &dyn ServerHost, e: EntityRef| {
-        e.position(host).map(|p| (0..3).map(|i| (p[i] - mob_pos[i]).powi(2)).sum::<f64>()).unwrap_or(f64::MAX)
+        e.position(host)
+            .map(|p| (0..3).map(|i| (p[i] - mob_pos[i]).powi(2)).sum::<f64>())
+            .unwrap_or(f64::MAX)
     };
     let mut best = BODYGUARD_RADIUS * BODYGUARD_RADIUS;
     let mut tank: Option<(EntityRef, String, Option<PlayerRef>)> = None;
     for member in nearby_members(host, victim, SHARE_RADIUS) {
         let d = dist(host, member.entity());
-        if active(host, member.uuid()) && role_of(host, member.uuid()) == Some(PartyRole::Tank) && d <= best {
+        if active(host, member.uuid())
+            && role_of(host, member.uuid()) == Some(PartyRole::Tank)
+            && d <= best
+        {
             tank = Some((member.entity(), util::name(host, member), Some(member)));
             best = d;
         }
     }
-    for h in tank_hirelings.into_iter().filter(|h| h.role == PartyRole::Tank) {
+    for h in tank_hirelings
+        .into_iter()
+        .filter(|h| h.role == PartyRole::Tank)
+    {
         let d = dist(host, h.entity);
         if d <= best {
             tank = Some((h.entity, h.name, None));
             best = d;
         }
     }
-    let Some((tank_entity, tank_name, tank_player)) = tank else { return };
+    let Some((tank_entity, tank_name, tank_player)) = tank else {
+        return;
+    };
     let roll = util::random_float();
     let switched = roll < BODYGUARD_CHANCE;
     let mob_name = mob_entity.name(host).unwrap_or_default();
@@ -200,20 +241,28 @@ pub fn bodyguard(host: &mut dyn ServerHost, victim: PlayerRef, mob_entity: Entit
     if !switched {
         return;
     }
-    let Some(tank_living) = host.living(tank_entity) else { return };
+    let Some(tank_living) = host.living(tank_entity) else {
+        return;
+    };
     let _ = mob.set_target(host, Some(tank_living));
     match tank_player {
         Some(p) => util::action_bar(
             host,
             p,
-            Text::translate("party.dndclasses.bodyguard", vec![Text::literal(mob_name), Text::literal(victim_name)]),
+            Text::translate(
+                "party.dndclasses.bodyguard",
+                vec![Text::literal(mob_name), Text::literal(victim_name)],
+            ),
         ),
         None => {
             let first = tank_name.trim_end_matches(" (hireling)").to_owned();
             util::action_bar(
                 host,
                 victim,
-                Text::translate("party.dndclasses.bodyguard.hireling", vec![Text::literal(first), Text::literal(mob_name)]),
+                Text::translate(
+                    "party.dndclasses.bodyguard.hireling",
+                    vec![Text::literal(first), Text::literal(mob_name)],
+                ),
             )
         }
     }
@@ -235,7 +284,11 @@ pub fn triage(host: &mut dyn ServerHost, healer: PlayerRef, target: u128, amount
         return amount;
     }
     let boosted = amount * TRIAGE_MULTIPLIER;
-    log::info!("[Party] Triage: {} heals {} for {boosted} instead of {amount}", util::name(host, healer), target_name(host, target));
+    log::info!(
+        "[Party] Triage: {} heals {} for {boosted} instead of {amount}",
+        util::name(host, healer),
+        target_name(host, target)
+    );
     boosted
 }
 
@@ -255,11 +308,17 @@ pub fn triage_ticks(host: &mut dyn ServerHost, healer: PlayerRef, target: u128, 
 
 /// Hold ticks per tick when `helper` stabilises `target`: faster for a party Healer.
 pub fn stabilise_rate(host: &mut dyn ServerHost, helper: PlayerRef, target: u128) -> i32 {
-    if triages(host, helper, target) { TRIAGE_STABILISE_RATE } else { 1 }
+    if triages(host, helper, target) {
+        TRIAGE_STABILISE_RATE
+    } else {
+        1
+    }
 }
 
 fn target_name(host: &mut dyn ServerHost, uuid: u128) -> String {
-    host.player(uuid).map(|p| util::name(host, p)).unwrap_or_else(|| super::short_uuid(uuid))
+    host.player(uuid)
+        .map(|p| util::name(host, p))
+        .unwrap_or_else(|| super::short_uuid(uuid))
 }
 
 // ---- Opportunist ----
@@ -271,7 +330,12 @@ static TANK_HIRELINGS: Mutex<Vec<(u32, u128)>> = Mutex::new(Vec::new());
 
 /// Every (mob, target) entity id pair seen by `living_change_target`.
 pub fn targets() -> Vec<(u32, u32)> {
-    TARGETS.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|m| m.iter().map(|(a, b)| (*a, *b)).collect()).unwrap_or_default()
+    TARGETS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .map(|m| m.iter().map(|(a, b)| (*a, *b)).collect())
+        .unwrap_or_default()
 }
 
 /// `living_change_target`: remembers who each mob is after.
@@ -287,7 +351,11 @@ pub fn on_change_target(mob: u32, target: Option<u32>) {
 /// Records the Tank hirelings around each player, for Opportunist in the damage hook.
 pub fn refresh_tank_hirelings(host: &mut dyn ServerHost) {
     let mut tanks = Vec::new();
-    if !SIDE_ROLES.read().unwrap_or_else(|e| e.into_inner()).is_empty() {
+    if !SIDE_ROLES
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .is_empty()
+    {
         for p in util::players(host) {
             for h in side_roles(host, p, SHARE_RADIUS) {
                 if h.role == PartyRole::Tank {
@@ -302,11 +370,17 @@ pub fn refresh_tank_hirelings(host: &mut dyn ServerHost) {
 /// The multiplier on a hit by `attacker` on mob `target` (entity ids): +15% for a party Damage
 /// dealer when the mob is on a party Tank or a Tank hireling of their side.
 pub fn opportunist_multiplier(attacker: u32, target: u32) -> f32 {
-    let Some(player) = player_by_entity(attacker) else { return 1.0 };
+    let Some(player) = player_by_entity(attacker) else {
+        return 1.0;
+    };
     if player.role != Some(PartyRole::Damage) || !player.active {
         return 1.0;
     }
-    let Some(mob_target) = TARGETS.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|m| m.get(&target).copied())
+    let Some(mob_target) = TARGETS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .and_then(|m| m.get(&target).copied())
     else {
         return 1.0;
     };
@@ -314,15 +388,23 @@ pub fn opportunist_multiplier(attacker: u32, target: u32) -> f32 {
         tank.uuid != player.uuid
             && tank.role == Some(PartyRole::Tank)
             && tank.active
-            && with_loaded(|m| m.party(player.uuid).is_some_and(|p| p.contains(tank.uuid))).unwrap_or(false)
+            && with_loaded(|m| m.party(player.uuid).is_some_and(|p| p.contains(tank.uuid)))
+                .unwrap_or(false)
     });
     let on_hireling = TANK_HIRELINGS
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .iter()
-        .any(|(id, owner)| *id == mob_target && (*owner == player.uuid || with_loaded(|m| m.party(player.uuid).is_some_and(|p| p.contains(*owner))).unwrap_or(false)));
+        .any(|(id, owner)| {
+            *id == mob_target
+                && (*owner == player.uuid
+                    || with_loaded(|m| m.party(player.uuid).is_some_and(|p| p.contains(*owner)))
+                        .unwrap_or(false))
+        });
     if on_tank || on_hireling {
-        log::info!("[Party] Opportunist: hit on {target} (on {mob_target}) x{OPPORTUNIST_MULTIPLIER}");
+        log::info!(
+            "[Party] Opportunist: hit on {target} (on {mob_target}) x{OPPORTUNIST_MULTIPLIER}"
+        );
         OPPORTUNIST_MULTIPLIER
     } else {
         1.0
@@ -333,18 +415,31 @@ pub fn opportunist_multiplier(attacker: u32, target: u32) -> f32 {
 
 /// Who inspires the player: a party Support or Support hireling within 8 blocks (not the player).
 pub fn inspirer(host: &mut dyn ServerHost, player: PlayerRef) -> Option<RoleHolder> {
-    roles_near(host, player, INSPIRE_RADIUS).into_iter().find(|h| h.role == PartyRole::Support && h.entity != player.entity())
+    roles_near(host, player, INSPIRE_RADIUS)
+        .into_iter()
+        .find(|h| h.role == PartyRole::Support && h.entity != player.entity())
 }
 
 /// Party members within 6 blocks who could attempt the obstacle themselves; `can_attempt` says
 /// whether a class is a primary or secondary solver (d20's `ObstacleType.eligibility`).
-pub fn assisters(host: &mut dyn ServerHost, player: PlayerRef, can_attempt: impl Fn(DndClass) -> bool) -> Vec<PlayerRef> {
+pub fn assisters(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    can_attempt: impl Fn(DndClass) -> bool,
+) -> Vec<PlayerRef> {
     if !active(host, player.uuid()) {
         return Vec::new();
     }
     members(host, player, ASSIST_RADIUS)
         .into_iter()
-        .filter(|m| can_attempt(CHARACTER.get(host, mod_api::Holder::Player(m.uuid())).unwrap_or_default().class))
+        .filter(|m| {
+            can_attempt(
+                CHARACTER
+                    .get(host, mod_api::Holder::Player(m.uuid()))
+                    .unwrap_or_default()
+                    .class,
+            )
+        })
         .collect()
 }
 
@@ -356,7 +451,11 @@ pub fn assist_bonus(helpers: usize) -> i32 {
 // ---- Balanced party ----
 
 /// How many different primary roles there are among the sharers and the hirelings with them.
-pub fn distinct_roles(host: &mut dyn ServerHost, sharers: &[PlayerRef], hirelings: &[RoleHolder]) -> usize {
+pub fn distinct_roles(
+    host: &mut dyn ServerHost,
+    sharers: &[PlayerRef],
+    hirelings: &[RoleHolder],
+) -> usize {
     let mut roles = BTreeSet::new();
     for m in sharers {
         if let Some(role) = role_of(host, m.uuid())
@@ -370,7 +469,11 @@ pub fn distinct_roles(host: &mut dyn ServerHost, sharers: &[PlayerRef], hireling
 }
 
 /// The hirelings near the collector whose roles count for a Balanced party.
-pub fn sharing_hirelings(host: &mut dyn ServerHost, collector: PlayerRef, radius: f64) -> Vec<RoleHolder> {
+pub fn sharing_hirelings(
+    host: &mut dyn ServerHost,
+    collector: PlayerRef,
+    radius: f64,
+) -> Vec<RoleHolder> {
     side_roles(host, collector, radius)
 }
 
@@ -381,7 +484,10 @@ pub fn balanced_multiplier(distinct_roles: usize) -> f64 {
 
 pub fn reset() {
     *TARGETS.lock().unwrap_or_else(|e| e.into_inner()) = None;
-    TANK_HIRELINGS.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    TANK_HIRELINGS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clear();
     HITS.lock().unwrap_or_else(|e| e.into_inner()).clear();
 }
 
@@ -405,5 +511,4 @@ mod tests {
         assert_eq!(assist_bonus(1), 2);
         assert_eq!(assist_bonus(3), 2);
     }
-
 }

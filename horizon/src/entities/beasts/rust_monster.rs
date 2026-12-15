@@ -11,9 +11,9 @@
 use std::sync::OnceLock;
 
 use mod_api::{
-    AttachmentCodec, AttachmentType, Compound, EntityPart, EntityRef, EquipmentSlot, GeneralEntityTickEvent, Goal,
-    GoalContext, GoalFlags, GoalRegistrar, Holder, Host, LivingRef, ParticleKey, ParticleOptions, PlayerRef, Registrar,
-    ServerHost,
+    AttachmentCodec, AttachmentType, Compound, EntityPart, EntityRef, EquipmentSlot,
+    GeneralEntityTickEvent, Goal, GoalContext, GoalFlags, GoalRegistrar, Holder, Host, LivingRef,
+    ParticleKey, ParticleOptions, PlayerRef, Registrar, ServerHost,
 };
 
 use crate::core::{Ability, nbt};
@@ -102,7 +102,10 @@ static SAVED: AttachmentType<Saved> = AttachmentType {
         encode: |s| {
             let mut c = Compound::new();
             nbt::put_int(&mut c, "SatedTicks", s.sated_ticks);
-            c.insert("WeaponCorrodeChance".into(), mod_api::Tag::Float(s.weapon_corrode_chance.to_bits()));
+            c.insert(
+                "WeaponCorrodeChance".into(),
+                mod_api::Tag::Float(s.weapon_corrode_chance.to_bits()),
+            );
             Ok(c)
         },
         decode: |c| {
@@ -156,7 +159,9 @@ pub static SPEC: MobSpec = MobSpec {
         #[cfg(not(target_arch = "wasm32"))]
         r.entity_part(ID, RustMonsterPart);
     }),
-    renderer: Some(|e| crate::entities::geo::renderer::register(e, ID, std::sync::Arc::new(RustMonsterVisual))),
+    renderer: Some(|e| {
+        crate::entities::geo::renderer::register(e, ID, std::sync::Arc::new(RustMonsterVisual))
+    }),
     on_hit: Some(|h| on_damage(h.victim, h.attacker, h.direct, h.damage_type)),
     ..MobSpec::BASE
 };
@@ -170,7 +175,10 @@ fn particle_keys() -> &'static OnceLock<(ParticleKey, ParticleKey)> {
 }
 
 fn register_particles(r: &mut dyn Registrar) {
-    let _ = particle_keys().set((r.particle_key("minecraft:dust"), r.particle_key("minecraft:item")));
+    let _ = particle_keys().set((
+        r.particle_key("minecraft:dust"),
+        r.particle_key("minecraft:item"),
+    ));
 }
 
 // ---- Goals ----
@@ -253,7 +261,10 @@ impl Goal for EatGoal {
         };
         let host = cx.host();
         let me = cx.mob().entity();
-        let present = host.item_entity(food).and_then(|i| i.stack(host)).is_some_and(|s| s.count() > 0);
+        let present = host
+            .item_entity(food)
+            .and_then(|i| i.stack(host))
+            .is_some_and(|s| s.count() > 0);
         let (Some(a), Some(b)) = (me.position(host), food.position(host)) else {
             return false;
         };
@@ -378,7 +389,10 @@ impl Goal for HuntMetal {
             return false;
         };
         let e = player.entity();
-        if current.entity() != e || Self::sated(mob.entity().id()) || !LivingRef::new(e).alive(host).unwrap_or(false) {
+        if current.entity() != e
+            || Self::sated(mob.entity().id())
+            || !LivingRef::new(e).alive(host).unwrap_or(false)
+        {
             return false;
         }
         if player.is_creative(host).unwrap_or(false) || player.is_spectator(host).unwrap_or(false) {
@@ -400,14 +414,20 @@ impl Goal for HuntMetal {
 pub fn carries_metal(host: &dyn Host, player: PlayerRef) -> bool {
     let living = LivingRef::new(player.entity());
     let worn = EquipmentSlot::ALL.iter().any(|slot| {
-        living.equipment(host, *slot).is_some_and(|s| corrosion::in_tag(host, &s, corrosion::CORRODIBLE))
+        living
+            .equipment(host, *slot)
+            .is_some_and(|s| corrosion::in_tag(host, &s, corrosion::CORRODIBLE))
     });
     if worn {
         return true;
     }
-    let counts = player.inventory(host).unwrap_or_default().into_iter().filter_map(|s| {
-        corrosion::in_tag(host, &s, corrosion::RUST_MONSTER_FOOD).then(|| s.count())
-    });
+    let counts = player
+        .inventory(host)
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|s| {
+            corrosion::in_tag(host, &s, corrosion::RUST_MONSTER_FOOD).then(|| s.count())
+        });
     over_threshold(counts)
 }
 
@@ -434,7 +454,11 @@ impl EntityPart for RustMonsterPart {
         goals.add_target_goal(2, HuntMetal { target: None });
     }
 
-    fn general_entity_tick(&self, host: &mut dyn ServerHost, event: &mut GeneralEntityTickEvent<'_>) {
+    fn general_entity_tick(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut GeneralEntityTickEvent<'_>,
+    ) {
         tick(host, event.entity);
     }
 }
@@ -443,7 +467,9 @@ fn load(host: &mut dyn ServerHost, me: EntityRef) {
     if BRAINS.read(me.id(), |b| b.loaded) {
         return;
     }
-    let saved = SAVED.get(host, Holder::Entity(me.id())).unwrap_or(DEFAULT_SAVED);
+    let saved = SAVED
+        .get(host, Holder::Entity(me.id()))
+        .unwrap_or(DEFAULT_SAVED);
     BRAINS.with(me.id(), |b| {
         b.loaded = true;
         b.sated_ticks = saved.sated_ticks;
@@ -453,7 +479,9 @@ fn load(host: &mut dyn ServerHost, me: EntityRef) {
 }
 
 fn save(host: &mut dyn ServerHost, me: EntityRef) {
-    let (now, before) = BRAINS.read(me.id(), |b| ((b.sated_ticks, b.weapon_corrode_chance), b.saved));
+    let (now, before) = BRAINS.read(me.id(), |b| {
+        ((b.sated_ticks, b.weapon_corrode_chance), b.saved)
+    });
     // Write when it becomes sated or hungry again, not every tick of the countdown.
     if (now.0 > 0) != (before.0 > 0) || now.1 != before.1 {
         let saved = Saved {
@@ -517,7 +545,9 @@ pub fn tick(host: &mut dyn ServerHost, me: EntityRef) {
         && let Some(target) = mob.and_then(|m| m.target(host)).map(|t| t.entity())
         && c::is_alive(host, target)
         && c::dist_sq(c::pos(host, me), c::pos(host, target)) <= TOUCH_RANGE * TOUCH_RANGE
-        && LivingRef::new(me).has_line_of_sight(host, target).unwrap_or(false)
+        && LivingRef::new(me)
+            .has_line_of_sight(host, target)
+            .unwrap_or(false)
     {
         antenna_touch(host, me, target);
     }
@@ -535,7 +565,16 @@ fn antenna_touch(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef) {
     if c::is_untouchable_player(host, target) {
         return;
     }
-    let save = d20::roll_save(host, target, Ability::Dex, TOUCH_DC, SaveContext { source: Some(me), ..TOUCH_SAVE });
+    let save = d20::roll_save(
+        host,
+        target,
+        Ability::Dex,
+        TOUCH_DC,
+        SaveContext {
+            source: Some(me),
+            ..TOUCH_SAVE
+        },
+    );
     let name = target.name(host).unwrap_or_default();
     if save.succeeded {
         log::info!("[Rust] {name} resists");
@@ -549,7 +588,15 @@ fn antenna_touch(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef) {
     if let (Some((dust, _)), Some(level)) = (particle_keys().get().copied(), target.level(host)) {
         let p = c::pos(host, target);
         let y = c::body_y(host, target, 0.5);
-        level.send_particles(host, &ParticleOptions::dust(dust, RUST_DUST, 1.0), None, [p[0], y, p[2]], [0.3, 0.4, 0.3], 0.0, 12);
+        level.send_particles(
+            host,
+            &ParticleOptions::dust(dust, RUST_DUST, 1.0),
+            None,
+            [p[0], y, p[2]],
+            [0.3, 0.4, 0.3],
+            0.0,
+            12,
+        );
     }
 }
 
@@ -575,7 +622,11 @@ fn pick_corrodible(host: &mut dyn ServerHost, target: EntityRef) -> Option<Equip
 fn slot_pool(corrodible: &[EquipmentSlot]) -> Vec<EquipmentSlot> {
     let is_hand = |s: &EquipmentSlot| matches!(s, EquipmentSlot::MainHand | EquipmentSlot::OffHand);
     let armor: Vec<EquipmentSlot> = corrodible.iter().copied().filter(|s| !is_hand(s)).collect();
-    if armor.is_empty() { corrodible.iter().copied().filter(is_hand).collect() } else { armor }
+    if armor.is_empty() {
+        corrodible.iter().copied().filter(is_hand).collect()
+    } else {
+        armor
+    }
 }
 
 /// A player's metal weapon hit it: it may rust (`damage`).
@@ -588,7 +639,10 @@ fn weapon_hit(host: &mut dyn ServerHost, attacker: EntityRef) {
         return;
     }
     // The chance is per rust monster; the queue holds only the hits of this one.
-    let chance = BRAINS.ids().first().map_or(WEAPON_CORRODE_CHANCE, |_| WEAPON_CORRODE_CHANCE);
+    let chance = BRAINS
+        .ids()
+        .first()
+        .map_or(WEAPON_CORRODE_CHANCE, |_| WEAPON_CORRODE_CHANCE);
     let _ = chance;
     corrosion::corrode(host, attacker, EquipmentSlot::MainHand);
 }
@@ -598,8 +652,20 @@ fn chew(host: &mut dyn ServerHost, me: EntityRef, item: EntityRef) {
     let Some(stack) = host.item_entity(item).and_then(|i| i.stack(host)) else {
         return;
     };
-    if let (Some((_, crumbs)), Some(level), Some(p)) = (particle_keys().get().copied(), me.level(host), item.position(host)) {
-        level.send_particles(host, &ParticleOptions::item_stack(crumbs, stack), None, [p[0], p[1] + 0.2, p[2]], [0.15, 0.1, 0.15], 0.05, 4);
+    if let (Some((_, crumbs)), Some(level), Some(p)) = (
+        particle_keys().get().copied(),
+        me.level(host),
+        item.position(host),
+    ) {
+        level.send_particles(
+            host,
+            &ParticleOptions::item_stack(crumbs, stack),
+            None,
+            [p[0], p[1] + 0.2, p[2]],
+            [0.15, 0.1, 0.15],
+            0.05,
+            4,
+        );
     }
 }
 
@@ -636,7 +702,11 @@ fn sate(host: &mut dyn ServerHost, me: EntityRef) {
 /// A hit landed: a player's own melee blow (`player_attack`, direct == attacker) queues the
 /// weapon rust roll for the tick.
 pub fn on_damage(victim: u32, attacker: u32, direct: u32, damage_type: &str) {
-    if !BRAINS.contains(victim) || attacker == 0 || direct != attacker || damage_type != "minecraft:player_attack" {
+    if !BRAINS.contains(victim)
+        || attacker == 0
+        || direct != attacker
+        || damage_type != "minecraft:player_attack"
+    {
         return;
     }
     BRAINS.with(victim, |b| {
@@ -675,38 +745,8 @@ impl GeoVisual for RustMonsterVisual {
     }
 }
 
-/// TODO(merge): items — `items::corrosion` (Java `magic/Corrosion`): the rust levels on a stack,
-/// the +N it eats first, armour and attack penalties, and crumbling. Until then the tags are
-/// read for real and a corrosion step is only logged.
-pub mod corrosion {
-    use mod_api::{EntityRef, EquipmentSlot, Host, Identifier, ItemStack, LivingRef, ServerHost};
-
-    /// Gear that rusts: iron, chain and gold, and the mod's metal sets.
-    pub const CORRODIBLE: &str = "dndclasses:corrodible";
-    /// What a rust monster eats off the floor: corrodible gear plus ingots, nuggets and raw ore.
-    pub const RUST_MONSTER_FOOD: &str = "dndclasses:rust_monster_food";
-
-    pub fn in_tag(host: &dyn Host, stack: &ItemStack, tag: &str) -> bool {
-        let Ok(id) = Identifier::parse(tag) else {
-            return false;
-        };
-        let tags = host.tags();
-        tags.key(&id).and_then(|key| tags.is_in_tag(stack.item(), key)).unwrap_or(false)
-    }
-
-    /// TODO(merge): items — `Corrosion.canCorrode` also spares attuned items.
-    pub fn can_corrode(host: &dyn Host, stack: Option<&ItemStack>) -> bool {
-        stack.is_some_and(|s| in_tag(host, s, CORRODIBLE))
-    }
-
-    /// TODO(merge): items — `Corrosion.corrode(holder, stack, slot)`: one step of rust.
-    pub fn corrode(host: &mut dyn ServerHost, holder: EntityRef, slot: EquipmentSlot) {
-        let stack = LivingRef::new(holder).equipment(host, slot);
-        let name = stack.and_then(|s| s.display_name_plain(host)).unwrap_or_default();
-        let who = holder.name(host).unwrap_or_default();
-        log::info!("[Rust] would corrode {name} ({who}, {slot:?}): items not merged");
-    }
-}
+/// Rust on gear (Java `magic/Corrosion`), owned by the magic items.
+pub use crate::magic::corrosion;
 
 #[cfg(test)]
 mod tests {
@@ -714,8 +754,15 @@ mod tests {
 
     #[test]
     fn armour_rusts_before_the_hands() {
-        let all = [EquipmentSlot::MainHand, EquipmentSlot::Chest, EquipmentSlot::Feet];
-        assert_eq!(slot_pool(&all), vec![EquipmentSlot::Chest, EquipmentSlot::Feet]);
+        let all = [
+            EquipmentSlot::MainHand,
+            EquipmentSlot::Chest,
+            EquipmentSlot::Feet,
+        ];
+        assert_eq!(
+            slot_pool(&all),
+            vec![EquipmentSlot::Chest, EquipmentSlot::Feet]
+        );
         let hands = [EquipmentSlot::MainHand, EquipmentSlot::OffHand];
         assert_eq!(slot_pool(&hands), hands.to_vec());
         assert!(slot_pool(&[]).is_empty());

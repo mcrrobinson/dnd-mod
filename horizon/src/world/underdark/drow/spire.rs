@@ -67,8 +67,12 @@ fn locate(s: &mut dyn Site) -> Option<Start> {
 
 fn load(kind: &str, f: &PieceData) -> Result<Arc<dyn Piece>, String> {
     Ok(match kind {
-        "cavern" => Arc::new(CavernPiece { base: Oriented::load(f)? }),
-        "spire" => Arc::new(SpirePiece { base: Oriented::load(f)? }),
+        "cavern" => Arc::new(CavernPiece {
+            base: Oriented::load(f)?,
+        }),
+        "spire" => Arc::new(SpirePiece {
+            base: Oriented::load(f)?,
+        }),
         "tower" => Arc::new(TowerPiece::load(f)?),
         "bridge" => Arc::new(BridgePiece::load(f)?),
         other => return Err(format!("unknown drow spire piece {other}")),
@@ -79,7 +83,11 @@ fn load(kind: &str, f: &PieceData) -> Result<Arc<dyn Piece>, String> {
 pub fn plan(random: &mut JavaRandom, site: &Found) -> Vec<Arc<dyn Piece>> {
     let center = site.center;
     let front = HORIZONTAL_NESW[random.next_int_bound(4) as usize];
-    let mut pieces: Vec<Arc<dyn Piece>> = vec![Arc::new(CavernPiece::new(center, front, random.next_long()))];
+    let mut pieces: Vec<Arc<dyn Piece>> = vec![Arc::new(CavernPiece::new(
+        center,
+        front,
+        random.next_long(),
+    ))];
     let spire = SpirePiece::new(center, front, random.next_long());
     let spots: Vec<_> = TOWERS.iter().map(|[a, b]| spire.at(*a, 0, *b)).collect();
     pieces.push(Arc::new(spire));
@@ -96,7 +104,12 @@ pub fn plan(random: &mut JavaRandom, site: &Found) -> Vec<Arc<dyn Piece>> {
         )));
     }
     for &spot in &spots {
-        pieces.push(Arc::new(BridgePiece::new(spot, center, spire_piece::CELLS, random.next_long())));
+        pieces.push(Arc::new(BridgePiece::new(
+            spot,
+            center,
+            spire_piece::CELLS,
+            random.next_long(),
+        )));
     }
     pieces
 }
@@ -125,13 +138,26 @@ mod tests {
         let rec = testing::build_all(&start);
         testing::assert_declared(&DROW_SPIRE, &rec);
         testing::assert_round_trip(&DROW_SPIRE, &start);
-        assert_eq!(start.pieces.iter().filter(|p| p.kind() == "tower").count(), 3);
-        let lectern = rec.block_entities.values().find(|n| n.get("id") == Some(&Nbt::str("minecraft:lectern")));
+        assert_eq!(
+            start.pieces.iter().filter(|p| p.kind() == "tower").count(),
+            3
+        );
+        let lectern = rec
+            .block_entities
+            .values()
+            .find(|n| n.get("id") == Some(&Nbt::str("minecraft:lectern")));
         assert!(lectern.is_some());
         assert!(rec.names().contains(super::common::LESSER_ARCANE_SEAL));
-        let marker = rec.entities.iter().find(|e| e.get("id") == Some(&Nbt::str("minecraft:marker")));
+        let marker = rec
+            .entities
+            .iter()
+            .find(|e| e.get("id") == Some(&Nbt::str("minecraft:marker")));
         assert!(marker.is_some(), "the matron's marker");
-        assert!(rec.block_entities.values().any(|n| n.get("id") == Some(&Nbt::str("minecraft:mob_spawner"))));
+        assert!(
+            rec.block_entities
+                .values()
+                .any(|n| n.get("id") == Some(&Nbt::str("minecraft:mob_spawner")))
+        );
     }
 
     #[test]

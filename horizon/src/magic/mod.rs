@@ -3,9 +3,11 @@
 
 pub mod attunement;
 pub mod commands;
+pub mod corrosion;
 pub mod curse;
 pub mod data;
 pub mod effects;
+pub mod forge;
 pub mod gear;
 pub mod identify;
 pub mod inv;
@@ -14,6 +16,7 @@ pub mod names;
 pub mod registry;
 pub mod remove_curse;
 pub mod scrolls;
+pub mod table_tab;
 pub mod tier;
 pub mod wondrous;
 
@@ -35,10 +38,15 @@ pub fn fresh_uuid() -> u128 {
     let half = |salt: u64| {
         let mut h = RandomState::new().build_hasher();
         h.write_u64(n ^ salt);
-        h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos()));
+        h.write_u128(
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos()),
+        );
         h.finish()
     };
-    let raw = (u128::from(half(0x9E37_79B9_7F4A_7C15)) << 64) | u128::from(half(0xC2B2_AE3D_27D4_EB4F));
+    let raw =
+        (u128::from(half(0x9E37_79B9_7F4A_7C15)) << 64) | u128::from(half(0xC2B2_AE3D_27D4_EB4F));
     // Version 4, variant 1, like UUID.randomUUID.
     (raw & !(0xF << 76) | (0x4 << 76)) & !(0x3 << 62) | (0x2 << 62)
 }
@@ -51,6 +59,33 @@ pub fn register(r: &mut dyn mod_api::Registrar) {
     scrolls::register(r);
     loot::register(r);
     wondrous::register(r);
+    forge::register(r);
+    table_tab::register(r);
+    crate::systems::rest::add_after_rest(after_rest);
+    crate::d20::attacks::set_weapon_bonus(|host, stack| gear::attack_bonus(host, stack));
+    effects::register_hooks();
+    curse::register_hooks();
+}
+
+/// Java's `RestEvents.AFTER_REST` listeners in Identify, Attunement, BossItems, SendingStones and
+/// WondrousItems.
+fn after_rest(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    kind: crate::systems::rest::RestKind,
+    _source: crate::systems::rest::RestSource,
+) {
+    use crate::systems::rest::RestKind;
+    match kind {
+        RestKind::Short => {
+            identify::short_rest(host, player);
+            attunement::short_rest_attune(host, player);
+        }
+        RestKind::Long => {
+            forge::long_rest(host, player);
+            wondrous::long_rest(host, player);
+        }
+    }
 }
 
 /// Once a second per player (Java `MagicEffects.secondTick`): stale bonds, lore identification,
@@ -61,17 +96,23 @@ pub fn second_tick(host: &mut dyn ServerHost, player: PlayerRef) {
     curse::second_tick(host, player);
     effects::second_tick(host, player);
     wondrous::second_tick(host, player);
+    forge::second_tick(host, player);
 }
 
 /// From `player_tick_post` on the server.
 pub fn player_tick(host: &mut dyn ServerHost, player: PlayerRef) {
-    let tick = player.entity().level(host).and_then(|l| l.game_time(host)).unwrap_or(0);
+    let tick = player
+        .entity()
+        .level(host)
+        .and_then(|l| l.game_time(host))
+        .unwrap_or(0);
     // Spread players over the second by their id, as each Java player ticks on its own counter.
     let offset = (player.uuid() % 20) as i64;
     if (tick + offset) % 20 == 0 {
         second_tick(host, player);
     }
     effects::tick(host, player, tick);
+    wondrous::holding::player_tick(host, player);
 }
 
 pub fn player_logged_in(host: &mut dyn ServerHost, player: PlayerRef) {

@@ -8,10 +8,14 @@ pub struct Palette {
 }
 
 impl Palette {
-    pub fn request(registrar: &mut dyn Registrar, names: impl Iterator<Item = &'static str>) -> Self {
+    pub fn request(
+        registrar: &mut dyn Registrar,
+        names: impl Iterator<Item = &'static str>,
+    ) -> Self {
         let mut keys = HashMap::new();
         for name in names {
-            keys.entry(name).or_insert_with(|| registrar.block_key(name));
+            keys.entry(name)
+                .or_insert_with(|| registrar.block_key(name));
         }
         Self { keys }
     }

@@ -1,7 +1,9 @@
 //! Spell scrolls (Java `ScrollItem`): Identify reveals the item in the other hand; Remove Curse
 //! breaks the reader's cursed bond. Used up on success, 1 s cooldown.
 
-use mod_api::{Hand, HostSide, InteractionResult, ItemPart, ServerHost, Text, TooltipEvent, UseItemEvent};
+use mod_api::{
+    Hand, HostSide, InteractionResult, ItemPart, ServerHost, Text, TooltipEvent, UseItemEvent,
+};
 
 use super::{identify, inv, remove_curse};
 use crate::items::colored;
@@ -30,7 +32,10 @@ fn identify(host: &mut dyn ServerHost, player: mod_api::PlayerRef, hand: Hand) -
     };
     let target = inv::get(host, player, slot).filter(|s| identify::is_unidentified(host, s));
     let Some(target) = target else {
-        let line = colored(Text::translate("item.dndclasses.scroll_of_identify.how", vec![]), "gray");
+        let line = colored(
+            Text::translate("item.dndclasses.scroll_of_identify.how", vec![]),
+            "gray",
+        );
         let _ = player.action_bar(host, line);
         return false;
     };
@@ -41,7 +46,9 @@ fn identify(host: &mut dyn ServerHost, player: mod_api::PlayerRef, hand: Hand) -
 #[mod_api::horizon_part]
 impl ItemPart for Scroll {
     fn use_item(&self, host: HostSide, event: &mut UseItemEvent<'_>) -> Option<InteractionResult> {
-        let HostSide::Server(host) = host else { return Some(InteractionResult::Success) };
+        let HostSide::Server(host) = host else {
+            return Some(InteractionResult::Success);
+        };
         let player = host.player(event.player)?;
         let used = match self.0 {
             Spell::Identify => identify(host, player, event.hand),
@@ -63,7 +70,9 @@ impl ItemPart for Scroll {
 
     fn tooltip(&self, _host: &dyn mod_api::ClientHost, event: &mut TooltipEvent<'_>) {
         let key = format!("item.dndclasses.scroll_of_{}.tooltip", self.0.id());
-        event.lines.push((colored(Text::translate(key, vec![]), "gray"), u32::MAX));
+        event
+            .lines
+            .push((colored(Text::translate(key, vec![]), "gray"), u32::MAX));
     }
 }
 

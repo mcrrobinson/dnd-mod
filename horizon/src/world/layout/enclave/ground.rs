@@ -35,7 +35,11 @@ impl Moonwell {
     pub const RIM: i32 = Self::POOL + 1;
 
     pub fn bounds(o: Pos) -> BBox {
-        bounds(o, [-Self::REACH, -4, -Self::REACH], [Self::REACH, 5, Self::REACH])
+        bounds(
+            o,
+            [-Self::REACH, -4, -Self::REACH],
+            [Self::REACH, 5, Self::REACH],
+        )
     }
 }
 
@@ -69,10 +73,19 @@ impl Piece for Moonwell {
                     b.set(x, 0, z, POLISHED_MOONSTONE.base());
                     b.anchor(x, -3, z, BlockSpec::new("minecraft:dirt"));
                     if (x + z) % 2 == 0 {
-                        b.set(x, 1, z, BlockSpec::new("minecraft:amethyst_cluster").facing(Dir::Up));
+                        b.set(
+                            x,
+                            1,
+                            z,
+                            BlockSpec::new("minecraft:amethyst_cluster").facing(Dir::Up),
+                        );
                     }
                 } else {
-                    let top = if b.noise(x, 0, z) < 0.4 { "minecraft:moss_block" } else { "minecraft:grass_block" };
+                    let top = if b.noise(x, 0, z) < 0.4 {
+                        "minecraft:moss_block"
+                    } else {
+                        "minecraft:grass_block"
+                    };
                     b.ground(x, z, BlockSpec::new(top));
                     // Moonpetals round the well (not by the corner posts or where the warden stands).
                     let post = x.abs() == reach && z.abs() == reach;
@@ -107,7 +120,11 @@ impl ArcheryGlade {
     pub const REACH: i32 = 4;
 
     pub fn bounds(o: Pos) -> BBox {
-        bounds(o, [-Self::REACH, -1, -Self::REACH], [Self::REACH, 6, Self::REACH])
+        bounds(
+            o,
+            [-Self::REACH, -1, -Self::REACH],
+            [Self::REACH, 6, Self::REACH],
+        )
     }
 }
 
@@ -143,7 +160,13 @@ impl Piece for ArcheryGlade {
             b.id(x, 0, -2, "minecraft:coarse_dirt");
         }
         b.id(-3, 1, -3, "minecraft:fletching_table");
-        b.b.container(3, 1, -3, BlockSpec::new("minecraft:barrel").facing(Dir::Up), TALAN_LOOT);
+        b.b.container(
+            3,
+            1,
+            -3,
+            BlockSpec::new("minecraft:barrel").facing(Dir::Up),
+            TALAN_LOOT,
+        );
         b.id(0, 1, -4, "minecraft:birch_fence");
         b.set(0, 2, -4, lantern(false));
         b.elf(0, 1, -1, "dndclasses:elf_fletcher");
@@ -163,7 +186,11 @@ impl Garden {
     pub const REACH: i32 = 3;
 
     pub fn bounds(o: Pos) -> BBox {
-        bounds(o, [-Self::REACH, -1, -Self::REACH], [Self::REACH, 5, Self::REACH])
+        bounds(
+            o,
+            [-Self::REACH, -1, -Self::REACH],
+            [Self::REACH, 5, Self::REACH],
+        )
     }
 }
 
@@ -191,7 +218,12 @@ impl Piece for Garden {
                 }
                 let n = b.noise(x, 1, z);
                 if n < 0.25 {
-                    b.set(x, 1, z, BlockSpec::new("minecraft:sweet_berry_bush").int("age", 3));
+                    b.set(
+                        x,
+                        1,
+                        z,
+                        BlockSpec::new("minecraft:sweet_berry_bush").int("age", 3),
+                    );
                 } else if n < 0.37 {
                     b.id(x, 1, z, "dndclasses:moonpetal");
                 } else if n < 0.47 {

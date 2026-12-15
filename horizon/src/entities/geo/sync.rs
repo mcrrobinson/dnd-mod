@@ -8,8 +8,8 @@ use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
 use mod_api::{
-    AttachmentCodec, AttachmentError, AttachmentHolder, AttachmentQueries, AttachmentType, ClientHost,
-    Compound, EntityRef, Holder, ServerHost,
+    AttachmentCodec, AttachmentError, AttachmentHolder, AttachmentQueries, AttachmentType,
+    ClientHost, Compound, EntityRef, Holder, ServerHost,
 };
 
 use crate::core::nbt;
@@ -66,7 +66,12 @@ pub fn has_flag(host: &mut dyn ServerHost, entity: EntityRef, flag: u32) -> bool
 }
 
 /// Sets or clears state bit `flag` (GeckoLib's tracked boolean), syncing only on a change.
-pub fn set_flag(host: &mut dyn ServerHost, entity: EntityRef, flag: u32, on: bool) -> Result<(), AttachmentError> {
+pub fn set_flag(
+    host: &mut dyn ServerHost,
+    entity: EntityRef,
+    flag: u32,
+    on: bool,
+) -> Result<(), AttachmentError> {
     let mut s = GEO_ANIM.get(host, holder(entity))?;
     let next = if on { s.flags | flag } else { s.flags & !flag };
     if next != s.flags {
@@ -78,7 +83,11 @@ pub fn set_flag(host: &mut dyn ServerHost, entity: EntityRef, flag: u32, on: boo
 
 /// `triggerAnim(controller, name)`: plays one-shot animation `name` on the mob's action layer
 /// for everyone tracking it.
-pub fn trigger(host: &mut dyn ServerHost, entity: EntityRef, name: &str) -> Result<(), AttachmentError> {
+pub fn trigger(
+    host: &mut dyn ServerHost,
+    entity: EntityRef,
+    name: &str,
+) -> Result<(), AttachmentError> {
     let mut s = GEO_ANIM.get(host, holder(entity))?;
     s.trigger = name.to_owned();
     s.seq = s.seq.wrapping_add(1);

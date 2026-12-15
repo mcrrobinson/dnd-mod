@@ -86,7 +86,11 @@ pub fn tier(theme: Theme, x: i32, z: i32, random: &mut dyn Draws) -> i32 {
     if random.next_float() < 0.25 {
         tier += if random.next_boolean() { 1 } else { -1 };
     }
-    let max = if distance >= f64::from(FAR_OUT) { 4 } else { theme.max_near_tier() };
+    let max = if distance >= f64::from(FAR_OUT) {
+        4
+    } else {
+        theme.max_near_tier()
+    };
     tier.max(theme.min_tier()).min(max).clamp(1, 4)
 }
 
@@ -114,7 +118,11 @@ fn straight(role: RoomRole) -> bool {
 fn branch_host(role: RoomRole) -> bool {
     matches!(
         role,
-        RoomRole::Antechamber | RoomRole::EncounterSmall | RoomRole::EncounterLarge | RoomRole::Puzzle | RoomRole::Champion
+        RoomRole::Antechamber
+            | RoomRole::EncounterSmall
+            | RoomRole::EncounterLarge
+            | RoomRole::Puzzle
+            | RoomRole::Champion
     )
 }
 
@@ -142,7 +150,11 @@ impl PlanSite {
         self.cell_min_z(cell) + CELL / 2 - 1
     }
     pub fn entrance(&self) -> Pos {
-        [self.cell_centre_x(MIDDLE), self.top + 1, self.cell_centre_z(MIDDLE)]
+        [
+            self.cell_centre_x(MIDDLE),
+            self.top + 1,
+            self.cell_centre_z(MIDDLE),
+        ]
     }
 }
 
@@ -211,7 +223,10 @@ impl Grid {
     }
 
     fn free_neighbours(&self, x: i32, z: i32) -> usize {
-        HORIZONTAL.iter().filter(|d| self.free(x + d.dx(), z + d.dz())).count()
+        HORIZONTAL
+            .iter()
+            .filter(|d| self.free(x + d.dx(), z + d.dz()))
+            .count()
     }
 
     fn walk(&mut self, random: &mut dyn Draws, path: &[RoomRole]) -> bool {
@@ -278,9 +293,21 @@ impl Grid {
             let ez = cz + d.dz();
             for shift in -1..=0 {
                 // The block's corner, so that (ex, ez) is one of its cells on the champion's side
-                let bx = if d.axis() == Axis::X { if d.dx() > 0 { ex } else { ex - 1 } } else { ex + shift };
-                let bz = if d.axis() == Axis::Z { if d.dz() > 0 { ez } else { ez - 1 } } else { ez + shift };
-                if self.free(bx, bz) && self.free(bx + 1, bz) && self.free(bx, bz + 1) && self.free(bx + 1, bz + 1) {
+                let bx = if d.axis() == Axis::X {
+                    if d.dx() > 0 { ex } else { ex - 1 }
+                } else {
+                    ex + shift
+                };
+                let bz = if d.axis() == Axis::Z {
+                    if d.dz() > 0 { ez } else { ez - 1 }
+                } else {
+                    ez + shift
+                };
+                if self.free(bx, bz)
+                    && self.free(bx + 1, bz)
+                    && self.free(bx, bz + 1)
+                    && self.free(bx + 1, bz + 1)
+                {
                     options.push((bx, bz, d));
                 }
             }
@@ -477,7 +504,14 @@ fn layout(info: Info, site: &PlanSite, mut grid: Grid, random: &mut dyn Draws) -
 }
 
 /// `DungeonCorridorPiece.between`: the corridor filling the gap between two rooms' walls, if there is one.
-fn corridor_between(info: Info, a: &BBox, b: &BBox, axis: Axis, line: i32, seed: i64) -> Option<DungeonPiece> {
+fn corridor_between(
+    info: Info,
+    a: &BBox,
+    b: &BBox,
+    axis: Axis,
+    line: i32,
+    seed: i64,
+) -> Option<DungeonPiece> {
     let y1 = info.floor_y - 1;
     let y2 = info.floor_y + CORRIDOR_HEIGHT + 2;
     let half = CORRIDOR_WIDTH / 2;
@@ -519,7 +553,10 @@ fn room_piece(info: Info, site: &PlanSite, room: &Room, random: &mut dyn Draws) 
         return DungeonPiece {
             kind: Kind::Stair,
             info,
-            bbox: BBox::new([cx - 3, info.floor_y - 1, cz - 3], [cx + 3, site.top + 7, cz + 3]),
+            bbox: BBox::new(
+                [cx - 3, info.floor_y - 1, cz - 3],
+                [cx + 3, site.top + 7, cz + 3],
+            ),
             seed,
             room_id: room.id,
             role: Some(RoomRole::Entrance),
@@ -612,7 +649,8 @@ pub fn find_site(site: &mut dyn Site, theme: Theme, anywhere: bool) -> Option<Pl
     let mut floor_y = lowest.min(sea_level) - DEPTH;
     if theme.deep() {
         // The Dwarven Ruin: deep down, at a level of its own between y -30 and 0.
-        let mut depth = JavaRandom::new(site.seed() ^ key.wrapping_mul(0x9E37_79B9_7F4A_7C15_u64 as i64));
+        let mut depth =
+            JavaRandom::new(site.seed() ^ key.wrapping_mul(0x9E37_79B9_7F4A_7C15_u64 as i64));
         floor_y = floor_y.min(depth.next_int_bound(DEEP_MAX_Y - DEEP_MIN_Y + 1) + DEEP_MIN_Y);
     }
     if floor_y - 4 <= site.min_y() {
@@ -649,15 +687,30 @@ mod tests {
                 let layout = plan(&mut r, &site(), theme).expect("plans");
                 let roles = &layout.roles;
                 assert_eq!(roles[0], RoomRole::Entrance);
-                for role in [RoomRole::Boss, RoomRole::Vault, RoomRole::Secret, RoomRole::Champion, RoomRole::Puzzle] {
-                    assert_eq!(roles.iter().filter(|&&r| r == role).count(), 1, "{role:?} in {roles:?}");
+                for role in [
+                    RoomRole::Boss,
+                    RoomRole::Vault,
+                    RoomRole::Secret,
+                    RoomRole::Champion,
+                    RoomRole::Puzzle,
+                ] {
+                    assert_eq!(
+                        roles.iter().filter(|&&r| r == role).count(),
+                        1,
+                        "{role:?} in {roles:?}"
+                    );
                 }
                 assert_eq!(roles.contains(&RoomRole::Reliquary), theme.has_reliquary());
                 // No two rooms overlap
                 let rooms: Vec<_> = layout.pieces.iter().filter(|p| p.room_id >= 0).collect();
                 for (i, a) in rooms.iter().enumerate() {
                     for b in &rooms[i + 1..] {
-                        assert!(!a.bbox.intersects(&b.bbox), "{:?} overlaps {:?}", a.kind, b.kind);
+                        assert!(
+                            !a.bbox.intersects(&b.bbox),
+                            "{:?} overlaps {:?}",
+                            a.kind,
+                            b.kind
+                        );
                     }
                 }
             }

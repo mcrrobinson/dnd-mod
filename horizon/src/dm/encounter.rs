@@ -32,11 +32,20 @@ pub struct Spawn {
 
 impl Spawn {
     /// How many to place this time: 0 if the `chance` roll fails.
-    pub fn roll(&self, mut next_float: impl FnMut() -> f64, mut next_int: impl FnMut(i32) -> i32) -> i32 {
+    pub fn roll(
+        &self,
+        mut next_float: impl FnMut() -> f64,
+        mut next_int: impl FnMut(i32) -> i32,
+    ) -> i32 {
         if self.chance < 1.0 && next_float() >= self.chance {
             return 0;
         }
-        self.min + if self.max > self.min { next_int(self.max - self.min + 1) } else { 0 }
+        self.min
+            + if self.max > self.min {
+                next_int(self.max - self.min + 1)
+            } else {
+                0
+            }
     }
 
     fn parse(value: &Value) -> ParseResult<Self> {
@@ -46,7 +55,10 @@ impl Spawn {
             None => (1, 1),
             Some(Value::Array(range)) => {
                 let min = range.first().and_then(Value::as_i64).ok_or("bad count")? as i32;
-                let max = range.get(1).and_then(Value::as_i64).map_or(min, |v| v as i32);
+                let max = range
+                    .get(1)
+                    .and_then(Value::as_i64)
+                    .map_or(min, |v| v as i32);
                 (min, max)
             }
             Some(v) => {
@@ -60,12 +72,26 @@ impl Spawn {
         let chance = util::number(json, "chance", 1.0, f64::MIN, f64::MAX)?;
         let nbt = match json.get("nbt") {
             None => Compound::new(),
-            Some(Value::String(s)) => snbt::parse_compound(s).map_err(|e| format!("bad nbt: {e}"))?,
+            Some(Value::String(s)) => {
+                snbt::parse_compound(s).map_err(|e| format!("bad nbt: {e}"))?
+            }
             Some(v) => snbt::json_compound(v)?,
         };
         let initialize = util::boolean(json, "initialize", true)?;
-        let tags = util::list(json, "tags", |v| v.as_str().map(str::to_owned).ok_or_else(|| "tag must be a string".to_owned()))?;
-        Ok(Self { entity, min, max, chance, nbt, initialize, tags })
+        let tags = util::list(json, "tags", |v| {
+            v.as_str()
+                .map(str::to_owned)
+                .ok_or_else(|| "tag must be a string".to_owned())
+        })?;
+        Ok(Self {
+            entity,
+            min,
+            max,
+            chance,
+            nbt,
+            initialize,
+            tags,
+        })
     }
 }
 
@@ -108,14 +134,31 @@ impl Encounter {
                 count: util::integer(chest, "count", 1, 1, i32::MAX)?,
             })
         })?;
-        Ok(Self { id: id.to_owned(), name, difficulty, spread, loot, spawns, chests })
+        Ok(Self {
+            id: id.to_owned(),
+            name,
+            difficulty,
+            spread,
+            loot,
+            spawns,
+            chests,
+        })
     }
 
     /// Total mobs at the top of every count range, for listings ("2-5", or "3" when fixed).
     pub fn size_label(&self) -> String {
-        let min: i32 = self.spawns.iter().filter(|s| s.chance >= 1.0).map(|s| s.min).sum();
+        let min: i32 = self
+            .spawns
+            .iter()
+            .filter(|s| s.chance >= 1.0)
+            .map(|s| s.min)
+            .sum();
         let max: i32 = self.spawns.iter().map(|s| s.max).sum();
-        if min == max { min.to_string() } else { format!("{min}-{max}") }
+        if min == max {
+            min.to_string()
+        } else {
+            format!("{min}-{max}")
+        }
     }
 }
 
@@ -147,15 +190,26 @@ pub fn publish(encounters: BTreeMap<String, Arc<Encounter>>) {
 /// the `dndclasses` namespace.
 pub fn get(id: &str) -> Option<Arc<Encounter>> {
     let lock = ENCOUNTERS.read().ok()?;
-    let full = if id.contains(':') { id.to_owned() } else { format!("minecraft:{id}") };
+    let full = if id.contains(':') {
+        id.to_owned()
+    } else {
+        format!("minecraft:{id}")
+    };
     lock.get(&full).cloned().or_else(|| {
         let (ns, path) = util::split_id(&full);
-        if ns == "minecraft" { lock.get(&format!("dndclasses:{path}")).cloned() } else { None }
+        if ns == "minecraft" {
+            lock.get(&format!("dndclasses:{path}")).cloned()
+        } else {
+            None
+        }
     })
 }
 
 pub fn all() -> Vec<Arc<Encounter>> {
-    ENCOUNTERS.read().map(|l| l.values().cloned().collect()).unwrap_or_default()
+    ENCOUNTERS
+        .read()
+        .map(|l| l.values().cloned().collect())
+        .unwrap_or_default()
 }
 
 // ------------------------------------------------------------------ spawning
@@ -169,7 +223,13 @@ pub struct SpawnResult {
 
 /// Places an encounter: each mob on safe ground (solid floor, room to stand, no fluid) within the
 /// encounter's `spread` of `center`, persistent, facing the nearest player, with `tags` plus the spawn's own.
-pub fn spawn(host: &mut dyn ServerHost, level: LevelRef, encounter: &Encounter, center: [i32; 3], tags: &[String]) -> SpawnResult {
+pub fn spawn(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    encounter: &Encounter,
+    center: [i32; 3],
+    tags: &[String],
+) -> SpawnResult {
     let mut result = SpawnResult::default();
     let Some(dimension) = level.dimension().id(host) else {
         return result;
@@ -205,7 +265,13 @@ pub fn spawn(host: &mut dyn ServerHost, level: LevelRef, encounter: &Encounter, 
                 "execute in {dimension} run setblock {} {} {} minecraft:chest[facing={facing}]{{LootTable:\"{}\",LootTableSeed:{seed}L}}",
                 pos[0], pos[1], pos[2], chest.loot_table
             ));
-            util::log_info("Encounters", format!("{}: chest at {}, {}, {} with loot table {}", encounter.id, pos[0], pos[1], pos[2], chest.loot_table));
+            util::log_info(
+                "Encounters",
+                format!(
+                    "{}: chest at {}, {}, {} with loot table {}",
+                    encounter.id, pos[0], pos[1], pos[2], chest.loot_table
+                ),
+            );
             result.chests.push(pos);
         }
     }
@@ -230,7 +296,11 @@ fn spawn_one(
     spawn: &Spawn,
     center: [i32; 3],
 ) -> Option<EntityRef> {
-    let at = [f64::from(center[0]) + 0.5, f64::from(center[1]), f64::from(center[2]) + 0.5];
+    let at = [
+        f64::from(center[0]) + 0.5,
+        f64::from(center[1]),
+        f64::from(center[2]) + 0.5,
+    ];
     // `/summon` with NBT skips the mob's spawn setup, so an initialized mob is summoned bare and the
     // NBT merged on afterwards (as the Java spawner calls `initialize` after loading the NBT).
     // TODO(horizon-api): unverified that `summon` with an empty compound runs `finalizeSpawn`.
@@ -252,18 +322,34 @@ fn spawn_one(
     let entity = host.entity(id)?;
     let [width, height] = entity.dimensions(host).unwrap_or([0.6, 1.8]);
     let pos = find_spot(host, level, center, encounter.spread, width, height);
-    let target = [f64::from(pos[0]) + 0.5, f64::from(pos[1]), f64::from(pos[2]) + 0.5];
-    let yaw = facing_nearest_player(host, level, target).unwrap_or_else(|| (util::random_f64() * 360.0) as f32);
+    let target = [
+        f64::from(pos[0]) + 0.5,
+        f64::from(pos[1]),
+        f64::from(pos[2]) + 0.5,
+    ];
+    let yaw = facing_nearest_player(host, level, target)
+        .unwrap_or_else(|| (util::random_f64() * 360.0) as f32);
     entity.teleport_to(host, target, Some([yaw, 0.0]));
     Some(entity)
 }
 
 fn random_offset(spread: i32) -> i32 {
-    if spread == 0 { 0 } else { util::random_int(spread * 2 + 1) - spread }
+    if spread == 0 {
+        0
+    } else {
+        util::random_int(spread * 2 + 1) - spread
+    }
 }
 
 /// A random spot within `spread` with a solid floor, room for the mob and no fluid; else the centre.
-fn find_spot(host: &dyn ServerHost, level: LevelRef, center: [i32; 3], spread: i32, width: f64, height: f64) -> [i32; 3] {
+fn find_spot(
+    host: &dyn ServerHost,
+    level: LevelRef,
+    center: [i32; 3],
+    spread: i32,
+    width: f64,
+    height: f64,
+) -> [i32; 3] {
     for _ in 0..ATTEMPTS {
         let (dx, dz) = (random_offset(spread), random_offset(spread));
         for dy in (-VERTICAL..=VERTICAL).rev() {
@@ -277,7 +363,14 @@ fn find_spot(host: &dyn ServerHost, level: LevelRef, center: [i32; 3], spread: i
 }
 
 fn solid_floor(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> bool {
-    level.block_face_sturdy(host, [pos[0], pos[1] - 1, pos[2]], BlockFace::Up, SupportType::Full).unwrap_or(false)
+    level
+        .block_face_sturdy(
+            host,
+            [pos[0], pos[1] - 1, pos[2]],
+            BlockFace::Up,
+            SupportType::Full,
+        )
+        .unwrap_or(false)
 }
 
 fn has_fluid(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> bool {
@@ -290,9 +383,16 @@ fn is_safe(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3], width: f64, he
     }
     let height = height.max(2.0);
     let half = width / 2.0;
-    let (x, y, z) = (f64::from(pos[0]) + 0.5, f64::from(pos[1]), f64::from(pos[2]) + 0.5);
+    let (x, y, z) = (
+        f64::from(pos[0]) + 0.5,
+        f64::from(pos[1]),
+        f64::from(pos[2]) + 0.5,
+    );
     let aabb = [x - half, y, z - half, x + half, y + height, z + half];
-    if !level.collision_boxes(host, aabb).is_some_and(|b| b.is_empty()) {
+    if !level
+        .collision_boxes(host, aabb)
+        .is_some_and(|b| b.is_empty())
+    {
         return false;
     }
     // Fluid in any block the box touches.
@@ -311,12 +411,19 @@ fn is_safe(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3], width: f64, he
     true
 }
 
-fn find_chest_spot(host: &dyn ServerHost, level: LevelRef, center: [i32; 3], spread: i32) -> Option<[i32; 3]> {
+fn find_chest_spot(
+    host: &dyn ServerHost,
+    level: LevelRef,
+    center: [i32; 3],
+    spread: i32,
+) -> Option<[i32; 3]> {
     for _ in 0..ATTEMPTS {
         let (dx, dz) = (random_offset(spread), random_offset(spread));
         for dy in (-VERTICAL..=VERTICAL).rev() {
             let pos = [center[0] + dx, center[1] + dy, center[2] + dz];
-            let air = level.block(host, pos).is_some_and(|b| b.id(host).ends_with("air"));
+            let air = level
+                .block(host, pos)
+                .is_some_and(|b| b.id(host).ends_with("air"));
             if air && !has_fluid(host, level, pos) && solid_floor(host, level, pos) {
                 return Some(pos);
             }
@@ -333,7 +440,9 @@ fn facing_nearest_player(host: &mut dyn ServerHost, level: LevelRef, at: [f64; 3
         if p.is_spectator(host).unwrap_or(false) || super::is_veiled(host, p.uuid()) {
             continue;
         }
-        let Some(pos) = p.entity().position(host) else { continue };
+        let Some(pos) = p.entity().position(host) else {
+            continue;
+        };
         let d = (pos[0] - at[0]).powi(2) + (pos[1] - at[1]).powi(2) + (pos[2] - at[2]).powi(2);
         if d <= 64.0 * 64.0 && best.is_none_or(|(b, _)| d < b) {
             best = Some((d, pos));
@@ -387,13 +496,17 @@ mod tests {
 
     #[test]
     fn shipped_encounters_parse() {
-        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../src/main/resources/data/dndclasses/encounters");
+        let dir = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../src/main/resources/data/dndclasses/encounters"
+        );
         let mut n = 0;
         for entry in std::fs::read_dir(dir).unwrap() {
             let path = entry.unwrap().path();
             let bytes = std::fs::read(&path).unwrap();
             let id = format!("dndclasses:{}", path.file_stem().unwrap().to_string_lossy());
-            Encounter::parse(&id, &util::parse_object(&bytes).unwrap()).unwrap_or_else(|e| panic!("{id}: {e}"));
+            Encounter::parse(&id, &util::parse_object(&bytes).unwrap())
+                .unwrap_or_else(|e| panic!("{id}: {e}"));
             n += 1;
         }
         assert!(n > 0);

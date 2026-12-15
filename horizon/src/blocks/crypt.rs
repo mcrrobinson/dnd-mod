@@ -3,14 +3,15 @@
 //! (reliefs, niches, candles) is decorative.
 
 use mod_api::{
-    BlockState, Compound, Direction, InteractionResult, IsPathfindableEvent, ItemPart, LevelHost, LevelTicksHost,
-    OnBlockPlacedByEvent, OnDestroyedByPlayerEvent, PistonPushReactionEvent, PushReaction, ServerHost, SoundSource,
-    StateForPlacementEvent, Tag, Text, UpdateShapeEvent, UseWithoutItemEvent,
+    BlockState, Compound, Direction, InteractionResult, IsPathfindableEvent, ItemPart, LevelHost,
+    LevelTicksHost, OnBlockPlacedByEvent, OnDestroyedByPlayerEvent, PistonPushReactionEvent,
+    PushReaction, ServerHost, SoundSource, StateForPlacementEvent, Tag, Text, UpdateShapeEvent,
+    UseWithoutItemEvent,
 };
 
 use super::{
-    action_bar, air, dir_name, horizontal_facing, is_air, is_block, notify_all, opposite, parse_dir, prop, prop_bool,
-    step, with, yaw_of,
+    action_bar, air, dir_name, horizontal_facing, is_air, is_block, notify_all, opposite,
+    parse_dir, prop, prop_bool, step, with, yaw_of,
 };
 use crate::core::{CHARACTER, DndClass};
 
@@ -34,7 +35,9 @@ pub fn toward_other_part(head: bool, facing: Direction) -> Direction {
 /// Java `CryptSleepers.undeadAllied`: a Necromancer (TODO(merge): systems — or one in the
 /// player's party within the escort radius).
 fn undead_allied(host: &mut dyn ServerHost, player: u128) -> bool {
-    CHARACTER.get(host, mod_api::Holder::Player(player)).is_ok_and(|c| c.class == DndClass::Necromancer)
+    CHARACTER
+        .get(host, mod_api::Holder::Player(player))
+        .is_ok_and(|c| c.class == DndClass::Necromancer)
 }
 
 struct Sarcophagus;
@@ -43,7 +46,11 @@ struct Sarcophagus;
 impl mod_api::BlockPart for Sarcophagus {
     /// Foot where clicked, facing the way the player looks; the head goes one block on and must be
     /// free (Java `getPlacementState`).
-    fn state_for_placement(&self, level: &dyn LevelHost, event: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
+    fn state_for_placement(
+        &self,
+        level: &dyn LevelHost,
+        event: &mut StateForPlacementEvent<'_>,
+    ) -> Option<Option<BlockState>> {
         let facing = horizontal_facing(event.context.yaw);
         let p = event.context.pos;
         let head = step([p.x, p.y, p.z], facing);
@@ -56,14 +63,19 @@ impl mod_api::BlockPart for Sarcophagus {
 
     /// Each half needs the other (Java `getStateForNeighborUpdate`, as the bed's), and the two
     /// keep the same `occupied`.
-    fn update_shape(&self, level: &mut dyn LevelTicksHost, event: &mut UpdateShapeEvent) -> Option<BlockState> {
+    fn update_shape(
+        &self,
+        level: &mut dyn LevelTicksHost,
+        event: &mut UpdateShapeEvent,
+    ) -> Option<BlockState> {
         let head = prop(level, event.state, "part").as_deref() == Some("head");
         let facing = parse_dir(&prop(level, event.state, "facing")?)?;
         if event.direction != toward_other_part(head, facing) {
             return None;
         }
         let other_ok = is_block(level, event.neighbour, SARCOPHAGUS)
-            && prop(level, event.neighbour, "part").as_deref() == Some(if head { "foot" } else { "head" });
+            && prop(level, event.neighbour, "part").as_deref()
+                == Some(if head { "foot" } else { "head" });
         if !other_ok {
             return air(level);
         }
@@ -71,11 +83,20 @@ impl mod_api::BlockPart for Sarcophagus {
         if occupied == prop_bool(level, event.state, "occupied") {
             return None;
         }
-        with(level, event.state, "occupied", if occupied { "true" } else { "false" })
+        with(
+            level,
+            event.state,
+            "occupied",
+            if occupied { "true" } else { "false" },
+        )
     }
 
     /// Open it: an occupied sarcophagus wakes its sleeper (Java `onUse`).
-    fn use_without_item(&self, host: &mut dyn ServerHost, event: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
         let click = event.click;
         let level = host.level(&super::dim_id(click.dimension))?;
         let state = event.state;
@@ -86,26 +107,60 @@ impl mod_api::BlockPart for Sarcophagus {
         let player = host.player(click.player)?;
         let creative = super::is_creative(host, player);
         if !creative && undead_allied(host, click.player) {
-            action_bar(host, click.player, Text::translate("block.dndclasses.sarcophagus.sleeps", vec![]));
+            action_bar(
+                host,
+                click.player,
+                Text::translate("block.dndclasses.sarcophagus.sleeps", vec![]),
+            );
             return Some(InteractionResult::Consume);
         }
-        let facing = super::prop_in_string(&text, "facing").and_then(|f| parse_dir(&f)).unwrap_or(Direction::North);
+        let facing = super::prop_in_string(&text, "facing")
+            .and_then(|f| parse_dir(&f))
+            .unwrap_or(Direction::North);
         let is_head = super::prop_in_string(&text, "part").as_deref() == Some("head");
-        let head = if is_head { click.pos } else { step(click.pos, facing) };
+        let head = if is_head {
+            click.pos
+        } else {
+            step(click.pos, facing)
+        };
         let foot = step(head, opposite(facing));
         for at in [foot, head] {
-            let Some(s) = level.block_state(host, at) else { continue };
-            let still = host.block_state_string(s).is_some_and(|t| t.starts_with(SARCOPHAGUS));
-            if still && let Some(empty) = host.block_state_string(s).map(|t| t.replace("occupied=true", "occupied=false"))
+            let Some(s) = level.block_state(host, at) else {
+                continue;
+            };
+            let still = host
+                .block_state_string(s)
+                .is_some_and(|t| t.starts_with(SARCOPHAGUS));
+            if still
+                && let Some(empty) = host
+                    .block_state_string(s)
+                    .map(|t| t.replace("occupied=true", "occupied=false"))
                 && let Some(empty) = host.block_state_id(&empty)
             {
                 let _ = level.set_block(host, at, empty, notify_all());
             }
         }
-        let at = [head[0] as f64 + 0.5, head[1] as f64 + 1.0, head[2] as f64 + 0.5];
-        level.play_sound(host, WAKE_SOUND, super::centre(head), SoundSource::Blocks, WAKE_VOLUME, WAKE_PITCH);
+        let at = [
+            head[0] as f64 + 0.5,
+            head[1] as f64 + 1.0,
+            head[2] as f64 + 0.5,
+        ];
+        level.play_sound(
+            host,
+            WAKE_SOUND,
+            super::centre(head),
+            SoundSource::Blocks,
+            WAKE_VOLUME,
+            WAKE_PITCH,
+        );
         let mut nbt = Compound::new();
-        nbt.insert("Rotation".into(), Tag::List(vec![Tag::Float(yaw_of(opposite(facing)).to_bits()), Tag::Float(0.0f32.to_bits())]));
+        nbt.insert(
+            "Rotation".into(),
+            Tag::List(vec![
+                Tag::Float(yaw_of(opposite(facing)).to_bits()),
+                Tag::Float(0.0f32.to_bits()),
+            ]),
+        );
         nbt.insert("PersistenceRequired".into(), Tag::Byte(1));
         let dimension = super::dim_id(click.dimension);
         let spectator = player.is_spectator(host).unwrap_or(false);
@@ -122,7 +177,11 @@ impl mod_api::BlockPart for Sarcophagus {
     }
 
     /// Breaking the foot in creative takes the head without drops (Java `onBreak`, as the bed's).
-    fn on_destroyed_by_player(&self, host: &mut dyn ServerHost, event: &mut OnDestroyedByPlayerEvent<'_>) -> Option<bool> {
+    fn on_destroyed_by_player(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut OnDestroyedByPlayerEvent<'_>,
+    ) -> Option<bool> {
         let player = host.player(event.player)?;
         if !super::is_creative(host, player) {
             return None;
@@ -139,7 +198,12 @@ impl mod_api::BlockPart for Sarcophagus {
             .and_then(|s| host.block_state_string(s))
             .is_some_and(|t| t.starts_with(SARCOPHAGUS) && t.contains("part=head"));
         if is_head && let Some(air) = host.block_state_id("minecraft:air") {
-            let _ = level.set_block(host, head, air, notify_all() | mod_api::BlockUpdateFlags::SUPPRESS_DROPS);
+            let _ = level.set_block(
+                host,
+                head,
+                air,
+                notify_all() | mod_api::BlockUpdateFlags::SUPPRESS_DROPS,
+            );
         }
         None
     }
@@ -161,9 +225,16 @@ struct SarcophagusItem;
 impl ItemPart for SarcophagusItem {
     fn on_block_placed_by(&self, host: &mut dyn ServerHost, event: &mut OnBlockPlacedByEvent<'_>) {
         let Some(placer) = event.placer else { return };
-        let Some(level) = placer.level(host) else { return };
-        let Some(text) = host.block_state_string(event.state) else { return };
-        let Some(facing) = super::prop_in_string(&text, "facing").and_then(|f| parse_dir(&f)) else { return };
+        let Some(level) = placer.level(host) else {
+            return;
+        };
+        let Some(text) = host.block_state_string(event.state) else {
+            return;
+        };
+        let Some(facing) = super::prop_in_string(&text, "facing").and_then(|f| parse_dir(&f))
+        else {
+            return;
+        };
         let head = text.replace("part=foot", "part=head");
         if let Some(head_state) = host.block_state_id(&head) {
             let _ = level.set_block(host, step(event.pos, facing), head_state, notify_all());

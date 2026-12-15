@@ -13,9 +13,9 @@ use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
 use mod_api::{
-    BlockEntityRef, Compound, EquipmentSlot, GuiLayer, GuiLayerDrawEvent, GuiLayerPlacement, Identifier, ItemPart,
-    LevelRef, PayloadCodec, PayloadId, PlayerRef, RegisterGuiLayersEvent, ServerHost, Tag, Text, ToClient,
-    TooltipEvent,
+    BlockEntityRef, Compound, EquipmentSlot, GuiLayer, GuiLayerDrawEvent, GuiLayerPlacement,
+    Identifier, ItemPart, LevelRef, PayloadCodec, PayloadId, PlayerRef, RegisterGuiLayersEvent,
+    ServerHost, Tag, Text, ToClient, TooltipEvent,
 };
 
 use crate::core::DndRace;
@@ -72,19 +72,35 @@ pub struct Entry {
 /// The saved `Items` list of a container in slot order (26.3 `{Slot, id, count, components}`;
 /// 1.19.4's `Count` too).
 pub fn entries(data: &Compound) -> Vec<Entry> {
-    let Some(Tag::List(list)) = data.get(&"Items".into()) else { return Vec::new() };
+    let Some(Tag::List(list)) = data.get(&"Items".into()) else {
+        return Vec::new();
+    };
     let mut out: Vec<(i32, Entry)> = list
         .iter()
         .enumerate()
         .filter_map(|(i, tag)| {
             let Tag::Compound(c) = tag else { return None };
             let id = stack::get_string(c, "id")?;
-            let count = c.get(&"count".into()).or_else(|| c.get(&"Count".into())).and_then(stack::tag_int).unwrap_or(1);
+            let count = c
+                .get(&"count".into())
+                .or_else(|| c.get(&"Count".into()))
+                .and_then(stack::tag_int)
+                .unwrap_or(1);
             if id == "minecraft:air" || count <= 0 {
                 return None;
             }
-            let slot = c.get(&"Slot".into()).and_then(stack::tag_int).unwrap_or(i as i32);
-            Some((slot, Entry { id, count, components: c.get(&"components".into()).cloned() }))
+            let slot = c
+                .get(&"Slot".into())
+                .and_then(stack::tag_int)
+                .unwrap_or(i as i32);
+            Some((
+                slot,
+                Entry {
+                    id,
+                    count,
+                    components: c.get(&"components".into()).cloned(),
+                },
+            ))
         })
         .collect();
     out.sort_by_key(|(slot, _)| *slot);
@@ -96,7 +112,10 @@ pub fn entries(data: &Compound) -> Vec<Entry> {
 pub fn merge(stacks: impl IntoIterator<Item = Entry>) -> Vec<Entry> {
     let mut merged: Vec<Entry> = Vec::new();
     for s in stacks {
-        if let Some(seen) = merged.iter_mut().find(|m| m.id == s.id && m.components == s.components) {
+        if let Some(seen) = merged
+            .iter_mut()
+            .find(|m| m.id == s.id && m.components == s.components)
+        {
             seen.count += s.count;
         } else if merged.len() < MAX_ENTRIES {
             merged.push(s);
@@ -138,11 +157,17 @@ fn wears(host: &dyn ServerHost, player: PlayerRef) -> bool {
         .is_some_and(|s| stack::is(host, &s, GOGGLES))
 }
 
-fn container(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> Option<(BlockEntityRef, Compound)> {
+fn container(
+    host: &dyn ServerHost,
+    level: LevelRef,
+    pos: [i32; 3],
+) -> Option<(BlockEntityRef, Compound)> {
     let be = host.block_entity(level, pos)?;
     let kind = be.kind(host)?.id(host);
     let data = be.data(host)?;
-    if NOT_CONTAINERS.contains(&kind.as_str()) || (!data.contains_key(&"Items".into()) && !sealed(&data)) {
+    if NOT_CONTAINERS.contains(&kind.as_str())
+        || (!data.contains_key(&"Items".into()) && !sealed(&data))
+    {
         // TODO(horizon-api): no "is this block entity a Container" query; an empty container that
         // doesn't save an `Items` list reads as not a container.
         return None;
@@ -163,9 +188,17 @@ fn look(host: &dyn ServerHost, player: PlayerRef) -> Option<([i32; 3], GogglesCo
     }
     let pos = hit.block;
     let (_, data) = container(host, level, pos)?;
-    let block = level.block(host, pos).map(|b| b.id(host)).unwrap_or_default();
+    let block = level
+        .block(host, pos)
+        .map(|b| b.id(host))
+        .unwrap_or_default();
     let is_sealed = sealed(&data);
-    let mut contents = GogglesContents { visible: true, block, sealed: is_sealed, ..Default::default() };
+    let mut contents = GogglesContents {
+        visible: true,
+        block,
+        sealed: is_sealed,
+        ..Default::default()
+    };
     if !is_sealed {
         let mut stacks = entries(&data);
         let kind = level.block_property(host, pos, "type");
@@ -176,7 +209,11 @@ fn look(host: &dyn ServerHost, player: PlayerRef) -> Option<([i32; 3], GogglesCo
             && level.block(host, other).map(|b| b.id(host)) == Some(contents.block.clone())
         {
             let rest = entries(&other_data);
-            stacks = if first { stacks.into_iter().chain(rest).collect() } else { rest.into_iter().chain(stacks).collect() };
+            stacks = if first {
+                stacks.into_iter().chain(rest).collect()
+            } else {
+                rest.into_iter().chain(stacks).collect()
+            };
         }
         for e in merge(stacks) {
             contents.items.push(e.id);
@@ -202,7 +239,10 @@ pub fn tick_player(host: &mut dyn ServerHost, player: PlayerRef) {
             Some((pos, contents)) => {
                 entry.age += 1;
                 if entry.target != Some(*pos) || entry.age >= REFRESH_TICKS {
-                    *entry = Seen { target: Some(*pos), age: 0 };
+                    *entry = Seen {
+                        target: Some(*pos),
+                        age: 0,
+                    };
                     Some(contents.clone())
                 } else {
                     None
@@ -216,17 +256,27 @@ pub fn tick_player(host: &mut dyn ServerHost, player: PlayerRef) {
 }
 
 pub fn forget(player: u128) {
-    seen().lock().unwrap_or_else(|e| e.into_inner()).remove(&player);
+    seen()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(&player);
 }
 
 /// Client: the panel's layer, above the crosshair.
 pub fn register_gui_layers(event: &mut RegisterGuiLayersEvent<'_>) {
-    event.layers.push(GuiLayer { id: LAYER.into(), placement: GuiLayerPlacement::Above("minecraft:crosshair".into()) });
+    event.layers.push(GuiLayer {
+        id: LAYER.into(),
+        placement: GuiLayerPlacement::Above("minecraft:crosshair".into()),
+    });
 }
 
 /// The panel's grid rows for `kinds` items (0 for sealed or empty, which show one text line).
 pub fn rows(kinds: usize, sealed: bool) -> usize {
-    if sealed || kinds == 0 { 0 } else { kinds.div_ceil(PER_ROW) }
+    if sealed || kinds == 0 {
+        0
+    } else {
+        kinds.div_ceil(PER_ROW)
+    }
 }
 
 /// Client: draws the panel to the right of the crosshair (Java `GogglesHud.render`).
@@ -234,7 +284,9 @@ pub fn gui_layer_draw(host: &dyn mod_api::ClientHost, event: &mut GuiLayerDrawEv
     if event.layer != LAYER {
         return;
     }
-    let Some(shown) = SHOWN.lock().unwrap_or_else(|e| e.into_inner()).clone() else { return };
+    let Some(shown) = SHOWN.lock().unwrap_or_else(|e| e.into_inner()).clone() else {
+        return;
+    };
     if !shown.visible {
         return;
     }
@@ -247,7 +299,9 @@ pub fn gui_layer_draw(host: &dyn mod_api::ClientHost, event: &mut GuiLayerDrawEv
         Some((ns, path)) => format!("block.{ns}.{path}"),
         None => shown.block.clone(),
     };
-    let title = host.text_string(&Text::translate(title_key, vec![])).unwrap_or_else(|_| shown.block.clone());
+    let title = host
+        .text_string(&Text::translate(title_key, vec![]))
+        .unwrap_or_else(|_| shown.block.clone());
     let n = shown.items.len();
     let rows = rows(n, shown.sealed) as f32;
     let width = draw.text_width(&title).max((n.min(PER_ROW) * 18) as f32) + 6.0;
@@ -256,13 +310,26 @@ pub fn gui_layer_draw(host: &dyn mod_api::ClientHost, event: &mut GuiLayerDrawEv
     draw.fill([x - 3.0, y - 3.0, x + width, y - 2.0], 0xFFC0_8A3A);
     // Java `formatted(Formatting.GOLD)`.
     draw.text(&title, [x, y], 0xFFFF_AA00, true);
-    let line = |key: &str, fallback: &str| host.text_string(&Text::translate(key, vec![])).unwrap_or_else(|_| fallback.into());
+    let line = |key: &str, fallback: &str| {
+        host.text_string(&Text::translate(key, vec![]))
+            .unwrap_or_else(|_| fallback.into())
+    };
     if shown.sealed {
-        draw.text(&line("hud.dndclasses.goggles.sealed", "Sealed"), [x, y + 12.0], 0xFFA0_A0A0, true);
+        draw.text(
+            &line("hud.dndclasses.goggles.sealed", "Sealed"),
+            [x, y + 12.0],
+            0xFFA0_A0A0,
+            true,
+        );
         return;
     }
     if n == 0 {
-        draw.text(&line("hud.dndclasses.goggles.empty", "Empty"), [x, y + 12.0], 0xFFA0_A0A0, true);
+        draw.text(
+            &line("hud.dndclasses.goggles.empty", "Empty"),
+            [x, y + 12.0],
+            0xFFA0_A0A0,
+            true,
+        );
         return;
     }
     for (i, (id, count)) in shown.items.iter().zip(&shown.counts).enumerate() {
@@ -295,7 +362,10 @@ impl ItemPart for GogglesPart {
             event.lines.push((line, u32::MAX));
         }
         // TODO(merge): systems — Java shows the description only with `FAConfig.showDescriptions()`.
-        let desc = crate::items::colored(Text::translate("item.dndclasses.tinkers_goggles.tooltip", vec![]), "gray");
+        let desc = crate::items::colored(
+            Text::translate("item.dndclasses.tinkers_goggles.tooltip", vec![]),
+            "gray",
+        );
         event.lines.push((desc, u32::MAX));
     }
 }
@@ -305,10 +375,11 @@ pub fn register(r: &mut dyn mod_api::Registrar) {
     r.item_part(key, GogglesPart);
     let mut payloads = r.payload_handlers();
     let mut view = payloads.registrar("1");
-    let token = view.play_to_client_typed::<GogglesContents>(PayloadId(PAYLOAD.into()), |value, _cx| {
-        answer(value);
-        Ok(())
-    });
+    let token =
+        view.play_to_client_typed::<GogglesContents>(PayloadId(PAYLOAD.into()), |value, _cx| {
+            answer(value);
+            Ok(())
+        });
     let _ = TOKEN.set(token);
 }
 
@@ -325,13 +396,23 @@ mod tests {
     }
 
     fn e(id: &str, count: i32) -> Entry {
-        Entry { id: id.into(), count, components: None }
+        Entry {
+            id: id.into(),
+            count,
+            components: None,
+        }
     }
 
     #[test]
     fn reads_items_in_slot_order() {
         let mut data = Compound::new();
-        data.insert("Items".into(), Tag::List(vec![item(5, "minecraft:dirt", 3), item(1, "minecraft:stone", 64)]));
+        data.insert(
+            "Items".into(),
+            Tag::List(vec![
+                item(5, "minecraft:dirt", 3),
+                item(1, "minecraft:stone", 64),
+            ]),
+        );
         let got = entries(&data);
         assert_eq!(got, vec![e("minecraft:stone", 64), e("minecraft:dirt", 3)]);
         assert!(!sealed(&data));
@@ -345,7 +426,10 @@ mod tests {
 
     #[test]
     fn different_components_stay_apart() {
-        let named = Entry { components: Some(Tag::Int(1)), ..e("a:x", 1) };
+        let named = Entry {
+            components: Some(Tag::Int(1)),
+            ..e("a:x", 1)
+        };
         assert_eq!(merge([e("a:x", 1), named.clone()]).len(), 2);
     }
 
@@ -361,9 +445,18 @@ mod tests {
     #[test]
     fn double_chest_halves() {
         // Facing north, the left half's partner is east, and the right half comes first.
-        assert_eq!(other_half([0, 0, 0], "left", "north"), Some(([1, 0, 0], false)));
-        assert_eq!(other_half([1, 0, 0], "right", "north"), Some(([0, 0, 0], true)));
-        assert_eq!(other_half([0, 0, 0], "left", "east"), Some(([0, 0, 1], false)));
+        assert_eq!(
+            other_half([0, 0, 0], "left", "north"),
+            Some(([1, 0, 0], false))
+        );
+        assert_eq!(
+            other_half([1, 0, 0], "right", "north"),
+            Some(([0, 0, 0], true))
+        );
+        assert_eq!(
+            other_half([0, 0, 0], "left", "east"),
+            Some(([0, 0, 1], false))
+        );
         assert_eq!(other_half([0, 0, 0], "single", "north"), None);
     }
 

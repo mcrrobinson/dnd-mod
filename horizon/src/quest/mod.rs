@@ -36,7 +36,10 @@ pub fn get(id: &str) -> Option<Arc<QuestDefinition>> {
 }
 
 pub fn all() -> Vec<Arc<QuestDefinition>> {
-    QUESTS.read().map(|q| q.values().cloned().collect()).unwrap_or_default()
+    QUESTS
+        .read()
+        .map(|q| q.values().cloned().collect())
+        .unwrap_or_default()
 }
 
 /// Parses every `data/<ns>/quests/<path>.json`; a bad file is logged and skipped.
@@ -51,11 +54,18 @@ pub fn load(files: &[(String, Vec<u8>)]) -> BTreeMap<String, Arc<QuestDefinition
         }
     }
     for q in loaded.values() {
-        for action in q.stages.iter().flat_map(|s| s.on_complete.iter()).chain(&q.rewards).chain(&q.on_accept) {
+        for action in q
+            .stages
+            .iter()
+            .flat_map(|s| s.on_complete.iter())
+            .chain(&q.rewards)
+            .chain(&q.on_accept)
+        {
             if let Action::StartQuest { quest } = action
-                && !loaded.contains_key(quest) {
-                    util::log_warn("Quests", format!("{} starts unknown quest {quest}", q.id));
-                }
+                && !loaded.contains_key(quest)
+            {
+                util::log_warn("Quests", format!("{} starts unknown quest {quest}", q.id));
+            }
         }
     }
     util::log_info("Quests", format!("Loaded {} quests", loaded.len()));
@@ -141,20 +151,28 @@ impl QuestWorld for HostWorld<'_> {
         self.deferred.push(Deferred::ActionBar(player, text));
     }
     fn sound(&mut self, player: PlayerId, sound: &str, volume: f32, pitch: f32) {
-        self.deferred.push(Deferred::Sound(player, static_sound(sound), volume, pitch));
+        self.deferred
+            .push(Deferred::Sound(player, static_sound(sound), volume, pitch));
     }
     fn run_action(&mut self, player: PlayerId, quest: &QuestDefinition, action: &Action) {
         let quest = get(&quest.id).unwrap_or_else(|| Arc::new(quest.clone()));
-        self.deferred.push(Deferred::Action(player, quest, action.clone()));
+        self.deferred
+            .push(Deferred::Action(player, quest, action.clone()));
     }
 }
 
 /// Runs `f` on the world's quest manager, then applies the writes it queued.
-pub fn with_manager<R>(host: &mut dyn ServerHost, f: impl FnOnce(&mut QuestManager, &mut HostWorld<'_>) -> R) -> R {
+pub fn with_manager<R>(
+    host: &mut dyn ServerHost,
+    f: impl FnOnce(&mut QuestManager, &mut HostWorld<'_>) -> R,
+) -> R {
     let (result, deferred) = {
         let mut guard = MANAGER.lock().unwrap_or_else(|e| e.into_inner());
         let manager = guard.get_or_insert_with(QuestManager::new);
-        let mut world = HostWorld { host: &mut *host, deferred: Vec::new() };
+        let mut world = HostWorld {
+            host: &mut *host,
+            deferred: Vec::new(),
+        };
         let r = f(manager, &mut world);
         (r, world.deferred)
     };
@@ -231,7 +249,12 @@ pub fn server_stopped() {
 const TICK_INTERVAL: u64 = 20;
 
 /// A kill by `killer` (a player, or a pet's owner) of `killed`.
-pub fn on_kill(host: &mut dyn ServerHost, killer: PlayerId, killed: mod_api::EntityRef, kind: &str) {
+pub fn on_kill(
+    host: &mut dyn ServerHost,
+    killer: PlayerId,
+    killed: mod_api::EntityRef,
+    kind: &str,
+) {
     if contracts::is_boss_minion(host, killed) {
         return;
     }
@@ -257,7 +280,9 @@ pub fn on_kill(host: &mut dyn ServerHost, killer: PlayerId, killed: mod_api::Ent
                         .objectives
                         .iter()
                         .filter_map(|o| match &o.kind {
-                            model::ObjectiveKind::Kill { entity, within, .. } => Some((entity.clone(), within.clone())),
+                            model::ObjectiveKind::Kill { entity, within, .. } => {
+                                Some((entity.clone(), within.clone()))
+                            }
                             _ => None,
                         })
                         .collect::<Vec<_>>()
@@ -277,7 +302,9 @@ pub fn on_kill(host: &mut dyn ServerHost, killer: PlayerId, killed: mod_api::Ent
         }
         let in_tag = |tag: &str| tag_hits.iter().any(|(t, hit)| t == tag && *hit);
         let in_structure = |s: &IdOrTag| structure_hits.iter().any(|(m, hit)| m == s && *hit);
-        let drops = with_manager(host, |m, w| m.on_kill(w, killer, &as_kind, &in_tag, &in_structure));
+        let drops = with_manager(host, |m, w| {
+            m.on_kill(w, killer, &as_kind, &in_tag, &in_structure)
+        });
         for d in drops {
             actions::roll_quest_drop(host, killer, level, mob_pos, &d);
         }
@@ -315,14 +342,18 @@ pub fn server_tick(host: &mut dyn ServerHost, tick: u64) {
                         .objectives
                         .iter()
                         .filter_map(|o| match &o.kind {
-                            model::ObjectiveKind::Visit { structure: Some(s), .. } => Some(s.clone()),
+                            model::ObjectiveKind::Visit {
+                                structure: Some(s), ..
+                            } => Some(s.clone()),
                             _ => None,
                         })
                         .collect::<Vec<_>>()
                 })
                 .map(|s| {
                     let hit = structures.iter().any(|id| {
-                        s.matches(id, |tag| qh::in_tag(host_ref, "minecraft:worldgen/structure", id, tag))
+                        s.matches(id, |tag| {
+                            qh::in_tag(host_ref, "minecraft:worldgen/structure", id, tag)
+                        })
                     });
                     (s, hit)
                 })
@@ -333,7 +364,9 @@ pub fn server_tick(host: &mut dyn ServerHost, tick: u64) {
     }
     if RESYNC_ALL.swap(false, std::sync::atomic::Ordering::Relaxed) {
         let players: Vec<PlayerId> = qh::online(host).iter().map(|p| p.uuid()).collect();
-        with_manager(host, |m, _| players.into_iter().for_each(|p| m.request_sync(p)));
+        with_manager(host, |m, _| {
+            players.into_iter().for_each(|p| m.request_sync(p))
+        });
     }
     let dirty = with_manager(host, |m, _| m.take_needs_sync());
     for p in dirty {
@@ -374,7 +407,9 @@ pub fn check_passed(host: &mut dyn ServerHost, player: PlayerId, skill: &str) {
 mod data_tests {
     /// Every quest and faction file the Java ships parses (the copies `assets` makes are the same).
     fn files(folder: &str) -> Vec<(String, Vec<u8>)> {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/main/resources/data/dndclasses").join(folder);
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../src/main/resources/data/dndclasses")
+            .join(folder);
         let mut out = Vec::new();
         let mut stack = vec![root.clone()];
         while let Some(dir) = stack.pop() {
@@ -384,7 +419,10 @@ mod data_tests {
                     stack.push(path);
                 } else if path.extension().is_some_and(|e| e == "json") {
                     let rel = path.strip_prefix(&root).unwrap().with_extension("");
-                    out.push((format!("dndclasses:{}", rel.to_string_lossy().replace('\\', "/")), std::fs::read(&path).unwrap()));
+                    out.push((
+                        format!("dndclasses:{}", rel.to_string_lossy().replace('\\', "/")),
+                        std::fs::read(&path).unwrap(),
+                    ));
                 }
             }
         }

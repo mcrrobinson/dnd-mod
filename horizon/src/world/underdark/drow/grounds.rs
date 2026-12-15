@@ -35,7 +35,10 @@ impl GroundsPiece {
     pub fn new(center: Pos, seed: i64, entrances: &[Pos]) -> Self {
         Self {
             base: Oriented::new(center, Dir::South, seed),
-            entrances: entrances.iter().map(|p| [p[0] - center[0], p[2] - center[2]]).collect(),
+            entrances: entrances
+                .iter()
+                .map(|p| [p[0] - center[0], p[2] - center[2]])
+                .collect(),
         }
     }
 
@@ -49,14 +52,20 @@ impl GroundsPiece {
 
 /// Saved pairs of offsets: "a,b;a,b".
 pub fn save_pairs(pairs: &[[i32; 2]]) -> String {
-    pairs.iter().map(|[a, b]| format!("{a},{b}")).collect::<Vec<_>>().join(";")
+    pairs
+        .iter()
+        .map(|[a, b]| format!("{a},{b}"))
+        .collect::<Vec<_>>()
+        .join(";")
 }
 
 pub fn load_pairs(s: &str) -> Result<Vec<[i32; 2]>, String> {
     s.split(';')
         .filter(|p| !p.is_empty())
         .map(|p| {
-            let (a, b) = p.split_once(',').ok_or_else(|| format!("bad entrance {p}"))?;
+            let (a, b) = p
+                .split_once(',')
+                .ok_or_else(|| format!("bad entrance {p}"))?;
             Ok([
                 a.parse().map_err(|_| format!("bad entrance {p}"))?,
                 b.parse().map_err(|_| format!("bad entrance {p}"))?,
@@ -72,8 +81,9 @@ pub fn clear_at(r: f64) -> i32 {
     }
     RIM_CLEAR.max(
         CLEAR
-            - ((r - f64::from(CLEAR_FALLS_FROM)) * f64::from(CLEAR - RIM_CLEAR) / f64::from(R - CLEAR_FALLS_FROM)).ceil()
-                as i32,
+            - ((r - f64::from(CLEAR_FALLS_FROM)) * f64::from(CLEAR - RIM_CLEAR)
+                / f64::from(R - CLEAR_FALLS_FROM))
+            .ceil() as i32,
     )
 }
 
@@ -83,7 +93,8 @@ impl Piece for GroundsPiece {
     }
 
     fn bbox(&self) -> BBox {
-        self.base.bbox(-R - 1, -FILL - 1, -R - 1, R + 1, CLEAR + 1, R + 1)
+        self.base
+            .bbox(-R - 1, -FILL - 1, -R - 1, R + 1, CLEAR + 1, R + 1)
     }
 
     fn save(&self, out: &mut PieceData) {
@@ -122,8 +133,16 @@ impl Piece for GroundsPiece {
             let c = b.next_int(2 * R - 3) - R + 2;
             let web = b.next_float() < 0.4;
             let d2 = a * a + c * c;
-            if d2 > PATH_FROM * PATH_FROM && d2 < (R - 2) * (R - 2) && b.get(a, 0, c).is_some_and(|p| p.air) {
-                b.set(a, 0, c, BlockSpec::new(if web { "minecraft:cobweb" } else { BLUECAP }));
+            if d2 > PATH_FROM * PATH_FROM
+                && d2 < (R - 2) * (R - 2)
+                && b.get(a, 0, c).is_some_and(|p| p.air)
+            {
+                b.set(
+                    a,
+                    0,
+                    c,
+                    BlockSpec::new(if web { "minecraft:cobweb" } else { BLUECAP }),
+                );
             }
         }
         // Cave spiders, the drow's pets, prowling the grounds.
@@ -156,7 +175,11 @@ fn path(b: &mut Builder<'_>, ea: i32, eb: i32) {
                 a + sa,
                 -1,
                 c + sc,
-                if polished { POLISHED_FAERZRESS.base() } else { BlockSpec::new("minecraft:deepslate_tiles") },
+                if polished {
+                    POLISHED_FAERZRESS.base()
+                } else {
+                    BlockSpec::new("minecraft:deepslate_tiles")
+                },
             );
             b.clear(a + sa, 0, c + sc);
         }

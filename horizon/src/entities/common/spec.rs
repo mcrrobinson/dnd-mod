@@ -5,8 +5,8 @@
 //! Java's experience.
 
 use mod_api::{
-    EntityRef, GoalSpec, LevelRandomHost, LivingIncomingDamageEvent, LivingRef, MobFilter, Registrar,
-    RegisterEntityRenderersEvent, ServerHost,
+    EntityRef, GoalSpec, LevelRandomHost, LivingIncomingDamageEvent, LivingRef, MobFilter,
+    RegisterEntityRenderersEvent, Registrar, ServerHost,
 };
 
 pub type GoalList = Vec<(i32, GoalSpec)>;
@@ -124,14 +124,30 @@ impl MobSpec {
 }
 
 /// Removes every goal of both selectors not named in `keep`, then adds `goals` and `targets`.
-pub fn replace_goals(host: &mut dyn ServerHost, mob: mod_api::MobRef, keep: &[&str], goals: &[(i32, GoalSpec)], targets: &[(i32, GoalSpec)]) {
-    let mut ids: Vec<&'static str> = mob.goals(host).unwrap_or_default().iter().map(|g| g.id).collect();
+pub fn replace_goals(
+    host: &mut dyn ServerHost,
+    mob: mod_api::MobRef,
+    keep: &[&str],
+    goals: &[(i32, GoalSpec)],
+    targets: &[(i32, GoalSpec)],
+) {
+    let mut ids: Vec<&'static str> = mob
+        .goals(host)
+        .unwrap_or_default()
+        .iter()
+        .map(|g| g.id)
+        .collect();
     ids.sort_unstable();
     ids.dedup();
     for id in ids.into_iter().filter(|id| !keep.contains(id)) {
         mob.remove_goal(host, id);
     }
-    let mut ids: Vec<&'static str> = mob.target_goals(host).unwrap_or_default().iter().map(|g| g.id).collect();
+    let mut ids: Vec<&'static str> = mob
+        .target_goals(host)
+        .unwrap_or_default()
+        .iter()
+        .map(|g| g.id)
+        .collect();
     ids.sort_unstable();
     ids.dedup();
     for id in ids.into_iter().filter(|id| !keep.contains(id)) {
@@ -139,12 +155,20 @@ pub fn replace_goals(host: &mut dyn ServerHost, mob: mod_api::MobRef, keep: &[&s
     }
     for (priority, goal) in goals {
         if !mob.add_goal(host, *priority, goal) {
-            log::warn!("[dndclasses] {} refused goal {}", mob.entity().id(), goal.id());
+            log::warn!(
+                "[dndclasses] {} refused goal {}",
+                mob.entity().id(),
+                goal.id()
+            );
         }
     }
     for (priority, goal) in targets {
         if !mob.add_target_goal(host, *priority, goal) {
-            log::warn!("[dndclasses] {} refused target goal {}", mob.entity().id(), goal.id());
+            log::warn!(
+                "[dndclasses] {} refused target goal {}",
+                mob.entity().id(),
+                goal.id()
+            );
         }
     }
 }
@@ -158,7 +182,10 @@ pub fn swim() -> GoalSpec {
 
 /// `MeleeAttackGoal(mob, speed, pauseWhenMobIdle)`.
 pub fn melee(speed: f64, follow_unseen: bool) -> GoalSpec {
-    GoalSpec::MeleeAttack { speed, follow_unseen }
+    GoalSpec::MeleeAttack {
+        speed,
+        follow_unseen,
+    }
 }
 
 /// `WanderAroundFarGoal(mob, speed)`: a water-avoiding stroll (probability 0.001).
@@ -215,7 +242,12 @@ pub fn target_players(must_see: bool) -> GoalSpec {
 }
 
 /// `ActiveTargetGoal<>(mob, <species>, reciprocalChance, checkVisibility, checkCanNavigate, ...)`.
-pub fn target_species(species: &[&str], interval: i32, must_see: bool, must_reach: bool) -> GoalSpec {
+pub fn target_species(
+    species: &[&str],
+    interval: i32,
+    must_see: bool,
+    must_reach: bool,
+) -> GoalSpec {
     GoalSpec::NearestTarget {
         prey: MobFilter::Species(species.iter().map(|s| (*s).to_owned()).collect()),
         must_see,

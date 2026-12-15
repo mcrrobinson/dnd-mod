@@ -8,9 +8,9 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock, RwLock};
 
 use mod_api::{
-    ActiveEffect, AttachmentType, AttributeModifier, AttributeOperation, ClientHost, Compound, EntityRef, Holder,
-    Identifier, ModifierLifetime, PayloadCodec, PayloadId, PlayerRef, Registrar, ServerHost,
-    SoundSource, ToClient, ToServer, VarInt,
+    ActiveEffect, AttachmentType, AttributeModifier, AttributeOperation, ClientHost, Compound,
+    EntityRef, Holder, Identifier, ModifierLifetime, PayloadCodec, PayloadId, PlayerRef, Registrar,
+    ServerHost, SoundSource, ToClient, ToServer, VarInt,
 };
 
 use crate::core::{Ability, DndClass, MOD_ID};
@@ -118,7 +118,10 @@ impl Feat {
 
     pub fn by_id(text: &str) -> Option<Feat> {
         let lower = text.to_ascii_lowercase().replace(' ', "_");
-        Feat::ALL.iter().copied().find(|f| f.id() == lower || format!("{f:?}").eq_ignore_ascii_case(text))
+        Feat::ALL
+            .iter()
+            .copied()
+            .find(|f| f.id() == lower || format!("{f:?}").eq_ignore_ascii_case(text))
     }
 }
 
@@ -149,7 +152,11 @@ impl FeatChoice {
     }
 
     pub fn paid_with(&self) -> &'static str {
-        if self.source == FeatSource::Asi { "2 ability points" } else { "the level 6 feat" }
+        if self.source == FeatSource::Asi {
+            "2 ability points"
+        } else {
+            "the level 6 feat"
+        }
     }
 
     pub fn matches(&self, other: Feat, ability: Option<Ability>) -> bool {
@@ -162,7 +169,15 @@ impl FeatChoice {
         if let Some(a) = self.ability {
             crate::core::nbt::put_string(&mut n, "ability", a.short_key());
         }
-        crate::core::nbt::put_string(&mut n, "source", if self.source == FeatSource::Asi { "asi" } else { "free" });
+        crate::core::nbt::put_string(
+            &mut n,
+            "source",
+            if self.source == FeatSource::Asi {
+                "asi"
+            } else {
+                "free"
+            },
+        );
         n
     }
 
@@ -172,8 +187,16 @@ impl FeatChoice {
         if feat.per_ability() && ability.is_none() {
             return None;
         }
-        let source = if crate::core::nbt::string(n, "source").as_deref() == Some("asi") { FeatSource::Asi } else { FeatSource::Free };
-        Some(FeatChoice { feat, ability: if feat.per_ability() { ability } else { None }, source })
+        let source = if crate::core::nbt::string(n, "source").as_deref() == Some("asi") {
+            FeatSource::Asi
+        } else {
+            FeatSource::Free
+        };
+        Some(FeatChoice {
+            feat,
+            ability: if feat.per_ability() { ability } else { None },
+            source,
+        })
     }
 }
 
@@ -225,7 +248,12 @@ pub fn feats_of(host: &mut dyn ServerHost, player: u128) -> Vec<FeatChoice> {
     if sheet::class_of(host, player) == DndClass::None {
         return Vec::new();
     }
-    SOURCE.read().ok().and_then(|s| *s).map(|f| f(host, player)).unwrap_or_default()
+    SOURCE
+        .read()
+        .ok()
+        .and_then(|s| *s)
+        .map(|f| f(host, player))
+        .unwrap_or_default()
 }
 
 pub fn has(host: &mut dyn ServerHost, player: u128, feat: Feat) -> bool {
@@ -236,7 +264,10 @@ pub fn has(host: &mut dyn ServerHost, player: u128, feat: Feat) -> bool {
 static CACHED: Mutex<Option<HashMap<u32, HashSet<Feat>>>> = Mutex::new(None);
 
 fn cached_has(entity: u32, feat: Feat) -> bool {
-    CACHED.lock().ok().is_some_and(|c| c.as_ref().is_some_and(|c| c.get(&entity).is_some_and(|s| s.contains(&feat))))
+    CACHED.lock().ok().is_some_and(|c| {
+        c.as_ref()
+            .is_some_and(|c| c.get(&entity).is_some_and(|s| s.contains(&feat)))
+    })
 }
 
 /// Great Weapon Master's heavy weapons: the item tag.
@@ -247,7 +278,8 @@ pub fn is_heavy(host: &dyn mod_api::Host, stack: &mod_api::ItemStack) -> bool {
 }
 
 fn main_hand(host: &dyn mod_api::Host, player: PlayerRef) -> Option<mod_api::ItemStack> {
-    host.living(player.entity()).and_then(|l| l.hand_item(host, mod_api::Hand::Main))
+    host.living(player.entity())
+        .and_then(|l| l.hand_item(host, mod_api::Hand::Main))
 }
 
 fn heavy_in_hand(host: &dyn mod_api::Host, player: PlayerRef) -> bool {
@@ -258,7 +290,14 @@ fn heavy_in_hand(host: &dyn mod_api::Host, player: PlayerRef) -> bool {
 // TODO(horizon-api): Java checked "has attack damage"; without an attribute read this uses the vanilla tags.
 pub fn is_weapon_or_shield(host: &dyn mod_api::Host, stack: &mod_api::ItemStack) -> bool {
     stack.item().id(host) == "minecraft:shield"
-        || ["minecraft:swords", "minecraft:axes", "minecraft:spears", HEAVY_WEAPONS_TAG].iter().any(|t| item_in_tag(host, stack, t))
+        || [
+            "minecraft:swords",
+            "minecraft:axes",
+            "minecraft:spears",
+            HEAVY_WEAPONS_TAG,
+        ]
+        .iter()
+        .any(|t| item_in_tag(host, stack, t))
         || stack.item().id(host) == "minecraft:trident"
 }
 
@@ -277,7 +316,10 @@ pub static STATE: AttachmentType<Compound> = AttachmentType {
     namespace: "dndclasses",
     name: "feat_state",
     default: Compound::new,
-    codec: Some(mod_api::AttachmentCodec { encode: sheet::encode_raw, decode: sheet::decode_raw }),
+    codec: Some(mod_api::AttachmentCodec {
+        encode: sheet::encode_raw,
+        decode: sheet::decode_raw,
+    }),
     copy_on_death: true,
     sync: false,
 };
@@ -291,7 +333,12 @@ fn put_state(host: &mut dyn ServerHost, player: u128, c: Compound) {
 }
 
 fn day(host: &mut dyn ServerHost, player: PlayerRef) -> i64 {
-    player.entity().level(host).and_then(|l| l.day_time(host)).unwrap_or(0) / 24000
+    player
+        .entity()
+        .level(host)
+        .and_then(|l| l.day_time(host))
+        .unwrap_or(0)
+        / 24000
 }
 
 /// Power Attack / Steady Aim (N). Off until turned on.
@@ -356,18 +403,40 @@ pub fn set_rests_on(f: RestsOn) {
 
 // ---------------------------------------------------------------- attributes
 
-fn set_modifier(host: &mut dyn ServerHost, player: PlayerRef, attribute: &str, id: &str, amount: f64, op: AttributeOperation) {
-    let Some(l) = host.living(player.entity()) else { return };
-    let Ok(ident) = Identifier::parse(id) else { return };
-    let current = l.attribute_modifiers(host, attribute).and_then(|m| m.into_iter().find(|m| m.id == ident));
-    if current.as_ref().is_some_and(|m| (m.amount - amount).abs() < 1e-9) || current.is_none() && amount == 0.0 {
+fn set_modifier(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    attribute: &str,
+    id: &str,
+    amount: f64,
+    op: AttributeOperation,
+) {
+    let Some(l) = host.living(player.entity()) else {
+        return;
+    };
+    let Ok(ident) = Identifier::parse(id) else {
+        return;
+    };
+    let current = l
+        .attribute_modifiers(host, attribute)
+        .and_then(|m| m.into_iter().find(|m| m.id == ident));
+    if current
+        .as_ref()
+        .is_some_and(|m| (m.amount - amount).abs() < 1e-9)
+        || current.is_none() && amount == 0.0
+    {
         return;
     }
     if current.is_some() {
         l.remove_attribute_modifier(host, attribute, &ident);
     }
     if amount != 0.0 {
-        l.add_attribute_modifier(host, attribute, AttributeModifier::new(ident, amount, op), ModifierLifetime::Transient);
+        l.add_attribute_modifier(
+            host,
+            attribute,
+            AttributeModifier::new(ident, amount, op),
+            ModifierLifetime::Transient,
+        );
     }
 }
 
@@ -375,13 +444,32 @@ fn set_modifier(host: &mut dyn ServerHost, player: PlayerRef, attribute: &str, i
 pub fn refresh(host: &mut dyn ServerHost, player: PlayerRef) {
     let feats = feats_of(host, player.uuid());
     let has = |f: Feat| feats.iter().any(|c| c.feat == f);
-    let tough = if has(Feat::Tough) { f64::from(sheet::level_of(host, player.uuid())) } else { 0.0 };
+    let tough = if has(Feat::Tough) {
+        f64::from(sheet::level_of(host, player.uuid()))
+    } else {
+        0.0
+    };
     let mobile = if has(Feat::Mobile) { MOBILE_SPEED } else { 0.0 };
-    set_modifier(host, player, "minecraft:max_health", TOUGH_ID, tough, AttributeOperation::AddValue);
-    set_modifier(host, player, "minecraft:movement_speed", MOBILE_ID, mobile, AttributeOperation::AddMultipliedBase);
+    set_modifier(
+        host,
+        player,
+        "minecraft:max_health",
+        TOUGH_ID,
+        tough,
+        AttributeOperation::AddValue,
+    );
+    set_modifier(
+        host,
+        player,
+        "minecraft:movement_speed",
+        MOBILE_ID,
+        mobile,
+        AttributeOperation::AddMultipliedBase,
+    );
     // TODO(horizon-api): Java clamped health down to the new max; vanilla clamps it on the next health change.
     if let Ok(mut c) = CACHED.lock() {
-        c.get_or_insert_with(HashMap::new).insert(player.entity().id(), feats.iter().map(|c| c.feat).collect());
+        c.get_or_insert_with(HashMap::new)
+            .insert(player.entity().id(), feats.iter().map(|c| c.feat).collect());
     }
 }
 
@@ -401,7 +489,11 @@ fn contribute(host: &mut dyn ServerHost, player: PlayerRef, c: &mut super::Contr
                 c.advantage(RollFilter::Save(Ability::Con), "CON saves", &source);
             }
             Feat::Alert => {
-                c.advantage(RollFilter::Check(Skill::Perception).and(RollFilter::tag("watch")), "camp watch", &source);
+                c.advantage(
+                    RollFilter::Check(Skill::Perception).and(RollFilter::tag("watch")),
+                    "camp watch",
+                    &source,
+                );
             }
             f => {
                 let (a, b) = f.summary();
@@ -425,11 +517,15 @@ static GUARDIAN: Mutex<Option<HashMap<(u32, u128), u64>>> = Mutex::new(None);
 static HURT_OTHERS: Mutex<Vec<(u32, u32)>> = Mutex::new(Vec::new());
 
 fn map_get<K: std::hash::Hash + Eq, V: Copy>(m: &Mutex<Option<HashMap<K, V>>>, k: &K) -> Option<V> {
-    m.lock().ok().and_then(|g| g.as_ref().and_then(|g| g.get(k).copied()))
+    m.lock()
+        .ok()
+        .and_then(|g| g.as_ref().and_then(|g| g.get(k).copied()))
 }
 
 fn map_put<K: std::hash::Hash + Eq, V>(m: &Mutex<Option<HashMap<K, V>>>, k: K, v: V) -> Option<V> {
-    m.lock().ok().and_then(|mut g| g.get_or_insert_with(HashMap::new).insert(k, v))
+    m.lock()
+        .ok()
+        .and_then(|mut g| g.get_or_insert_with(HashMap::new).insert(k, v))
 }
 
 fn guardian_marked(mob: u32, sentinel: u128) -> bool {
@@ -446,13 +542,25 @@ pub(crate) fn register(r: &mut dyn Registrar) {
     register_payloads(r);
     // Power Attack: attack rolls with a heavy weapon fumble on 1-4, and full-strength hits deal +5.
     dice::register_fumble_range(|host, roller, kind| {
-        let Some(p) = roller.player_ref(host) else { return 1 };
-        let on = kind == RollKind::Attack && has(host, p.uuid(), Feat::GreatWeaponMaster) && toggle_on(host, p.uuid()) && heavy_in_hand(host, p);
+        let Some(p) = roller.player_ref(host) else {
+            return 1;
+        };
+        let on = kind == RollKind::Attack
+            && has(host, p.uuid(), Feat::GreatWeaponMaster)
+            && toggle_on(host, p.uuid())
+            && heavy_in_hand(host, p);
         if on { POWER_ATTACK_FUMBLE } else { 1 }
     });
     attacks::register_damage_bonus(|host, p, target| {
-        if has(host, p.uuid(), Feat::GreatWeaponMaster) && toggle_on(host, p.uuid()) && heavy_in_hand(host, p) {
-            log(format!("[Feats] {} Power Attack +{POWER_ATTACK_DAMAGE} on {}", Creature::player(p).name(host), target.name(host).unwrap_or_default()));
+        if has(host, p.uuid(), Feat::GreatWeaponMaster)
+            && toggle_on(host, p.uuid())
+            && heavy_in_hand(host, p)
+        {
+            log(format!(
+                "[Feats] {} Power Attack +{POWER_ATTACK_DAMAGE} on {}",
+                Creature::player(p).name(host),
+                target.name(host).unwrap_or_default()
+            ));
             POWER_ATTACK_DAMAGE
         } else {
             0.0
@@ -460,7 +568,9 @@ pub(crate) fn register(r: &mut dyn Registrar) {
     });
     // Lucky: registered after Dark One's Own Luck so that one spends first.
     dice::register_reroll(|host, player, kind, _| {
-        if !matches!(kind, RollKind::Check | RollKind::Save | RollKind::Attack) || !has(host, player, Feat::Lucky) {
+        if !matches!(kind, RollKind::Check | RollKind::Save | RollKind::Attack)
+            || !has(host, player, Feat::Lucky)
+        {
             return None;
         }
         let p = host.player(player)?;
@@ -471,33 +581,73 @@ pub(crate) fn register(r: &mut dyn Registrar) {
         let text = Label::literal(format!("Lucky: you roll again ({left} left)"));
         let _ = p.action_bar(host, conditions::effects::colored(text.to_text(), "gold"));
         if let (Some(l), Some(pos)) = (p.entity().level(host), p.entity().position(host)) {
-            l.play_sound(host, "minecraft:block.amethyst_block.chime", pos, SoundSource::Players, 0.8, 1.6);
+            l.play_sound(
+                host,
+                "minecraft:block.amethyst_block.chime",
+                pos,
+                SoundSource::Players,
+                0.8,
+                1.6,
+            );
         }
         Some(format!("Lucky ({left} left)"))
     });
     // Sentinel's Guardian: advantage on the next melee hit on a mob that hurt someone else.
     attacks::register_mode(|host, p, target| {
-        if has(host, p.uuid(), Feat::Sentinel) && guardian_marked(target.id(), p.uuid()) { Advantage::Advantage } else { Advantage::Normal }
+        if has(host, p.uuid(), Feat::Sentinel) && guardian_marked(target.id(), p.uuid()) {
+            Advantage::Advantage
+        } else {
+            Advantage::Normal
+        }
     });
     attacks::on_after_attack(after_attack);
     // Mobile's hit and run: a mob you hit has disadvantage against you.
     conditions::effects::register_mob_attack_mode("mobile", |attacker, target| {
-        let marked = map_get(&HIT_AND_RUN, &(attacker, target)).is_some_and(|t| t > sheet::now_ticks());
-        if marked && cached_has(target, Feat::Mobile) { Advantage::Disadvantage } else { Advantage::Normal }
+        let marked =
+            map_get(&HIT_AND_RUN, &(attacker, target)).is_some_and(|t| t > sheet::now_ticks());
+        if marked && cached_has(target, Feat::Mobile) {
+            Advantage::Disadvantage
+        } else {
+            Advantage::Normal
+        }
     });
     // Alert: no blind spots.
     conditions::effects::register_no_blind_spots(|target| cached_has(target, Feat::Alert));
 }
 
 /// After a melee swing lands: Mobile's mark, Sentinel's slow and Guardian strike, Great Weapon Master's Cleave.
-fn after_attack(host: &mut dyn ServerHost, player: PlayerRef, target: EntityRef, critical: bool, _full: bool) {
-    let feats: HashSet<Feat> = feats_of(host, player.uuid()).into_iter().map(|c| c.feat).collect();
+fn after_attack(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    target: EntityRef,
+    critical: bool,
+    _full: bool,
+) {
+    let feats: HashSet<Feat> = feats_of(host, player.uuid())
+        .into_iter()
+        .map(|c| c.feat)
+        .collect();
     if feats.contains(&Feat::Mobile) {
-        map_put(&HIT_AND_RUN, (target.id(), player.entity().id()), sheet::now_ticks() + HIT_AND_RUN_TICKS);
+        map_put(
+            &HIT_AND_RUN,
+            (target.id(), player.entity().id()),
+            sheet::now_ticks() + HIT_AND_RUN_TICKS,
+        );
     }
     if feats.contains(&Feat::Sentinel) {
-        if let (Some(l), Some(slow)) = (host.living(target), host.effect_key("minecraft:slowness")) {
-            l.add_effect(host, &ActiveEffect::new(slow, SENTINEL_SLOW_TICKS, SENTINEL_SLOW_AMPLIFIER, false, true, true));
+        if let (Some(l), Some(slow)) = (host.living(target), host.effect_key("minecraft:slowness"))
+        {
+            l.add_effect(
+                host,
+                &ActiveEffect::new(
+                    slow,
+                    SENTINEL_SLOW_TICKS,
+                    SENTINEL_SLOW_AMPLIFIER,
+                    false,
+                    true,
+                    true,
+                ),
+            );
         }
         if guardian_marked(target.id(), player.uuid()) {
             if let Ok(mut g) = GUARDIAN.lock()
@@ -506,8 +656,15 @@ fn after_attack(host: &mut dyn ServerHost, player: PlayerRef, target: EntityRef,
                 g.remove(&(target.id(), player.uuid()));
             }
             let t = Creature::of(host, target);
-            conditions::of(t, Condition::Restrained).source(host, Some(player.entity())).ticks(GUARDIAN_RESTRAIN_TICKS).apply(host);
-            log(format!("[Feats] {} Sentinel guardian strike: {} restrained", Creature::player(player).name(host), t.name(host)));
+            conditions::of(t, Condition::Restrained)
+                .source(host, Some(player.entity()))
+                .ticks(GUARDIAN_RESTRAIN_TICKS)
+                .apply(host);
+            log(format!(
+                "[Feats] {} Sentinel guardian strike: {} restrained",
+                Creature::player(player).name(host),
+                t.name(host)
+            ));
         }
     }
     if feats.contains(&Feat::GreatWeaponMaster) && heavy_in_hand(host, player) {
@@ -516,8 +673,15 @@ fn after_attack(host: &mut dyn ServerHost, player: PlayerRef, target: EntityRef,
             // TODO(horizon-api): no route sets a player's attack strength ticker (Java `setLastAttackedTicks`),
             // so Cleave can't ready the next swing; the client is still told.
             send_cleave(host, player);
-            log(format!("[Feats] {} Cleave ({}) -> swing ready", Creature::player(player).name(host), if critical { "critical" } else { "kill" }));
-            let _ = player.action_bar(host, conditions::effects::colored(Label::literal("Cleave!").to_text(), "gold"));
+            log(format!(
+                "[Feats] {} Cleave ({}) -> swing ready",
+                Creature::player(player).name(host),
+                if critical { "critical" } else { "kill" }
+            ));
+            let _ = player.action_bar(
+                host,
+                conditions::effects::colored(Label::literal("Cleave!").to_text(), "gold"),
+            );
         }
     }
 }
@@ -533,7 +697,10 @@ pub fn hurt_by(attacker: u32, victim: u32) {
 
 pub(crate) fn tick(host: &mut dyn ServerHost) {
     let now = sheet::now_ticks();
-    let hurt: Vec<(u32, u32)> = HURT_OTHERS.lock().map(|mut v| std::mem::take(&mut *v)).unwrap_or_default();
+    let hurt: Vec<(u32, u32)> = HURT_OTHERS
+        .lock()
+        .map(|mut v| std::mem::take(&mut *v))
+        .unwrap_or_default();
     for (mob, victim) in hurt {
         mark_guardians(host, mob, victim, now);
     }
@@ -546,7 +713,10 @@ pub(crate) fn tick(host: &mut dyn ServerHost) {
         return;
     }
     for p in host.players().server_players() {
-        let feats: HashSet<Feat> = feats_of(host, p.uuid()).into_iter().map(|c| c.feat).collect();
+        let feats: HashSet<Feat> = feats_of(host, p.uuid())
+            .into_iter()
+            .map(|c| c.feat)
+            .collect();
         if feats.contains(&Feat::WarCaster) {
             opportunity_bolt(host, p, now);
         }
@@ -561,11 +731,17 @@ fn second_tick(host: &mut dyn ServerHost, player: PlayerRef) {
     // Also catches a class change: the new class's feats' health and speed.
     refresh(host, player);
     if has(host, player.uuid(), Feat::Lucky) {
-        let rests = RESTS_ON.read().ok().and_then(|r| *r).is_none_or(|f| f(host));
+        let rests = RESTS_ON
+            .read()
+            .ok()
+            .and_then(|r| *r)
+            .is_none_or(|f| f(host));
         let luck_day = nbt::long(&state(host, player.uuid()), "LuckDay");
         let today = day(host, player);
         if !rests && luck_day.is_some_and(|d| d != today) && refill_luck(host, player) {
-            let text = Label::literal(format!("Lucky: your luck returns with the dawn ({LUCK_POINTS} points)."));
+            let text = Label::literal(format!(
+                "Lucky: your luck returns with the dawn ({LUCK_POINTS} points)."
+            ));
             let _ = player.action_bar(host, conditions::effects::colored(text.to_text(), "gold"));
         }
     }
@@ -583,15 +759,25 @@ fn mark_guardians(host: &mut dyn ServerHost, mob: u32, victim: u32, now: u64) {
     }
     let Some(at) = m.position(host) else { return };
     for p in host.players().server_players() {
-        if p.entity().id() == victim || p.is_spectator(host).unwrap_or(false) || !Creature::player(p).alive(host) {
+        if p.entity().id() == victim
+            || p.is_spectator(host).unwrap_or(false)
+            || !Creature::player(p).alive(host)
+        {
             continue;
         }
-        if p.entity().distance_to_sqr(host, at).is_none_or(|d| d > GUARDIAN_RANGE * GUARDIAN_RANGE) || !has(host, p.uuid(), Feat::Sentinel) {
+        if p.entity()
+            .distance_to_sqr(host, at)
+            .is_none_or(|d| d > GUARDIAN_RANGE * GUARDIAN_RANGE)
+            || !has(host, p.uuid(), Feat::Sentinel)
+        {
             continue;
         }
         let old = map_put(&GUARDIAN, (mob, p.uuid()), now + GUARDIAN_TICKS);
         if old.is_none_or(|t| t <= now) {
-            log(format!("[Feats] {} Sentinel: {mob} hurt {victim}, marked", Creature::player(p).name(host)));
+            log(format!(
+                "[Feats] {} Sentinel: {mob} hurt {victim}, marked",
+                Creature::player(p).name(host)
+            ));
         }
     }
 }
@@ -601,7 +787,11 @@ fn tick_guardian_marks(host: &mut dyn ServerHost, now: u64) {
         Ok(mut g) => {
             let Some(g) = g.as_mut() else { return };
             g.retain(|_, t| *t > now);
-            g.keys().map(|(m, _)| *m).collect::<HashSet<_>>().into_iter().collect()
+            g.keys()
+                .map(|(m, _)| *m)
+                .collect::<HashSet<_>>()
+                .into_iter()
+                .collect()
         }
         Err(_) => return,
     };
@@ -615,14 +805,29 @@ fn tick_guardian_marks(host: &mut dyn ServerHost, now: u64) {
     }
 }
 
-fn hostiles_targeting(host: &mut dyn ServerHost, player: PlayerRef, range: f64) -> Vec<(EntityRef, f64)> {
+fn hostiles_targeting(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    range: f64,
+) -> Vec<(EntityRef, f64)> {
     let me = player.entity();
-    let (Some(level), Some([x, y, z])) = (me.level(host), me.position(host)) else { return Vec::new() };
-    let Some(nearby) = level.entities_in(host, [x - range, y - range, z - range], [x + range, y + range, z + range]) else { return Vec::new() };
+    let (Some(level), Some([x, y, z])) = (me.level(host), me.position(host)) else {
+        return Vec::new();
+    };
+    let Some(nearby) = level.entities_in(
+        host,
+        [x - range, y - range, z - range],
+        [x + range, y + range, z + range],
+    ) else {
+        return Vec::new();
+    };
     let mut out = Vec::new();
     for e in nearby {
         let Some(mob) = host.mob(e) else { continue };
-        if mob.target(host).is_some_and(|t| t.entity() == me) && is_monster(host, e) && host.living(e).and_then(|l| l.alive(host)) == Some(true) {
+        if mob.target(host).is_some_and(|t| t.entity() == me)
+            && is_monster(host, e)
+            && host.living(e).and_then(|l| l.alive(host)) == Some(true)
+        {
             let d = e.distance_to_sqr(host, [x, y, z]).unwrap_or(f64::MAX);
             out.push((e, d));
         }
@@ -631,25 +836,43 @@ fn hostiles_targeting(host: &mut dyn ServerHost, player: PlayerRef, range: f64) 
 }
 
 fn opportunity_bolt(host: &mut dyn ServerHost, player: PlayerRef, now: u64) {
-    if map_get(&BOLT_READY, &player.uuid()).is_some_and(|t| now < t) || !Creature::player(player).alive(host) || player.is_spectator(host).unwrap_or(false) {
+    if map_get(&BOLT_READY, &player.uuid()).is_some_and(|t| now < t)
+        || !Creature::player(player).alive(host)
+        || player.is_spectator(host).unwrap_or(false)
+    {
         return;
     }
     let closest = hostiles_targeting(host, player, BOLT_RANGE)
         .into_iter()
         .filter(|(_, d)| *d <= BOLT_RANGE * BOLT_RANGE)
         .min_by(|a, b| a.1.total_cmp(&b.1));
-    let (Some((mob, _)), Some(fire)) = (closest, BOLT.read().ok().and_then(|b| *b)) else { return };
+    let (Some((mob, _)), Some(fire)) = (closest, BOLT.read().ok().and_then(|b| *b)) else {
+        return;
+    };
     map_put(&BOLT_READY, player.uuid(), now + BOLT_COOLDOWN_TICKS);
-    log(format!("[Feats] {} War Caster opportunity bolt -> {} ({BOLT_DAMAGE} damage)", Creature::player(player).name(host), mob.name(host).unwrap_or_default()));
+    log(format!(
+        "[Feats] {} War Caster opportunity bolt -> {} ({BOLT_DAMAGE} damage)",
+        Creature::player(player).name(host),
+        mob.name(host).unwrap_or_default()
+    ));
     fire(host, player, mob, BOLT_DAMAGE);
 }
 
 fn first_to_act(host: &mut dyn ServerHost, player: PlayerRef, now: u64) {
     let id = player.uuid();
-    let targeting: HashSet<u32> = hostiles_targeting(host, player, ALERT_RANGE).into_iter().map(|(e, _)| e.id()).collect();
+    let targeting: HashSet<u32> = hostiles_targeting(host, player, ALERT_RANGE)
+        .into_iter()
+        .map(|(e, _)| e.id())
+        .collect();
     let before = map_put(&TARGETED_BY, id, targeting.clone());
-    let new_target = targeting.iter().any(|m| before.as_ref().is_none_or(|b| !b.contains(m)));
-    let fight = BOSS_FIGHT.read().ok().and_then(|b| *b).is_some_and(|f| f(host, player));
+    let new_target = targeting
+        .iter()
+        .any(|m| before.as_ref().is_none_or(|b| !b.contains(m)));
+    let fight = BOSS_FIGHT
+        .read()
+        .ok()
+        .and_then(|b| *b)
+        .is_some_and(|f| f(host, player));
     let was = map_put(&IN_BOSS_FIGHT, id, fight);
     let fight_started = fight && was != Some(true);
     if !new_target && !fight_started || map_get(&ALERT_READY, &id).is_some_and(|t| now < t) {
@@ -659,12 +882,26 @@ fn first_to_act(host: &mut dyn ServerHost, player: PlayerRef, now: u64) {
     if let Some(l) = host.living(player.entity()) {
         for e in ["minecraft:speed", "minecraft:haste"] {
             if let Some(k) = host.effect_key(e) {
-                l.add_effect(host, &ActiveEffect::new(k, ALERT_TICKS, 0, false, true, true));
+                l.add_effect(
+                    host,
+                    &ActiveEffect::new(k, ALERT_TICKS, 0, false, true, true),
+                );
             }
         }
     }
-    let _ = player.action_bar(host, conditions::effects::colored(Label::literal("Alert: first to act!").to_text(), "yellow"));
-    log(format!("[Feats] {} Alert: first to act ({})", Creature::player(player).name(host), if fight_started { "boss fight" } else { "targeted" }));
+    let _ = player.action_bar(
+        host,
+        conditions::effects::colored(Label::literal("Alert: first to act!").to_text(), "yellow"),
+    );
+    log(format!(
+        "[Feats] {} Alert: first to act ({})",
+        Creature::player(player).name(host),
+        if fight_started {
+            "boss fight"
+        } else {
+            "targeted"
+        }
+    ));
 }
 
 pub fn forget(player: u128) {
@@ -734,31 +971,46 @@ static CLEAVE_TOKEN: OnceLock<ToClient<Empty>> = OnceLock::new();
 fn register_payloads(r: &mut dyn Registrar) {
     let mut payloads = r.payload_handlers();
     let view = payloads.registrar("1");
-    let choose = view.optional().play_to_server_typed::<ChooseFeatPacket>(PayloadId(CHOOSE_PAYLOAD.into()), |v, cx| {
-        let player = cx.player().map_err(|e| format!("{e:?}"))?;
-        let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
-        let Some(feat) = Feat::by_id(&v.feat) else {
-            log(format!("[Feats] {:x} sent an unknown feat {}", player.uuid(), v.feat));
-            return Ok(());
-        };
-        let ability = if v.ability.is_empty() { None } else { ability_by_id(&v.ability) };
-        if let Some(f) = CHOOSE.read().ok().and_then(|c| *c) {
-            f(host, player, feat, ability);
-        }
-        Ok(())
-    });
+    let choose = view.optional().play_to_server_typed::<ChooseFeatPacket>(
+        PayloadId(CHOOSE_PAYLOAD.into()),
+        |v, cx| {
+            let player = cx.player().map_err(|e| format!("{e:?}"))?;
+            let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
+            let Some(feat) = Feat::by_id(&v.feat) else {
+                log(format!(
+                    "[Feats] {:x} sent an unknown feat {}",
+                    player.uuid(),
+                    v.feat
+                ));
+                return Ok(());
+            };
+            let ability = if v.ability.is_empty() {
+                None
+            } else {
+                ability_by_id(&v.ability)
+            };
+            if let Some(f) = CHOOSE.read().ok().and_then(|c| *c) {
+                f(host, player, feat, ability);
+            }
+            Ok(())
+        },
+    );
     let _ = CHOOSE_TOKEN.set(choose);
-    let toggle = view.optional().play_to_server_typed::<Empty>(PayloadId(TOGGLE_PAYLOAD.into()), |_, cx| {
-        let player = cx.player().map_err(|e| format!("{e:?}"))?;
-        let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
-        toggle(host, player);
-        Ok(())
-    });
+    let toggle =
+        view.optional()
+            .play_to_server_typed::<Empty>(PayloadId(TOGGLE_PAYLOAD.into()), |_, cx| {
+                let player = cx.player().map_err(|e| format!("{e:?}"))?;
+                let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
+                toggle(host, player);
+                Ok(())
+            });
     let _ = TOGGLE_TOKEN.set(toggle);
-    let cleave = view.optional().play_to_client_typed::<Empty>(PayloadId(CLEAVE_PAYLOAD.into()), |_, _| {
-        // TODO(horizon-api): the client resets its own attack strength ticker for Cleave; no client route either.
-        Ok(())
-    });
+    let cleave =
+        view.optional()
+            .play_to_client_typed::<Empty>(PayloadId(CLEAVE_PAYLOAD.into()), |_, _| {
+                // TODO(horizon-api): the client resets its own attack strength ticker for Cleave; no client route either.
+                Ok(())
+            });
     let _ = CLEAVE_TOKEN.set(cleave);
 }
 
@@ -767,7 +1019,9 @@ pub fn toggle(host: &mut dyn ServerHost, player: PlayerRef) {
     let gwm = has(host, player.uuid(), Feat::GreatWeaponMaster);
     let sharp = has(host, player.uuid(), Feat::Sharpshooter);
     if !gwm && !sharp {
-        let text = Label::literal("N toggles Power Attack (Great Weapon Master) and Steady Aim (Sharpshooter); you have neither feat.");
+        let text = Label::literal(
+            "N toggles Power Attack (Great Weapon Master) and Steady Aim (Sharpshooter); you have neither feat.",
+        );
         let _ = player.action_bar(host, conditions::effects::colored(text.to_text(), "gray"));
         return;
     }
@@ -779,7 +1033,10 @@ pub fn toggle(host: &mut dyn ServerHost, player: PlayerRef) {
         _ => "Steady Aim",
     };
     let text = Label::literal(format!("{name}: {}", if on { "on" } else { "off" }));
-    let _ = player.action_bar(host, conditions::effects::colored(text.to_text(), if on { "gold" } else { "gray" }));
+    let _ = player.action_bar(
+        host,
+        conditions::effects::colored(text.to_text(), if on { "gold" } else { "gray" }),
+    );
 }
 
 fn send_cleave(host: &mut dyn ServerHost, player: PlayerRef) {
@@ -800,7 +1057,15 @@ pub(crate) fn client_tick(host: &mut dyn ClientHost) {
 /// Client: the picker sends the chosen feat (Resilient with its ability).
 pub fn send_choice(host: &mut dyn ClientHost, feat: Feat, ability: Option<Ability>) {
     if let Some(t) = CHOOSE_TOKEN.get() {
-        let _ = t.send(host, &ChooseFeatPacket { feat: feat.id().into(), ability: ability.map(|a| a.short_key().to_string()).unwrap_or_default() });
+        let _ = t.send(
+            host,
+            &ChooseFeatPacket {
+                feat: feat.id().into(),
+                ability: ability
+                    .map(|a| a.short_key().to_string())
+                    .unwrap_or_default(),
+            },
+        );
     }
 }
 
@@ -813,16 +1078,27 @@ mod tests {
         for f in Feat::ALL {
             assert_eq!(Feat::by_id(f.id()), Some(*f));
         }
-        assert_eq!(Feat::by_id("GREAT_WEAPON_MASTER"), Some(Feat::GreatWeaponMaster));
+        assert_eq!(
+            Feat::by_id("GREAT_WEAPON_MASTER"),
+            Some(Feat::GreatWeaponMaster)
+        );
         assert_eq!(Feat::Resilient.icon(), 8);
     }
 
     #[test]
     fn choice_nbt_round_trip() {
-        let c = FeatChoice { feat: Feat::Resilient, ability: Some(Ability::Con), source: FeatSource::Asi };
+        let c = FeatChoice {
+            feat: Feat::Resilient,
+            ability: Some(Ability::Con),
+            source: FeatSource::Asi,
+        };
         assert_eq!(FeatChoice::from_nbt(&c.to_nbt()), Some(c.clone()));
         assert_eq!(c.label(), "Resilient (CON)");
-        let bad = FeatChoice { feat: Feat::Resilient, ability: None, source: FeatSource::Free };
+        let bad = FeatChoice {
+            feat: Feat::Resilient,
+            ability: None,
+            source: FeatSource::Free,
+        };
         assert_eq!(FeatChoice::from_nbt(&bad.to_nbt()), None);
     }
 }

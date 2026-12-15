@@ -38,7 +38,16 @@ pub const DESERT_PYRAMID: Layout = Layout {
     name: "desert pyramid",
     boss: [10, 1, 10],
     faces: [10, 1, 0],
-    statues: &[[10, 1, 6], [6, 1, 10], [14, 1, 10], [10, 1, 14], [7, 1, 7], [13, 1, 7], [7, 1, 13], [13, 1, 13]],
+    statues: &[
+        [10, 1, 6],
+        [6, 1, 10],
+        [14, 1, 10],
+        [10, 1, 14],
+        [7, 1, 7],
+        [13, 1, 7],
+        [7, 1, 13],
+        [13, 1, 13],
+    ],
     remains: &[[9, 1, 13], [11, 1, 7], [6, 1, 8], [14, 1, 12]],
     husks: true,
 };
@@ -48,7 +57,16 @@ pub const JUNGLE_TEMPLE: Layout = Layout {
     name: "jungle temple",
     boss: [5, 4, 11],
     faces: [5, 4, 2],
-    statues: &[[3, 4, 3], [8, 4, 3], [3, 4, 7], [8, 4, 7], [3, 4, 11], [8, 4, 11], [3, 4, 9], [8, 4, 9]],
+    statues: &[
+        [3, 4, 3],
+        [8, 4, 3],
+        [3, 4, 7],
+        [8, 4, 7],
+        [3, 4, 11],
+        [8, 4, 11],
+        [3, 4, 9],
+        [8, 4, 9],
+    ],
     remains: &[[6, 4, 3], [2, 4, 5], [9, 4, 10]],
     husks: false,
 };
@@ -164,11 +182,13 @@ fn statue(c: &mut dyn Canvas, pos: Pos, yaw: f32, kind: i32, husks: bool) {
         "conditions",
         Nbt::compound().with(
             "list",
-            Nbt::List(vec![Nbt::compound()
-                .with("Id", Nbt::str("petrified"))
-                .with("Key", Nbt::str("preset"))
-                .with("Applied", Nbt::Long(0))
-                .with("Ends", Nbt::Long(-1))]),
+            Nbt::List(vec![
+                Nbt::compound()
+                    .with("Id", Nbt::str("petrified"))
+                    .with("Key", Nbt::str("preset"))
+                    .with("Applied", Nbt::Long(0))
+                    .with("Ends", Nbt::Long(-1)),
+            ]),
         ),
     );
     c.entity(nbt);
@@ -182,7 +202,12 @@ mod tests {
     #[test]
     fn about_one_in_three_temples_is_a_gorgon_temple() {
         let gorgons = (0..300)
-            .filter(|i| is_gorgon_temple(1234, &BBox::new([i * 400, 64, -i * 160], [i * 400 + 20, 80, 20])))
+            .filter(|i| {
+                is_gorgon_temple(
+                    1234,
+                    &BBox::new([i * 400, 64, -i * 160], [i * 400 + 20, 80, 20]),
+                )
+            })
             .count();
         assert!((60..=140).contains(&gorgons), "{gorgons}");
     }
@@ -194,10 +219,20 @@ mod tests {
             .map(|i| BBox::new([i * 512, 64, 0], [i * 512 + 20, 78, 20]))
             .find(|b| is_gorgon_temple(seed, b))
             .unwrap();
-        let mut rec = Recorder::new(BBox::new([bbox.min[0] - 2, 0, -2], [bbox.max[0] + 2, 120, 22]), 64);
-        let frame = Frame::Facing { bbox, facing: Dir::North };
+        let mut rec = Recorder::new(
+            BBox::new([bbox.min[0] - 2, 0, -2], [bbox.max[0] + 2, 120, 22]),
+            64,
+        );
+        let frame = Frame::Facing {
+            bbox,
+            facing: Dir::North,
+        };
         decorate(&mut rec, seed, &bbox, &frame, &DESERT_PYRAMID);
-        let medusa = rec.entities.iter().filter(|e| e.get("id") == Some(&Nbt::str("dndclasses:medusa"))).count();
+        let medusa = rec
+            .entities
+            .iter()
+            .filter(|e| e.get("id") == Some(&Nbt::str("dndclasses:medusa")))
+            .count();
         assert_eq!(medusa, 1);
         let statues = rec.entities.len() - 1;
         assert!((MIN_STATUES as usize..=MAX_STATUES as usize).contains(&statues));

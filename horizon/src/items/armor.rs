@@ -26,7 +26,12 @@ pub struct Eff {
 }
 
 const fn eff(effect: &'static str, duration: i32) -> Eff {
-    Eff { effect, duration, amplifier: 0, visible: true }
+    Eff {
+        effect,
+        duration,
+        amplifier: 0,
+        visible: true,
+    }
 }
 
 const JUMP: Eff = eff("minecraft:jump_boost", 239);
@@ -56,7 +61,15 @@ const fn class_set(
     classes: &'static [DndClass],
     class_effects: &'static [Eff],
 ) -> ArmorSet {
-    ArmorSet { id, full_set: &[JUMP], condition: Condition::Always, classes, class_effects, races: &[], race_effects: &[] }
+    ArmorSet {
+        id,
+        full_set: &[JUMP],
+        condition: Condition::Always,
+        classes,
+        class_effects,
+        races: &[],
+        race_effects: &[],
+    }
 }
 
 const fn racial_set(
@@ -65,7 +78,15 @@ const fn racial_set(
     race: &'static [DndRace],
     race_effects: &'static [Eff],
 ) -> ArmorSet {
-    ArmorSet { id, full_set, condition: Condition::Always, classes: &[], class_effects: &[], races: race, race_effects }
+    ArmorSet {
+        id,
+        full_set,
+        condition: Condition::Always,
+        classes: &[],
+        class_effects: &[],
+        races: race,
+        race_effects,
+    }
 }
 
 use DndClass as C;
@@ -73,17 +94,46 @@ use DndClass as C;
 pub static SETS: &[ArmorSet] = &[
     // The Thief set's items are named rogue_*.
     class_set("rogue", &[C::Rogue], &[eff("minecraft:speed", 239)]),
-    class_set("assassin", &[C::Ranger], &[eff("minecraft:night_vision", 239)]),
-    class_set("wizard", &[C::Wizard], &[eff("minecraft:fire_resistance", 239)]),
+    class_set(
+        "assassin",
+        &[C::Ranger],
+        &[eff("minecraft:night_vision", 239)],
+    ),
+    class_set(
+        "wizard",
+        &[C::Wizard],
+        &[eff("minecraft:fire_resistance", 239)],
+    ),
     class_set("cleric", &[C::Cleric], &[eff("minecraft:resistance", 239)]),
-    class_set("blood_hunter", &[C::BloodHunter], &[eff("minecraft:strength", 239)]),
-    class_set("golden_horns", &[C::Barbarian, C::Bard], &[eff("minecraft:strength", 239)]),
-    class_set("holy_armor", &[C::Paladin], &[eff("minecraft:fire_resistance", 239)]),
+    class_set(
+        "blood_hunter",
+        &[C::BloodHunter],
+        &[eff("minecraft:strength", 239)],
+    ),
+    class_set(
+        "golden_horns",
+        &[C::Barbarian, C::Bard],
+        &[eff("minecraft:strength", 239)],
+    ),
+    class_set(
+        "holy_armor",
+        &[C::Paladin],
+        &[eff("minecraft:fire_resistance", 239)],
+    ),
     class_set("knight", &[C::Fighter], &[eff("minecraft:resistance", 239)]),
-    class_set("warrior", &[C::Barbarian, C::Fighter], &[eff("minecraft:haste", 239)]),
+    class_set(
+        "warrior",
+        &[C::Barbarian, C::Fighter],
+        &[eff("minecraft:haste", 239)],
+    ),
     ArmorSet {
         id: "prismarine",
-        full_set: &[Eff { effect: "minecraft:water_breathing", duration: 200, amplifier: 0, visible: false }],
+        full_set: &[Eff {
+            effect: "minecraft:water_breathing",
+            duration: 200,
+            amplifier: 0,
+            visible: false,
+        }],
         condition: Condition::Always,
         classes: &[C::Druid],
         class_effects: &[eff("minecraft:dolphins_grace", 239)],
@@ -91,10 +141,23 @@ pub static SETS: &[ArmorSet] = &[
         race_effects: &[],
     },
     class_set("wooden", &[C::Druid], &[eff("minecraft:haste", 239)]),
-    class_set("robe", &[C::Monk, C::Alchemist], &[eff("minecraft:speed", 239)]),
+    class_set(
+        "robe",
+        &[C::Monk, C::Alchemist],
+        &[eff("minecraft:speed", 239)],
+    ),
     class_set("steampunk", &[C::Artificer], &[eff("minecraft:haste", 239)]),
-    class_set("wither", &[C::Warlock, C::Necromancer], &[eff("minecraft:strength", 239)]),
-    racial_set("elven_chain", &[eff("minecraft:speed", 239)], &[DndRace::Elf], &[]),
+    class_set(
+        "wither",
+        &[C::Warlock, C::Necromancer],
+        &[eff("minecraft:strength", 239)],
+    ),
+    racial_set(
+        "elven_chain",
+        &[eff("minecraft:speed", 239)],
+        &[DndRace::Elf],
+        &[],
+    ),
     racial_set(
         "dwarven_plate",
         &[eff("minecraft:resistance", 239)],
@@ -111,8 +174,18 @@ pub static SETS: &[ArmorSet] = &[
         races: &[DndRace::HalfOrc],
         race_effects: &[eff("minecraft:resistance", 239)],
     },
-    racial_set("draconic_scale", &[eff("minecraft:fire_resistance", 239)], &[DndRace::Dragonborn], &[]),
-    racial_set("infernal_regalia", &[eff("minecraft:fire_resistance", 239)], &[DndRace::Tiefling], &[]),
+    racial_set(
+        "draconic_scale",
+        &[eff("minecraft:fire_resistance", 239)],
+        &[DndRace::Dragonborn],
+        &[],
+    ),
+    racial_set(
+        "infernal_regalia",
+        &[eff("minecraft:fire_resistance", 239)],
+        &[DndRace::Tiefling],
+        &[],
+    ),
 ];
 
 /// Hellish Rebuke's cooldown for a Tiefling in the full Infernal Regalia.
@@ -145,7 +218,13 @@ pub fn full_set(ids: [&str; 4]) -> Option<&'static ArmorSet> {
 }
 
 /// The effects to give a wearer, each with its final amplifier (Java `applyFullSetEffects`).
-pub fn effects_for(set: &ArmorSet, class: DndClass, race: DndRace, health: f32, max_health: f32) -> Vec<Eff> {
+pub fn effects_for(
+    set: &ArmorSet,
+    class: DndClass,
+    race: DndRace,
+    health: f32,
+    max_health: f32,
+) -> Vec<Eff> {
     let class_match = set.classes.contains(&class);
     let boost = i32::from(class_match);
     let mut out = Vec::new();
@@ -154,7 +233,10 @@ pub fn effects_for(set: &ArmorSet, class: DndClass, race: DndRace, health: f32, 
         Condition::BelowHealth(fraction) => health < max_health * fraction,
     };
     if condition {
-        out.extend(set.full_set.iter().map(|e| Eff { amplifier: e.amplifier + boost, ..*e }));
+        out.extend(set.full_set.iter().map(|e| Eff {
+            amplifier: e.amplifier + boost,
+            ..*e
+        }));
     }
     if class_match {
         out.extend_from_slice(set.class_effects);
@@ -180,15 +262,19 @@ const APPLY_ARMOR_EFFECTS: bool = true;
 
 /// The wearer's race for racial gear (Java `RaceLifecycle.activeRaceOf`, which honours the
 /// `dndRaces` game rule).
-// TODO(merge): classes — use the races package's active race (game rule aware).
 fn active_race(host: &mut dyn ServerHost, player: PlayerRef) -> DndRace {
-    CHARACTER.get(host, Holder::Player(player.uuid())).map(|c| c.race).unwrap_or_default()
+    crate::systems::lifecycle::active_race_of(host, player)
 }
 
 /// The Dragonborn's ancestry (Java `RaceLifecycle.ancestryOf`).
-// TODO(merge): classes — the races package owns the ancestry attachment.
-fn ancestry(_host: &mut dyn ServerHost, _player: PlayerRef) -> Ancestry {
-    Ancestry::None
+fn ancestry(host: &mut dyn ServerHost, player: PlayerRef) -> Ancestry {
+    use crate::systems::class_info::DragonAncestry as D;
+    match crate::systems::lifecycle::ancestry_of(host, player.uuid()) {
+        D::Ember => Ancestry::Ember,
+        D::Frost => Ancestry::Frost,
+        D::Storm => Ancestry::Storm,
+        D::None => Ancestry::None,
+    }
 }
 
 /// The server player tick: applies the worn set's effects and refreshes the gear cache.
@@ -203,15 +289,18 @@ pub fn tick_player(host: &mut dyn ServerHost, player: PlayerRef) {
         }
     }
     let feet = living.equipment(host, EquipmentSlot::Feet);
-    let featherfall = feet
-        .as_ref()
-        .map_or(0, |s| stack::enchantment_level(s, crate::enchantments::FEATHERFALL).min(3));
+    let featherfall = feet.as_ref().map_or(0, |s| {
+        stack::enchantment_level(s, crate::enchantments::FEATHERFALL).min(3)
+    });
     let invulnerable = host
         .effect_key(crate::enchantments::INVULNERABILITY_EFFECT)
         .is_some_and(|key| living.effect(host, key).is_some());
 
     let set = full_set([&ids[0], &ids[1], &ids[2], &ids[3]]);
-    let class = CHARACTER.get(host, Holder::Player(player.uuid())).map(|c| c.class).unwrap_or_default();
+    let class = CHARACTER
+        .get(host, Holder::Player(player.uuid()))
+        .map(|c| c.class)
+        .unwrap_or_default();
     let race = active_race(host, player);
     let kin = set.is_some_and(|s| s.races.contains(&race));
     gear::update(
@@ -220,7 +309,11 @@ pub fn tick_player(host: &mut dyn ServerHost, player: PlayerRef) {
             uuid: player.uuid(),
             full_set: set,
             kin,
-            ancestry: if kin { ancestry(host, player) } else { Ancestry::None },
+            ancestry: if kin {
+                ancestry(host, player)
+            } else {
+                Ancestry::None
+            },
             featherfall,
             invulnerable,
         },
@@ -233,7 +326,9 @@ pub fn tick_player(host: &mut dyn ServerHost, player: PlayerRef) {
     let health = living.health(host).unwrap_or(0.0);
     let max_health = living.max_health(host).unwrap_or(20.0);
     for e in effects_for(set, class, race, health, max_health) {
-        let Some(key) = host.effect_key(e.effect) else { continue };
+        let Some(key) = host.effect_key(e.effect) else {
+            continue;
+        };
         let existing = living.effect(host, key).map(|a| (a.duration, a.amplifier));
         if needs_refresh(existing, &e) {
             living.add_effect(
@@ -265,7 +360,10 @@ pub fn is_fire(damage_type: &str) -> bool {
 }
 
 const IS_FREEZING: &[&str] = &["minecraft:freeze", "dndclasses:frost_breath"];
-const IS_LIGHTNING: &[&str] = &["minecraft:lightning_bolt", "dndclasses:dragonborn_lightning"];
+const IS_LIGHTNING: &[&str] = &[
+    "minecraft:lightning_bolt",
+    "dndclasses:dragonborn_lightning",
+];
 
 /// Draconic Scale: whether a Dragonborn wearer of the full set is immune to `damage_type`
 /// (Java `RacialGear.immuneTo`).
@@ -285,7 +383,9 @@ pub fn immune_to(state: &GearState, damage_type: &str) -> bool {
 /// `RacialGear.blocksEffect`).
 pub fn blocks_freeze(entity: i32) -> bool {
     gear::get(entity).is_some_and(|s| {
-        s.kin && s.ancestry == Ancestry::Frost && s.full_set.is_some_and(|set| set.id == "draconic_scale")
+        s.kin
+            && s.ancestry == Ancestry::Frost
+            && s.full_set.is_some_and(|set| set.id == "draconic_scale")
     })
 }
 
@@ -293,13 +393,24 @@ pub fn blocks_freeze(entity: i32) -> bool {
 pub fn made_for_line(races: &[DndRace]) -> Option<Text> {
     let mut list: Option<Text> = None;
     for race in races {
-        let name = Text::translate(format!("tooltip.dndclasses.racial_gear.race.{}", race.id()), vec![]);
+        let name = Text::translate(
+            format!("tooltip.dndclasses.racial_gear.race.{}", race.id()),
+            vec![],
+        );
         list = Some(match list {
             None => name,
-            Some(prev) => prev.append(Text::translate("tooltip.dndclasses.racial_gear.and", vec![])).append(name),
+            Some(prev) => prev
+                .append(Text::translate(
+                    "tooltip.dndclasses.racial_gear.and",
+                    vec![],
+                ))
+                .append(name),
         });
     }
-    Some(super::colored(Text::translate("tooltip.dndclasses.racial_gear.made_for", vec![list?]), "gold"))
+    Some(super::colored(
+        Text::translate("tooltip.dndclasses.racial_gear.made_for", vec![list?]),
+        "gold",
+    ))
 }
 
 /// Each racial armor piece: the "Made for" line.
@@ -346,7 +457,10 @@ mod tests {
         let mut bare = wizard();
         bare[0] = "";
         assert!(full_set(bare).is_none());
-        assert_eq!(set_of("dndclasses:blood_hunter_leggings").map(|s| s.id), Some("blood_hunter"));
+        assert_eq!(
+            set_of("dndclasses:blood_hunter_leggings").map(|s| s.id),
+            Some("blood_hunter")
+        );
         assert!(set_of("dndclasses:wizard_staff").is_none());
     }
 
@@ -354,7 +468,15 @@ mod tests {
     fn matching_class_boosts_the_set_effect_and_adds_its_own() {
         let set = full_set(wizard()).unwrap();
         let anyone = effects_for(set, DndClass::Fighter, DndRace::Human, 20.0, 20.0);
-        assert_eq!(anyone, vec![Eff { effect: "minecraft:jump_boost", duration: 239, amplifier: 0, visible: true }]);
+        assert_eq!(
+            anyone,
+            vec![Eff {
+                effect: "minecraft:jump_boost",
+                duration: 239,
+                amplifier: 0,
+                visible: true
+            }]
+        );
         let wizard = effects_for(set, DndClass::Wizard, DndRace::Human, 20.0, 20.0);
         assert_eq!(wizard.len(), 2);
         assert_eq!(wizard[0].amplifier, 1);
@@ -365,10 +487,13 @@ mod tests {
     fn race_adds_its_bonus_without_raising_the_set_effect() {
         let plate = SETS.iter().find(|s| s.id == "dwarven_plate").unwrap();
         let dwarf = effects_for(plate, DndClass::Fighter, DndRace::Dwarf, 20.0, 20.0);
-        assert_eq!(dwarf.iter().map(|e| (e.effect, e.amplifier)).collect::<Vec<_>>(), vec![
-            ("minecraft:resistance", 0),
-            ("minecraft:haste", 0)
-        ]);
+        assert_eq!(
+            dwarf
+                .iter()
+                .map(|e| (e.effect, e.amplifier))
+                .collect::<Vec<_>>(),
+            vec![("minecraft:resistance", 0), ("minecraft:haste", 0)]
+        );
     }
 
     #[test]
@@ -392,10 +517,18 @@ mod tests {
     #[test]
     fn draconic_scale_immunity_follows_ancestry() {
         let set = SETS.iter().find(|s| s.id == "draconic_scale").unwrap();
-        let state = GearState { full_set: Some(set), kin: true, ancestry: Ancestry::Frost, ..Default::default() };
+        let state = GearState {
+            full_set: Some(set),
+            kin: true,
+            ancestry: Ancestry::Frost,
+            ..Default::default()
+        };
         assert!(immune_to(&state, "minecraft:freeze"));
         assert!(!immune_to(&state, "minecraft:lava"));
-        let not_kin = GearState { kin: false, ..state };
+        let not_kin = GearState {
+            kin: false,
+            ..state
+        };
         assert!(!immune_to(&not_kin, "minecraft:freeze"));
     }
 }

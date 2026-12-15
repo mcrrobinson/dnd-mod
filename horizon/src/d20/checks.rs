@@ -72,3 +72,23 @@ pub fn flat(player: PlayerRef, dc: i32) -> RollBuilder {
 pub fn roll_d20(host: &mut dyn ServerHost, player: PlayerRef, advantage: super::dice::Advantage) -> super::dice::Roll {
     RollBuilder::new(Creature::player(player)).kind(RollKind::Flat).mode(advantage).display(Display::Silent).roll(host)
 }
+
+/// Whether a class may attempt a class-gated check (obstacles). It only gates the attempt and orders the classes
+/// named in hints; the modifier always comes from the character sheet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Eligibility {
+    /// The class the check is built for (named first in hints).
+    Primary,
+    /// A class that can also do it.
+    Secondary,
+    /// Anyone may try (not named in hints).
+    Untrained,
+    /// Not allowed to try at all.
+    None,
+}
+
+impl Eligibility {
+    pub fn can_try(self) -> bool {
+        self != Eligibility::None
+    }
+}

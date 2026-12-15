@@ -3,6 +3,7 @@
 //! `world::layout`); the dimension registration is Horizon glue in `dimension`.
 
 pub mod dimension;
+pub mod drow;
 pub mod piece;
 pub mod site;
 
@@ -31,5 +32,5 @@ pub const HABITAT_RUST_MONSTER: &str = "#dndclasses:habitat/rust_monster";
 
 /// The Underdark's structure types, registered with the overworld ones.
 pub fn structures() -> Vec<&'static crate::world::layout::StructureDef> {
-    vec![]
+    vec![&drow::DROW_OUTPOST, &drow::DROW_SPIRE]
 }

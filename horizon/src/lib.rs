@@ -257,6 +257,10 @@ impl Hooks for DndMod {
         entities::register_entity_renderers(event);
     }
 
+    fn render_level_stage(&self, _host: &dyn ClientHost, event: &mut mod_api::RenderLevelStageEvent<'_>) {
+        classes::wizard::render_level_stage(event);
+    }
+
     fn register_particle_providers(
         &self,
         _context: &mod_api::RegistrationContext,

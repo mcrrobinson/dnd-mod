@@ -97,6 +97,14 @@ pub fn register(r: &mut dyn Registrar) {
             Ok(())
         },
     );
+    let sphere = reg.optional().play_to_client_typed::<wizard::SpherePacket>(
+        PayloadId(wizard::SPHERE_PAYLOAD.into()),
+        |value, _| {
+            wizard::on_sphere(value);
+            Ok(())
+        },
+    );
+    let _ = wizard::SPHERE.set(sphere);
     let _ = client::RACIAL_POWER.set(racial);
     let _ = client::AIR_JUMP.set(air_jump);
     let _ = client::FIREBALL.set(fireball);

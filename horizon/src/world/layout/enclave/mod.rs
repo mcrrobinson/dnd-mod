@@ -11,7 +11,7 @@ pub mod planner;
 pub mod talan;
 
 use super::canvas::Canvas;
-use super::desolation::NoEntities;
+use super::desolation::{self, Level, NoEntities};
 use super::site::{Columns, Site};
 use super::{Piece, PieceData, Start, StructureDef, spread};
 use std::sync::Arc;
@@ -92,6 +92,7 @@ const BLOCKS: &[&str] = &[
     "dndclasses:starglass_pane",
     "dndclasses:sylvan_glyph_stone",
     "dndclasses:woven_rope_plank",
+    "dndclasses:hanging_rope_plank",
     "dndclasses:wanted_poster",
     "dndclasses:green_bedroll",
 ];
@@ -111,18 +112,20 @@ fn locate(site: &mut dyn Site) -> Option<Start> {
     let y = columns.ground(x, z);
     let mut start = planner::plan(&mut columns, x, y, z);
     if desolate {
+        let chunk = site.chunk();
         start.pieces = start
             .pieces
             .into_iter()
-            .map(|p| Arc::new(Desolate(p)) as Arc<dyn Piece>)
+            .map(|p| Arc::new(Desolate(p, Some(chunk))) as Arc<dyn Piece>)
             .collect();
     }
     Some(start)
 }
 
-/// A piece of a desolate enclave: built the same, with no one in it.
+/// A piece of a desolate enclave: built the same, with no one in it, knowing its start's chunk (for the level it
+/// withers to: bridges fall by it).
 #[derive(Debug)]
-pub struct Desolate(pub Arc<dyn Piece>);
+pub struct Desolate(pub Arc<dyn Piece>, pub Option<[i32; 2]>);
 
 impl Piece for Desolate {
     fn kind(&self) -> &'static str {
@@ -133,11 +136,19 @@ impl Piece for Desolate {
         self.0.bbox()
     }
     fn build(&self, c: &mut dyn Canvas) {
-        self.0.build(&mut NoEntities(c));
+        match self.1 {
+            Some([cx, cz]) => desolation::placing(Level::of_start(cx, cz), || {
+                self.0.build(&mut NoEntities(c));
+            }),
+            None => self.0.build(&mut NoEntities(c)),
+        }
     }
     fn save(&self, out: &mut PieceData) {
         self.0.save(out);
         out.int("Desolate", 1);
+        if let Some(start) = self.1 {
+            out.ints("Start", &start);
+        }
     }
 }
 
@@ -180,7 +191,11 @@ fn load(kind: &str, f: &PieceData) -> Result<Arc<dyn Piece>, String> {
         other => return Err(format!("unknown elven enclave piece {other}")),
     };
     Ok(if f.get_bool("Desolate") {
-        Arc::new(Desolate(piece))
+        let start = f
+            .get_ints("Start")
+            .ok()
+            .and_then(|s| <[i32; 2]>::try_from(s).ok());
+        Arc::new(Desolate(piece, start))
     } else {
         piece
     })
@@ -277,7 +292,7 @@ mod tests {
             pieces: start
                 .pieces
                 .into_iter()
-                .map(|p| Arc::new(Desolate(p)) as Arc<dyn Piece>)
+                .map(|p| Arc::new(Desolate(p, Some([0, -5]))) as Arc<dyn Piece>)
                 .collect(),
         };
         testing::assert_round_trip(&ELVEN_ENCLAVE, &desolate);

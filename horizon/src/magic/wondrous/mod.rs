@@ -3,6 +3,7 @@
 
 pub mod boss;
 pub mod burglar;
+pub mod deck;
 pub mod decanter;
 pub mod gaze;
 pub mod holding;
@@ -66,6 +67,7 @@ fn recharges(host: &dyn mod_api::Host, stack: &ItemStack) -> bool {
 /// Once a second: items that recharge at dawn (Java `inventoryTick` + `MagicData.newDawn`), the
 /// Burglar's Ring's curse and the Sending Stone's pair id.
 pub fn second_tick(host: &mut dyn ServerHost, player: PlayerRef) {
+    deck::second_tick(host, player);
     let day = player.entity().level(host).and_then(|l| l.day_time(host)).map_or(0, data::day);
     for (slot, mut stack) in inv::slots(host, player) {
         let mut changed = false;
@@ -104,6 +106,7 @@ pub fn register(r: &mut dyn mod_api::Registrar) {
     vorpal::register(r);
     boss::register(r);
     burglar::register(r);
+    deck::register(r);
     gaze::register(r);
     holding::register(r);
     lute::register(r);

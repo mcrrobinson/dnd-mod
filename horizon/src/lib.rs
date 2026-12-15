@@ -127,6 +127,7 @@ impl Hooks for DndMod {
             magic::wondrous::vorpal::server_tick_end(host);
             magic::wondrous::holding::server_tick_end(host);
             magic::wondrous::passages::server_tick_end(host);
+            magic::wondrous::deck::server_tick_end(host);
             blocks::server_tick_end(host);
         }
     }
@@ -246,6 +247,12 @@ impl Hooks for DndMod {
     }
 
     fn living_death(&self, host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>) -> Flow {
+        // The Deck's Fates comes before the Downed rules and the locket.
+        if let Some(p) = host.entity(event.entity).and_then(|e| e.known_uuid(host)).and_then(|u| host.player(u))
+            && magic::wondrous::deck::fates(host, p, event.source.damage_type)
+        {
+            return Flow::Cancel;
+        }
         if let Flow::Cancel = {
             let flow = classes::living_death(host, event.entity, event.source);
             if let Flow::Cancel = flow {

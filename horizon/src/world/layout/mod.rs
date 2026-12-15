@@ -32,6 +32,7 @@ pub mod stronghold;
 pub mod temple;
 pub mod village;
 pub mod warren;
+pub mod withering;
 
 use canvas::{BBox, Canvas, Pos};
 use std::fmt::Debug;

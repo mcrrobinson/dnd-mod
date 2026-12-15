@@ -23,7 +23,8 @@ pub fn register(registrar: &mut dyn Registrar, _cx: &RegistrationContext) {
         registrar,
         defs.iter()
             .flat_map(|d| d.blocks.iter().copied())
-            .chain(super::underdark::fungi::BLOCKS.iter().copied()),
+            .chain(super::underdark::fungi::BLOCKS.iter().copied())
+            .chain(super::layout::withering::BLOCKS.iter().copied()),
     ));
     features::register(registrar, palette.clone());
     for def in defs {

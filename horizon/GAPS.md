@@ -639,6 +639,8 @@ What the converted resources and JSON declarations can't express yet. The per-id
 | Spawn predicates can't read a start's pieces or data | lair dragons (`LairRespawns`), orc/exile camp centres | `structures_at` in_piece / in_box approximations (`world/spawns.rs`) |
 | `BlockEntityTickEvent` names no level, and the block entity can't be read or written during its own tick | `TrapTriggerBlockEntity.tick` reads and saves its fields in place | the tick notes the position; the trap runs at the end of the server tick, finding its level by the trigger block and saving with `replace_data` (`world/traps.rs`) |
 | No `setDestroyedOnLanding` for a spawned falling block | rockfall rocks vanish on landing, the rubble is set separately | the rocks fall as one-layer rubble that lands as a block (`world/traps.rs`) |
+| `PieceContext` can't read block entities, hardness, material or face shapes | `Withering` skips blocks with a block entity, unbreakable ones, judges debris by `Material.STONE` and support by `isSideSolidFullSquare`; it empties containers in place | name tests (`layout/withering.rs`); containers are written empty as desolate pieces place them (`desolation::strip_contents`, `glue/canvas.rs` `Desolate`) |
+| No configured-feature placement from a structure piece | an overgrown settlement grows oak and birch trees inside (`Withering.trees`) | none planted |
 ## d20 (horizon/d20)
 
 | Gap | Java | Port meanwhile |

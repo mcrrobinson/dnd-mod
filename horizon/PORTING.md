@@ -91,7 +91,7 @@ Rolls, sheets, saves and conditions. Everything takes the server host; creatures
     `class_features::set_aura_source` (classes: Rage, Aura of Protection).
 - Rolls (`d20::dice`, `d20::checks`): `RollBuilder` (Java `D20.Builder`), `checks::skill / ability_check / save / flat`,
   `d20::roll_d20(host, player, Advantage) -> Roll`, `dice::force` / `clear_forced` (forceroll), `dice::register_reroll`,
-  `dice::register_fumble_range`, `dice::wish_next`. Show with `d20::hud::show(host, player, &roll, Label)`.
+  `dice::register_fumble_range`, `dice::wish_next`. Show with `d20::hud::show(host, player, &roll, Label)`. A roll prompt (DM roll calls) goes on the same panel with `d20::hud::prompt(host, player, label, caller, dc, mode, ticks)` (0 ticks clears it); the roll key (Y) answers through `hud::set_answer_handler`.
 - Saves (`d20::saves`, Java `SavingThrow`): `saves::of(target, Ability, dc)` builder (`.label`, `.exposure_entity`,
   `.exposure`, `.halves_damage`, `.tags`, `.advantage`, `.bonus`, `.on_success`, `.on_failure`, `.silent`, `.secret`,
   `.main_panel`) then `.roll(host) -> SaveResult` (`succeeded`, `failed`, `damage(full)`, `duration(ticks)`,
@@ -185,6 +185,7 @@ Other packages extend the systems through registries; call the `add_*`/`register
 | `client::keys::on_press(id, fn(&mut dyn ClientHost))` | The key mappings in `keys::KEYS` (Z power-up, O skill tree, N feat toggle, K DM panel, V study, J journal, G instrument, B racial, Y roll) are registered here; packages attach the press. |
 | `client::hud::add_layer(name, placement, fn(&dyn ClientHost, &mut dyn DrawContext))` | HUD layers; register from `register`. |
 | `client::screens::ModScreen` + `screens::open(Box<dyn ModScreen>)` | One mod screen slot driven by the screen hooks. |
+| `items::config` | The mod config (Java `FAConfig`) as Options > Mods settings: `apply_armor_effects(host)` (server), `show_descriptions`, `descriptions_length`, `save_rolls` (client), `append_description(host, item_key, lines)` for the wrapped `<key>.tooltip` lines. |
 | `client::state::get()` | Snapshot of the local player's synced attachments (character, ancestry, mana, progression), refreshed every client tick, for draw hooks that only get `&dyn ClientHost`. |
 | `client::outbox::queue(FnOnce(&mut dyn ClientHost))` | Defer work that needs `&mut ClientHost` (sending payloads, opening screens) from a `&dyn` hook. |
 | `client::events::on_special_fired(fn())` | Runs when the server confirms a special. |

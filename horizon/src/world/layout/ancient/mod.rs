@@ -12,45 +12,18 @@ mod layout;
 use super::canvas::{Canvas, Nbt, Pos, Probe};
 use super::lair::{self, DRAGON_LAIRS, FROST_LAIRS};
 use super::site::{self, Columns, Site};
-use super::spread::{RandomSpread, SpreadType};
 use super::{Piece, PieceData, Start, StructureDef};
 use caldera::CalderaPiece;
 use hall::HoardHallPiece;
 use layout::{BASE_RADIUS, CRATER_DEPTH, FLOOR_RADIUS, Layout, RISE, color_of};
 use std::sync::Arc;
+pub use super::spread::{ANCIENT_LAIRS, DRAGON_TEMPLES, ORC_STRONGHOLDS};
 
 pub const ANCIENT_LAIR: StructureDef = StructureDef {
     name: "ancient_lair",
     blocks: BLOCKS,
     locate,
     load,
-};
-
-/// `dndclasses:ancient_lairs`.
-pub const ANCIENT_LAIRS: RandomSpread = RandomSpread {
-    spacing: 32,
-    separation: 12,
-    salt: 1_609_283_741,
-    spread: SpreadType::Linear,
-    exclusion: None,
-};
-
-/// `dndclasses:orc_strongholds` (the world stronghold fork owns its locate).
-pub const ORC_STRONGHOLDS: RandomSpread = RandomSpread {
-    spacing: 28,
-    separation: 10,
-    salt: 1_736_250_913,
-    spread: SpreadType::Linear,
-    exclusion: None,
-};
-
-/// `dndclasses:dragon_temples` (the world temple fork owns its locate).
-pub const DRAGON_TEMPLES: RandomSpread = RandomSpread {
-    spacing: 20,
-    separation: 7,
-    salt: 1_907_316_423,
-    spread: SpreadType::Linear,
-    exclusion: None,
 };
 
 const BLOCKS: &[&str] = &[

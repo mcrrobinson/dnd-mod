@@ -8,45 +8,9 @@ use crate::world::layout::canvas::{BBox, Canvas, Pos};
 use crate::world::layout::dir::{Dir, Rotation};
 use crate::world::layout::obstacles::Tier;
 use crate::world::layout::site::{Cell, Heightmap, Site};
-use crate::world::layout::spread::{RandomSpread, SpreadType};
+use crate::world::layout::spread::RandomSpread;
 use crate::world::layout::PieceData;
-
-/// `dndclasses:rift_landings`.
-// TODO(merge): rift — the rift package owns this set; move it there when it merges.
-pub const RIFT_LANDINGS: RandomSpread = RandomSpread {
-    spacing: 28,
-    separation: 10,
-    salt: 731_900_412,
-    spread: SpreadType::Linear,
-    exclusion: None,
-};
-
-/// `dndclasses:drow_outposts`.
-pub const DROW_OUTPOSTS: RandomSpread = RandomSpread {
-    spacing: 20,
-    separation: 8,
-    salt: 731_900_537,
-    spread: SpreadType::Linear,
-    exclusion: None,
-};
-
-/// `dndclasses:drow_spires`.
-pub const DROW_SPIRES: RandomSpread = RandomSpread {
-    spacing: 48,
-    separation: 20,
-    salt: 1_482_093_611,
-    spread: SpreadType::Linear,
-    exclusion: None,
-};
-
-/// `dndclasses:duergar_holds`.
-pub const DUERGAR_HOLDS: RandomSpread = RandomSpread {
-    spacing: 24,
-    separation: 10,
-    salt: 482_915_003,
-    spread: SpreadType::Linear,
-    exclusion: None,
-};
+pub use crate::world::layout::spread::{DROW_OUTPOSTS, DROW_SPIRES, DUERGAR_HOLDS, RIFTS as RIFT_LANDINGS};
 
 /// The Underdark's generator reaches down to y -256; anything that doesn't isn't it.
 pub fn underdark_generator(site: &dyn Site) -> bool {

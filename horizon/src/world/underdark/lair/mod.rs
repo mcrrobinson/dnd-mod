@@ -11,7 +11,7 @@ use crate::world::layout::builder::Frame;
 use crate::world::layout::canvas::Pos;
 use crate::world::layout::dir::Dir;
 use crate::world::layout::site::Site;
-use crate::world::layout::spread::{RandomSpread, SpreadType};
+use crate::world::layout::spread::{self, RandomSpread};
 use crate::world::layout::{PieceData, Piece, Start, StructureDef};
 use crate::world::underdark::BOTTOM_Y;
 use std::sync::Arc;
@@ -23,23 +23,8 @@ pub const DEN_LOOT: &str = "dndclasses:chests/basilisk_den";
 pub const TOLL_LOOT: &str = "dndclasses:chests/troll_toll";
 pub const COLONY_LOOT: &str = "dndclasses:chests/illithid_colony";
 
-const fn linear(spacing: i32, separation: i32, salt: i32) -> RandomSpread {
-    RandomSpread {
-        spacing,
-        separation,
-        salt,
-        spread: SpreadType::Linear,
-        exclusion: None,
-    }
-}
-
-/// `rift_landings`, `drow_outposts`, `duergar_holds`, `drow_spires`, restated from their JSON.
-const KEEP_CLEAR_OF: [RandomSpread; 4] = [
-    super::rift::RIFTS,
-    linear(20, 8, 731_900_537),
-    linear(24, 10, 482_915_003),
-    linear(48, 20, 1_482_093_611),
-];
+/// `rift_landings`, `drow_outposts`, `duergar_holds`, `drow_spires`.
+const KEEP_CLEAR_OF: [RandomSpread; 4] = [spread::RIFTS, spread::DROW_OUTPOSTS, spread::DUERGAR_HOLDS, spread::DROW_SPIRES];
 
 /// `Direction.Type.HORIZONTAL` order, for `Direction.Type.HORIZONTAL.random(random)`.
 pub const HORIZONTAL: [Dir; 4] = [Dir::North, Dir::East, Dir::South, Dir::West];

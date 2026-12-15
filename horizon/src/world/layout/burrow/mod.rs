@@ -27,9 +27,13 @@ use super::families::GNOMISH_BRICKS;
 use super::place;
 use super::random::{JavaRandom, java_round};
 use super::site::{Heightmap, Site};
-use super::spread::{self, RandomSpread, SpreadType};
+use super::spread::{self, RandomSpread};
 use super::{Piece, PieceData, Start, StructureDef};
 use std::sync::Arc;
+pub use super::spread::{
+    ANCIENT_LAIRS, BEHOLDER_LAIRS, COGSDEEPS, CRYPTS, DRAGON_LAIRS, DWARVEN_FORTRESSES, DWARVEN_RUINS, GOBLIN_WARRENS,
+    ORC_STRONGHOLDS,
+};
 
 pub const COGSDEEP: StructureDef = StructureDef {
     name: "cogsdeep",
@@ -61,33 +65,6 @@ pub const MAX_OPEN: f64 = 0.3;
 pub const CLEARANCE: i32 = 5;
 /// Burrow sample columns (a, b) for the rock check: the middle of each room.
 const ROCK_SAMPLES: [[i32; 2]; 8] = [[0, 0], [17, 0], [-17, 0], [0, -17], [0, 15], [37, 0], [12, 12], [-12, -12]];
-
-const fn set(spacing: i32, separation: i32, salt: i32) -> RandomSpread {
-    RandomSpread {
-        spacing,
-        separation,
-        salt,
-        spread: SpreadType::Linear,
-        exclusion: None,
-    }
-}
-// TODO(merge): world — these restate structure sets from their JSON; fold them into `spread.rs` with the other
-// packages' copies when the structure forks merge.
-pub const CRYPTS: RandomSpread = set(28, 10, 1_742_093_318);
-pub const GOBLIN_WARRENS: RandomSpread = set(32, 12, 1_286_094_417);
-pub const DWARVEN_RUINS: RandomSpread = set(36, 14, 1_398_270_461);
-pub const DWARVEN_FORTRESSES: RandomSpread = set(16, 6, 1_630_284_471);
-pub const BEHOLDER_LAIRS: RandomSpread = set(40, 16, 593_017_264);
-pub const ORC_STRONGHOLDS: RandomSpread = set(28, 10, 1_736_250_913);
-pub const ANCIENT_LAIRS: RandomSpread = set(32, 12, 1_609_283_741);
-pub const DRAGON_LAIRS: RandomSpread = RandomSpread {
-    exclusion: Some((&DWARVEN_FORTRESSES, 6)),
-    ..set(12, 4, 1_847_203_916)
-};
-pub const COGSDEEPS: RandomSpread = RandomSpread {
-    exclusion: Some((&spread::VILLAGES, 5)),
-    ..set(28, 10, 1_593_827_461)
-};
 
 /// Other structure sets that must not generate within `CLEARANCE` chunks.
 const KEEP_CLEAR_OF: [&RandomSpread; 8] = [

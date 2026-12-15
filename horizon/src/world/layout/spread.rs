@@ -57,6 +57,141 @@ pub const GOBLIN_CAMPS: RandomSpread = RandomSpread {
     exclusion: Some((&VILLAGES, 4)),
 };
 
+/// `dndclasses:crypts`.
+pub const CRYPTS: RandomSpread = RandomSpread {
+    spacing: 28,
+    separation: 10,
+    salt: 1_742_093_318,
+    spread: SpreadType::Linear,
+    exclusion: None,
+};
+
+/// `dndclasses:goblin_warrens`.
+pub const GOBLIN_WARRENS: RandomSpread = RandomSpread {
+    spacing: 32,
+    separation: 12,
+    salt: 1_286_094_417,
+    spread: SpreadType::Linear,
+    exclusion: None,
+};
+
+/// `dndclasses:dwarven_ruins`.
+pub const DWARVEN_RUINS: RandomSpread = RandomSpread {
+    spacing: 36,
+    separation: 14,
+    salt: 1_398_270_461,
+    spread: SpreadType::Linear,
+    exclusion: None,
+};
+
+/// `dndclasses:dwarven_fortresses`.
+pub const DWARVEN_FORTRESSES: RandomSpread = RandomSpread {
+    spacing: 16,
+    separation: 6,
+    salt: 1_630_284_471,
+    spread: SpreadType::Linear,
+    exclusion: None,
+};
+
+/// `dndclasses:beholder_lairs`.
+pub const BEHOLDER_LAIRS: RandomSpread = RandomSpread {
+    spacing: 40,
+    separation: 16,
+    salt: 593_017_264,
+    spread: SpreadType::Linear,
+    exclusion: None,
+};
+
+/// `dndclasses:orc_strongholds`.
+pub const ORC_STRONGHOLDS: RandomSpread = RandomSpread {
+    spacing: 28,
+    separation: 10,
+    salt: 1_736_250_913,
+    spread: SpreadType::Linear,
+    exclusion: None,
+};
+
+/// `dndclasses:ancient_lairs`.
+pub const ANCIENT_LAIRS: RandomSpread = RandomSpread {
+    spacing: 32,
+    separation: 12,
+    salt: 1_609_283_741,
+    spread: SpreadType::Linear,
+    exclusion: None,
+};
+
+/// `dndclasses:dragon_lairs`.
+pub const DRAGON_LAIRS: RandomSpread = RandomSpread {
+    spacing: 12,
+    separation: 4,
+    salt: 1_847_203_916,
+    spread: SpreadType::Linear,
+    exclusion: Some((&DWARVEN_FORTRESSES, 6)),
+};
+
+/// `dndclasses:frost_lairs`.
+pub const FROST_LAIRS: RandomSpread = RandomSpread {
+    spacing: 12,
+    separation: 4,
+    salt: 1_239_847_611,
+    spread: SpreadType::Linear,
+    exclusion: None,
+};
+
+/// `dndclasses:dragon_temples`.
+pub const DRAGON_TEMPLES: RandomSpread = RandomSpread {
+    spacing: 20,
+    separation: 7,
+    salt: 1_907_316_423,
+    spread: SpreadType::Linear,
+    exclusion: None,
+};
+
+/// `dndclasses:cogsdeeps`.
+pub const COGSDEEPS: RandomSpread = RandomSpread {
+    spacing: 28,
+    separation: 10,
+    salt: 1_593_827_461,
+    spread: SpreadType::Linear,
+    exclusion: Some((&VILLAGES, 5)),
+};
+
+/// `dndclasses:underdark_rifts` and `dndclasses:rift_landings`.
+pub const RIFTS: RandomSpread = RandomSpread {
+    spacing: 28,
+    separation: 10,
+    salt: 731_900_412,
+    spread: SpreadType::Linear,
+    exclusion: None,
+};
+
+/// `dndclasses:drow_outposts`.
+pub const DROW_OUTPOSTS: RandomSpread = RandomSpread {
+    spacing: 20,
+    separation: 8,
+    salt: 731_900_537,
+    spread: SpreadType::Linear,
+    exclusion: None,
+};
+
+/// `dndclasses:drow_spires`.
+pub const DROW_SPIRES: RandomSpread = RandomSpread {
+    spacing: 48,
+    separation: 20,
+    salt: 1_482_093_611,
+    spread: SpreadType::Linear,
+    exclusion: None,
+};
+
+/// `dndclasses:duergar_holds`.
+pub const DUERGAR_HOLDS: RandomSpread = RandomSpread {
+    spacing: 24,
+    separation: 10,
+    salt: 482_915_003,
+    spread: SpreadType::Linear,
+    exclusion: None,
+};
+
 impl RandomSpread {
     /// `getPotentialStructureChunk`: the one chunk of the grid cell holding (cx, cz) a start may be tried in.
     pub fn potential_chunk(&self, seed: i64, cx: i32, cz: i32) -> [i32; 2] {

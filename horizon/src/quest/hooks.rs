@@ -21,6 +21,7 @@ pub fn register_parts(r: &mut dyn mod_api::Registrar) {
     crate::dungeon::register(r);
     crate::systems::party::command::add_leave_listener(super::on_party_left);
     crate::d20::persuasion::set_dc_shift(crate::faction::effects::dc_shift_with);
+    super::client::register();
 }
 
 pub fn register_commands(commands: &mut Vec<Command>) {
@@ -105,9 +106,10 @@ pub fn entity_interact(
     crate::dialogue::manager::entity_interact(host, hand, entity, stack)
 }
 
-/// Once a client tick: event music.
+/// Once a client tick: event music, the quest view and toasts.
 pub fn client_tick(host: &mut dyn mod_api::ClientHost) {
     crate::music::client::tick(host);
+    super::client::client_tick(host);
 }
 
 /// An entity joined a level: DM freeze state.

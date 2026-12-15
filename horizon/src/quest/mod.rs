@@ -6,6 +6,7 @@
 //! lock is released, so a hook the write fires can use the quest engine again.
 
 pub mod actions;
+pub mod client;
 pub mod command;
 pub mod contracts;
 pub mod hooks;

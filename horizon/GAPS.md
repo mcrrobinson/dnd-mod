@@ -563,6 +563,11 @@ What the converted resources and JSON declarations can't express yet. The per-id
   right-click instead.
 - **Dialogue panel** (Java `DialogueScreen`): not ported yet; pages are printed to the client's chat with
   clickable options (`/dialogue choose <n>`) until the panel is.
+- **Mod toasts** (Java `QuestToasts`, `ToastManager.add`): `toast_add` only filters the game's toasts, so quest
+  toasts are drawn on a HUD layer (`dndclasses:quest_toasts`) with the toast sprite, slide and 5 s life; they
+  hide with F1, unlike vanilla toasts.
+- **Key mapping's bound key** (Java `journalKey.matchesKey` to close the Journal with J): no read of a mapping's
+  current key in a screen, so the Journal closes on J at its default binding (and Escape).
 
 ### tavern and hirelings
 

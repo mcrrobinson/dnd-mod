@@ -193,7 +193,7 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 | `dndclasses:storm_scale_pile` | behaviour class `ScalePileBlock` (SnowBlock): needs a BlockPart |
 | `dndclasses:stretched_hide_trapdoor` | BlockSetType TENT_FLAP (wool/leather open-close sounds): door/trapdoor sounds aren't declarable |
 | `dndclasses:sulphur_vent` | behaviour class `SulphurVentBlock` (Block): needs a BlockPart |
-| `dndclasses:sylvan_glyph_stone` | declares state properties ['half'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `SylvanGlyphStoneBlock` (Block): needs a BlockPart |
+| `dndclasses:sylvan_glyph_stone` | two-high Part in `blocks/elven.rs` (placement, `can_survive`, either half breaks the other); floor test is the `lair::solid_below` stand-in; the creative top-half break skips the lower half's break effect (level event 2001 needs a raw state id the API lacks) |
 | `dndclasses:telescope_lens` | declares state properties ['facing'] the template lacks; placement/updates of them need a Part (defaults are the first value); TelescopeLensBlock has 3 outline shapes (directional/state-dependent): needs `shapes` by state or a Part; behaviour class `TelescopeLensBlock` (FacingBlock): needs a BlockPart |
 | `dndclasses:tent_canvas_trapdoor` | BlockSetType TENT_FLAP (wool/leather open-close sounds): door/trapdoor sounds aren't declarable |
 | `dndclasses:tent_stake` | behaviour class `TentStakeBlock` (HorizontalConnectingBlock): needs a BlockPart |
@@ -801,7 +801,7 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 - **Sending Stones message entry.** The dialog's text input has no length or word callback while typing, so the 25-word / 256-char cap is enforced on send; chat filtering (`TextFilter`) isn't applied.
 - **Deck: Vizier's structure search** is capped like Dragon Sense (100 chunks).
 - **Astral Rift (bag in hole):** passages laid by a hole that's inside a bag aren't closed by the rift (they time out after 300 ticks).
-- **`can_survive` has no face-sturdiness query.** `LevelHost` lacks `isSideSolidFullSquare`/`sideCoversSmallSquare`, so the scale piles, Fulgurite Spike and Kobold Egg Clutch treat "not air, fluid or a tagged non-solid (replaceable, leaves, flowers, saplings, slabs, fences)" as solid ground (`blocks/lair.rs`).
+- **`can_survive` has no face-sturdiness query.** `LevelHost` lacks `isSideSolidFullSquare`/`sideCoversSmallSquare`, so the scale piles, Fulgurite Spike, Kobold Egg Clutch and Sylvan Glyph Stone (`blocks/elven.rs`) treat "not air, fluid or a tagged non-solid (replaceable, leaves, flowers, saplings, slabs, fences)" as solid ground (`blocks/lair.rs`).
 - **Locket and huge hits.** `living_death` doesn't carry the hit's amount, so the Phylactery Locket only skips Downed-bypassing damage types, not Java's `amount >= Float.MAX/2` (`/kill`-sized) hits.
 - **Magic Items tab has no scroll hook.** Extra skill-tree tabs get no mouse-wheel event, so the carried-items list pages with `<`/`>` instead of scrolling. The client polls the server for its snapshot every 10 frames while the tab is drawn (Java pushed it on change).
 - **Immovable Rod collision vs entities.** No shape-vs-entity test before placing the rod block (Java refused spots an entity stood in).

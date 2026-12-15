@@ -40,9 +40,8 @@ pub type RageSource = fn(&mut dyn ServerHost, u128) -> bool;
 /// never rebuild each other.
 pub type AuraSource = fn(&mut dyn ServerHost, PlayerRef) -> Option<(i32, u128, String)>;
 
-// TODO(merge): classes — `d20::class_features::set_rage_source(barbarian::is_raging)` and
-// `set_aura_source(paladin::aura_save)` from the classes package's register. Call `sheet::invalidate` when
-// Rage starts so it applies at once.
+// Set by `classes::specials::register` (Barbarian Rage, Paladin Aura of Protection); Rage calls
+// `sheet::invalidate` when it starts so it applies at once.
 static RAGE: RwLock<Option<RageSource>> = RwLock::new(None);
 static AURA: RwLock<Option<AuraSource>> = RwLock::new(None);
 

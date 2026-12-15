@@ -106,7 +106,10 @@ fn companions(host: &mut dyn ServerHost, player: u128) -> Vec<EntityRef> {
         .collect()
 }
 
-fn adopt(host: &mut dyn ServerHost, mob: LivingRef, player: u128, kind: &str) {
+/// Makes `mob` (of entity type `kind`) a companion of `player` (Java `BardCompanions.adopt`): tamed,
+/// tagged for the player, persistent, calmed, and given a melee goal if it can fight. Also used for the
+/// owlbear an obstacle's critical success wins. There is no timed adoption: a companion stays one.
+pub fn adopt(host: &mut dyn ServerHost, mob: LivingRef, player: u128, kind: &str) {
     let entity = mob.entity();
     if mob.is_tamed(host) == Some(false) {
         // TODO(horizon-api): `TameableEntity.setOwner` — the tamed flag is settable but not the owner.

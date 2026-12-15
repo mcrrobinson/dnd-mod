@@ -44,7 +44,7 @@ pub type BerserkerCheck = fn(&mut dyn ServerHost, u128) -> bool;
 /// Whether a player is immune to poison (Rogue, Purity of Spirit, Iron Stomach, a potion of immunity).
 pub type PoisonImmunity = fn(&mut dyn ServerHost, PlayerRef) -> bool;
 
-// TODO(merge): classes — `set_courage_source`, `set_berserker_check`, `register_poison_immunity`.
+// Set by `classes::specials::register`.
 static COURAGE: RwLock<Option<CourageSource>> = RwLock::new(None);
 static BERSERKER: RwLock<Option<BerserkerCheck>> = RwLock::new(None);
 static POISON: RwLock<Vec<PoisonImmunity>> = RwLock::new(Vec::new());

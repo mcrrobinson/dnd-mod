@@ -9,6 +9,7 @@ pub mod effects;
 pub mod gear;
 pub mod identify;
 pub mod inv;
+pub mod loot;
 pub mod names;
 pub mod registry;
 pub mod remove_curse;
@@ -47,6 +48,7 @@ pub fn register(r: &mut dyn mod_api::Registrar) {
     let vorpal = r.item_key("dndclasses:vorpal_sword");
     let _ = data::FIXED_PLUS.set(vec![(vorpal, 3)]);
     scrolls::register(r);
+    loot::register(r);
 }
 
 /// Once a second per player (Java `MagicEffects.secondTick`): stale bonds, lore identification,

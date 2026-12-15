@@ -12,7 +12,7 @@ pub mod magic;
 
 use mod_api::{
     self, AttackEntityEvent, BrewingStartEvent, ClientHost, EntityInteractEvent, EntityShootBowEvent, GuiLayerDrawEvent,
-    EffectApplicable, InteractionResult, ItemAttributeModifierEvent, MobEffectApplicableEvent, ItemTooltipEvent, LivingDeathPostEvent, ModifyDefaultComponentsEvent,
+    EffectApplicable, InteractionResult, ItemAttributeModifierEvent, LootFunctionEvent, LootTableLoadEvent, MobEffectApplicableEvent, ItemTooltipEvent, LivingDeathPostEvent, ModifyDefaultComponentsEvent,
     PotionBrewPostEvent, PotionBrewPreEvent, RegisterCommandsEvent, RegisterGuiLayersEvent, RunModCommandEvent, Flow, GetEnchantmentLevelEvent, HearsProjectileImpactsEvent, Hooks,
     HostSide, LevelRandomHost, LivingDamagePostEvent, LivingIncomingDamageEvent, PlayerDestroyedBlockEvent,
     PlayerLoggedInEvent, PlayerLoggedOutEvent, PlayerTickPostEvent, ProjectileImpactEvent, Registrar,
@@ -139,6 +139,14 @@ impl Hooks for DndMod {
 
     fn potion_brew_post(&self, host: &mut dyn ServerHost, event: &mut PotionBrewPostEvent<'_>) {
         items::potions::potion_brew_post(host, event);
+    }
+
+    fn loot_function(&self, event: &mut LootFunctionEvent<'_>) {
+        magic::loot::loot_function(event.kind, event.data, event.stack);
+    }
+
+    fn loot_table_load(&self, _context: &dyn mod_api::DataLoadContext, event: &mut LootTableLoadEvent<'_>) {
+        magic::loot::loot_table_load(event.id, event.table);
     }
 
     fn mob_effect_applicable(&self, host: &mut dyn ServerHost, event: &mut MobEffectApplicableEvent) -> Option<EffectApplicable> {

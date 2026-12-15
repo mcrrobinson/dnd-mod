@@ -109,6 +109,10 @@ pub struct Probe {
     /// In `minecraft:replaceable` (grass, flowers, snow layers, vines...).
     pub replaceable: bool,
     pub leaves: bool,
+    /// Leaves with `persistent=true` (placed by a structure or a player, not grown).
+    pub persistent: bool,
+    /// Renders as a full solid block (stands in for "solid top face" and "has a collision shape" tests).
+    pub solid: bool,
 }
 
 impl Probe {
@@ -128,6 +132,10 @@ pub trait Canvas {
     fn probe(&mut self, pos: Pos) -> Option<Probe>;
     /// Heightmap read: the first free y above the `WORLD_SURFACE_WG`/`OCEAN_FLOOR_WG`-like surface at x/z.
     fn surface(&mut self, x: i32, z: i32, ocean_floor: bool) -> Option<i32>;
+    /// Heightmap read: the first free y above the `MOTION_BLOCKING_NO_LEAVES` surface at x/z.
+    fn surface_no_leaves(&mut self, x: i32, z: i32) -> Option<i32> {
+        self.surface(x, z, false)
+    }
     /// Puts block entity data (merged over the block entity the block made) at `pos`.
     fn block_entity(&mut self, pos: Pos, nbt: Nbt);
     /// Queues an entity (`id`, `Pos` and the rest of its saved NBT).
@@ -194,6 +202,8 @@ impl Canvas for Recorder {
             fluid: block.name == "minecraft:water",
             replaceable: false,
             leaves: block.name.ends_with("_leaves"),
+            persistent: block.prop("persistent") == Some("true"),
+            solid: block.name != "minecraft:air" && block.name != "minecraft:water",
         })
     }
     fn surface(&mut self, _x: i32, _z: i32, _ocean_floor: bool) -> Option<i32> {

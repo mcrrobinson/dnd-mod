@@ -117,18 +117,26 @@ impl Canvas for PieceCanvas<'_> {
             || matches!(name.as_str(), "minecraft:water" | "minecraft:lava" | "minecraft:bubble_column");
         let replaceable = air || fluid || REPLACEABLE.contains(&name.as_str());
         let leaves = name.ends_with("_leaves");
+        let persistent = matches!(state.property(metadata, "persistent"), Ok(Some("true")));
+        let solid = self.ctx.solid_render(state);
         Some(Probe {
             name,
             air,
             fluid,
             replaceable,
             leaves,
+            persistent,
+            solid,
         })
     }
 
     fn surface(&mut self, x: i32, z: i32, ocean_floor: bool) -> Option<i32> {
         let kind = if ocean_floor { HeightmapType::OceanFloorWg } else { HeightmapType::WorldSurfaceWg };
         self.ctx.height(kind, x, z)
+    }
+
+    fn surface_no_leaves(&mut self, x: i32, z: i32) -> Option<i32> {
+        self.ctx.height(HeightmapType::MotionBlockingNoLeaves, x, z)
     }
 
     fn block_entity(&mut self, pos: Pos, data: Nbt) {

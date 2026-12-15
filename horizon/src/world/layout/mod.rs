@@ -13,11 +13,13 @@ pub mod builder;
 pub mod camp;
 pub mod canvas;
 pub mod desolation;
+pub mod enclave;
 pub mod dir;
 pub mod families;
 pub mod obstacles;
 pub mod place;
 pub mod random;
+pub mod sanctum;
 pub mod site;
 pub mod spread;
 
@@ -138,7 +140,7 @@ pub struct StructureDef {
 
 /// Every structure type, in registration order.
 pub fn structures() -> Vec<&'static StructureDef> {
-    vec![&camp::GOBLIN_CAMP]
+    vec![&camp::GOBLIN_CAMP, &enclave::ELVEN_ENCLAVE, &sanctum::BRIMSTONE_SANCTUM]
 }
 
 #[cfg(test)]

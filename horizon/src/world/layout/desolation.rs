@@ -26,6 +26,9 @@ impl Canvas for NoEntities<'_> {
     fn surface(&mut self, x: i32, z: i32, ocean_floor: bool) -> Option<i32> {
         self.0.surface(x, z, ocean_floor)
     }
+    fn surface_no_leaves(&mut self, x: i32, z: i32) -> Option<i32> {
+        self.0.surface_no_leaves(x, z)
+    }
     fn block_entity(&mut self, pos: Pos, nbt: Nbt) {
         self.0.block_entity(pos, nbt);
     }

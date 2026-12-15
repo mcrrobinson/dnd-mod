@@ -121,6 +121,10 @@ pub fn right_click_item(mut host: HostSide<'_>, event: &mut RightClickItemEvent<
         *event.cancellation_result = InteractionResult::Fail;
         return Flow::Cancel;
     }
+    if crate::client::guidebook::right_click_item(&host, event) {
+        *event.cancellation_result = InteractionResult::Success;
+        return Flow::Cancel;
+    }
     let player = event.click.player;
     rest::session::interrupt_player(host.reborrow(), player, "you used an item");
     class_events::right_click_item(host, event)

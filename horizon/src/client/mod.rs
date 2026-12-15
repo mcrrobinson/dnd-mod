@@ -5,6 +5,7 @@
 
 pub mod downed_hud;
 pub mod events;
+pub mod guidebook;
 pub mod hud;
 pub mod keys;
 pub mod mana_hud;

@@ -102,4 +102,5 @@ Other packages extend the systems through registries; call the `add_*`/`register
 | `client::outbox::queue(FnOnce(&mut dyn ClientHost))` | Defer work that needs `&mut ClientHost` (sending payloads, opening screens) from a `&dyn` hook. |
 | `client::events::on_special_fired(fn())` | Runs when the server confirms a special. |
 | `client::state::get().{party, downed, helping, rest}` | Party, Downed and rest views for HUDs. |
+| `client::guidebook::{set_feat_entries, set_codex}` | Feats and Obstacle Codex pages of the class guidebook. The item `dndclasses:class_guidebook` (items package) opens the book on use. |
 | `client::skill_tree::add_tab(ExtraTab)` | Character (abilities, feats) and Magic Items tabs of the skill tree / Attunement Table screen. |

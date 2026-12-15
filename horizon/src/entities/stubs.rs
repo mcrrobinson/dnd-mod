@@ -78,6 +78,50 @@ pub mod d20 {
     /// TODO(merge): d20 — `d20::conditions::remove(host, target, condition, source)`.
     pub fn remove_condition(_host: &mut dyn ServerHost, _target: EntityRef, _condition: Condition, _source: Option<EntityRef>) {}
 
+    /// Conditions are indefinite with this many ticks (Java `Conditions.INDEFINITE`).
+    pub const INDEFINITE: i32 = -1;
+
+    /// TODO(merge): d20 — `d20::conditions::has(target, condition)`.
+    pub fn has_condition(_host: &dyn mod_api::Host, _target: EntityRef, _condition: Condition) -> bool {
+        false
+    }
+
+    /// TODO(merge): d20 — a condition instance of `condition` with key `key` is on `target`.
+    pub fn has_condition_key(_host: &dyn mod_api::Host, _target: EntityRef, _condition: Condition, _key: &str) -> bool {
+        false
+    }
+
+    /// TODO(merge): d20 — `d20::conditions::can_act(target)` (not Stunned, Paralyzed, Petrified,
+    /// Incapacitated).
+    pub fn can_act(_host: &dyn mod_api::Host, _target: EntityRef) -> bool {
+        true
+    }
+
+    /// TODO(merge): d20 — `d20::conditions::is_immune(host, target, condition, source)`.
+    pub fn is_immune(_host: &mut dyn ServerHost, _target: EntityRef, _condition: Condition, _source: Option<EntityRef>) -> bool {
+        false
+    }
+
+    /// TODO(merge): d20 — a condition with a repeat save: `condition` (key `key`, indefinite) that a
+    /// save of `ability` against `dc` every `repeat_ticks` ends; a failed repeat escalates to
+    /// `escalate` for `escalate_ticks` (Java `Conditions.of(..).repeatSave(..).escalateOnFailure(..)`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn apply_repeating(
+        host: &mut dyn ServerHost,
+        target: EntityRef,
+        condition: Condition,
+        source: Option<EntityRef>,
+        key: &str,
+        _ability: Ability,
+        _dc: i32,
+        _repeat_ticks: i32,
+        _save_label: &str,
+        _escalate: Condition,
+        _escalate_ticks: i32,
+    ) {
+        apply_condition(host, target, condition, source, key, INDEFINITE);
+    }
+
     /// TODO(merge): d20 — `d20::grapple::hold(host, victim, holder, dc, lang_key)` (Java
     /// `Grapple.hold`): the victim may struggle free with jump against `dc`; when it does the d20
     /// package calls back [`crate::entities::grapple_broken`].

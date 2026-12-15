@@ -68,6 +68,7 @@ pub fn entity_join(host: &mut dyn ServerHost, event: &mut EntityJoinLevelEvent<'
 /// `Hooks::entity_leave_level`.
 pub fn entity_leave(host: &mut dyn ServerHost, event: &mut EntityLeaveLevelEvent<'_>) {
     boss::on_leave(host, event.entity);
+    common::melee::forget(event.entity);
     goblins::note_entity(event.entity, event.kind, false);
     if let Some(forget) = spec(event.kind).and_then(|s| s.forget) {
         forget(event.entity);
@@ -160,6 +161,7 @@ pub fn music(host: &dyn ClientHost, event: &mut mod_api::MusicEvent<'_>) {
 /// `Hooks::server_stopped`: the per-mob tables hold ids of a world that is gone.
 pub fn server_stopped() {
     boss::clear();
+    common::melee::clear();
     for clear in SPECS.iter().filter_map(|s| s.clear) {
         clear();
     }

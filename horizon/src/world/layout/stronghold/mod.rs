@@ -402,7 +402,7 @@ fn chunk_key([cx, cz]: [i32; 2]) -> i64 {
 
 /// The site check (Java `OrcStrongholdStructure.getStructurePosition`): rings of samples round the middle; a
 /// few may be off, and the floor is the median height so the clearing is cut and filled as little as possible.
-fn locate(site: &mut dyn Site) -> Option<Start> {
+pub(crate) fn locate(site: &mut dyn Site) -> Option<Start> {
     let chunk = site.chunk();
     let [x, z] = site.center();
     let desolate = site.flag("desolate");

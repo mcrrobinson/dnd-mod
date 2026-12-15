@@ -890,6 +890,7 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 | Game-rule ids are namespaced | `dndRaces` | renamed `dndclasses:dnd_races` |
 | Damage hooks get no server host | `PartyEvents` friendly fire (`responsiblePlayer` pet owners), `PartySynergies.opportunist` | players/roles/targets are cached each tick; a member's pet can still hurt another member |
 | `pickup_xp` fires before Mending and can't zero the orb | `ExperienceOrbEntityMixin` | others get their share directly; the collector keeps at least 1 XP and Mending only sees the collector's share |
+| No veto on a bed setting the sleeper's spawn point | `AdventuringBlocks` (bedrolls never set your spawn) | a bedroll on the bed template sets your spawn like a bed (`blocks/adventuring.rs`) |
 | No world saved-data API | `PartyManager` (`PersistentState`) | saved in a `Holder::Level` attachment (`dndclasses:parties`) |
 | No forced pose / jump and sprint lock / stop elytra or item use | `Downed` (DataTracker bits + mixins) | Downed players get the speed penalty only; screens are closed client and server side |
 | No `die(source)` or totem check | `Downed.bleedOut` | bleeds out by hurting for f32::MAX/4 with the stored damage type (the game's hurt path pops totems); `generic_kill` if that hit is refused |

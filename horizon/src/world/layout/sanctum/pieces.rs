@@ -15,7 +15,7 @@ use crate::world::layout::random::JavaRandom;
 use crate::world::layout::{Piece, PieceData};
 
 /// The DC 15 offering chest behind the Pact Hall's altar.
-// TODO(merge): campaign — the Java locked this chest (DC 15); locks belong to the lock/obstacle systems.
+// Locked by its table (`d20::lockpicking::HARD_TABLES`).
 pub const ALTAR_LOOT: &str = "dndclasses:chests/brimstone_sanctum_altar";
 pub const DEN_LOOT: &str = "dndclasses:chests/brimstone_sanctum_den";
 pub const MARKET_LOOT: &str = "dndclasses:chests/brimstone_sanctum_market";

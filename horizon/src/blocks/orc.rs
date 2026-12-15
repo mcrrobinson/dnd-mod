@@ -23,14 +23,8 @@ pub const RALLY_TICKS: i32 = 20 * 10;
 pub const RALLY_COOLDOWN: i64 = 20 * 30;
 pub const STAKE_DAMAGE: f32 = 1.0;
 
-/// Java `OrcEntity` and its kinds (TODO(merge): entities — declared with the orcs).
-pub const ORCS: [&str; 5] = [
-    "dndclasses:orc_warrior",
-    "dndclasses:orc_archer",
-    "dndclasses:orc_champion",
-    "dndclasses:orc_war_chief",
-    "dndclasses:orc_quartermaster",
-];
+/// Java `OrcEntity` and its kinds.
+pub const ORCS: [&str; 5] = crate::entities::settlement::orcs::KINDS;
 /// Java `OrcHostility.isAlly`: orcs and goblin warriors.
 pub const GOBLIN_WARRIOR: &str = "dndclasses:goblin_warrior";
 
@@ -134,7 +128,7 @@ pub fn beat(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], drummer: 
                 "dark_red",
             );
             super::action_bar(host, uuid, line);
-            // TODO(merge): campaign — `WarDrumBlock.onRally(drummer, rallied)`.
+            // The Java's `WarDrumBlock.onRally(drummer, rallied)` hook had no listener.
             let _ = drummer;
         }
     }

@@ -221,6 +221,10 @@ fn nibble(host: &mut dyn ServerHost, me: EntityRef) {
     );
 }
 
+/// Java `HomeBonuses.HALFLING_GIFT_COOLDOWN` and `NORMAL_GIFT_COOLDOWN`.
+pub const HALFLING_GIFT_COOLDOWN: i32 = 20 * 60 * 2;
+const NORMAL_GIFT_COOLDOWN: i32 = 20 * 60 * 5;
+
 /// `interactMob`: an empty main hand gets a gift, if the wait for this player has passed. Returns whether the
 /// click was the hobbit's.
 pub fn interact(
@@ -237,8 +241,17 @@ pub fn interact(
         mob.look_at(host, eye);
     }
     let tier_wait = tiers::gift_cooldown(tiers::tier_with_entity(host, player.uuid(), me));
-    // TODO(merge): campaign — `HomeBonuses.giftCooldown(player, tierWait)` (Halflings wait less) isn't exposed.
-    let cooldown = tier_wait;
+    // Java `HomeBonuses.giftCooldown`: the Shire is a Halfling's home, so they wait 2 minutes where others wait 5.
+    let race = crate::systems::lifecycle::active_race_of(host, player);
+    let shire = crate::world::homes::HOMES
+        .iter()
+        .find(|h| h.structure == "hobbit_village");
+    let cooldown = if shire.is_some_and(|h| h.is_home_of(race.id())) {
+        (i64::from(tier_wait) * i64::from(HALFLING_GIFT_COOLDOWN) / i64::from(NORMAL_GIFT_COOLDOWN))
+            as i32
+    } else {
+        tier_wait
+    };
     if cooldown < 0 {
         let name = me.name(host).unwrap_or_default();
         let text = Text::translate(

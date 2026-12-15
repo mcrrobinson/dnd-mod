@@ -70,6 +70,10 @@ pub trait Perceivable: Send + Sync {
     fn perceive(&self, host: &mut dyn ServerHost, player: PlayerRef, searched: bool);
     /// For logs.
     fn describe(&self) -> String;
+    /// The creature it is, if it is one in disguise (a dormant mimic): Studying it Searches instead.
+    fn entity_id(&self) -> Option<u32> {
+        None
+    }
 }
 
 /// Reports the perceivables within `range` of a point (obstacles, mimics, traps).
@@ -481,11 +485,20 @@ fn usable_target(host: &mut dyn ServerHost, player: PlayerRef, e: EntityRef) -> 
     {
         return false;
     }
-    host.living(player.entity())
+    if host
+        .living(player.entity())
         .and_then(|l| l.has_line_of_sight(host, e))
-        == Some(true)
-    // TODO(merge): entities — a creature still in disguise (a dormant mimic) should be Searched instead: the mimic
-    // registers a provider whose `hidden_from` is checked here once it exists.
+        != Some(true)
+    {
+        return false;
+    }
+    // A creature still in disguise (a dormant mimic) is not a creature yet: Search it instead.
+    let Some(at) = e.position(host) else {
+        return true;
+    };
+    !near(host, at, 1.0)
+        .iter()
+        .any(|t| t.entity_id() == Some(e.id()) && t.hidden_from(host, player))
 }
 
 fn valid_target(host: &mut dyn ServerHost, player: PlayerRef, id: i32) -> Option<EntityRef> {

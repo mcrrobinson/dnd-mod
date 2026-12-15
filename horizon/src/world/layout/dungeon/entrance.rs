@@ -104,7 +104,7 @@ fn signpost(p: &DungeonPiece, b: &mut DungeonBuilder, c: i32, way: Dir, out: i32
     b.set(x, ground + 2, z, AIR);
     let pos = b.pos(x, ground + 1, z);
     if b.contains(pos) {
-        // TODO(merge): campaign — the signpost shows `DungeonState.name` and `tierText`; it's handed the raw ids.
+        // Handed the raw ids, which the signpost block (`blocks::adventuring`) reads.
         let nbt = campaign::signpost(p.info.start_key, p.theme().id(), p.info.tier);
         b.canvas().block_entity(pos, nbt);
     }

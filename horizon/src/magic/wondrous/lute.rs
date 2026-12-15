@@ -19,8 +19,9 @@ fn lute() -> &'static instruments::Instrument {
     instruments::instrument(LUTE).expect("the lute is an instrument")
 }
 
-/// The empowered song: Regeneration II for everyone within 24 blocks (Java `playEmpowered`). The
-/// Bard's instrument slot calls this too. TODO(merge): classes (`BardInstrumentSlot`).
+/// The empowered song: Regeneration II for everyone within 24 blocks (Java `playEmpowered`).
+// TODO(port): the Bard's instrument slot (Java `BardInstrumentSlot`: G key, `play_bard_instrument` C2S,
+// `InstrumentSlotHud`) plays this when an attuned Doss Lute is carried.
 pub fn play_empowered(host: &mut dyn ServerHost, player: PlayerRef) {
     instruments::play_as_bard(host, player, lute(), AMPLIFIER, RADIUS);
 }
@@ -34,7 +35,7 @@ pub fn has_active_lute(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
 }
 
 /// Animal Friends: a new companion of a Bard carrying an active Doss Lute gets +4 max health
-/// (Java `empowerCompanion`). Called by the Bard's Animal Friends. TODO(merge): classes.
+/// (Java `empowerCompanion`). Called by the Bard's Animal Friends (`classes::bard::activate`).
 pub fn empower_companion(host: &mut dyn ServerHost, companion: LivingRef, bard: PlayerRef) {
     if !has_active_lute(host, bard) {
         return;

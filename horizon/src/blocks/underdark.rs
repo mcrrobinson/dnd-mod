@@ -2,8 +2,7 @@
 //! walkers, the duergar brazier that burns what stands on it, the chain cage, and the ripplebark
 //! and barrelstalk you can harvest. Lichen, fungi, faerzress and web bridges are decorative.
 //!
-//! - Rift veil and rift anchor: TODO(merge): systems — `UnderdarkRifts.veilContact` /
-//!   `useAnchor`. The anchor's use is claimed here so it doesn't fall through.
+//! - Rift veil and rift anchor: handed to `world::underdark::travel::{veil_contact, use_anchor}`.
 //! - Zurkhwood and nightlight spores grow configured features (TODO(horizon-api), see GAPS).
 
 use std::sync::OnceLock;
@@ -66,7 +65,8 @@ fn pos_of(p: mod_api::BlockPos) -> [i32; 3] {
 /// TODO(horizon-api): entity type tags aren't readable from the level host; the drow kinds are
 /// matched by id (`entities::underdark::drow::KINDS`).
 pub fn web_walker(kind: &str) -> bool {
-    matches!(kind, "minecraft:spider" | "minecraft:cave_spider") || crate::entities::underdark::drow::is_drow_kind(kind)
+    matches!(kind, "minecraft:spider" | "minecraft:cave_spider")
+        || crate::entities::underdark::drow::is_drow_kind(kind)
 }
 
 struct SpidersilkCurtain;
@@ -243,13 +243,13 @@ impl mod_api::BlockPart for ChainCage {
             ) {
                 set_stack(host, level, click.pos, &text, true, true);
                 cage_sound(host, level, click.pos, true);
-                // TODO(merge): campaign — `Captives.freeNear(world, pos, player)`.
+                // TODO(port): `Captives.freeNear(world, pos, player)`.
             }
             return Some(InteractionResult::Consume);
         }
         set_stack(host, level, click.pos, &text, !open, false);
         cage_sound(host, level, click.pos, !open);
-        // TODO(merge): campaign — `Captives.freeNear(world, pos, player)` when opened, and on break.
+        // TODO(port): `Captives.freeNear(world, pos, player)` when opened, and on break.
         Some(InteractionResult::Success)
     }
 

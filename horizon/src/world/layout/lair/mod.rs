@@ -131,12 +131,14 @@ fn locate(site: &mut dyn Site, kind: Kind) -> Option<Start> {
 
 /// Whether a dragon lair or dwarven fortress really starts within `CLEARANCE` chunks.
 fn near_other_structure(site: &mut dyn Site) -> bool {
-    if site::near_generating(site, &DRAGON_LAIRS, CLEARANCE, locate_storm).is_some() {
-        return true;
-    }
-    // TODO(merge): world fortress fork — ask the dwarven fortress's locate here too
-    // (`site::near_generating(site, &DWARVEN_FORTRESSES, CLEARANCE, fortress::locate)`).
-    false
+    site::near_generating(site, &DRAGON_LAIRS, CLEARANCE, locate_storm).is_some()
+        || site::near_generating(
+            site,
+            &crate::world::layout::spread::DWARVEN_FORTRESSES,
+            CLEARANCE,
+            crate::world::layout::fortress::locate,
+        )
+        .is_some()
 }
 
 fn load(kind: &str, f: &PieceData) -> Result<Arc<dyn Piece>, String> {

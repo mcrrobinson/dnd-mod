@@ -20,16 +20,22 @@ pub fn lair_near(seed: i64, cx: i32, cz: i32) -> bool {
 }
 
 /// Java `nearLair`: a dragon or frost lair really generates within `LAIR_RADIUS` chunks.
-pub fn lair_generating_near(seed: i64, cx: i32, cz: i32) -> bool {
-    // TODO(merge): lairs — the Java runs each nearby lair start's own site check
-    // (`StructureProximity.nearGenerating`); until the lair layouts merge only the grid starts are counted.
-    lair_near(seed, cx, cz)
+pub fn lair_generating_near(site: &mut dyn Site) -> bool {
+    use crate::world::layout::{lair, site::near_generating};
+    near_generating(site, &DRAGON_LAIRS, LAIR_RADIUS, lair::locate_storm).is_some()
+        || near_generating(site, &FROST_LAIRS, LAIR_RADIUS, lair::locate_frost).is_some()
 }
 
 /// Java `nearGenerating(DWARVEN_FORTRESSES, FORTRESS_CLEARANCE)`.
-pub fn fortress_generating_near(seed: i64, cx: i32, cz: i32) -> bool {
-    // TODO(merge): fortress — run the fortress's own site check on each start found, as the Java does.
-    DWARVEN_FORTRESSES.near(seed, cx, cz, FORTRESS_CLEARANCE)
+pub fn fortress_generating_near(site: &mut dyn Site) -> bool {
+    use crate::world::layout::{fortress, site::near_generating};
+    near_generating(
+        site,
+        &DWARVEN_FORTRESSES,
+        FORTRESS_CLEARANCE,
+        fortress::locate,
+    )
+    .is_some()
 }
 
 pub struct TempleTerrain<'a> {

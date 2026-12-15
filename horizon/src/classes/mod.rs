@@ -119,10 +119,9 @@ pub fn server_tick_count() -> u64 {
 }
 
 /// Night on the player's level clock (13000 to 23000), always in the Underdark (Java `GameTime`).
-// TODO(merge): world — the Underdark's fixed clock belongs to the world package.
 fn is_night(host: &mut dyn ServerHost, p: PlayerRef) -> bool {
     if p.dimension(host)
-        .is_some_and(|d| d.to_string() == "dndclasses:underdark")
+        .is_some_and(|d| d.to_string() == crate::world::underdark::LEVEL)
     {
         return true;
     }
@@ -457,7 +456,7 @@ pub fn blocks_target(host: &dyn mod_api::Host, mob: mod_api::MobRef, target: Liv
         return true;
     }
     // Bard: monsters don't pick a Bard as a target.
-    // TODO(merge): systems — Java lets them while the Bard has Identity hostility (attacked recently).
+    // Java lets them while the Identity mod reports hostility; without Identity (GAPS.md) that is never.
     class == DndClass::Bard && common::is_monster(host, me)
 }
 

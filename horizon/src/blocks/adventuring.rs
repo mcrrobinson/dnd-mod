@@ -94,8 +94,9 @@ pub fn bed_works(dimension: LevelDimension) -> bool {
     !matches!(dimension, LevelDimension::Nether | LevelDimension::End)
 }
 
-/// Java `BedrollBlock`, declared on the bed template: sleeping is the bed's, the spawn point is
-/// vetoed elsewhere (TODO(merge): systems — `AdventuringBlocks` spawn veto and `BedRest` long rest).
+/// Java `BedrollBlock`, declared on the bed template: sleeping is the bed's, and so is the long rest
+/// (`systems::rest::bed`). TODO(horizon-api): `AdventuringBlocks` vetoes the bedroll setting the
+/// sleeper's spawn point; no hook for that (GAPS.md).
 struct Bedroll;
 
 #[mod_api::horizon_part]
@@ -211,8 +212,8 @@ impl mod_api::BlockPart for Signpost {
     }
 
     /// Read the sign out on the action bar.
-    /// TODO(merge): campaign — refresh from `DungeonRegistry` first (the `Dungeon` id, the dark-red
-    /// tier line and the dark-green `block.dndclasses.adventurers_signpost.cleared` line).
+    /// TODO(port): refresh from the dungeon registry first (the `Dungeon` id the layout hands over, the
+    /// dark-red tier line and the dark-green `block.dndclasses.adventurers_signpost.cleared` line).
     fn use_without_item(
         &self,
         host: &mut dyn ServerHost,

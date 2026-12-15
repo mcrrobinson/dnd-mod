@@ -40,7 +40,7 @@ pub struct FeatEntry {
 pub type FeatEntries = fn(&ClassProgress) -> Vec<FeatEntry>;
 /// The obstacles package's Obstacle Codex: one block of paragraphs per obstacle type, given the
 /// reader's class (Java `ObstacleCodex`).
-pub type Codex = fn(Option<DndClass>) -> Vec<Vec<Text>>;
+pub type Codex = fn(&dyn ClientHost, Option<DndClass>) -> Vec<Vec<Text>>;
 
 static FEATS: RwLock<Option<FeatEntries>> = RwLock::new(None);
 static CODEX: RwLock<Option<Codex>> = RwLock::new(None);
@@ -50,7 +50,7 @@ pub fn set_feat_entries(f: FeatEntries) {
     *FEATS.write().unwrap_or_else(|e| e.into_inner()) = Some(f);
 }
 
-/// TODO(merge): obstacles — `ObstacleCodex` entries.
+/// Set by `obstacles::register` (`obstacles::codex::guidebook_blocks`).
 pub fn set_codex(f: Codex) {
     *CODEX.write().unwrap_or_else(|e| e.into_inner()) = Some(f);
 }
@@ -389,18 +389,19 @@ fn abilities_pages(pages: &mut Pages<'_>, info: &ClassInfo) {
         false,
         false,
     ));
-    // TODO(merge): abilities — Java lists skills in `Skill.values()` order; this keeps the file's.
-    let mut skills: Vec<Text> = info
-        .skills
+    // Java lists them in `Skill.values()` order, expertise marked.
+    let skills: Vec<Text> = crate::d20::scores::Skill::ALL
         .iter()
-        .filter(|s| !info.expertise.contains(s))
-        .map(|s| skill_name(s))
+        .filter_map(|skill| {
+            let has = |list: &[String]| list.iter().any(|s| s.eq_ignore_ascii_case(skill.id()));
+            let name = skill_name(skill.id());
+            if has(&info.expertise) {
+                Some(name.append(Text::literal(" ◆")))
+            } else {
+                has(&info.skills).then_some(name)
+            }
+        })
         .collect();
-    skills.extend(
-        info.expertise
-            .iter()
-            .map(|s| skill_name(s).append(Text::literal(" ◆"))),
-    );
     lines.push(styled(
         Text::translate("book.dndclasses.class_guidebook.skills", vec![join(skills)]),
         "dark_purple",
@@ -548,7 +549,7 @@ fn codex_pages(pages: &mut Pages<'_>, yours: Option<DndClass>) {
         ),
     ]);
     let codex = *CODEX.read().unwrap_or_else(|e| e.into_inner());
-    for block in codex.map(|f| f(yours)).unwrap_or_default() {
+    for block in codex.map(|f| f(pages.host, yours)).unwrap_or_default() {
         pages.block(block);
     }
 }

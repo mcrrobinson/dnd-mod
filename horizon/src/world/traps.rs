@@ -743,7 +743,8 @@ impl TrapRef {
         if !d.is_kobold_trap() {
             return;
         }
-        // TODO(merge): entities — `KoboldTraps.markSpent`, which sends a Kobold Trapmaker to fix a disarmed trap.
+        // TODO(port): `KoboldTraps.markSpent` — a Kobold Trapmaker walks over to fix a disarmed trap; kobolds nearby
+        // re-arm it in place instead.
         if !d.disarmed && since >= KOBOLD_REARM_TICKS && self.kobold_near(host) {
             log::info!(
                 "[Trap] kobold rearm {} at {:?} (kobolds nearby)",
@@ -908,7 +909,7 @@ impl TrapRef {
         }
         self.set_linked(host, d, FLAME_VENT, "lit", "false");
         self.set_linked(host, d, SPIKE_TRAP, "extended", "false");
-        // TODO(merge): entities — `KoboldTraps.clear` (the Trapmaker's job list).
+        // TODO(port): `KoboldTraps.clear` (the Trapmaker's job list).
         self.set_prop(host, self.pos, "armed", "true");
         log::info!(
             "[Trap] {} trap at {:?} re-armed ({why})",
@@ -1073,12 +1074,9 @@ impl TrapRef {
         d.poison_darts = true;
         if let Some(t) = target {
             if d.drow_poison {
-                // TODO(merge): entities — `DrowPoison.afflict(target, DrowSaves.DROW_POISON)`: the drow's CON save,
-                // poisoning at once on a failure. A CON save against the trap's DC stands in.
-                let save = self.save_vs(host, d, t, Ability::Con, "dart", false);
-                if save.failed() {
-                    effect(host, t, "minecraft:poison", POISON_DART_TICKS, 0);
-                }
+                // `DrowPoison.afflict(target, DrowSaves.DROW_POISON)`: the drow's CON save.
+                use crate::entities::underdark::drow;
+                drow::afflict(host, t, None, drow::POISON_DC);
                 d.poison_darts = false;
             } else {
                 d.poison_darts = self
@@ -1510,12 +1508,7 @@ fn is_kobold(host: &dyn ServerHost, e: EntityRef) -> bool {
 /// players Honored with the Kobold Tribes over a kobold trap.
 fn spares(host: &mut dyn ServerHost, d: &TrapData, e: EntityRef) -> bool {
     let kind = e.kind(host).map(|k| k.id(host)).unwrap_or_default();
-    // TODO(merge): entities — `DrowAllies.isAlly`; the drow and spiders by kind stand in.
-    if d.drow_poison
-        && (kind.starts_with("dndclasses:drow")
-            || kind == "minecraft:spider"
-            || kind == "minecraft:cave_spider")
-    {
+    if d.drow_poison && crate::entities::underdark::drow::is_ally(e.id()) {
         return true;
     }
     if d.faction.as_deref() == Some(KOBOLDS) {

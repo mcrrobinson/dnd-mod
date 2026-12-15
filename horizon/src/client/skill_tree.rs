@@ -66,7 +66,7 @@ pub struct ExtraTab {
 
 static EXTRA_TABS: RwLock<Vec<ExtraTab>> = RwLock::new(Vec::new());
 
-/// Adds a tab after Skills (Character: `client::character_tab`; TODO(merge): magic — `MagicItemsTab`).
+/// Adds a tab after Skills (Character: `client::character_tab`; Magic Items: `magic::table_tab`).
 pub fn add_tab(tab: ExtraTab) {
     EXTRA_TABS
         .write()

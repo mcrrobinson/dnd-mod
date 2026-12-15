@@ -275,7 +275,7 @@ impl<'a> Builder<'a> {
         if let Nbt::Compound(entries) = &mut nbt {
             entries.retain(|(k, _)| k != "horizon:finalize");
         }
-        // TODO(merge): entities — MimicEntity reads its loot table and rest yaw from this attachment.
+        // Read by `entities::beasts::mimic` (loot table and rest yaw).
         place::attach(
             &mut nbt,
             "mimic",

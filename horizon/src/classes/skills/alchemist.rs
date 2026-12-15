@@ -28,6 +28,23 @@ pub const IDS: &[&str] = &[
     TRANSMUTER,
 ];
 
+/// Class XP per bottle brewed.
+pub const BREW_XP: i32 = 2;
+pub const EFFICIENT_BREWER_CHANCE: f32 = 0.25;
+
+/// A brew finished at a stand the player used last (Java `AlchemistSkills.onBrew`): an Alchemist gets
+/// [`BREW_XP`] per bottle brewed. True when Efficient Brewer keeps the ingredient.
+pub fn on_brew(host: &mut dyn ServerHost, brewer: u128, brewed: i32) -> bool {
+    let Some(player) = host.player(brewer) else {
+        return false;
+    };
+    if common::class_of(host, brewer) != DndClass::Alchemist {
+        return false;
+    }
+    crate::systems::progression::add_xp(host, player, brewed * BREW_XP);
+    common::has_passive(host, brewer, EFFICIENT_BREWER) && super::chance(EFFICIENT_BREWER_CHANCE)
+}
+
 pub const MUTAGEN_TICKS: i32 = 10 * 20;
 pub const POTION_KILL_BONUS_XP: i32 = 2;
 pub const PHILOSOPHER_CHANCE: f32 = 0.1;

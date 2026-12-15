@@ -2,6 +2,7 @@
 //! there and the piece that is its hearth. Other packages ask [`home_at`] whether a position is in one (kin
 //! prices, hearth rest bonuses, first-visit gifts).
 
+use crate::faction::model::ids;
 use mod_api::{Host, LevelRef};
 
 /// One racial home: its structure (`dndclasses:<structure>`), the race it is home to (a `DndRace` id), the
@@ -38,55 +39,54 @@ impl Home {
     }
 }
 
-// TODO(merge): campaign — the faction ids are `FactionIds`; check them against the campaign package's.
-// TODO(merge): classes — the race ids are `DndRace.id()`; check them against the classes package's.
+// Races are `DndRace::id()` strings (`core::character`); factions are `faction::model::ids`.
 pub const HOMES: [Home; 7] = [
     Home {
         structure: "hobbit_village",
         race: "halfling",
-        faction: "dndclasses:hobbits",
+        faction: ids::HOBBITS,
         hearth: "hobbit_inn",
         welcome_basket: true,
     },
     Home {
         structure: "dwarven_fortress",
         race: "dwarf",
-        faction: "dndclasses:mountain_dwarves",
+        faction: ids::MOUNTAIN_DWARVES,
         hearth: "great_hall",
         welcome_basket: false,
     },
     Home {
         structure: "elven_enclave",
         race: "elf",
-        faction: "dndclasses:sylvan_court",
+        faction: ids::SYLVAN_COURT,
         hearth: "elven_speakers_hall",
         welcome_basket: false,
     },
     Home {
         structure: "dragon_temple",
         race: "dragonborn",
-        faction: "dndclasses:dragonsworn",
+        faction: ids::DRAGONSWORN,
         hearth: "dragon_temple_sanctum",
         welcome_basket: false,
     },
     Home {
         structure: "orc_stronghold",
         race: "halforc",
-        faction: "dndclasses:bloodtusk_horde",
+        faction: ids::BLOODTUSK_HORDE,
         hearth: "longhouse",
         welcome_basket: false,
     },
     Home {
         structure: "brimstone_sanctum",
         race: "tiefling",
-        faction: "dndclasses:brimstone_covenant",
+        faction: ids::BRIMSTONE_COVENANT,
         hearth: "brimstone_sanctum_pact_hall",
         welcome_basket: false,
     },
     Home {
         structure: "cogsdeep",
         race: "gnome",
-        faction: "dndclasses:tinkers_guild",
+        faction: ids::TINKERS_GUILD,
         hearth: "cogsdeep_commons",
         welcome_basket: false,
     },

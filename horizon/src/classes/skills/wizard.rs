@@ -27,6 +27,32 @@ pub const IDS: &[&str] = &[
     ABJURATION,
 ];
 
+/// Whether the player is a Wizard of the School of Evocation (Java `WizardSkills.isEvoker`).
+pub fn is_evoker(host: &mut dyn mod_api::ServerHost, player: u128) -> bool {
+    common::class_of(host, player) == crate::core::DndClass::Wizard
+        && common::has_subclass(host, player, EVOCATION)
+}
+
+/// Sculpt Spells (Java `WizardSkills.spares`): a party member of the Wizard's, or a pet of theirs or of a
+/// party member.
+pub fn spares(
+    host: &mut dyn mod_api::ServerHost,
+    wizard: u128,
+    target: mod_api::EntityRef,
+) -> bool {
+    if let Some(uuid) = target
+        .known_uuid(host)
+        .filter(|u| host.player(*u).is_some())
+        && crate::systems::party::same_party(host, wizard, uuid)
+    {
+        return true;
+    }
+    let Some(owner) = host.living(target).and_then(|l| l.owner(host)) else {
+        return false;
+    };
+    owner == wizard || crate::systems::party::same_party(host, wizard, owner)
+}
+
 /// The staffs (Java `ExtendedSwordItem`).
 pub const STAFFS: &[&str] = &[
     "dndclasses:staff_of_ice",

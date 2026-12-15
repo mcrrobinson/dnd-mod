@@ -495,7 +495,7 @@ fn layout(info: Info, site: &PlanSite, mut grid: Grid, random: &mut dyn Draws) -
             pieces.push(corridor);
         }
     }
-    // TODO(merge): campaign — the Java hands every room the whole plan (`DungeonState` summary) for its ward.
+    // The rooms aren't handed the whole plan; `dungeon::learn_room` rebuilds it from the wards.
     Layout {
         info,
         pieces,

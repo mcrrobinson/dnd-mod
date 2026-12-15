@@ -10,9 +10,9 @@
 //! forged. Each result goes to the DM as it comes in, then a summary with [Passed] / [Failed] buttons that fill in
 //! `/dm apply`.
 //!
-//! TODO(merge): d20 — the Java prompt sits on the d20 HUD (idle die, "DM calls for ...", timer) and is answered
-//! with the roll key (Y). d20's HUD has no prompt yet, so the prompt is a chat card with a [Roll] button that runs
-//! `/dmroll`.
+//! TODO(port): the d20 HUD roll-call prompt (idle die, "DM calls for ...", timer) answered with the roll key (Y),
+//! Java `DmRollCalls` + `D20Hud`; d20's HUD has no prompt and Y has no handler, so the prompt is a chat card with a
+//! [Roll] button that runs `/dmroll`.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Mutex;

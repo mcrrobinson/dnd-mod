@@ -1646,10 +1646,11 @@ fn raise_dead(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityRef
     };
     let phase = phase(me);
     let wave = 2 + phase;
-    // TODO(merge): obstacles — `ObstacleTypes.DESECRATED_ALTAR.consecratedNear(world, pos,
-    // CONSECRATED_RADIUS)`: a consecrated altar raises the dead at CONSECRATED_MINION_HEALTH.
-    let consecrated = false;
     let at = c::pos(host, me);
+    // A consecrated altar nearby raises the dead at CONSECRATED_MINION_HEALTH.
+    let block = at.map(|v| v.floor() as i32);
+    let consecrated =
+        crate::obstacles::divine::consecrated_near(&*host, level, block, CONSECRATED_RADIUS);
     for i in 0..wave {
         let kind = pick_minion(phase, i);
         let Some(spot) = c::standing_room(host, level, at, 2.0, 4.0, 16, 2, 3, 0.35, 1.99) else {

@@ -160,6 +160,10 @@ struct Kobold {
     // Trapmaker
     snares: Vec<[i32; 3]>,
     next_snare_at: i64,
+    /// The target Pack Tactics gives advantage against, as of the last tick (the d20 attack mode reads it).
+    pack_vs: Option<u32>,
+    /// In bright Overworld daylight (Sunlight Sensitivity), refreshed every 10 ticks.
+    sunlit: bool,
 }
 
 static BRAINS: Brains<Kobold> = Brains::new();
@@ -243,9 +247,65 @@ fn targets() -> GoalList {
         (1, spec::revenge(false)),
         // The faction predicate is applied in the tick (a player it may not target is dropped).
         (2, spec::target_players(true)),
-        // TODO(merge): faction — `FactionAllyGoal(ALLY_RANGE, fightsBeside)`: at Exalted, kobolds join
-        // their friend's fights.
+        // `FactionAllyGoal(ALLY_RANGE, fightsBeside)` (priority 3) runs in the tick: `ally_tick`.
     ]
+}
+
+/// `FactionAllyGoal(ALLY_RANGE, fightsBeside)`: with no target of its own, a kobold joins an Exalted friend's
+/// fight against whoever hurt them or a mob going for them (never a player, a kobold, a creeper or the friend's
+/// pet).
+fn ally_tick(host: &mut dyn ServerHost, me: EntityRef) {
+    let p = c::pos(host, me);
+    for player in me
+        .level(host)
+        .and_then(|l| l.online_players(host))
+        .unwrap_or_default()
+    {
+        let pe = player.entity();
+        if !c::is_alive(host, pe)
+            || player.is_spectator(host).unwrap_or(false)
+            || c::dist_sq(c::pos(host, pe), p) > ALLY_RANGE * ALLY_RANGE
+            || tier(host, me, player) != ReputationTier::Exalted
+        {
+            continue;
+        }
+        if let Some(foe) = ally_foe(host, me, player) {
+            if let Some(mob) = host.mob(me) {
+                mob.set_target(host, Some(LivingRef::new(foe)));
+            }
+            c::log_action(host, me, "fights at a friend's side", Some(foe));
+            return;
+        }
+    }
+}
+
+fn ally_foe(host: &mut dyn ServerHost, me: EntityRef, friend: PlayerRef) -> Option<EntityRef> {
+    // TODO(horizon-api): no last-hurt time for a player, so a past attacker counts while it's alive and near.
+    if let Some(attacker) = LivingRef::new(friend.entity()).last_attacker(host)
+        && is_ally_foe(host, me, attacker, friend)
+    {
+        return Some(attacker);
+    }
+    let (min, max) = c::box_grown(host, me, ALLY_RANGE);
+    c::living_in(host, me, min, max)
+        .into_iter()
+        .find(|&m| is_ally_foe(host, me, m, friend))
+}
+
+fn is_ally_foe(host: &mut dyn ServerHost, me: EntityRef, e: EntityRef, friend: PlayerRef) -> bool {
+    let targets_friend = host
+        .mob(e)
+        .and_then(|mob| mob.target(host))
+        .is_some_and(|t| t.entity().id() == friend.entity().id());
+    c::is_alive(host, e)
+        && e.id() != me.id()
+        && c::as_player(host, e).is_none()
+        && !is_kobold(e.id())
+        && e.kind(host)
+            .is_none_or(|k| k.id(host) != "minecraft:creeper")
+        && LivingRef::new(e).owner(host) != Some(friend.uuid())
+        && c::dist_sq(c::pos(host, me), c::pos(host, e)) <= ALLY_RANGE * ALLY_RANGE
+        && (c::is_monster(host, e) || targets_friend)
 }
 
 const KEEP: &[&str] = &[
@@ -559,8 +619,8 @@ impl EntityPart for KoboldPart {
                 repath: 0,
             },
         );
-        // TODO(merge): items — the Trapmaker's `KoboldRearmGoal` (priority 4) needs the trap blocks'
-        // `TrapTriggerBlockEntity` (spent/disarmed state, `rearm`).
+        // TODO(port): the Trapmaker's `KoboldRearmGoal` (priority 4) and `KoboldTraps` (the spent-trap job list
+        // `world::traps` would mark; `TrapRef::rearm` is there).
     }
 
     fn general_entity_tick(
@@ -610,8 +670,27 @@ fn tick(host: &mut dyn ServerHost, me: EntityRef, kind: Kind) {
     if let Some(victim) = melee::take_strike(me.id()).and_then(|id| host.entity(id)) {
         jab(host, me, victim);
     }
+    // `FactionAllyGoal` looks round every 5 ticks while the kobold has nothing to fight.
+    if age % 5 == 0 && target_of(host, me).is_none() {
+        ally_tick(host, me);
+    }
     check_target(host, me, age);
     let target = target_of(host, me);
+    // Pack Tactics and Sunlight Sensitivity for the d20 attack modes, which can't reach the host.
+    let pack_vs = target
+        .filter(|t| pack_tactics(host, me, *t))
+        .map(|t| t.id());
+    let sunlit = if age % 10 == 0 {
+        Some(sunlight_sensitivity(host, me))
+    } else {
+        None
+    };
+    BRAINS.with(me.id(), |b| {
+        b.pack_vs = pack_vs;
+        if let Some(s) = sunlit {
+            b.sunlit = s;
+        }
+    });
     if let Some(t) = target
         && let Some(player) = c::as_player(host, t)
     {
@@ -813,10 +892,22 @@ pub fn leader_near(host: &mut dyn ServerHost, e: EntityRef) -> bool {
         .any(|k| kind_of(k.id()) == Some(Kind::Dragonshield))
 }
 
-/// Java `KoboldCourage.atHome`: the warrens' and the lair's rules.
-/// TODO(merge): world — `KoboldCourage.registerHome` ("inside a warren piece", "within 48 blocks of
-/// its lair"); a kobold the world placed with a home counts as at home within its range.
+/// Java `KoboldCourage.atHome`: the `registerHome` rules, a lair guard (`AncientLairGuards`) or inside a kobold
+/// warren's piece (`KoboldWarrens`, `KoboldWarren.contains`); also a kobold the world placed with a home, within
+/// its range.
 pub fn at_home(host: &mut dyn ServerHost, kobold: EntityRef) -> bool {
+    if is_lair_guard(host, kobold) {
+        return true;
+    }
+    if let (Some(level), Some(at)) = (kobold.level(host), kobold.block_position(host))
+        && level.structures_at(host, at).is_some_and(|found| {
+            found
+                .iter()
+                .any(|s| s.in_piece && s.structure == "dndclasses:kobold_warren")
+        })
+    {
+        return true;
+    }
     let home = placed::home(host, kobold);
     let Some(pos) = home.pos else {
         return false;
@@ -829,7 +920,7 @@ pub fn at_home(host: &mut dyn ServerHost, kobold: EntityRef) -> bool {
 }
 
 /// Pack Tactics: advantage when another living kobold is within [`PACK_TACTICS_RANGE`] blocks of
-/// the target. TODO(merge): d20 — `ConditionEffects.registerMobAttackMode("pack tactics", ...)`.
+/// the target. The d20 attack mode (`register_attack_modes`) reads the tick's answer.
 pub fn pack_tactics(host: &mut dyn ServerHost, attacker: EntityRef, target: EntityRef) -> bool {
     if !is_kobold(attacker.id()) {
         return false;
@@ -843,10 +934,30 @@ pub fn pack_tactics(host: &mut dyn ServerHost, attacker: EntityRef, target: Enti
     })
 }
 
-/// Sunlight Sensitivity: disadvantage in bright Overworld daylight. TODO(merge): d20 —
-/// `ConditionEffects.registerMobAttackMode("sunlight sensitivity", ...)`.
+/// Sunlight Sensitivity: disadvantage in bright Overworld daylight (read by `register_attack_modes`).
 pub fn sunlight_sensitivity(host: &mut dyn ServerHost, attacker: EntityRef) -> bool {
     is_kobold(attacker.id()) && is_sunlit(host, attacker)
+}
+
+/// Java `ConditionEffects.registerMobAttackMode("pack tactics" / "sunlight sensitivity")`, from the kobolds'
+/// cached answers.
+pub fn register_attack_modes() {
+    use crate::d20::conditions::effects::register_mob_attack_mode;
+    use crate::d20::dice::Advantage;
+    register_mob_attack_mode("pack tactics", |attacker, target| {
+        if BRAINS.contains(attacker) && BRAINS.read(attacker, |b| b.pack_vs == Some(target)) {
+            Advantage::Advantage
+        } else {
+            Advantage::Normal
+        }
+    });
+    register_mob_attack_mode("sunlight sensitivity", |attacker, _| {
+        if BRAINS.contains(attacker) && BRAINS.read(attacker, |b| b.sunlit) {
+            Advantage::Disadvantage
+        } else {
+            Advantage::Normal
+        }
+    });
 }
 
 /// By day in the Overworld with sky light [`SUNLIGHT_LEVEL`]+ at the eyes.
@@ -991,8 +1102,8 @@ fn tick_flee(
     }
     let p = c::pos(host, me);
     let t = c::pos(host, threat);
-    // TODO(merge): world — `KoboldCourage.refugeOf`: a badly hurt kobold in a warren makes for the
-    // nearest 1x1 bolt-hole first.
+    // TODO(horizon-api): `KoboldCourage.refugeOf` (a badly hurt kobold in a warren makes for the nearest 1x1
+    // bolt-hole first) needs the warren start's pieces; `structures_at` names no pieces (GAPS.md).
     let mut goal = None;
     if low {
         // Towards the pack: the nearest kobold further from the threat than this one.
@@ -1122,8 +1233,8 @@ fn warn_of_wyrm_killer(host: &mut dyn ServerHost, me: EntityRef, age: i64) {
 }
 
 /// What tribute an item is worth in a Dragon Tribute Bowl (0 for none), for the items package's
-/// bowl. TODO(merge): items — `TributeBowlBlock` calls `KoboldTribute.offer` with this and
-/// [`TRIBUTE_DAILY_CAP`] (`Reputation.Cap.TRIBUTE`).
+/// bowl. TODO(port): the Dragon Tribute Bowl's `BlockPart` (Java `TributeBowlBlock`, GAPS.md) calls
+/// `KoboldTribute.offer` with this and [`TRIBUTE_DAILY_CAP`] (`Reputation.Cap.TRIBUTE`).
 pub fn tribute_value(item: &str) -> i32 {
     match item {
         "minecraft:gold_ingot" => TRIBUTE_INGOT,
@@ -1610,9 +1721,8 @@ pub fn place(
     {
         return;
     }
-    // TODO(merge): items — `KoboldSnareBlockEntity.setKoboldOwner(uuid, expiresAt)`: the snare block
-    // isn't ported yet, so its owner and expiry are kept here and the snare is cleared in
-    // `server_tick` when it expires.
+    // TODO(port): the Kobold Snare's `BlockPart`/block entity (Java `KoboldSnareBlockEntity.setKoboldOwner`,
+    // GAPS.md); until then its owner and expiry are kept here and the snare is cleared in `server_tick`.
     let now = c::game_time(host, kobold);
     if let Some(dimension) = level.dimension().id(host) {
         snares(|s| {

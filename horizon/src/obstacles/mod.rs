@@ -665,6 +665,7 @@ pub fn register(r: &mut dyn Registrar) {
         t.register_keys(r);
     }
     interactions::connect_party();
+    crate::client::guidebook::set_codex(codex::guidebook_blocks);
     hidden::register();
     sleepers::register();
 }

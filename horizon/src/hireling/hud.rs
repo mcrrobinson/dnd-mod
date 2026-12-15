@@ -30,6 +30,8 @@ pub struct Row {
     pub loyalty: i32,
     pub days_paid: i32,
     pub flags: u8,
+    /// The hireling's entity id while loaded, -1 when away.
+    pub entity_id: i32,
 }
 
 impl Row {
@@ -51,6 +53,7 @@ fn encode(rows: &Vec<Row>) -> Result<Compound, AttachmentError> {
             c.insert("loyalty".into(), Tag::Int(r.loyalty));
             c.insert("days".into(), Tag::Int(r.days_paid));
             c.insert("flags".into(), Tag::Int(i32::from(r.flags)));
+            c.insert("entity".into(), Tag::Int(r.entity_id));
             Tag::Compound(c)
         })
         .collect();
@@ -81,6 +84,7 @@ fn decode(c: &Compound) -> Result<Vec<Row>, AttachmentError> {
                 loyalty: nbt::int_or(r, "loyalty", 0),
                 days_paid: nbt::int_or(r, "days", 0),
                 flags: nbt::int_or(r, "flags", 0) as u8,
+                entity_id: nbt::int_or(r, "entity", -1),
             }),
             _ => None,
         })
@@ -145,6 +149,7 @@ pub fn sync(host: &mut dyn ServerHost) {
                         loyalty: s.loyalty,
                         days_paid: entity::days_paid(host, &s),
                         flags,
+                        entity_id: e.id() as i32,
                     }
                 }
                 // TODO(horizon-api): Java reads an unloaded hireling's snapshot for its health, loyalty and
@@ -152,6 +157,7 @@ pub fn sync(host: &mut dyn ServerHost) {
                 None => Row {
                     name: record.name.clone(),
                     flags: AWAY | if record.waiting { WAITING } else { 0 },
+                    entity_id: -1,
                     ..Row::default()
                 },
             };
@@ -202,6 +208,30 @@ pub fn client_tick(host: &mut dyn ClientHost) {
         None => Vec::new(),
     };
     *ROWS.lock().unwrap_or_else(|e| e.into_inner()) = rows;
+}
+
+/// Whether one of the local player's conscious hirelings of `role` is within `radius` of them (Java
+/// `HirelingHud.roleNear`).
+pub fn role_near(
+    host: &dyn ClientHost,
+    me: mod_api::PlayerRef,
+    role: super::model::Role,
+    radius: f64,
+) -> bool {
+    let Some(at) = me.entity().position(host) else {
+        return false;
+    };
+    rows(host).iter().any(|row| {
+        row.role == role.ordinal() as i32
+            && row.entity_id >= 0
+            && !row.has(KNOCKED_OUT)
+            && host
+                .entity(row.entity_id as u32)
+                .and_then(|e| e.position(host))
+                .is_some_and(|p| {
+                    (0..3).map(|i| (p[i] - at[i]).powi(2)).sum::<f64>() <= radius * radius
+                })
+    })
 }
 
 fn rows(host: &dyn ClientHost) -> Vec<Row> {
@@ -342,6 +372,7 @@ mod tests {
             loyalty: 85,
             days_paid: 2,
             flags: DEVOTED | WAITING,
+            entity_id: 42,
         }];
         assert_eq!(decode(&encode(&rows).unwrap()).unwrap(), rows);
     }

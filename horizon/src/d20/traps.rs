@@ -42,7 +42,7 @@ pub trait Trap {
 
 /// Class XP for the systems package (Java `Progression.addXp`).
 pub type XpSink = fn(&mut dyn ServerHost, PlayerRef, i32);
-// TODO(merge): systems — `d20::traps::set_xp_sink(progression::add_xp)`.
+// Set by `systems::integration`.
 static XP_SINK: RwLock<Option<XpSink>> = RwLock::new(None);
 
 pub fn set_xp_sink(f: XpSink) {

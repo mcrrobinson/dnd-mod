@@ -16,13 +16,13 @@ pub mod enchantments;
 pub mod entities;
 pub mod faction;
 pub mod hireling;
-pub mod raid;
 pub mod items;
 pub mod magic;
 pub mod music;
 pub mod obstacles;
 pub mod quest;
 pub mod races;
+pub mod raid;
 pub mod systems;
 pub mod tavern;
 pub mod world;
@@ -322,9 +322,9 @@ impl Hooks for DndMod {
         event: &mut mod_api::EntityJoinLevelEvent<'_>,
     ) -> mod_api::Flow {
         if let Flow::Cancel = {
-        entities::entity_join(host, event);
-        quest::hooks::entity_joined(host, event.entity);
-        mod_api::Flow::Continue
+            entities::entity_join(host, event);
+            quest::hooks::entity_joined(host, event.entity);
+            mod_api::Flow::Continue
         } {
             return Flow::Cancel;
         }
@@ -420,7 +420,9 @@ impl Hooks for DndMod {
 
     fn living_death(&self, host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>) -> Flow {
         // A hired hireling is knocked out instead.
-        if let Flow::Cancel = quest::hooks::living_death(host, event.entity, event.source.damage_type) {
+        if let Flow::Cancel =
+            quest::hooks::living_death(host, event.entity, event.source.damage_type)
+        {
             return Flow::Cancel;
         }
         // The Deck's Fates comes before the Downed rules and the locket.
@@ -485,7 +487,11 @@ impl Hooks for DndMod {
 
     fn attack_entity(&self, host: &mut dyn ServerHost, event: &mut AttackEntityEvent<'_>) -> Flow {
         // A player the DM froze can't swing.
-        if host.players().acting_player().is_some_and(|p| dm::guard::is_frozen_entity(p.entity().id())) {
+        if host
+            .players()
+            .acting_player()
+            .is_some_and(|p| dm::guard::is_frozen_entity(p.entity().id()))
+        {
             return Flow::Cancel;
         }
         quest::hooks::attack_entity(host, event.entity);
@@ -854,6 +860,15 @@ impl Hooks for DndMod {
     fn item_attribute_modifier(&self, event: &mut ItemAttributeModifierEvent<'_>) {
         magic::gear::item_attribute_modifier(event.stack, event.modifiers);
         magic::corrosion::item_attribute_modifier(event.stack, event.modifiers);
+    }
+
+    fn item_durability_cancel(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut mod_api::ItemDurabilityCancelEvent<'_>,
+    ) -> Flow {
+        classes::skills::artificer::item_durability_cancel(host, event);
+        Flow::Continue
     }
 
     fn item_tooltip(&self, host: &dyn ClientHost, event: &mut ItemTooltipEvent<'_>) {

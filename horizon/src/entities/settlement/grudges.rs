@@ -457,8 +457,7 @@ fn judge(host: &mut dyn ServerHost, law: &Law, player: PlayerRef, offence: Offen
     if crate::systems::lifecycle::active_race_of(host, player).id() != race {
         return Verdict::Grudge;
     }
-    let verdict =
-        dwarves::daily_warning(player.uuid(), law.faction, crate::systems::rest::day(host));
+    let verdict = dwarves::daily_warning(host, player.uuid(), law.faction);
     // `kinWarning`'s message (Sylvan Law's `warn` sends the same).
     if verdict == Verdict::Warning {
         let _ = player.action_bar(

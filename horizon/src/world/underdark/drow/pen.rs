@@ -21,7 +21,7 @@ pub const CAPTIVES: [&str; 3] = [
     "dndclasses:wood_elf",
 ];
 /// `#dndclasses:underdark/pen_beasts`, in the tag's order.
-// TODO(merge): data — the Java read the entity tag at build time; keep this in step with the tag's JSON.
+// The Java read the entity tag at build time; keep this in step with the tag's JSON.
 pub const PEN_BEASTS: [&str; 2] = ["minecraft:spider", "dndclasses:troll"];
 
 #[derive(Clone, Debug, PartialEq, Eq)]

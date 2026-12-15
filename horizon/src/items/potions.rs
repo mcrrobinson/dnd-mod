@@ -153,19 +153,40 @@ pub fn potion_brew_pre(host: &mut dyn ServerHost, event: &mut PotionBrewPreEvent
         let _ = level.destroy_block(host, p, true, None, false);
         return Flow::Cancel;
     }
+    // The slots as they were, so the post hook can tell which bottles brewed.
+    BEFORE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_or_insert_with(HashMap::new)
+        .insert(event.pos, event.stacks.clone());
     Flow::Continue
 }
+
+/// Each stand's slots just before its brew, read back by [`potion_brew_post`].
+type Slots = [Option<mod_api::ItemStack>; 5];
+static BEFORE: Mutex<Option<HashMap<[i32; 3], Slots>>> = Mutex::new(None);
 
 /// After a brew: the Alchemist's brewing XP and Efficient Brewer.
 pub fn potion_brew_post(host: &mut dyn ServerHost, event: &mut PotionBrewPostEvent<'_>) {
     let brewer = stands_at(host, event.pos)
         .into_iter()
         .find_map(|(_, dim)| last_user().get(&(dim, event.pos)).copied());
-    let Some(brewer) = brewer else { return };
-    let _alchemist = class_of(host, brewer) == DndClass::Alchemist;
-    // TODO(merge): classes — Java `AlchemistSkills.onBrew(world, brewer, slots)`: XP per bottle
-    // brewed, and Efficient Brewer's chance to keep the ingredient. Post fires after the
-    // ingredient is used; the classes package puts it back in `event.stacks[3]`.
+    let before = BEFORE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_mut()
+        .and_then(|m| m.remove(&event.pos));
+    let (Some(brewer), Some(before)) = (brewer, before) else {
+        return;
+    };
+    // Java counts the bottles with a recipe for the ingredient: exactly the ones the brew changed.
+    let brewed = (0..3)
+        .filter(|i| before[*i].is_some() && before[*i] != event.stacks[*i])
+        .count() as i32;
+    // Efficient Brewer: the ingredient (already used up by now) goes back.
+    if crate::classes::skills::alchemist::on_brew(host, brewer, brewed) {
+        event.stacks[3] = before[3].clone();
+    }
 }
 
 /// Why `class` can't open the stand `block`, if it can't (Java `BrewingStandBlockMixin`,

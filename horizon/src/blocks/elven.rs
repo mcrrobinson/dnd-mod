@@ -1,7 +1,8 @@
 //! Elven blocks (Java `Blocks/elven/`): the Moonpetal, a flower that opens at night. Its suspicious
 //! stew effect (night vision, 5 s) is the declaration's. Glimmercap, rope planks and the rest are
 //! decorative.
-//! TODO(merge): systems — `SylvanGlyphStoneBlock` (glyph network register/unregister on place/break).
+//! TODO(port): `SylvanGlyphStoneBlock` as a two-high block (placing the upper half, breaking both; GAPS.md). The
+//! Java has no glyph network behind it.
 
 use std::sync::OnceLock;
 

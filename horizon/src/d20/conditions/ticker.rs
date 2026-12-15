@@ -23,8 +23,7 @@ static GONE_SINCE: Mutex<Option<HashMap<String, i64>>> = Mutex::new(None);
 
 /// Whether a Downed player's repeat saves pause (the systems package's Downed state).
 pub type DownedSource = fn(&mut dyn ServerHost, u128) -> bool;
-// TODO(merge): systems — `d20::conditions::ticker::set_downed_source(downed::is)`, and call
-// `conditions::end_matching(.., |i| i.condition != Petrified, EndReason::Downed, None)` when a player goes Downed.
+// Set by `systems::integration` (which also ends conditions when a player goes Downed).
 static DOWNED: RwLock<Option<DownedSource>> = RwLock::new(None);
 
 pub fn set_downed_source(f: DownedSource) {

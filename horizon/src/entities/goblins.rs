@@ -416,8 +416,7 @@ fn load(host: &mut dyn ServerHost, me: EntityRef) {
     if guard.is_some() && saved_guard.is_none() {
         let _ = placed::GUARD_POS.set(host, Holder::Entity(me.id()), guard);
     }
-    // TODO(merge): world — `findOldCamp` (camps generated before `CampCenter` was saved) needs
-    // `GoblinCampLaw.campCenterNear`.
+    // Java's `findOldCamp` migrated camps generated before `CampCenter` was saved; the port has no such worlds.
     brain(me.id(), |b| {
         b.loaded = true;
         b.camp_center = camp;
@@ -479,6 +478,20 @@ pub fn set_camp_center(host: &mut dyn ServerHost, goblin: EntityRef, center: [i3
     brain(goblin.id(), |b| {
         b.camp_center = Some(center);
         b.home = Some((center, CAMP_ROAM));
+    });
+}
+
+/// Posts a warlord at `pos`: it stays within [`GUARD_RADIUS`] blocks of it unless it's chasing something
+/// (Java `GoblinWarlordEntity.setGuardPos`; a goblin raid's rally point).
+pub fn set_guard_pos(host: &mut dyn ServerHost, goblin: EntityRef, pos: [i32; 3]) {
+    let _ = placed::GUARD_POS.set(host, Holder::Entity(goblin.id()), Some(pos));
+    if let Some(mob) = host.mob(goblin) {
+        mob.restrict_to(host, pos, GUARD_RADIUS);
+    }
+    brain(goblin.id(), |b| {
+        if b.camp_center.is_none() {
+            b.home = Some((pos, GUARD_RADIUS));
+        }
     });
 }
 

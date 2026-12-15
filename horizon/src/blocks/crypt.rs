@@ -13,7 +13,6 @@ use super::{
     action_bar, air, dir_name, horizontal_facing, is_air, is_block, notify_all, opposite,
     parse_dir, prop, prop_bool, step, with, yaw_of,
 };
-use crate::core::{CHARACTER, DndClass};
 
 pub const SARCOPHAGUS: &str = "dndclasses:sarcophagus";
 pub const WAKE_SOUND: &str = "minecraft:block.grindstone.use";
@@ -30,14 +29,6 @@ pub fn register(r: &mut dyn mod_api::Registrar) {
 /// the foot is behind it.
 pub fn toward_other_part(head: bool, facing: Direction) -> Direction {
     if head { opposite(facing) } else { facing }
-}
-
-/// Java `CryptSleepers.undeadAllied`: a Necromancer (TODO(merge): systems — or one in the
-/// player's party within the escort radius).
-fn undead_allied(host: &mut dyn ServerHost, player: u128) -> bool {
-    CHARACTER
-        .get(host, mod_api::Holder::Player(player))
-        .is_ok_and(|c| c.class == DndClass::Necromancer)
 }
 
 struct Sarcophagus;
@@ -106,7 +97,7 @@ impl mod_api::BlockPart for Sarcophagus {
         }
         let player = host.player(click.player)?;
         let creative = super::is_creative(host, player);
-        if !creative && undead_allied(host, click.player) {
+        if !creative && crate::obstacles::sleepers::undead_allied(host, player) {
             action_bar(
                 host,
                 click.player,

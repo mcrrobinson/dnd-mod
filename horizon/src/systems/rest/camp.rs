@@ -15,7 +15,9 @@ use super::{
     RestKind, RestSource, bed, can_long_rest, can_long_rest_on, clear_session, complete_with, day,
     refusal, session, set_session, time_of_day,
 };
-use crate::systems::downed::saves::{Advantage, Outcome, d20};
+use crate::d20::dice::Outcome as RollOutcome;
+use crate::d20::label::Label;
+use crate::d20::scores::Skill;
 use crate::systems::{downed, log, party, util};
 
 /// A minute by the fire.
@@ -135,13 +137,13 @@ pub fn add_bedroll(item_id: &'static str) {
         .push(item_id);
 }
 
-/// The abilities package's Perception check bonus for the watch roll (with its tags).
+/// The sheet's Perception check bonus, used to pick the watcher (set by `systems::integration`).
 pub fn set_perception(f: Perception) {
     *PERCEPTION.write().unwrap_or_else(|e| e.into_inner()) = Some(f);
 }
 
 pub fn is_bedroll(host: &dyn ServerHost, stack: &ItemStack) -> bool {
-    // TODO(merge): items — `AdventuringBlocks.BEDROLL_ITEM` and its colours.
+    // The coloured bedrolls are added by `blocks::adventuring`.
     let mut ids = vec!["dndclasses:bedroll"];
     ids.extend(BEDROLLS.read().unwrap_or_else(|e| e.into_inner()).iter());
     ids.iter().any(|id| {
@@ -650,8 +652,7 @@ fn force_ambush() -> bool {
 // ---- The watch (Java CampWatch) ----
 
 fn perception(host: &mut dyn ServerHost, player: PlayerRef, tags: &[&str]) -> i32 {
-    // TODO(merge): abilities — `AbilityScores.sheet(p).check(Skill.PERCEPTION)` and
-    // `SkillCheck` (tags `watch`, `underground`); 0 until it calls `set_perception`.
+    // The sheet's Perception bonus, set by `systems::integration`; picks the best watcher.
     let f = *PERCEPTION.read().unwrap_or_else(|e| e.into_inner());
     f.map_or(0, |f| f(host, player, tags))
 }
@@ -681,26 +682,24 @@ fn roll_watch(host: &mut dyn ServerHost, id: u64) {
             best = (*p, bonus);
         }
     }
-    let (watcher, bonus) = best;
-    let natural = d20(
-        if solo {
-            Advantage::Disadvantage
-        } else {
-            Advantage::Normal
-        },
-        || util::roll(20),
-    );
-    let outcome = Outcome::of(natural, bonus, WATCH_DC);
-    let nat1 = outcome == Outcome::Fumble;
-    let failed = !outcome.succeeded() || force_ambush();
+    let watcher = best.0;
     let name = util::name(host, watcher);
+    let roll = crate::d20::checks::skill(host, watcher, Skill::Perception, WATCH_DC, tags)
+        .label(Label::tr_args(
+            "skill.dndclasses.watch",
+            vec![Label::literal(name.clone())],
+        ))
+        .disadvantage_if(solo)
+        .roll(host);
+    let (natural, bonus, total) = (roll.natural, roll.modifier, roll.total());
+    let nat1 = roll.outcome == RollOutcome::Fumble;
+    let failed = !roll.succeeded() || force_ambush();
     let who = if solo {
         "solo, disadvantage".to_owned()
     } else {
         format!("{} campers", players.len())
     };
     let under = if underground { ", underground" } else { "" };
-    let total = natural + bonus;
     let detail = if failed {
         let at = AMBUSH_EARLIEST
             + ((util::random_float() * (AMBUSH_LATEST - AMBUSH_EARLIEST + 1) as f32) as i32);
@@ -712,31 +711,19 @@ fn roll_watch(host: &mut dyn ServerHost, id: u64) {
             "[Camp] watch by {name} ({who}{under}) failed: {natural} + {bonus} = {total} vs DC {WATCH_DC}, ambush{} at tick {at}",
             if nat1 { " (natural 1, elite)" } else { "" }
         );
-        util::tr_colored(
-            if nat1 {
-                "camp.dndclasses.watch.fumble"
-            } else {
-                "camp.dndclasses.watch.fail"
-            },
-            vec![],
-            "red",
-        )
+        Label::tr(if nat1 {
+            "camp.dndclasses.watch.fumble"
+        } else {
+            "camp.dndclasses.watch.fail"
+        })
     } else {
         log::info!(
             "[Camp] watch by {name} ({who}{under}) passed: {natural} + {bonus} = {total} vs DC {WATCH_DC}"
         );
-        util::tr_colored("camp.dndclasses.watch.success", vec![], "green")
+        Label::tr("camp.dndclasses.watch.success")
     };
-    // TODO(merge): d20 — `D20.show` (the d20 HUD); the action bar shows the roll meanwhile.
-    let line = Text::translate("skill.dndclasses.watch", vec![Text::literal(name)])
-        .append(Text::literal(format!(
-            ": {natural} {} {} = {total} vs DC {WATCH_DC} ",
-            if bonus < 0 { "-" } else { "+" },
-            bonus.abs()
-        )))
-        .append(detail);
     for p in players {
-        util::action_bar(host, p, line.clone());
+        crate::d20::hud::show(host, p, &roll, detail.clone());
     }
 }
 

@@ -119,7 +119,7 @@ impl mod_api::BlockPart for EggClutch {
         Some(solid_below(level, at(event.pos)))
     }
 
-    /// TODO(merge): campaign — Java `KoboldWarrenLaw.eggClutchBroken(player, pos)`: -30 Kobold Tribes
+    /// TODO(port): Java `KoboldWarrenLaw.eggClutchBroken(player, pos)`: -30 Kobold Tribes
     /// standing, and the warren turns on a player a kobold saw do it.
     fn on_destroyed_by_player(
         &self,

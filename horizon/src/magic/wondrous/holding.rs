@@ -451,7 +451,7 @@ fn tear(host: &mut dyn ServerHost, player: PlayerRef) {
             let _ = other.tell(host, message.clone());
         }
     }
-    // TODO(merge): campaign — Java `BossFight.grantAdvancement(player, RIFT_ADVANCEMENT)`.
+    crate::entities::boss::grant_advancement(host, player, RIFT_ADVANCEMENT);
     log::info!(
         "[Magic] Astral rift at {:?} ({cause}): {lost} stacks lost",
         pos.map(|c| c.floor() as i32)

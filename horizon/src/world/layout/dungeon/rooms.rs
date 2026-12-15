@@ -644,7 +644,7 @@ fn gate(
     centre: i32,
     entry: Dir,
 ) {
-    // TODO(merge): campaign — the gate's mechanics (GateState, DungeonGates) live in the campaign package.
+    // The gate's mechanics are `dungeon::gates`, from the ward's `Gate`.
     let kind = GateKind::pick(RoomRole::Gate, b.random());
     let group_seed = b.random().next_long();
     let loot_seed = b.random().next_long();
@@ -726,7 +726,7 @@ pub fn puzzle(p: &DungeonPiece, b: &mut DungeonBuilder) {
     b.room(p);
     let (w, d) = (p.width(), p.depth());
     let (mx, mz) = (w / 2, d / 2);
-    // TODO(merge): campaign — PuzzleState (solution, checks, riddle book) belongs to the campaign package.
+    // The puzzle's mechanics are `dungeon::puzzle`, from the ward's `Puzzle`.
     let solution = campaign::roll_solution(b.random(), p.info.tier);
     let defaced = campaign::roll_defaced(b.random(), &solution);
     let mut pillars = Vec::new();
@@ -769,7 +769,8 @@ pub fn puzzle(p: &DungeonPiece, b: &mut DungeonBuilder) {
                 .int("glyph", start[i]),
         );
     }
-    // TODO(merge): campaign — the lectern's riddle book (`PuzzleRooms.riddleBook`) is not written.
+    // TODO(port): the lectern's riddle book (`PuzzleRooms.riddleBook`) at generation; `dungeon::puzzle` only
+    // writes it when the puzzle resets.
     b.set(
         mx,
         1,
@@ -921,8 +922,8 @@ fn gallery(p: &DungeonPiece, b: &mut DungeonBuilder, w: i32, d: i32) {
         order.swap(i, j);
     }
     let spots = gallery_spots(w, d);
-    // TODO(merge): campaign — the first GALLERY_MIMICS spots are the champion's mimics, placed by the
-    // campaign's champion mechanics, not by the layout.
+    // The first GALLERY_MIMICS spots are left for the champion's mimics. TODO(port): the Ruin's gallery
+    // (`spawnGallery`, see `dungeon::ward::spawn_champion`).
     for (i, &o) in order.iter().enumerate() {
         if i >= GALLERY_MIMICS {
             let (x, z, facing) = spots[o];
@@ -1215,7 +1216,7 @@ pub fn vault(p: &DungeonPiece, b: &mut DungeonBuilder) {
     if p.role == Some(RoomRole::SideVault)
         && let Some(&door) = p.doors.first()
     {
-        // TODO(merge): campaign — the side vault's class-check gate (GateState).
+        // The side vault's class-check gate: `dungeon::gates`, from the ward's `Gate`.
         let kind = GateKind::pick(RoomRole::SideVault, b.random());
         let group_seed = b.random().next_long();
         let tier = campaign::obstacle_tier(p.info.tier, true);
@@ -1262,7 +1263,7 @@ pub fn reliquary(p: &DungeonPiece, b: &mut DungeonBuilder) {
     b.room(p);
     let (w, d) = (p.width(), p.depth());
     let (mx, mz) = (w / 2, d / 2);
-    // TODO(merge): campaign — the Lich's phylactery goes on this pedestal (ReliquaryPiece.phylacterySpot).
+    // The Lich's phylactery goes on this pedestal (`dungeon::ward::reliquary_spot`).
     b.set(mx, 1, mz, BlockSpec::new(PHYLACTERY_PEDESTAL));
     for [ox, oz] in [[-1, 0], [1, 0], [0, -1], [0, 1]] {
         let facing = dir_from_vector(-ox, -oz).unwrap_or(Dir::North);

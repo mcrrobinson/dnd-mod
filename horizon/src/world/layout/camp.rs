@@ -421,7 +421,7 @@ impl CampPiece {
             let yaw = random.next_float() * 360.0;
             let at = self.at(spot[0], 1, spot[1]);
             let mut nbt = place::mob_nbt("dndclasses:goblin_warrior", at, yaw, true);
-            // TODO(merge): entities — GoblinWarriorEntity.setCampCenter reads this attachment.
+            // Read by `entities::goblins` (via `placed::camp_center`).
             place::attach(
                 &mut nbt,
                 "camp_center",
@@ -433,7 +433,7 @@ impl CampPiece {
             // In front of its own tent, looking out over the camp to the gate.
             let at = self.at_side(chief, 2, 0, 1);
             let mut nbt = place::mob_nbt("dndclasses:goblin_warlord", at, gate.yaw(), true);
-            // TODO(merge): entities — GoblinWarlordEntity.setGuardPos reads this attachment.
+            // Read by `entities::goblins` (via `placed::guard_pos`).
             place::attach(
                 &mut nbt,
                 "guard_pos",

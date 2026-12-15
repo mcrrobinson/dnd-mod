@@ -9,7 +9,8 @@
 //! ```
 //! The warren law (theft from the hoard, broken egg clutches: Java `KoboldWarrenLaw`) and the kobolds' "at home"
 //! and bolt-hole lookups (`KoboldWarren`) are runtime behaviour.
-// TODO(merge): campaign — `KoboldWarrenLaw` (SettlementGrudges rules) belongs to the campaign package.
+// TODO(port): `KoboldWarrenLaw` (hoard theft and egg clutches as `SettlementGrudges` rules); the hoard-chest test
+// needs `pieceAt` (below).
 // TODO(horizon-api): `KoboldWarren.contains`/`refuge` look up loaded structure starts and their pieces at runtime
 // (`StructureAccessor.getStructureStarts`); no Horizon host call reads structure starts yet.
 

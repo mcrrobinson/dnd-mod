@@ -362,8 +362,7 @@ pub fn register(r: &mut dyn Registrar) {
         at_table_only: true,
         render,
         click,
-        // TODO(merge): items — the tab pages by buttons; it could take the wheel through `TabScroll` now.
-        scroll: None,
+        scroll: Some(scroll),
     });
 }
 
@@ -654,6 +653,21 @@ fn draw_tab(
         centered(draw, second, cx, bar_y + 11.0, color);
     }
     tooltip
+}
+
+/// The wheel turns the pages (Java `MagicItemsTab.mouseScrolled` scrolled by rows; this tab pages).
+fn scroll(amount: f64) -> bool {
+    view(|v| {
+        if v.pages <= 1 || amount == 0.0 {
+            return false;
+        }
+        v.page = if amount > 0.0 {
+            v.page.saturating_sub(1)
+        } else {
+            (v.page + 1).min(v.pages - 1)
+        };
+        true
+    })
 }
 
 fn click(

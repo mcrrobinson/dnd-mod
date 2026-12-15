@@ -178,7 +178,7 @@ pub fn second_tick(host: &mut dyn ServerHost, p: PlayerRef, living: LivingRef) {
 }
 
 /// Valor's Combat Inspiration: listeners of a Valor bard's instrument get +2 armor for `ticks`.
-// TODO(merge): items — `InstrumentItem` calls this with the players who heard the song.
+// Called by `items::instruments::play_as_bard` with the players who heard the song.
 pub fn combat_inspiration(host: &mut dyn ServerHost, bard: u128, listeners: &[u128], ticks: i32) {
     if common::class_of(host, bard) != DndClass::Bard || !common::has_subclass(host, bard, VALOR) {
         return;
@@ -215,7 +215,7 @@ fn expire_inspiration(host: &mut dyn ServerHost) {
 
 /// Song of Rest on a short rest: the best bard among the resting party heals each rester 1d6, or 2d6
 /// with the Song of Rest node. Returns the dice rolled and healed amount.
-// `ClassSpecial::on_short_rest` (`classes::specials`) calls this for every resting player.
+// The campfire short rest (`systems::rest::session`) calls this for every resting player.
 pub fn song_of_rest(host: &mut dyn ServerHost, player: u128, companions: &[u128]) -> Option<i32> {
     let mut dice = 0;
     let mut bard = None;

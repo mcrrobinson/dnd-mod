@@ -52,9 +52,8 @@ impl LegendaryResistance {
 /// The save result hook (Java `SavingThrow.registerResultHook`): returns true when `creature`
 /// spends a charge to turn this fresh failed save into a success, and tells players nearby.
 /// `resistance` is the creature's own counter (None: not a legendary creature).
-///
-/// TODO(merge): d20 — `d20::saves` should call this for every save result (with the overruled
-/// result's reason `save.dndclasses.legendary_resistance`).
+/// Legendary creatures call it from a `d20::saves::register_result_hook` (the Ancient Red Dragon:
+/// `entities::dragons::ancient::legendary_hook`).
 pub fn overrule(
     host: &mut dyn ServerHost,
     creature: EntityRef,

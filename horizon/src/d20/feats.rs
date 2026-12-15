@@ -393,7 +393,7 @@ pub fn after_long_rest(host: &mut dyn ServerHost, player: PlayerRef) {
 pub type RestsOn = fn(&mut dyn ServerHost) -> bool;
 static RESTS_ON: RwLock<Option<RestsOn>> = RwLock::new(None);
 
-// TODO(merge): systems — `d20::feats::set_rests_on(rules::rests)`.
+// Set by `systems::integration`.
 pub fn set_rests_on(f: RestsOn) {
     if let Ok(mut r) = RESTS_ON.write() {
         *r = Some(f);

@@ -73,10 +73,17 @@ fn client_fields(host: &dyn ClientHost, at: At) -> Option<ObstacleFields> {
         .map(|c| ObstacleFields::decode(&c))
 }
 
-/// Scout: in a party, a Utility-primary party member (or you) within [`SCOUT_RADIUS`] blocks.
-// TODO(merge): entities — the Java also counted your own Utility hireling (a Guide) near you, party or not; the
-// client has no hireling role view here yet.
+/// Scout: your own Utility hireling (a Guide), or in a party a Utility-primary party member (or you), within
+/// [`SCOUT_RADIUS`] blocks.
 fn scouted(host: &dyn ClientHost, me: PlayerRef, class: DndClass) -> bool {
+    if crate::hireling::hud::role_near(
+        host,
+        me,
+        crate::hireling::model::Role::Utility,
+        SCOUT_RADIUS,
+    ) {
+        return true;
+    }
     let party = crate::client::state::get().party;
     if party.is_empty() {
         return false;

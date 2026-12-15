@@ -166,7 +166,15 @@ pub fn lateral(facing: Dir) -> Dir {
 }
 
 /// The site check (Java `DragonTempleStructure.getStructurePosition`).
-fn locate(site: &mut dyn Site) -> Option<Start> {
+pub(crate) fn locate(site: &mut dyn Site) -> Option<Start> {
+    locate_near(site, terrain::lair_generating_near)
+}
+
+/// [`locate`], with the "a lair really generates near" test given (tests stand in the grid check).
+fn locate_near(
+    site: &mut dyn Site,
+    lair_generating_near: fn(&mut dyn Site) -> bool,
+) -> Option<Start> {
     let [cx, cz] = site.chunk();
     let seed = site.seed();
     let [x, z] = site.center();
@@ -176,9 +184,7 @@ fn locate(site: &mut dyn Site) -> Option<Start> {
         return None;
     }
     let s = t.find_site(x, z)?;
-    if !terrain::lair_generating_near(seed, cx, cz)
-        || terrain::fortress_generating_near(seed, cx, cz)
-    {
+    if !lair_generating_near(t.site()) || terrain::fortress_generating_near(t.site()) {
         return None;
     }
     Some(Start {

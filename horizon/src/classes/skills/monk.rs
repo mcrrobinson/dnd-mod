@@ -297,8 +297,7 @@ pub fn update_unarmored_movement(host: &mut dyn ServerHost, p: PlayerRef) {
     );
 }
 
-/// Tipsy Sway's Ale: a Drunken Master drinking Ale gets 2 mana.
-// TODO(merge): campaign — `AleItem` calls this when drunk.
+/// Tipsy Sway's Ale: a Drunken Master drinking Ale gets 2 mana (called by `tavern::ale::on_finish`).
 pub fn drank_ale(host: &mut dyn ServerHost, player: u128) {
     if common::class_of(host, player) != DndClass::Monk
         || !common::has_subclass(host, player, DRUNKEN_MASTER)

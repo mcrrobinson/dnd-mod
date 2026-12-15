@@ -215,6 +215,8 @@ pub struct SkillSnap {
     pub staff: bool,
     /// A sword in the main hand.
     pub sword: bool,
+    /// An identified magic weapon in the main hand whose magic works for the player (Battle Ready).
+    pub awake_magic_weapon: bool,
     /// An empty hand or a monk staff (a monk strike).
     pub monk_weapon: bool,
     /// Has Danger Sense.
@@ -1155,6 +1157,10 @@ pub fn player_tick(host: &mut dyn ServerHost, p: PlayerRef, living: LivingRef, n
             .is_none_or(|s| s.count() == 0),
         staff: main.as_ref().is_some_and(|s| wizard::is_staff(host, s)),
         sword: main.as_ref().is_some_and(|s| common::is_sword(host, s)),
+        awake_magic_weapon: class == DndClass::Artificer
+            && main
+                .as_ref()
+                .is_some_and(|s| artificer::is_awake_magic_weapon(host, uuid, s)),
         monk_weapon: main
             .as_ref()
             .is_none_or(|s| common::is_item(host, s, super::monk::MONK_STAFF)),

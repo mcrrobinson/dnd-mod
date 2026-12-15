@@ -55,7 +55,7 @@ impl mod_api::BlockPart for PrayerWheel {
             1.0,
             0.8,
         );
-        // TODO(merge): campaign — `PrayerWheelBlock.onSpin` (temple blessing hook).
+        // The Java's `PrayerWheelBlock.onSpin` hook had no listener.
         Some(InteractionResult::Consume)
     }
 

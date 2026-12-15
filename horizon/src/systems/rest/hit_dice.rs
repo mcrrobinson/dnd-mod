@@ -20,8 +20,7 @@ pub fn set_con_modifier(f: ConModifier) {
 }
 
 fn con_modifier(host: &mut dyn ServerHost, player: PlayerRef) -> i32 {
-    // TODO(merge): abilities — `AbilityScores.modifier(player, CON)`; 0 until it calls
-    // `set_con_modifier`.
+    // Set to the sheet's CON modifier by `systems::integration`.
     let f = *CON_MODIFIER.read().unwrap_or_else(|e| e.into_inner());
     f.map_or(0, |f| f(host, player))
 }

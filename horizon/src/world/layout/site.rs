@@ -25,6 +25,14 @@ impl Cell {
     }
 }
 
+/// One block of a noise column (before surface rules): air, a liquid, or anything else.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Noise {
+    Air,
+    Liquid,
+    Solid,
+}
+
 pub trait Site {
     fn chunk(&self) -> [i32; 2];
     fn seed(&self) -> i64;
@@ -42,6 +50,13 @@ pub trait Site {
         self.solid_column(x, z)
             .into_iter()
             .map(|solid| if solid { Cell::Solid } else { Cell::Air })
+            .collect()
+    }
+    /// The column's noise blocks from `min_y()` up (Java `getColumnSample`), telling air from liquids.
+    fn noise_column(&mut self, x: i32, z: i32) -> Vec<Noise> {
+        self.solid_column(x, z)
+            .into_iter()
+            .map(|s| if s { Noise::Solid } else { Noise::Air })
             .collect()
     }
     /// A boolean key of the structure JSON (e.g. `desolate`), false when missing.

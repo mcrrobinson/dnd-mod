@@ -1,7 +1,7 @@
 //! `Site` over a Horizon `GenerationContext`.
 
 use super::nbt;
-use crate::world::layout::site::{Cell, Heightmap, Site};
+use crate::world::layout::site::{Cell, Heightmap, Noise, Site};
 use mod_api::{GenerationContext, HeightmapType, NoiseBlock, Tag};
 use std::sync::Arc;
 
@@ -58,6 +58,16 @@ impl Site for GenSite<'_> {
                 NoiseBlock::Water => Cell::Water,
                 NoiseBlock::Lava => Cell::Lava,
                 _ => Cell::Air,
+            })
+            .collect()
+    }
+    fn noise_column(&mut self, x: i32, z: i32) -> Vec<Noise> {
+        let column = self.ctx.noise_column(x, z);
+        (self.ctx.min_y()..=self.ctx.max_y())
+            .map(|y| match column.get(y) {
+                NoiseBlock::Air => Noise::Air,
+                NoiseBlock::Water | NoiseBlock::Lava => Noise::Liquid,
+                _ => Noise::Solid,
             })
             .collect()
     }

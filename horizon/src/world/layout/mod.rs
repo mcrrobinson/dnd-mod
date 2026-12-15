@@ -13,11 +13,13 @@ pub mod builder;
 pub mod camp;
 pub mod canvas;
 pub mod desolation;
+pub mod enclave;
 pub mod dir;
 pub mod families;
 pub mod obstacles;
 pub mod place;
 pub mod random;
+pub mod sanctum;
 pub mod site;
 pub mod spread;
 pub mod temple;
@@ -157,6 +159,8 @@ pub fn structures() -> Vec<&'static StructureDef> {
         &camp::GOBLIN_CAMP,
         &temple::DRAGON_TEMPLE,
         &village::HOBBIT_VILLAGE,
+        &enclave::ELVEN_ENCLAVE,
+        &sanctum::BRIMSTONE_SANCTUM,
     ]
 }
 

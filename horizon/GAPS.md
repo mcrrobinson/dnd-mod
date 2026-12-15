@@ -542,8 +542,8 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
   blows are 1 plus the weapon's modifier, dealt by the part. No `Monster` target filter (the hostiles are listed;
   dormant mimics aren't told apart, so mimics are left out). No last-hurt/last-attack times for players, so the
   10 s "struck another dwarf" grudge isn't kept and the Exalted friend's foe is their last attacker while near.
-  Barter rolls the table once for kin (`KinPrices`' rarer-of-two isn't ported) and the dwarf identify and king's
-  audience wait for magic/campaign. The hoard rules cover chests, barrels, gold blocks and coin piles opened,
+  Barter rolls the table once for kin (`KinPrices`' rarer-of-two isn't ported). The king's audience day is a player
+  attachment (`king_audience_day`) rather than persistent data. The hoard rules cover chests, barrels, gold blocks and coin piles opened,
   picked or broken in sight; kin rooms where a dwarf player may open chests freely aren't checked, and the day's
   warning is kept in memory. No `LongDoorInteractGoal`/`GoToWalkTargetGoal` (doors open through the navigation).
 - **Settlement folk** (`entities/settlement/folk.rs`: elves, hobbits, Tieflings, Gnome Tinker, Dragonborn, duergar): the

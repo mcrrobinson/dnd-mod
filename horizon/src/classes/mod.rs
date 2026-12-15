@@ -21,6 +21,8 @@ pub mod potions;
 pub mod ranger;
 pub mod rogue;
 pub mod skills;
+pub mod specials;
+pub mod trees;
 pub mod warlock;
 pub mod wizard;
 
@@ -81,6 +83,7 @@ pub fn power_up(host: &mut dyn ServerHost, player: u128) -> bool {
 
 pub fn register(r: &mut dyn Registrar) {
     fx::register(r);
+    specials::register();
     let mut payloads = r.payload_handlers();
     let mut reg = payloads.registrar("1");
     let air_jump = reg.play_to_server_typed::<client::AirJumpRequest>(
@@ -204,6 +207,7 @@ pub fn player_tick(host: &mut dyn ServerHost, p: PlayerRef) {
         uuid,
         class,
         race,
+        ancestry: crate::races::ancestry_of(host, uuid),
         sword_in_main_hand: main.as_ref().is_some_and(|s| common::is_sword(host, s)),
         night: is_night(host, p),
         poisoned: common::has_effect(host, living, "minecraft:poison"),
@@ -223,6 +227,7 @@ pub fn player_tick(host: &mut dyn ServerHost, p: PlayerRef) {
     artificer::update_modifiers(host, uuid, living, class);
     paladin::update_nether_weakness(host, p, living, class);
     if tick.is_multiple_of(20) {
+        common::cache_party(host, uuid);
         druid::update_animal_hearts(host, p, living, class == DndClass::Druid);
     }
     ranger::tick_arrow_storm(host, p, living, class, age);

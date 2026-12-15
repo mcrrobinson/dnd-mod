@@ -605,7 +605,6 @@ impl Hooks for DndMod {
     }
 
     fn critical_hit(&self, host: &mut dyn ServerHost, event: &mut CriticalHitEvent<'_>) {
-        races::critical_hit(host, event.critical, &mut event.damage_multiplier);
         classes::skills::critical_hit(host, event.critical, &mut event.damage_multiplier);
     }
 

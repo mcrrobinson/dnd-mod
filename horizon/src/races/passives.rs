@@ -42,16 +42,83 @@ pub fn trance(host: &mut dyn ServerHost, p: PlayerRef, race: DndRace) {
     }
 }
 
-// ---- Fey Ancestry, Diplomat ----
+// ---- The character sheet: ability bonuses, Lucky, Diplomat and advantages ----
 
-/// Fey Ancestry: an Elf can't be put to sleep by magic.
-// TODO(merge): systems — whatever puts players to sleep by magic (drow poison) checks this first.
+/// Save tags (`d20::saves` keywords) the racial advantages look for.
+pub const MAGIC_TAG: &str = "magic";
+pub const POISON_TAG: &str = "poison";
+pub const CHARM_TAG: &str = "charm";
+pub const MAGICAL_SLEEP_TAG: &str = "magical_sleep";
+
+/// Adds the active race to every character sheet (Java `RaceAbilityBonuses`, `RaceTraits` Lucky and
+/// `RacePassives`' contributor). Called from `classes::specials::register`.
+pub fn register_sheet() {
+    use crate::core::Ability;
+    use crate::d20::scores::{RollFilter, Skill};
+    crate::d20::sheet::register("dndclasses:race", false, |host, player, c| {
+        let race = common::race_of(host, player.uuid());
+        let Some(info) = crate::systems::class_info::race(race) else {
+            return;
+        };
+        for (key, n) in &info.ability_bonuses {
+            if let Some(a) = Ability::ALL.iter().find(|a| a.short_key() == key) {
+                c.add(*a, *n, &info.name);
+            }
+        }
+        match race {
+            DndRace::Halfling => {
+                c.reroll_natural_ones("Halfling (Lucky)");
+            }
+            DndRace::Human => {
+                for skill in [Skill::Persuasion, Skill::Deception, Skill::Intimidation] {
+                    c.skill_bonus(skill, DIPLOMAT_BONUS, "Human (Diplomat)");
+                }
+            }
+            DndRace::Dwarf => {
+                c.advantage(
+                    RollFilter::all_saves().and(RollFilter::tag(POISON_TAG)),
+                    "saves against poison",
+                    "Dwarf (Dwarven Resilience)",
+                );
+                c.advantage(
+                    RollFilter::tag(crate::systems::rest::camp::TAG_WATCH)
+                        .and(RollFilter::tag(crate::systems::rest::camp::TAG_UNDERGROUND)),
+                    "camp watches underground",
+                    "Dwarf (Stonecunning)",
+                );
+            }
+            DndRace::Elf => {
+                let charm = RollFilter::tag(CHARM_TAG).or(RollFilter::tag(
+                    crate::d20::conditions::Condition::Charmed.id(),
+                ));
+                c.advantage(
+                    RollFilter::all_saves().and(charm),
+                    "saves against being charmed",
+                    "Elf (Fey Ancestry)",
+                );
+            }
+            DndRace::Gnome => {
+                let mental = RollFilter::Save(Ability::Int)
+                    .or(RollFilter::Save(Ability::Wis))
+                    .or(RollFilter::Save(Ability::Cha));
+                c.advantage(
+                    mental.and(RollFilter::tag(MAGIC_TAG)),
+                    "INT, WIS and CHA saves against magic",
+                    "Gnome (Gnome Cunning)",
+                );
+            }
+            _ => {}
+        }
+    });
+}
+
+/// Fey Ancestry: an Elf can't be put to sleep by magic. Whatever puts players to sleep by magic
+/// (drow poison) checks this first.
 pub fn immune_to_magical_sleep(race: DndRace) -> bool {
     race == DndRace::Elf
 }
 
-/// Diplomat: the bonus a race adds to the d20 skill `skill`.
-// TODO(merge): systems — the d20 sheet adds this to Persuasion, Deception and Intimidation checks.
+/// Diplomat: the bonus a race adds to the d20 skill `skill` (the sheet contributor adds it).
 pub fn skill_bonus(race: DndRace, skill: &str) -> i32 {
     if race == DndRace::Human && DIPLOMAT_SKILLS.contains(&skill) {
         DIPLOMAT_BONUS

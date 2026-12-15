@@ -11,6 +11,7 @@ use mod_api::{
 };
 
 use crate::core::{CHARACTER, DndClass, DndRace};
+use crate::systems::progression;
 
 /// Ticks in a second.
 pub const SECOND: i32 = 20;
@@ -23,40 +24,42 @@ pub fn class_of(host: &mut dyn ServerHost, player: u128) -> DndClass {
         .unwrap_or_default()
 }
 
-/// The player's race.
+/// The race whose traits apply (`None` while the `dnd_races` rule is off).
 pub fn race_of(host: &mut dyn ServerHost, player: u128) -> DndRace {
-    CHARACTER
-        .get(host, Holder::Player(player))
-        .map(|c| c.race)
-        .unwrap_or_default()
+    match host.player(player) {
+        Some(p) => crate::systems::lifecycle::active_race_of(host, p),
+        None => CHARACTER
+            .get(host, Holder::Player(player))
+            .map(|c| c.race)
+            .unwrap_or_default(),
+    }
 }
 
 /// The player's rank in their class's root special, 1 to its max.
-// TODO(merge): systems — read the progression's rank for the class's root special.
 pub fn rank(host: &mut dyn ServerHost, player: u128, class: DndClass) -> u8 {
-    let _ = (host, player, class);
-    1
+    let Some(root) = progression::tree::root(class) else {
+        return 1;
+    };
+    let rank = progression::get(host, player, class).rank(&root.id);
+    u8::try_from(rank.max(1)).unwrap_or(u8::MAX)
 }
 
 /// Whether the player has the skill-tree passive `id` (`"cleric.deep_delver"`) equipped.
-// TODO(merge): systems — progression's equipped passives.
 pub fn has_passive(host: &mut dyn ServerHost, player: u128, id: &str) -> bool {
-    let _ = (host, player, id);
-    false
+    progression::has_passive(host, player, id)
 }
 
 /// Whether the player chose the subclass `id` (`"barbarian.berserker"`).
-// TODO(merge): systems — progression's subclass.
 pub fn has_subclass(host: &mut dyn ServerHost, player: u128, id: &str) -> bool {
-    let _ = (host, player, id);
-    false
+    progression::current(host, player).has_subclass(id)
 }
 
 /// The player's class level, 0 to 10.
-// TODO(merge): systems — progression's class level.
 pub fn class_level(host: &mut dyn ServerHost, player: u128) -> u8 {
-    let _ = (host, player);
-    0
+    if class_of(host, player) == DndClass::None {
+        return 0;
+    }
+    u8::try_from(progression::current(host, player).level().clamp(0, 255)).unwrap_or(0)
 }
 
 /// The value for `rank` (1-based) from a per-rank table, clamped to the table.
@@ -318,17 +321,19 @@ pub fn is_pet_of(host: &dyn Host, living: LivingRef, owner: u128) -> bool {
 }
 
 /// Party membership.
-// TODO(merge): systems — `PartyManager.areInSameParty`.
 pub fn same_party(host: &mut dyn ServerHost, player: u128, other: EntityRef) -> bool {
-    let _ = (host, player, other);
-    false
+    player_uuid_of(host, other).is_some_and(|o| crate::systems::party::same_party(host, player, o))
 }
 
 /// Party members within `reach` of the player, the player excluded.
-// TODO(merge): systems — `PartyManager.nearbyMembers`.
 pub fn nearby_party_members(host: &mut dyn ServerHost, player: u128, reach: f64) -> Vec<u128> {
-    let _ = (host, player, reach);
-    Vec::new()
+    let Some(p) = host.player(player) else {
+        return Vec::new();
+    };
+    crate::systems::party::nearby_members(host, p, reach)
+        .into_iter()
+        .map(|m| m.uuid())
+        .collect()
 }
 
 /// The first living entity the player looks at within `range` that `accept` takes, not through blocks
@@ -415,6 +420,8 @@ pub struct Snapshot {
     pub uuid: u128,
     pub class: DndClass,
     pub race: DndRace,
+    /// A Dragonborn's ancestry (Draconic Resistance).
+    pub ancestry: crate::races::DragonAncestry,
     /// A sword in the main hand (Blood Hunter day/night damage).
     pub sword_in_main_hand: bool,
     /// Night on the player's level clock (always in the Underdark).
@@ -502,6 +509,28 @@ pub fn cache_class(uuid: u128, class: DndClass) {
     {
         map.insert(uuid, class);
     }
+}
+
+fn party_cache() -> &'static RwLock<HashMap<u128, Vec<u128>>> {
+    static C: OnceLock<RwLock<HashMap<u128, Vec<u128>>>> = OnceLock::new();
+    C.get_or_init(Default::default)
+}
+
+/// Remembers a player's party (members, the player included) for read-only hooks; written each
+/// second by the player tick.
+pub fn cache_party(host: &mut dyn ServerHost, uuid: u128) {
+    let members = crate::systems::party::members(host, uuid);
+    if let Ok(mut map) = party_cache().write() {
+        map.insert(uuid, members);
+    }
+}
+
+pub fn cached_party(uuid: u128) -> Vec<u128> {
+    party_cache()
+        .read()
+        .ok()
+        .and_then(|m| m.get(&uuid).cloned())
+        .unwrap_or_default()
 }
 
 pub fn cached_class(uuid: u128) -> DndClass {

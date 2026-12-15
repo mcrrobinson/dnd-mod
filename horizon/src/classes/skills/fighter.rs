@@ -192,7 +192,7 @@ pub fn forget_modifiers(host: &mut dyn ServerHost, p: PlayerRef, living: LivingR
 }
 
 /// Indomitable: one failed death save rerolled per downing.
-// TODO(merge): d20/systems — `Revives` asks this on a failed save, and resets it on revive.
+// A death-save modifier (`classes::specials`); reset each time the player goes down.
 pub fn indomitable_reroll(host: &mut dyn ServerHost, player: u128) -> bool {
     if common::class_of(host, player) != DndClass::Fighter
         || !common::has_passive(host, player, INDOMITABLE)

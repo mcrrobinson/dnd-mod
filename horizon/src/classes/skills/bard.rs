@@ -134,7 +134,6 @@ pub fn kill_xp(host: &mut dyn ServerHost, kill: &Kill<'_>, monster: bool) -> i32
 /// Silver Tongue (Hero of the Village), and the Inspiring Presence / Battle Hymn auras on other players.
 pub fn second_tick(host: &mut dyn ServerHost, p: PlayerRef, living: LivingRef) {
     let uuid = p.uuid();
-    // TODO(merge): systems — the starter wolf in the bestiary (`Progression.unlockBestiary`).
     if super::owns(host, uuid, SILVER_TONGUE) {
         common::add_effect_flags(
             host,

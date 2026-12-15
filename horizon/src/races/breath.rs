@@ -15,7 +15,9 @@ use super::{DragonAncestry, ancestry_of, data, get_long, now, remaining, save_da
 use crate::classes::common;
 use crate::classes::fx;
 use crate::classes::skills;
+use crate::core::Ability;
 use crate::core::DndRace;
+use crate::d20;
 
 pub const RANGE: f64 = 6.0;
 pub const HALF_ANGLE_DEG: f64 = 30.0;
@@ -72,7 +74,9 @@ pub fn use_racial_power(host: &mut dyn ServerHost, player: u128) {
     if !common::is_alive(host, living) || p.is_spectator(host).unwrap_or(false) {
         return;
     }
-    // TODO(merge): systems — conditions (`Conditions.canAct`).
+    if !d20::conditions::can_act(d20::Creature::player(p)) {
+        return;
+    }
     let ancestry = ancestry_of(host, player);
     if common::race_of(host, player) != DndRace::Dragonborn || ancestry == DragonAncestry::None {
         common::action_bar(
@@ -117,6 +121,7 @@ pub fn breathe(host: &mut dyn ServerHost, p: PlayerRef, ancestry: DragonAncestry
     d.insert(TOTAL_KEY.into(), Tag::Int(COOLDOWN_TICKS as i32));
     save_data(host, p, d);
     let damage = base_damage(common::class_level(host, p.uuid()));
+    let dc = save_dc(host, p);
 
     let r = RANGE + 1.0;
     let mut targets: Vec<(f64, LivingRef)> = common::living_in_box(
@@ -146,13 +151,13 @@ pub fn breathe(host: &mut dyn ServerHost, p: PlayerRef, ancestry: DragonAncestry
     targets.sort_by(|a, b| a.0.total_cmp(&b.0));
     let hit_list: Vec<LivingRef> = targets.iter().map(|t| t.1).collect();
     for target in &hit_list {
-        hit(host, p, ancestry, *target, damage);
+        hit(host, p, ancestry, *target, damage, dc);
     }
     if ancestry == DragonAncestry::Storm
         && let Some(first) = hit_list.first().copied()
         && let Some(arc) = arc_target(host, p, first, &hit_list)
     {
-        hit(host, p, ancestry, arc, damage / 2.0);
+        hit(host, p, ancestry, arc, damage / 2.0, dc);
         arc_particles(host, first, arc);
     }
     affect_blocks(host, p, ancestry, eye, look);
@@ -385,6 +390,16 @@ fn freeze_water(host: &mut dyn ServerHost, level: LevelRef, eye: [f64; 3], look:
     }
 }
 
+pub const SAVE_TAG: &str = "racial_breath";
+pub const SAVE_LABEL: &str = "save.dndclasses.dragonborn_breath";
+pub const SAVE_EFFECT: &str = "save.dndclasses.effect.dragonborn_breath";
+
+/// 8 + CON modifier + proficiency bonus.
+pub fn save_dc(host: &mut dyn ServerHost, p: PlayerRef) -> i32 {
+    let sheet = d20::sheet::sheet(host, p);
+    8 + sheet.modifier(Ability::Con) + sheet.proficiency_bonus
+}
+
 fn is_friendly(host: &mut dyn ServerHost, player: u128, target: LivingRef) -> bool {
     common::same_party(host, player, target.entity()) || common::is_pet_of(host, target, player)
 }
@@ -395,22 +410,38 @@ fn hit(
     ancestry: DragonAncestry,
     target: LivingRef,
     damage: f32,
+    dc: i32,
 ) {
     let me = p.entity();
     let e = target.entity();
-    // TODO(merge): systems — DEX save (DC 8 + CON modifier + proficiency) for half damage and a lighter
-    // rider (`DragonSaves.save`); every target fails until the d20 package lands.
-    if e.hurt(host, damage_type(ancestry), damage, Some(me), Some(me)) != Some(true) {
+    // A DEX save for half damage and a lighter rider (Java `DragonSaves.save`), one per breath.
+    let save = d20::saves::of(d20::Creature::of(host, e), Ability::Dex, dc)
+        .label(SAVE_LABEL)
+        .exposure_entity(Some(me), SAVE_TAG, 20)
+        .tags(&[SAVE_TAG, "dragon"])
+        .halves_damage()
+        .on_success(SAVE_EFFECT)
+        .roll(host);
+    if e.hurt(
+        host,
+        damage_type(ancestry),
+        save.damage(damage),
+        Some(me),
+        Some(me),
+    ) != Some(true)
+    {
         return;
     }
     match ancestry {
         DragonAncestry::Ember => {
             let current = e.fire_ticks(host).unwrap_or(0);
-            e.set_remaining_fire_ticks(host, current.max(BURN_TICKS));
+            e.set_remaining_fire_ticks(host, current.max(save.duration(BURN_TICKS)));
         }
         DragonAncestry::Frost => {
             e.extinguish_fire(host);
-            common::add_effect(host, target, "dndclasses:freeze", FREEZE_TICKS, 0);
+            if save.failed() {
+                common::add_effect(host, target, "dndclasses:freeze", FREEZE_TICKS, 0);
+            }
         }
         DragonAncestry::Storm => {
             common::add_effect_flags(

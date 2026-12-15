@@ -243,7 +243,10 @@ pub fn second_tick(host: &mut dyn ServerHost, p: PlayerRef, living: LivingRef) {
                 common::remove_effect(host, l, "minecraft:slowness");
             }
         }
-        // TODO(merge): d20/systems — `ClassConditionFeatures.auraOfCourageTick` (Frightened) unless downed.
+        if !crate::systems::downed::is_downed(host, uuid) {
+            let covered = super::players_near(host, p, AURA_RADIUS);
+            crate::d20::conditions::class_features::aura_of_courage_tick(host, p, &covered);
+        }
     }
     if AVENGING_ANGEL.active(uuid) {
         burn_undead(host, p);
@@ -280,7 +283,7 @@ pub fn mark_protected(host: &mut dyn ServerHost, players: &[PlayerRef]) {
 }
 
 /// The best Aura of Protection save bonus for a player: a nearby paladin's CHA modifier, at least 1.
-// TODO(merge): d20 — saving throws add this; the CHA modifier comes from the character sheet.
+// `classes::specials` hands this to d20, which takes the CHA modifier from the Paladin's sheet.
 pub fn aura_save(host: &mut dyn ServerHost, player: u128) -> Option<(u128, i32)> {
     let p = host.player(player)?;
     super::players_near(host, p, AURA_RADIUS)
@@ -294,7 +297,7 @@ pub fn aura_save(host: &mut dyn ServerHost, player: u128) -> Option<(u128, i32)>
 }
 
 /// +2 to death saves near another paladin with Aura of Protection.
-// TODO(merge): systems — `Revives` adds this; downed paladins don't count.
+// A death-save modifier (`classes::specials`); Downed Paladins don't count.
 pub fn aura_death_save_bonus(host: &mut dyn ServerHost, player: u128) -> i32 {
     let Some(p) = host.player(player) else {
         return 0;
@@ -305,6 +308,7 @@ pub fn aura_death_save_bonus(host: &mut dyn ServerHost, player: u128) -> i32 {
             pal.uuid() != player
                 && common::class_of(host, pal.uuid()) == DndClass::Paladin
                 && common::has_passive(host, pal.uuid(), AURA_OF_PROTECTION)
+                && !crate::systems::downed::is_downed(host, pal.uuid())
         });
     if near { AURA_DEATH_SAVE_BONUS } else { 0 }
 }

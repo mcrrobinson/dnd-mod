@@ -59,7 +59,9 @@ pub fn attract(host: &mut dyn ServerHost, fighters: &[(PlayerRef, LivingRef)]) {
         let (Some(level), Some(pos)) = (me.level(host), me.position(host)) else {
             continue;
         };
-        // TODO(merge): systems — a Downed Fighter draws nobody.
+        if crate::systems::downed::is_downed(host, fighter.uuid()) {
+            continue;
+        }
         let r = DEFAULT_FOLLOW_RANGE * 2.0;
         for e in level
             .entities_in(

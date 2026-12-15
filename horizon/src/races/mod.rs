@@ -46,22 +46,13 @@ pub const REBUKE_READY_AT_KEY: &str = "rebukeReadyAt";
 const RELENTLESS_NOTIFY_KEY: &str = "relentlessNotify";
 const REBUKE_NOTIFY_KEY: &str = "rebukeNotify";
 
-/// Java `DragonAncestry`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum DragonAncestry {
-    #[default]
-    None,
-    Ember,
-    Frost,
-    Storm,
-}
+/// Java `DragonAncestry`: systems' `ANCESTRY` attachment holds it.
+pub use crate::systems::class_info::DragonAncestry;
 
-/// The player's draconic ancestry.
-// TODO(merge): systems — the race picker stores the ancestry (Java keeps it next to the race); core's
-// `Character` has no field for it yet, so every Dragonborn counts as Ember until then.
+/// The player's draconic ancestry (None unless a Dragonborn).
 pub fn ancestry_of(host: &mut dyn ServerHost, player: u128) -> DragonAncestry {
     if common::race_of(host, player) == DndRace::Dragonborn {
-        DragonAncestry::Ember
+        crate::systems::lifecycle::ancestry_of(host, player)
     } else {
         DragonAncestry::None
     }
@@ -119,7 +110,7 @@ pub fn has_darkvision(race: DndRace) -> bool {
 }
 
 /// Lucky: a natural 1 on a d20 is rerolled once.
-// TODO(merge): systems — the d20 package's sheet reads this (`rerollNaturalOnes`).
+/// Lucky (the sheet contributor in `passives::register_sheet` sets it).
 pub fn rerolls_natural_ones(race: DndRace) -> bool {
     race == DndRace::Halfling
 }
@@ -357,13 +348,7 @@ pub fn incoming_damage(
     {
         damage = damage.min(DWARF_POISON_TICK);
     }
-    // TODO(merge): systems — the ancestry isn't stored yet (see `ancestry_of`).
-    let ancestry = if victim.race == DndRace::Dragonborn {
-        DragonAncestry::Ember
-    } else {
-        DragonAncestry::None
-    };
-    damage = resist(victim.race, ancestry, damage_type, damage);
+    damage = resist(victim.race, victim.ancestry, damage_type, damage);
     if victim.race == DndRace::Tiefling
         && causing > 0
         && causing == direct
@@ -387,7 +372,9 @@ pub fn hellish_rebuke(host: &mut dyn ServerHost, p: PlayerRef, attacker: EntityR
     if attacker == me || !common::is_alive(host, living) || p.is_spectator(host).unwrap_or(false) {
         return;
     }
-    // TODO(merge): systems — Downed players don't rebuke.
+    if crate::systems::downed::is_downed(host, p.uuid()) {
+        return;
+    }
     let mut d = data(host, p);
     let t = now(host, p);
     if remaining(get_long(&d, REBUKE_READY_AT_KEY), t, REBUKE_COOLDOWN_TICKS) > 0 {
@@ -421,7 +408,9 @@ pub fn relentless_endurance(host: &mut dyn ServerHost, p: PlayerRef, damage_type
     {
         return false;
     }
-    // TODO(merge): systems — not while Downed.
+    if crate::systems::downed::is_downed(host, p.uuid()) {
+        return false;
+    }
     let mut d = data(host, p);
     let t = now(host, p);
     if remaining(
@@ -464,23 +453,9 @@ pub fn relentless_endurance(host: &mut dyn ServerHost, p: PlayerRef, damage_type
     true
 }
 
-/// `critical_hit` by the acting player: Savage Attacks.
-// TODO(merge): systems — Java's d20 attack rolls double a critical; vanilla's critical is x1.5, so a
-// Half-Orc's is scaled by the same 2.5/2 here.
-pub fn critical_hit(host: &mut dyn ServerHost, critical: bool, multiplier: &mut f32) {
-    if !critical {
-        return;
-    }
-    let Some(p) = host.players().acting_player() else {
-        return;
-    };
-    let race = common::race_of(host, p.uuid());
-    *multiplier *= crit_multiplier(race) / CRIT_MULTIPLIER;
-}
-
 // TODO(horizon-api): Darkvision brightens the client's lightmap (night vision at 0.15 strength); there
-// is no lightmap hook. Keen Senses (outlines through walls), Trance (time-since-rest stat), Second
-// Breakfast, Stonecunning, Tinker, Ambitious and Diplomat are not ported yet.
+// is no lightmap hook. Savage Attacks lives in `d20::attacks::crit_multiplier` (d20 attack rolls), and
+// the other passives in `races::passives`.
 
 #[cfg(test)]
 mod tests {

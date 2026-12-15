@@ -69,7 +69,7 @@ pub fn owns(host: &mut dyn ServerHost, player: u128, id: &str) -> bool {
 
 /// Java `ClassSkills.activate`: the active skill `id` (`"rogue.shadowstep"`). True if it went off and
 /// its mana is spent; a skill with nothing to act on keeps the mana.
-// TODO(merge): systems — the skill bar's activation calls this after checking the node is unlocked.
+// `classes::specials` calls this for `ClassSpecial::activate`, once systems checked the node.
 pub fn activate(host: &mut dyn ServerHost, player: u128, id: &str) -> bool {
     let Some(p) = host.player(player) else {
         return false;
@@ -96,22 +96,10 @@ pub fn activate(host: &mut dyn ServerHost, player: u128, id: &str) -> bool {
 }
 
 /// Java `ClassSkills.afterActivate`: after any skill or special went off (Abjuration's Arcane Ward).
-// TODO(merge): systems — call after a successful activation.
 pub fn after_activate(host: &mut dyn ServerHost, player: u128) {
     if common::class_of(host, player) == DndClass::Wizard {
         wizard::after_activate(host, player);
     }
-}
-
-/// Java `ClassSkills.manaCost`: a node's cost for this player (Profane Soul's cheaper Curse of Binding).
-// TODO(merge): systems — the skill bar reads costs through this.
-pub fn mana_cost(host: &mut dyn ServerHost, player: u128, id: &str, base: i32) -> i32 {
-    if id == bloodhunter::CURSE_OF_BINDING
-        && common::has_subclass(host, player, bloodhunter::PROFANE_SOUL)
-    {
-        return bloodhunter::RITE_FOCUS_BINDING_MANA;
-    }
-    base
 }
 
 // ---- Shared state: time, randomness ----
@@ -1347,11 +1335,11 @@ pub fn kill_xp(host: &mut dyn ServerHost, class: DndClass, kill: &Kill<'_>) -> i
     }
 }
 
-/// Progression XP for the player.
-// TODO(merge): systems — `Progression.addXp`.
+/// Class XP for the player (Human Ambitious is one of systems' XP modifiers).
 pub fn add_xp(host: &mut dyn ServerHost, player: u128, amount: i32) {
-    let amount = crate::races::passives::ambitious_xp(host, player, amount);
-    let _ = (host, player, amount);
+    if let Some(p) = host.player(player) {
+        crate::systems::progression::add_xp(host, p, amount);
+    }
 }
 
 /// `critical_hit`: Improved Critical.

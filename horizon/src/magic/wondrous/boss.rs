@@ -41,20 +41,22 @@ fn unit() -> f64 {
     (fresh_uuid() % 1_000_000) as f64 / 1_000_000.0
 }
 
-/// Long rest: the Locket recharges. Called by the rest system. TODO(merge): systems (RestEvents).
+/// Long rest: the Locket recharges (from [`super::long_rest`]).
 pub fn recharge(stack: &mut mod_api::ItemStack) {
     data::clear_ready_at(stack, LOCKET_READY);
 }
 
 /// `living_death`: a charged, active Locket saves its wearer (Java `BossItems.locketSaves`).
-/// TODO(merge): systems — Java runs before the Downed rules and skips damage that bypasses them.
+/// Runs before the Downed rules (lib.rs order) and skips the downed and damage that bypasses them. The
+/// hit's amount isn't passed here, so only the bypassing damage types count (not Java's huge `/kill` hits).
 pub fn living_death(host: &mut dyn ServerHost, event: &LivingDeathEvent<'_>) -> Flow {
     let Some(entity) = host.entity(event.entity) else { return Flow::Continue };
     let Some(player) = entity.known_uuid(host).and_then(|u| host.player(u)) else { return Flow::Continue };
     if player.is_creative(host).unwrap_or(false)
         || player.is_spectator(host).unwrap_or(false)
         || !effects::has(entity.id() as i32, LOCKET)
-        || matches!(event.source.damage_type, "minecraft:out_of_world" | "minecraft:generic_kill")
+        || crate::systems::downed::is_downed(host, player.uuid())
+        || crate::systems::downed::events::bypasses(event.source.damage_type, 0.0)
     {
         return Flow::Continue;
     }
@@ -161,9 +163,9 @@ impl ItemPart for Warhorn {
         data::set_ready_at(&mut stack, HORN_READY, now + COOLDOWN_SECONDS * 20);
         let group = host.item_cooldown_group(event.stack);
         player.set_item_cooldown(host, &group, (COOLDOWN_SECONDS * 20) as i32);
-        // TODO(merge): systems — Java also buffs `PartyManager.nearbyMembers(player, RADIUS)`.
-        let allies = [player];
-        for ally in allies {
+        let mut allies = vec![player];
+        allies.extend(crate::systems::party::nearby_members(host, player, RADIUS));
+        for &ally in &allies {
             let Some(l) = host.living(ally.entity()) else { continue };
             for id in ["minecraft:strength", "minecraft:speed"] {
                 if let Some(k) = host.effect_key(id) {
@@ -183,8 +185,17 @@ impl ItemPart for Warhorn {
             if (0..3).map(|i| (at[i] - pos[i]).powi(2)).sum::<f64>() > r * r {
                 continue;
             }
-            // TODO(merge): systems — Java applies the Frightened condition for 6 s
-            // (`Conditions.of(goblin, FRIGHTENED).source(player).ticks(...)`); here they only drop you.
+            if !host.living(e).and_then(|l| l.alive(host)).unwrap_or(false) {
+                continue;
+            }
+            let goblin = crate::d20::Creature::of(host, e);
+            let applied = crate::d20::conditions::of(goblin, crate::d20::conditions::Condition::Frightened)
+                .source(host, Some(entity))
+                .ticks(FRIGHTEN_SECONDS * 20)
+                .apply(host);
+            if applied.is_none() {
+                continue;
+            }
             frightened += 1;
             if let Some(mob) = host.mob(e)
                 && mob.target(host).is_some_and(|t| t.entity().id() == entity.id())

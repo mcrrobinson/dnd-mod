@@ -25,7 +25,7 @@ pub mod tavern;
 pub mod world;
 
 use mod_api::{
-    self, AddServerReloadListenersEvent, AnvilUpdateEvent, ArrowLooseEvent, AttackEntityEvent, BlocksEvent, BreakBlockEvent, BrewingStartEvent, ClientHost, ClientTickPostEvent, ComputeFovModifierEvent, ContainerClickEvent, ContainerOpenedEvent, CriticalHitEvent, EnchantmentLevelSetEvent, EntityInteractEvent, EntityShootBowEvent, Flow, FoodLevelChangedEvent, GetEnchantmentLevelEvent, GuiLayerDrawEvent, HearsProjectileImpactsEvent, Hooks, Host, HostSide, InteractionResult, ItemAttributeModifierEvent, ItemCraftedEvent, ItemPickedUpEvent, ItemTooltipEvent, ItemTossEvent, LeftClickBlockEvent, LevelRandomHost, LevelTickPostEvent, LivingChangeTargetEvent, LivingDeathEvent, LivingDeathPostEvent, LivingDropsEvent, LivingEntityUseItemFinishEvent, LivingEntityUseItemStartEvent, LivingGetProjectileEvent, LivingHealEvent, LivingIncomingDamageEvent, LivingVisibilityEvent, LoopContext, LootFunctionEvent, LootTableLoadEvent, MobDiedEvent, MobEffectAddedDetailEvent, MobEffectApplicableEvent, ModifyDefaultComponentsEvent, PickupXpEvent, PlayerChangedDimensionEvent, PlayerCloneEvent, PlayerContainerCloseEvent, PlayerDestroyedBlockEvent, PlayerDiedEvent, PlayerLoggedInEvent, PlayerLoggedOutEvent, PlayerRespawnedEvent, PlayerTickPostEvent, PotionBrewPostEvent, PotionBrewPreEvent, ProjectileImpactEvent, RegisterCommandsEvent, RegisterGuiLayersEvent, Registrar, RegistrationContext, RenderFogEvent, RightClickBlockEvent, RightClickEmptyEvent, RightClickItemEvent, RunModCommandEvent, ScreenCharTypedPreEvent, ScreenClosingEvent, ScreenKeyPressedPreEvent, ScreenMouseButtonPressedPreEvent, ScreenMouseButtonReleasedPreEvent, ScreenMouseScrolledPreEvent, ScreenRenderPostEvent, ServerHost, ServerStoppedEvent, ServerStoppingEvent, ServerTickEvent, ServerTickPhase, SleepFinishedTimeEvent,
+    self, AddServerReloadListenersEvent, AnvilUpdateEvent, ArrowLooseEvent, AttackEntityEvent, BlocksEvent, BreakBlockEvent, BrewingStartEvent, ClientHost, ClientTickPostEvent, ComputeFovModifierEvent, ContainerClickEvent, ContainerOpenedEvent, CustomClickActionEvent, CriticalHitEvent, EnchantmentLevelSetEvent, EntityInteractEvent, EntityShootBowEvent, Flow, FoodLevelChangedEvent, GetEnchantmentLevelEvent, GuiLayerDrawEvent, HearsProjectileImpactsEvent, Hooks, Host, HostSide, InteractionResult, ItemAttributeModifierEvent, ItemCraftedEvent, ItemPickedUpEvent, ItemTooltipEvent, ItemTossEvent, LeftClickBlockEvent, LevelRandomHost, LevelTickPostEvent, LivingChangeTargetEvent, LivingDeathEvent, LivingDeathPostEvent, LivingDropsEvent, LivingEntityUseItemFinishEvent, LivingEntityUseItemStartEvent, LivingGetProjectileEvent, LivingHealEvent, LivingIncomingDamageEvent, LivingVisibilityEvent, LoopContext, LootFunctionEvent, LootTableLoadEvent, MobDiedEvent, MobEffectAddedDetailEvent, MobEffectApplicableEvent, ModifyDefaultComponentsEvent, PickupXpEvent, PlayerChangedDimensionEvent, PlayerCloneEvent, PlayerContainerCloseEvent, PlayerDestroyedBlockEvent, PlayerDiedEvent, PlayerLoggedInEvent, PlayerLoggedOutEvent, PlayerRespawnedEvent, PlayerTickPostEvent, PotionBrewPostEvent, PotionBrewPreEvent, ProjectileImpactEvent, RegisterCommandsEvent, RegisterGuiLayersEvent, Registrar, RegistrationContext, RenderFogEvent, RightClickBlockEvent, RightClickEmptyEvent, RightClickItemEvent, RunModCommandEvent, ScreenCharTypedPreEvent, ScreenClosingEvent, ScreenKeyPressedPreEvent, ScreenMouseButtonPressedPreEvent, ScreenMouseButtonReleasedPreEvent, ScreenMouseScrolledPreEvent, ScreenRenderPostEvent, ServerHost, ServerStoppedEvent, ServerStoppingEvent, ServerTickEvent, ServerTickPhase, SleepFinishedTimeEvent,
 };
 
 #[derive(Default)]
@@ -146,6 +146,9 @@ impl Hooks for DndMod {
             enchantments::returning::server_tick_end(host);
             magic::attunement::server_tick_end(host);
             magic::wondrous::vorpal::server_tick_end(host);
+            magic::wondrous::holding::server_tick_end(host);
+            magic::wondrous::passages::server_tick_end(host);
+            magic::wondrous::deck::server_tick_end(host);
             blocks::server_tick_end(host);
         }
         d20::server_tick(host);
@@ -344,6 +347,12 @@ impl Hooks for DndMod {
     }
 
     fn living_death(&self, host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>) -> Flow {
+        // The Deck's Fates comes before the Downed rules and the locket.
+        if let Some(p) = host.entity(event.entity).and_then(|e| e.known_uuid(host)).and_then(|u| host.player(u))
+            && magic::wondrous::deck::fates(host, p, event.source.damage_type)
+        {
+            return Flow::Cancel;
+        }
         if let Flow::Cancel = {
         if let Flow::Cancel = {
         if let Flow::Cancel = {
@@ -429,6 +438,8 @@ impl Hooks for DndMod {
         } {
             return Flow::Cancel;
         }
+        // After the d20 attack roll: the Vorpal Sword reads its natural.
+        items::combat::after_attack_roll(host, event);
         Flow::Continue
     }
 
@@ -563,6 +574,11 @@ impl Hooks for DndMod {
     }
 
     fn anvil_update(&self, host: HostSide, event: &mut AnvilUpdateEvent<'_>) -> Flow {
+        let read: &dyn mod_api::Host = match &host {
+            HostSide::Server(h) => &**h,
+            HostSide::Client(h) => &**h,
+        };
+        magic::corrosion::anvil_update(read, event.update);
         classes::anvil_update(host, event);
         Flow::Continue
     }
@@ -684,10 +700,12 @@ impl Hooks for DndMod {
 
     fn item_attribute_modifier(&self, event: &mut ItemAttributeModifierEvent<'_>) {
         magic::gear::item_attribute_modifier(event.stack, event.modifiers);
+        magic::corrosion::item_attribute_modifier(event.stack, event.modifiers);
     }
 
     fn item_tooltip(&self, host: &dyn ClientHost, event: &mut ItemTooltipEvent<'_>) {
         magic::names::item_tooltip(host, event.player, event.stack, event.lines);
+        magic::corrosion::item_tooltip(host, event.stack, event.lines);
     }
 
     fn modify_default_components(
@@ -723,7 +741,12 @@ impl Hooks for DndMod {
         items::potions::potion_brew_post(host, event);
     }
 
+    fn custom_click_action(&self, host: &mut dyn ServerHost, event: &mut CustomClickActionEvent<'_>) -> Flow {
+        magic::wondrous::sending::custom_click_action(host, event)
+    }
+
     fn loot_function(&self, event: &mut LootFunctionEvent<'_>) {
+        magic::wondrous::sending::loot_function(event.kind, event.stack);
         magic::loot::loot_function(event.kind, event.data, event.stack);
     }
 

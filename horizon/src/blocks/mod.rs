@@ -12,8 +12,10 @@
 pub mod adventuring;
 pub mod cogwork;
 pub mod crypt;
+pub mod dwarven;
 pub mod elven;
 pub mod hobbit;
+pub mod lair;
 pub mod orc;
 pub mod temple;
 pub mod underdark;
@@ -43,8 +45,10 @@ pub fn register(r: &mut dyn mod_api::Registrar) {
     adventuring::register(r);
     cogwork::register(r);
     crypt::register(r);
+    dwarven::register(r);
     elven::register(r);
     hobbit::register(r);
+    lair::register(r);
     orc::register(r);
     temple::register(r);
     underdark::register(r);

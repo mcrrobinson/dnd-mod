@@ -15,11 +15,11 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 
 use mod_api::{
-    BlockPart, BrewingStartEvent, ExplosionInteraction, ExplosionSettings, Flow, Holder, InteractionResult, LevelRef,
+    BlockPart, BrewingStartEvent, ExplosionInteraction, ExplosionSettings, Flow, InteractionResult, LevelRef,
     PlayerRef, PotionBrewPostEvent, PotionBrewPreEvent, ServerHost, Text, UseWithoutItemEvent,
 };
 
-use crate::core::{CHARACTER, DndClass};
+use crate::core::DndClass;
 
 pub const BREWING_STAND: &str = "minecraft:brewing_stand";
 pub const FAST_BREWING_STAND: &str = "dndclasses:fast_brewing_stand";
@@ -69,8 +69,7 @@ pub fn arms(viewers: &[DndClass]) -> bool {
 }
 
 fn class_of(host: &mut dyn ServerHost, uuid: u128) -> DndClass {
-    // TODO(merge): systems — Java reads `PlayerEntityExt.getDndClass`; the base class is the same here.
-    CHARACTER.get(host, Holder::Player(uuid)).map(|c| c.class).unwrap_or_default()
+    crate::systems::lifecycle::class_of(host, uuid)
 }
 
 /// The loaded levels with a brewing stand at `pos`, with their dimension ids. Brewing hooks don't

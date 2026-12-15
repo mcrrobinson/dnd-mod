@@ -605,7 +605,16 @@ What the converted resources and JSON declarations can't express yet. The per-id
 - **Structure search radius capped at 100 chunks.** Red Dragon Scale Mail's Dragon Sense searches 1600 blocks, not 3000.
 - **No block-state particles** in `ParticleOptions::simple`: the Vorpal Sword's redstone burst is skipped.
 - **Decanter pours without the bucket logic.** No bucket-emptying call: it places a water source on a replaceable spot (no waterlogging, no Nether evaporation).
-- **Container and screen items.** Bag of Holding, Portable Hole (with its pocket dimension and passages), the Larder Shelf and the Attunement Table's Items tab need menu/screen APIs the port doesn't use yet; Deck of Many Things needs its avatar entity (entities package). Not ported.
+- **Portable Hole contents live in the cloth.** Java kept them in a pocket dimension keyed by the hole; there is no dimension API for a per-item pocket, so the 54 slots are the cloth's own `minecraft:container` (blockless mod menu over the held stack). Dropping the cloth drops access to them with it (as Java), but they survive `/kill` of the dimension and can be duplicated with creative pick-block like any container item.
+- **Mod menu slot rules can't message.** The bag/hole refuse their own kind silently; Java told the player why. No title packet either, so the Tear's warning is chat, not a title.
+- **No `Item.canRepair` hook.** Corrosion is cleared in `anvil_update` when a non-book repair lowers damage; grindstone repairs don't clear it.
+- **Sending Stones message entry.** The dialog's text input has no length or word callback while typing, so the 25-word / 256-char cap is enforced on send; chat filtering (`TextFilter`) isn't applied.
+- **Deck: Vizier's structure search** is capped like Dragon Sense (100 chunks).
+- **Astral Rift (bag in hole):** passages laid by a hole that's inside a bag aren't closed by the rift (they time out after 300 ticks).
+- **`can_survive` has no face-sturdiness query.** `LevelHost` lacks `isSideSolidFullSquare`/`sideCoversSmallSquare`, so the scale piles, Fulgurite Spike and Kobold Egg Clutch treat "not air, fluid or a tagged non-solid (replaceable, leaves, flowers, saplings, slabs, fences)" as solid ground (`blocks/lair.rs`).
+- **Locket and huge hits.** `living_death` doesn't carry the hit's amount, so the Phylactery Locket only skips Downed-bypassing damage types, not Java's `amount >= Float.MAX/2` (`/kill`-sized) hits.
+- **Magic Items tab has no scroll hook.** Extra skill-tree tabs get no mouse-wheel event, so the carried-items list pages with `<`/`>` instead of scrolling. The client polls the server for its snapshot every 10 frames while the tab is drawn (Java pushed it on change).
+- **Immovable Rod collision vs entities.** No shape-vs-entity test before placing the rod block (Java refused spots an entity stood in).
 ## world
 
 | Gap | Java | Port meanwhile |

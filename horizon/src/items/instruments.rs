@@ -9,11 +9,11 @@
 use std::sync::OnceLock;
 
 use mod_api::{
-    ActiveEffect, Holder, HostSide, InteractionResult, ItemPart, ParticleKey, ParticleOptions, PlayerRef, ServerHost,
+    ActiveEffect, HostSide, InteractionResult, ItemPart, ParticleKey, ParticleOptions, PlayerRef, ServerHost,
     SoundSource, Text, TooltipEvent, UseItemEvent,
 };
 
-use crate::core::{CHARACTER, DndClass};
+use crate::core::DndClass;
 
 pub const LUTE: &str = "dndclasses:lute";
 pub const DRUM: &str = "dndclasses:drum";
@@ -85,9 +85,8 @@ struct Particles {
 
 static PARTICLES: OnceLock<Particles> = OnceLock::new();
 
-// TODO(merge): systems — Java reads `PlayerEntityExt.getDndClass`; the base class is the same here.
-fn is_bard(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
-    CHARACTER.get(host, Holder::Player(player.uuid())).is_ok_and(|c| c.class == DndClass::Bard)
+pub fn is_bard(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
+    crate::systems::lifecycle::class_of(host, player.uuid()) == DndClass::Bard
 }
 
 /// Starts `ticks` of cooldown on every instrument.

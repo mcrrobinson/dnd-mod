@@ -184,10 +184,11 @@ impl mod_api::BlockPart for ChainCage {
             if click.hand != Hand::Main {
                 return Some(InteractionResult::Fail);
             }
-            // TODO(merge): d20 — `Lockpicking.pickLock(player, world, pos, LOCK_DC, key)`; on success
-            // `set_stack(.., true, true)`, the open sound and `Captives.freeNear`. Until then it
-            // stays shut and says why.
-            action_bar(host, click.player, Text::translate("block.dndclasses.chain_cage.locked", vec![]));
+            if crate::d20::lockpicking::pick_lock(host, player, level, click.pos, LOCK_DC, "block.dndclasses.chain_cage.locked") {
+                set_stack(host, level, click.pos, &text, true, true);
+                cage_sound(host, level, click.pos, true);
+                // TODO(merge): campaign — `Captives.freeNear(world, pos, player)`.
+            }
             return Some(InteractionResult::Consume);
         }
         set_stack(host, level, click.pos, &text, !open, false);

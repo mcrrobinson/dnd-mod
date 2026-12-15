@@ -1210,8 +1210,14 @@ impl ObstacleType for GuardianBeast {
                 if let Some(tag) = guardian_tag(host, beast.entity()) {
                     beast.entity().remove_tag(host, &tag);
                 }
-                // TODO(merge): classes — `BardCompanions.adoptFor(owlbear, solver, COMPANION_TICKS)`: the bard
-                // package's adoption isn't public; the owlbear is freed from its post and calmed.
+                // Java `BardCompanions.adoptFor(owlbear, solver, COMPANION_TICKS)`; Horizon's adoption has no
+                // duration, so the owlbear stays a companion.
+                crate::classes::bard::adopt(
+                    host,
+                    beast.living(),
+                    solver.uuid(),
+                    crate::entities::beasts::owlbear::ID,
+                );
                 let _ = player_message(
                     host,
                     solver,

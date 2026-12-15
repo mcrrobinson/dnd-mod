@@ -9,12 +9,8 @@ use mod_api::serde_json::{self, Value};
 
 use crate::core::{DndClass, DndRace};
 
-// TODO(merge): assets — switch to `../../data/dndclasses/*.json` once horizon/data/ lands; the
-// Java resources stay in the branch until the port is done, so they are the source for now.
-const CLASS_INFO_JSON: &str =
-    include_str!("../../../src/main/resources/data/dndclasses/class_info.json");
-const RACE_INFO_JSON: &str =
-    include_str!("../../../src/main/resources/data/dndclasses/race_info.json");
+const CLASS_INFO_JSON: &str = include_str!("../../data/dndclasses/class_info.json");
+const RACE_INFO_JSON: &str = include_str!("../../data/dndclasses/race_info.json");
 
 /// A class's job in a party (Java `PartyRole`), in the Java order (icon strip order).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

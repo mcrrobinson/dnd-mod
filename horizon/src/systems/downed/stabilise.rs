@@ -15,13 +15,13 @@ use std::sync::Mutex;
 
 use mod_api::{
     AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, PlayerRef, ServerHost,
-    SoundSource, Text,
+    SoundSource,
 };
 
 use crate::core::nbt;
 
 use super::revives::APPLE_HP;
-use super::saves::{self, Advantage};
+use super::saves;
 use super::{STABLE_TICKS, is_downed_now, revive, stabilise_for, state};
 use crate::systems::party::{self, synergies};
 use crate::systems::{log, util};
@@ -299,10 +299,15 @@ fn complete(host: &mut dyn ServerHost, helper: PlayerRef, target: PlayerRef, sta
         );
         return;
     }
-    // TODO(merge): d20 — Java rolls `SkillCheck.builder(helper, Skill.MEDICINE, 15)` with the
-    // helper's Wisdom modifier and proficiency; this is a flat d20.
-    let r = saves::roll(host, helper, MEDICINE_DC, Advantage::Normal);
-    let quick = r.outcome.succeeded();
+    let r = crate::d20::checks::skill(
+        host,
+        helper,
+        crate::d20::scores::Skill::Medicine,
+        MEDICINE_DC,
+        &["stabilise"],
+    )
+    .roll(host);
+    let quick = r.succeeded();
     let detail = if quick {
         format!(
             "{target_name} stands up in {} s",
@@ -311,13 +316,7 @@ fn complete(host: &mut dyn ServerHost, helper: PlayerRef, target: PlayerRef, sta
     } else {
         format!("{target_name} is stable")
     };
-    saves::show(
-        host,
-        helper,
-        "skill.dndclasses.medicine",
-        r,
-        Text::literal(detail),
-    );
+    saves::show(host, helper, &r, crate::d20::label::Label::literal(detail));
     log::info!(
         "[Downed] {helper_name} stabilised {target_name} (Medicine {:?})",
         r.outcome

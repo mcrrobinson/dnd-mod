@@ -414,7 +414,8 @@ pub fn day(host: &dyn ServerHost) -> i64 {
 
 /// Overworld time of day, 0 to 23999.
 pub fn time_of_day(host: &dyn ServerHost) -> i64 {
-    // TODO(merge): world — the Underdark is always midnight (`GameTime.timeOfDay`).
+    // Always the overworld's clock (Java `PartyCamp` passes the overworld), so the Underdark's fixed
+    // midnight never applies here.
     host.level("minecraft:overworld")
         .and_then(|l| l.day_time(host))
         .unwrap_or(0)

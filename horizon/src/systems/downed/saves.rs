@@ -1,5 +1,5 @@
-//! Death saving throws (Java `DeathSaves`, `DeathSaveModifier`): a flat d20 plus any modifier
-//! bonuses (capped at +5) against DC 10.
+//! Death saving throws (Java `DeathSaves`, `DeathSaveModifier`): a d20 (kind Death) plus any
+//! modifier bonuses (capped at +5) against DC 10, on the d20 HUD.
 //!
 //! - natural 20: back up with 1 HP
 //! - natural 1: two fails
@@ -10,11 +10,14 @@
 use std::sync::RwLock;
 
 use mod_api::{
-    AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, PlayerRef, ServerHost, Text,
+    AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, Host, PlayerRef, ServerHost,
 };
 
 use super::{add_fails, add_pass, revive, stand_up_effects, state};
 use crate::core::nbt;
+use crate::d20::dice::{Advantage as DiceAdvantage, Outcome, Roll, RollKind};
+use crate::d20::label::Label;
+use crate::d20::scores::RollQuery;
 use crate::systems::rest::rules;
 use crate::systems::{log, util};
 
@@ -110,89 +113,67 @@ fn reroll_failure(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
         .any(|m| (m.reroll_failure)(host, player))
 }
 
-/// A roll's result.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Outcome {
-    Critical,
-    Fumble,
-    Success,
-    Failure,
-}
-
-impl Outcome {
-    pub fn succeeded(self) -> bool {
-        matches!(self, Outcome::Critical | Outcome::Success)
-    }
-
-    /// The outcome of a natural roll plus bonus against a DC.
-    pub fn of(natural: i32, bonus: i32, dc: i32) -> Self {
-        match natural {
-            20 => Outcome::Critical,
-            1 => Outcome::Fumble,
-            n if n + bonus >= dc => Outcome::Success,
-            _ => Outcome::Failure,
+impl Advantage {
+    fn to_d20(self) -> DiceAdvantage {
+        match self {
+            Advantage::Normal => DiceAdvantage::Normal,
+            Advantage::Advantage => DiceAdvantage::Advantage,
+            Advantage::Disadvantage => DiceAdvantage::Disadvantage,
         }
     }
 }
 
-/// A rolled death save.
-#[derive(Clone, Copy, Debug)]
-pub struct Roll {
-    pub natural: i32,
-    pub bonus: i32,
-    pub dc: i32,
-    pub outcome: Outcome,
-}
-
-/// The d20 for a mode: the better (or worse) of two with advantage (or disadvantage).
-pub fn d20(mode: Advantage, mut roll: impl FnMut() -> i32) -> i32 {
-    match mode {
-        Advantage::Normal => roll(),
-        Advantage::Advantage => roll().max(roll()),
-        Advantage::Disadvantage => roll().min(roll()),
-    }
-}
-
-/// Rolls (and logs) a death save or Last Stand.
-///
-/// TODO(merge): d20 — Java rolls through `D20` (kind DEATH: Halfling Lucky rerolls 1s, sheet
-/// advantage filters) and shows it on the d20 HUD; this rolls locally and shows the action bar.
-pub fn roll(host: &mut dyn ServerHost, player: PlayerRef, dc: i32, mode: Advantage) -> Roll {
+/// Rolls a death save or Last Stand through d20 (Java `DeathSaves.roll`): kind Death, Halfling
+/// Lucky rerolls 1s, the sheet's `death_save` advantage, plus the modifiers' capped bonus.
+pub fn roll(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    label: &str,
+    dc: i32,
+    mode: Advantage,
+) -> Roll {
+    let sheet = crate::d20::sheet::sheet(host, player);
+    let query = RollQuery {
+        kind: RollKind::Death,
+        ability: None,
+        skill: None,
+        tags: vec!["death_save".into()],
+    };
+    let sheet_mode = sheet.advantage(Some(&*host as &dyn Host), &query);
+    let mut builder = crate::d20::checks::flat(player, dc)
+        .label(label)
+        .kind(RollKind::Death)
+        .reroll_natural_ones(sheet.reroll_natural_ones)
+        .mode(sheet_mode)
+        .mode(mode.to_d20());
     let bonus = bonus(host, player);
-    let natural = d20(mode, || util::roll(20));
-    Roll {
-        natural,
-        bonus,
-        dc,
-        outcome: Outcome::of(natural, bonus, dc),
+    if bonus != 0 {
+        builder = builder.bonus("skill.dndclasses.death_save.bonus", bonus);
     }
+    builder.roll(host)
 }
 
-/// Shows a roll on the action bar (the d20 HUD stands in, TODO(merge): d20 `D20.show`).
-pub fn show(host: &mut dyn ServerHost, player: PlayerRef, label: &str, roll: Roll, detail: Text) {
-    let total = roll.natural + roll.bonus;
-    let line = Text::translate(label, vec![])
-        .append(Text::literal(format!(": {total} vs DC {}: ", roll.dc)))
-        .append(detail);
-    util::action_bar(host, player, line);
+/// Shows a roll on the d20 HUD (Java `D20.show`).
+pub fn show(host: &mut dyn ServerHost, player: PlayerRef, roll: &Roll, detail: Label) {
+    crate::d20::hud::show(host, player, roll, detail);
 }
 
 /// The 6-second save of a Downed, unstable player.
 pub fn roll_save(host: &mut dyn ServerHost, player: PlayerRef) {
     let m = mode(host, player);
-    let mut r = roll(host, player, DC, m);
-    if !r.outcome.succeeded() && reroll_failure(host, player) {
+    let mut r = roll(host, player, LABEL, DC, m);
+    if !r.succeeded() && reroll_failure(host, player) {
         log::info!(
             "[Downed] {} rerolls a failed death save",
             util::name(host, player)
         );
-        r = roll(host, player, DC, m);
+        r = roll(host, player, LABEL, DC, m);
     }
     let tally = |host: &mut dyn ServerHost, key: &str| {
         let (p, f) = super::saves(host, player.uuid());
-        Text::translate(
+        Label::tr_args(
             key,
-            vec![Text::literal(p.to_string()), Text::literal(f.to_string())],
+            vec![Label::literal(p.to_string()), Label::literal(f.to_string())],
         )
     };
     match r.outcome {
@@ -200,31 +181,30 @@ pub fn roll_save(host: &mut dyn ServerHost, player: PlayerRef) {
             show(
                 host,
                 player,
-                LABEL,
-                r,
-                Text::translate("skill.dndclasses.death_save.critical", vec![]),
+                &r,
+                Label::tr("skill.dndclasses.death_save.critical"),
             );
             revive(host, player, 1.0);
         }
         Outcome::Fumble => {
             add_fails(host, player, 2);
             let t = tally(host, "skill.dndclasses.death_save.fumble");
-            show(host, player, LABEL, r, t);
+            show(host, player, &r, t);
         }
         Outcome::Success => {
             add_pass(host, player);
             let stable = state(player.uuid()).is_none_or(|s| s.stable);
             let t = if stable {
-                Text::translate("skill.dndclasses.death_save.stable", vec![])
+                Label::tr("skill.dndclasses.death_save.stable")
             } else {
                 tally(host, "skill.dndclasses.death_save.success")
             };
-            show(host, player, LABEL, r, t);
+            show(host, player, &r, t);
         }
         Outcome::Failure => {
             add_fails(host, player, 1);
             let t = tally(host, "skill.dndclasses.death_save.failure");
-            show(host, player, LABEL, r, t);
+            show(host, player, &r, t);
         }
     }
     let (p, f) = super::saves(host, player.uuid());
@@ -285,20 +265,14 @@ pub fn last_stand(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
         now + LAST_STAND_COOLDOWN,
     );
     let m = mode(host, player);
-    let r = roll(host, player, LAST_STAND_DC, m);
-    let stood = r.outcome.succeeded();
+    let r = roll(host, player, LAST_STAND_LABEL, LAST_STAND_DC, m);
+    let stood = r.succeeded();
     let key = if stood {
         "skill.dndclasses.last_stand.success"
     } else {
         "skill.dndclasses.last_stand.failure"
     };
-    show(
-        host,
-        player,
-        LAST_STAND_LABEL,
-        r,
-        Text::translate(key, vec![]),
-    );
+    show(host, player, &r, Label::tr(key));
     log::info!(
         "[Downed] {} Last Stand {}",
         util::name(host, player),
@@ -333,22 +307,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn outcomes() {
-        assert_eq!(Outcome::of(20, -5, 30), Outcome::Critical);
-        assert_eq!(Outcome::of(1, 10, 2), Outcome::Fumble);
-        assert_eq!(Outcome::of(10, 0, DC), Outcome::Success);
-        assert_eq!(Outcome::of(9, 0, DC), Outcome::Failure);
-        assert_eq!(Outcome::of(9, 1, DC), Outcome::Success);
-    }
-
-    #[test]
     fn advantage() {
         assert_eq!(Advantage::resolve(1, 1), Advantage::Normal);
         assert_eq!(Advantage::resolve(2, 0), Advantage::Advantage);
         assert_eq!(Advantage::resolve(0, 1), Advantage::Disadvantage);
-        let mut rolls = [3, 17].into_iter();
-        assert_eq!(d20(Advantage::Advantage, || rolls.next().unwrap()), 17);
-        let mut rolls = [3, 17].into_iter();
-        assert_eq!(d20(Advantage::Disadvantage, || rolls.next().unwrap()), 3);
     }
 }

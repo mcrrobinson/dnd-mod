@@ -208,17 +208,6 @@ impl ClassSpecial for Special {
     fn bestiary_rank(&self, entity_type: &str) -> i32 {
         bard::tier(entity_type).map_or(i32::MAX, i32::from)
     }
-
-    /// Song of Rest heals everyone resting near a Bard, whatever their class.
-    fn on_short_rest(
-        &self,
-        host: &mut dyn ServerHost,
-        player: PlayerRef,
-        companions: &[PlayerRef],
-    ) {
-        let companions: Vec<u128> = companions.iter().map(|c| c.uuid()).collect();
-        let _ = skills::bard::song_of_rest(host, player.uuid(), &companions);
-    }
 }
 
 #[cfg(test)]

@@ -13,6 +13,7 @@ use mod_api::{
 };
 
 use super::{is_downed_now, is_stable, revive, stabilise};
+use crate::core::DndClass;
 use crate::systems::party::player_by_entity;
 use crate::systems::{log, util};
 
@@ -154,7 +155,19 @@ pub fn feed(
     }
     let target_name = util::name(host, target);
     if let Some(amount) = potion_heal(host, &stack) {
-        // TODO(merge): classes — potion-immune classes (Java `PotionImmunity`) shrug it off.
+        // Java `PotionImmunity.isImmune(target, INSTANT_HEALTH)`: Fighters refuse potion buffs,
+        // Artificers and Paladins ignore every potion.
+        if matches!(
+            crate::systems::lifecycle::class_of(host, target.uuid()),
+            DndClass::Fighter | DndClass::Artificer | DndClass::Paladin
+        ) {
+            util::action_bar(
+                host,
+                helper,
+                util::colored(format!("{target_name} shrugs off potions."), "gray"),
+            );
+            return Some(InteractionResult::Fail);
+        }
         revive(host, target, amount);
         used(
             host,

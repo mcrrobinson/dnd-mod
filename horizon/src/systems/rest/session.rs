@@ -270,8 +270,8 @@ pub fn tick(host: &mut dyn ServerHost, tick: u64) {
             today,
         );
         util::action_bar(host, player, util::colored("Short rest complete", "gold"));
-        // TODO(merge): classes — `BardSkills.songOfRest(player, resting)`; a Bard's
-        // `ClassSpecial::on_short_rest` gets the same companions.
+        let companions: Vec<u128> = resting.iter().map(|p| p.uuid()).collect();
+        let _ = crate::classes::skills::bard::song_of_rest(host, player.uuid(), &companions);
     }
 }
 

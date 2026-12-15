@@ -3,6 +3,7 @@
 //! `&dyn ClientHost`, and a snapshot of the local player's synced state. Feature UIs live with
 //! their feature; the class picker and mana bar are the systems package's.
 
+pub mod downed_hud;
 pub mod events;
 pub mod hud;
 pub mod keys;
@@ -21,6 +22,7 @@ pub fn register(r: &mut dyn Registrar) {
     keys::on_press(keys::POWER_UP, crate::systems::payloads::send_power_up);
     mana_hud::register();
     party_hud::register();
+    downed_hud::register();
 }
 
 /// From `Hooks::client_tick_post`.
@@ -30,5 +32,6 @@ pub fn client_tick(host: &mut dyn ClientHost) {
         picker::reset();
     }
     keys::client_tick(host);
+    downed_hud::client_tick(host);
     outbox::client_tick(host);
 }

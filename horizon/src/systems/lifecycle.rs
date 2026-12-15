@@ -184,6 +184,7 @@ pub fn send_respawn_hint(host: &mut dyn ServerHost, player: PlayerRef) {
 pub fn on_join(host: &mut dyn ServerHost, uuid: u128) {
     let Some(player) = host.player(uuid) else { return };
     super::party::on_join(host, uuid);
+    super::downed::events::on_join(host, player);
     // Touch the synced attachments so a first-time player gets them.
     let c = character(host, uuid);
     let _ = ancestry_of(host, uuid);
@@ -216,6 +217,9 @@ pub fn on_clone(host: &mut dyn ServerHost, event: &mod_api::PlayerCloneEvent<'_>
 }
 
 pub fn on_respawned(host: &mut dyn ServerHost, uuid: u128) {
+    if let Some(player) = host.player(uuid) {
+        super::downed::events::on_respawned(host, player);
+    }
     after_respawn(host, uuid, None);
 }
 
@@ -223,6 +227,9 @@ pub fn on_changed_dimension(host: &mut dyn ServerHost, uuid: u128) {
     let end_exit = END_EXITS.lock().unwrap_or_else(|e| e.into_inner()).as_mut().and_then(|m| m.remove(&uuid));
     if let Some(old_health) = end_exit {
         after_respawn(host, uuid, Some(old_health));
+        if let Some(player) = host.player(uuid) {
+            super::downed::reapply(host, player);
+        }
     }
     if let Some(player) = host.player(uuid) {
         // The Paladin's Nether weakness starts and ends with the dimension.
@@ -261,6 +268,10 @@ fn after_respawn(host: &mut dyn ServerHost, uuid: u128, alive_health: Option<f32
 
 pub fn on_logout(host: &mut dyn ServerHost, uuid: u128) {
     super::party::on_logout(host, uuid);
+    if let Some(player) = host.player(uuid) {
+        super::downed::events::on_logout(host, player);
+    }
+    super::downed::stabilise::forget(uuid);
     for s in specials::all() {
         s.forget(host, uuid);
     }

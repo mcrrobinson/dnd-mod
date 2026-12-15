@@ -1,6 +1,7 @@
 //! Rests (Java `classes/Rest/`): charges, short and long rests, bedrolls, camps.
 
 pub mod charges;
+pub mod rules;
 
 use mod_api::{PlayerRef, ServerHost};
 

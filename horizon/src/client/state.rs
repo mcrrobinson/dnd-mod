@@ -8,6 +8,8 @@ use mod_api::{ClientHost, Holder};
 use crate::core::{CHARACTER, Character, mana};
 use crate::systems::class_info::DragonAncestry;
 use crate::systems::lifecycle::ANCESTRY;
+use crate::systems::downed::stabilise::{HELPING, Helping};
+use crate::systems::downed::{DOWNED, Snapshot as DownedSnapshot};
 use crate::systems::party::events::{MemberView, PARTY_VIEW};
 use crate::systems::progression::{AllProgress, ClassProgress, PROGRESSION};
 
@@ -21,6 +23,10 @@ pub struct Snapshot {
     pub progression: AllProgress,
     /// The other party members (empty with no party).
     pub party: Vec<MemberView>,
+    /// The local player's Downed tally (default when up).
+    pub downed: DownedSnapshot,
+    /// The Downed player the local player is helping up, if any.
+    pub helping: Helping,
     /// Client ticks in this world, for animations.
     pub ticks: u64,
 }
@@ -53,6 +59,8 @@ pub fn client_tick(host: &mut dyn ClientHost) {
         mana: mana::MANA.get_existing(host, holder).ok().flatten().unwrap_or(mana::MANA_ICONS),
         progression: PROGRESSION.get_existing(host, holder).ok().flatten().unwrap_or_default(),
         party: PARTY_VIEW.get_existing(host, holder).ok().flatten().unwrap_or_default(),
+        downed: DOWNED.get_existing(host, holder).ok().flatten().unwrap_or_default(),
+        helping: HELPING.get_existing(host, holder).ok().flatten().unwrap_or_default(),
         ticks: get().ticks + 1,
     };
     *STATE.lock().unwrap_or_else(|e| e.into_inner()) = Some(snapshot);

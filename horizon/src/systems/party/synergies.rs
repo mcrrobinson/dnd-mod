@@ -188,7 +188,7 @@ pub fn bodyguard(host: &mut dyn ServerHost, victim: PlayerRef, mob_entity: Entit
         }
     }
     let Some((tank_entity, tank_name, tank_player)) = tank else { return };
-    let roll = random_float();
+    let roll = util::random_float();
     let switched = roll < BODYGUARD_CHANCE;
     let mob_name = mob_entity.name(host).unwrap_or_default();
     let victim_name = util::name(host, victim);
@@ -268,6 +268,11 @@ fn target_name(host: &mut dyn ServerHost, uuid: u128) -> String {
 static TARGETS: Mutex<Option<HashMap<u32, u32>>> = Mutex::new(None);
 /// Entity ids of active Tank hirelings, refreshed by the campaign package's side roles each tick.
 static TANK_HIRELINGS: Mutex<Vec<(u32, u128)>> = Mutex::new(Vec::new());
+
+/// Every (mob, target) entity id pair seen by `living_change_target`.
+pub fn targets() -> Vec<(u32, u32)> {
+    TARGETS.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|m| m.iter().map(|(a, b)| (*a, *b)).collect()).unwrap_or_default()
+}
 
 /// `living_change_target`: remembers who each mob is after.
 pub fn on_change_target(mob: u32, target: Option<u32>) {
@@ -374,19 +379,6 @@ pub fn balanced_multiplier(distinct_roles: usize) -> f64 {
     1.0 + BALANCED_BONUS[distinct_roles.min(BALANCED_BONUS.len() - 1)]
 }
 
-// ---- Randomness ----
-
-static SEED: Mutex<u64> = Mutex::new(0x9E37_79B9_7F4A_7C15);
-
-/// A float in [0, 1) for the Bodyguard roll (Java `mob.getRandom().nextFloat()`).
-fn random_float() -> f32 {
-    let mut s = SEED.lock().unwrap_or_else(|e| e.into_inner());
-    *s ^= *s << 13;
-    *s ^= *s >> 7;
-    *s ^= *s << 17;
-    (*s >> 40) as f32 / (1u64 << 24) as f32
-}
-
 pub fn reset() {
     *TARGETS.lock().unwrap_or_else(|e| e.into_inner()) = None;
     TANK_HIRELINGS.lock().unwrap_or_else(|e| e.into_inner()).clear();
@@ -414,11 +406,4 @@ mod tests {
         assert_eq!(assist_bonus(3), 2);
     }
 
-    #[test]
-    fn rolls_in_range() {
-        for _ in 0..1000 {
-            let r = random_float();
-            assert!((0.0..1.0).contains(&r));
-        }
-    }
 }

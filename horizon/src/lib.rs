@@ -9,7 +9,8 @@ pub mod core;
 pub mod systems;
 
 use mod_api::{
-    self, Host, LevelRandomHost, LivingChangeTargetEvent, LivingDamagePostEvent, LivingIncomingDamageEvent,
+    self, BreakBlockEvent, EntityInteractEvent, InteractionResult, LeftClickBlockEvent, LivingHealEvent, LoopContext,
+    PlayerDiedEvent, RightClickBlockEvent, ServerStoppingEvent, Host, LevelRandomHost, LivingChangeTargetEvent, LivingDamagePostEvent, LivingIncomingDamageEvent,
     PickupXpEvent, ServerStoppedEvent, AttackEntityEvent, ClientHost, HostSide, LivingDeathEvent, RightClickItemEvent, ClientTickPostEvent, Flow, GuiLayerDrawEvent, Hooks, PlayerChangedDimensionEvent,
     PlayerCloneEvent, PlayerLoggedInEvent, PlayerLoggedOutEvent, PlayerRespawnedEvent, Registrar,
     RegisterCommandsEvent, RegisterGuiLayersEvent, RegistrationContext, RunModCommandEvent, ScreenCharTypedPreEvent,
@@ -54,15 +55,43 @@ impl Hooks for DndMod {
     }
 
     fn attack_entity(&self, host: &mut dyn ServerHost, event: &mut AttackEntityEvent<'_>) -> Flow {
-        systems::class_events::attack_entity(host, event)
+        systems::attack_entity(host, event)
     }
 
     fn right_click_item(&self, host: HostSide, event: &mut RightClickItemEvent<'_>) -> Flow {
-        systems::class_events::right_click_item(host, event)
+        systems::right_click_item(host, event)
+    }
+
+    fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {
+        systems::right_click_block(host, event)
+    }
+
+    fn entity_interact(&self, host: HostSide, event: &mut EntityInteractEvent<'_>) -> Option<InteractionResult> {
+        systems::entity_interact(host, event)
+    }
+
+    fn left_click_block(&self, host: &mut dyn ServerHost, event: &mut LeftClickBlockEvent) -> Flow {
+        systems::left_click_block(host, event)
+    }
+
+    fn break_block(&self, host: &mut dyn ServerHost, event: &mut BreakBlockEvent<'_>) -> Flow {
+        systems::break_block(host, event)
     }
 
     fn living_death(&self, host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>) -> Flow {
-        systems::class_events::living_death(host, event)
+        systems::living_death(host, event)
+    }
+
+    fn player_died(&self, host: &mut dyn ServerHost, event: &mut PlayerDiedEvent<'_>) {
+        systems::player_died(host, event);
+    }
+
+    fn living_heal(&self, _context: &dyn LoopContext, event: &mut LivingHealEvent) -> Flow {
+        systems::living_heal(event)
+    }
+
+    fn server_stopping(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppingEvent) {
+        systems::server_stopping();
     }
 
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {

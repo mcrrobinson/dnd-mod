@@ -15,6 +15,12 @@ pub const CHARACTER_PICK: &str = "dndclasses:character_pick";
 /// The server's answer to a join, respawn or pick (Java class/race query and approve packets).
 pub const CHARACTER_STATE: &str = "dndclasses:character_state";
 
+/// The Downed player is holding (true) or let go of (false) the power-up key (Java `downed_give_up`).
+pub const DOWNED_GIVE_UP: &str = "dndclasses:downed_give_up";
+/// The entity id of the Downed player the client holds use on, -1 when it stops (Java
+/// `downed_help_hold`).
+pub const DOWNED_HELP_HOLD: &str = "dndclasses:downed_help_hold";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PayloadCodec)]
 pub struct CharacterPick {
     pub race: VarInt,
@@ -36,6 +42,8 @@ static POWER_UP_TOKEN: OnceLock<ToServer<bool>> = OnceLock::new();
 static POWERUP_EFFECTS_TOKEN: OnceLock<ToClient<bool>> = OnceLock::new();
 static CHARACTER_PICK_TOKEN: OnceLock<ToServer<CharacterPick>> = OnceLock::new();
 static CHARACTER_STATE_TOKEN: OnceLock<ToClient<CharacterState>> = OnceLock::new();
+static GIVE_UP_TOKEN: OnceLock<ToServer<bool>> = OnceLock::new();
+static HELP_HOLD_TOKEN: OnceLock<ToServer<VarInt>> = OnceLock::new();
 
 fn on_server(cx: &mut dyn IPayloadContext, f: impl FnOnce(&mut dyn ServerHost, PlayerRef)) -> Result<(), String> {
     let player = cx.player().map_err(|e| format!("{e:?}"))?;
@@ -69,6 +77,26 @@ pub fn register(r: &mut dyn Registrar) {
             Ok(())
         },
     ));
+    let _ = GIVE_UP_TOKEN.set(view.play_to_server_typed::<bool>(PayloadId(DOWNED_GIVE_UP.into()), |holding, cx| {
+        on_server(cx, |_, player| super::downed::set_giving_up(player.uuid(), holding))
+    }));
+    let _ = HELP_HOLD_TOKEN.set(view.play_to_server_typed::<VarInt>(PayloadId(DOWNED_HELP_HOLD.into()), |target, cx| {
+        on_server(cx, |host, player| super::downed::stabilise::set_holding(host, player, target.0))
+    }));
+}
+
+/// Client: holding (or letting go of) the give-up key while Downed.
+pub fn send_give_up(host: &mut dyn mod_api::ClientHost, holding: bool) {
+    if let Some(token) = GIVE_UP_TOKEN.get() {
+        let _ = token.send(host, &holding);
+    }
+}
+
+/// Client: the Downed player we hold use on (entity id), or -1.
+pub fn send_help_hold(host: &mut dyn mod_api::ClientHost, target: i32) {
+    if let Some(token) = HELP_HOLD_TOKEN.get() {
+        let _ = token.send(host, &VarInt(target));
+    }
 }
 
 /// Client: ask the server to fire the power-up.

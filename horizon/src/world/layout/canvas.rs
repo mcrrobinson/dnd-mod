@@ -10,6 +10,11 @@ pub fn add(a: Pos, b: Pos) -> Pos {
     [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 }
 
+/// `BlockPos.asLong`: x in the top 26 bits, z in the next 26, y in the low 12.
+pub fn as_long(x: i32, y: i32, z: i32) -> i64 {
+    ((i64::from(x) & 0x3FF_FFFF) << 38) | (i64::from(y) & 0xFFF) | ((i64::from(z) & 0x3FF_FFFF) << 12)
+}
+
 pub fn up(p: Pos, n: i32) -> Pos {
     [p[0], p[1] + n, p[2]]
 }
@@ -109,6 +114,8 @@ pub struct Probe {
     /// In `minecraft:replaceable` (grass, flowers, snow layers, vines...).
     pub replaceable: bool,
     pub leaves: bool,
+    /// Renders as a solid full block (Java `isOpaqueFullCube`).
+    pub solid: bool,
 }
 
 impl Probe {
@@ -194,6 +201,7 @@ impl Canvas for Recorder {
             fluid: block.name == "minecraft:water",
             replaceable: false,
             leaves: block.name.ends_with("_leaves"),
+            solid: block.name != "minecraft:air" && block.name != "minecraft:water",
         })
     }
     fn surface(&mut self, _x: i32, _z: i32, _ocean_floor: bool) -> Option<i32> {

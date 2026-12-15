@@ -15,6 +15,7 @@ pub mod canvas;
 pub mod desolation;
 pub mod dir;
 pub mod families;
+pub mod lair;
 pub mod obstacles;
 pub mod place;
 pub mod random;
@@ -138,7 +139,7 @@ pub struct StructureDef {
 
 /// Every structure type, in registration order.
 pub fn structures() -> Vec<&'static StructureDef> {
-    vec![&camp::GOBLIN_CAMP]
+    vec![&camp::GOBLIN_CAMP, &lair::DRAGON_LAIR, &lair::FROST_LAIR]
 }
 
 #[cfg(test)]

@@ -38,6 +38,89 @@ pub trait Site {
     }
 }
 
+/// The same site seen from another chunk, for asking whether another structure really starts there (Java
+/// `StructureProximity.nearestGenerating`). Terrain reads and the random pass through; the biome test answers
+/// `true` everywhere, because Horizon only offers the asking structure's own biome predicate.
+// TODO(horizon-api): no way to test another structure's biome set from a GenerationContext.
+pub struct AtChunk<'a> {
+    pub inner: &'a mut dyn Site,
+    pub chunk: [i32; 2],
+}
+
+impl Site for AtChunk<'_> {
+    fn chunk(&self) -> [i32; 2] {
+        self.chunk
+    }
+    fn seed(&self) -> i64 {
+        self.inner.seed()
+    }
+    fn sea_level(&self) -> i32 {
+        self.inner.sea_level()
+    }
+    fn min_y(&self) -> i32 {
+        self.inner.min_y()
+    }
+    fn max_y(&self) -> i32 {
+        self.inner.max_y()
+    }
+    fn height(&mut self, x: i32, z: i32, kind: Heightmap) -> i32 {
+        self.inner.height(x, z, kind)
+    }
+    fn biome_ok(&mut self, _x: i32, _y: i32, _z: i32) -> bool {
+        true
+    }
+    fn solid_column(&mut self, x: i32, z: i32) -> Vec<bool> {
+        self.inner.solid_column(x, z)
+    }
+    fn flag(&self, _key: &str) -> bool {
+        false
+    }
+    fn next_long(&mut self) -> i64 {
+        self.inner.next_long()
+    }
+    fn next_int_bound(&mut self, bound: i32) -> i32 {
+        self.inner.next_int_bound(bound)
+    }
+    fn next_float(&mut self) -> f32 {
+        self.inner.next_float()
+    }
+    fn next_double(&mut self) -> f64 {
+        self.inner.next_double()
+    }
+    fn next_boolean(&mut self) -> bool {
+        self.inner.next_boolean()
+    }
+}
+
+/// Whether a structure of `set` (located by `locate`) really starts within `radius` chunks of the site's chunk:
+/// the Java `StructureProximity.nearGenerating`, with the set's grid start chunks (no exclusion or frequency, as
+/// `getStartChunk`). The other structure's random draws come from this site's random, which only changes the
+/// seeds it would pick, not whether it starts.
+pub fn near_generating(
+    site: &mut dyn Site,
+    set: &super::spread::RandomSpread,
+    radius: i32,
+    locate: fn(&mut dyn Site) -> Option<super::Start>,
+) -> Option<[i32; 2]> {
+    let [cx, cz] = site.chunk();
+    let seed = site.seed();
+    let mut best: Option<([i32; 2], i32)> = None;
+    for dx in -radius..=radius {
+        for dz in -radius..=radius {
+            let (x, z) = (cx + dx, cz + dz);
+            let distance = dx * dx + dz * dz;
+            if best.is_some_and(|(_, d)| distance >= d) || !set.is_grid_start(seed, x, z) {
+                continue;
+            }
+            let mut there = AtChunk { inner: site, chunk: [x, z] };
+            if locate(&mut there).is_some() {
+                best = Some(([x, z], distance));
+            }
+        }
+    }
+    best.map(|(c, _)| c)
+}
+
 /// The Java `TerrainColumns`: cached ground / water / biome samples for one site check.
 pub struct Columns<'a> {
     site: &'a mut dyn Site,

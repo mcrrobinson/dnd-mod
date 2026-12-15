@@ -117,12 +117,14 @@ impl Canvas for PieceCanvas<'_> {
             || matches!(name.as_str(), "minecraft:water" | "minecraft:lava" | "minecraft:bubble_column");
         let replaceable = air || fluid || REPLACEABLE.contains(&name.as_str());
         let leaves = name.ends_with("_leaves");
+        let solid = self.ctx.solid_render(state);
         Some(Probe {
             name,
             air,
             fluid,
             replaceable,
             leaves,
+            solid,
         })
     }
 

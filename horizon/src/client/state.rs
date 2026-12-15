@@ -8,6 +8,7 @@ use mod_api::{ClientHost, Holder};
 use crate::core::{CHARACTER, Character, mana};
 use crate::systems::class_info::DragonAncestry;
 use crate::systems::lifecycle::ANCESTRY;
+use crate::systems::party::events::{MemberView, PARTY_VIEW};
 use crate::systems::progression::{AllProgress, ClassProgress, PROGRESSION};
 
 #[derive(Clone, Debug, Default)]
@@ -18,6 +19,10 @@ pub struct Snapshot {
     pub ancestry: DragonAncestry,
     pub mana: i32,
     pub progression: AllProgress,
+    /// The other party members (empty with no party).
+    pub party: Vec<MemberView>,
+    /// Client ticks in this world, for animations.
+    pub ticks: u64,
 }
 
 impl Snapshot {
@@ -47,6 +52,8 @@ pub fn client_tick(host: &mut dyn ClientHost) {
         ancestry: ANCESTRY.get_existing(host, holder).ok().flatten().unwrap_or_default(),
         mana: mana::MANA.get_existing(host, holder).ok().flatten().unwrap_or(mana::MANA_ICONS),
         progression: PROGRESSION.get_existing(host, holder).ok().flatten().unwrap_or_default(),
+        party: PARTY_VIEW.get_existing(host, holder).ok().flatten().unwrap_or_default(),
+        ticks: get().ticks + 1,
     };
     *STATE.lock().unwrap_or_else(|e| e.into_inner()) = Some(snapshot);
 }

@@ -24,7 +24,8 @@ pub type Handler = fn(&mut dyn ServerHost, &CommandSource, &CommandInvocation);
 struct Route {
     usage: String,
     level: u8,
-    /// The literal words the usage starts with, to match `CommandInvocation::literals`.
+    /// Every literal word of the usage, in order (the parser records literals after arguments
+    /// too), to match `CommandInvocation::literals`.
     literals: Vec<String>,
     handler: Handler,
 }
@@ -37,7 +38,7 @@ static ROUTES: RwLock<Vec<Route>> = RwLock::new(Vec::new());
 pub fn add(usage: &str, level: u8, handler: Handler) {
     let literals = usage
         .split_whitespace()
-        .take_while(|w| !w.starts_with('<') && !w.starts_with('['))
+        .filter(|w| !w.starts_with('<') && !w.starts_with('['))
         .map(str::to_owned)
         .collect();
     ROUTES.write().unwrap_or_else(|e| e.into_inner()).push(Route { usage: usage.to_owned(), level, literals, handler });

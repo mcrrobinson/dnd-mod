@@ -8,6 +8,7 @@ pub mod hud;
 pub mod keys;
 pub mod mana_hud;
 pub mod outbox;
+pub mod party_hud;
 pub mod picker;
 pub mod screens;
 pub mod state;
@@ -19,6 +20,7 @@ pub fn register(r: &mut dyn Registrar) {
     keys::register(r);
     keys::on_press(keys::POWER_UP, crate::systems::payloads::send_power_up);
     mana_hud::register();
+    party_hud::register();
 }
 
 /// From `Hooks::client_tick_post`.

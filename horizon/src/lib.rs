@@ -9,7 +9,8 @@ pub mod core;
 pub mod systems;
 
 use mod_api::{
-    self, AttackEntityEvent, ClientHost, HostSide, LivingDeathEvent, RightClickItemEvent, ClientTickPostEvent, Flow, GuiLayerDrawEvent, Hooks, PlayerChangedDimensionEvent,
+    self, Host, LevelRandomHost, LivingChangeTargetEvent, LivingDamagePostEvent, LivingIncomingDamageEvent,
+    PickupXpEvent, ServerStoppedEvent, AttackEntityEvent, ClientHost, HostSide, LivingDeathEvent, RightClickItemEvent, ClientTickPostEvent, Flow, GuiLayerDrawEvent, Hooks, PlayerChangedDimensionEvent,
     PlayerCloneEvent, PlayerLoggedInEvent, PlayerLoggedOutEvent, PlayerRespawnedEvent, Registrar,
     RegisterCommandsEvent, RegisterGuiLayersEvent, RegistrationContext, RunModCommandEvent, ScreenCharTypedPreEvent,
     ScreenClosingEvent, ScreenKeyPressedPreEvent, ScreenMouseButtonPressedPreEvent, ScreenMouseButtonReleasedPreEvent,
@@ -62,6 +63,28 @@ impl Hooks for DndMod {
 
     fn living_death(&self, host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>) -> Flow {
         systems::class_events::living_death(host, event)
+    }
+
+    fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
+        systems::server_stopped();
+    }
+
+    fn living_incoming_damage(&self, _level: &mut dyn LevelRandomHost, event: &mut LivingIncomingDamageEvent<'_>) -> Flow {
+        systems::living_incoming_damage(event)
+    }
+
+    fn living_damage_post(&self, _level: &mut dyn LevelRandomHost, event: &mut LivingDamagePostEvent<'_>) {
+        systems::living_damage_post(event);
+    }
+
+    fn living_change_target(&self, _host: &dyn Host, event: &mut LivingChangeTargetEvent<'_>) -> Flow {
+        systems::living_change_target(event);
+        Flow::Continue
+    }
+
+    fn pickup_xp(&self, host: &mut dyn ServerHost, event: &mut PickupXpEvent<'_>) -> Flow {
+        systems::pickup_xp(host, event);
+        Flow::Continue
     }
 
     fn register_commands(&self, _host: &mut dyn ServerHost, event: &mut RegisterCommandsEvent<'_>) {

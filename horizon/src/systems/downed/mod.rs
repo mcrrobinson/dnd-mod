@@ -30,3 +30,10 @@ pub fn as_healer(host: &mut dyn ServerHost, player: PlayerRef, f: impl FnOnce(&m
     let _ = player;
     f(host)
 }
+
+/// A Downed player's death saves so far: (passes, fails) (Java `Downed.snapshot`).
+pub fn saves(host: &mut dyn ServerHost, player: u128) -> (i32, i32) {
+    // TODO(merge): systems-downed
+    let _ = (host, player);
+    (0, 0)
+}

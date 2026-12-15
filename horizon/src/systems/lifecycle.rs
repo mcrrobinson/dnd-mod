@@ -183,6 +183,7 @@ pub fn send_respawn_hint(host: &mut dyn ServerHost, player: PlayerRef) {
 /// Join (Java `ClassLifecycle` JOIN, `RaceLifecycle.onJoin`, `DnDClasses` JOIN).
 pub fn on_join(host: &mut dyn ServerHost, uuid: u128) {
     let Some(player) = host.player(uuid) else { return };
+    super::party::on_join(host, uuid);
     // Touch the synced attachments so a first-time player gets them.
     let c = character(host, uuid);
     let _ = ancestry_of(host, uuid);
@@ -259,6 +260,7 @@ fn after_respawn(host: &mut dyn ServerHost, uuid: u128, alive_health: Option<f32
 }
 
 pub fn on_logout(host: &mut dyn ServerHost, uuid: u128) {
+    super::party::on_logout(host, uuid);
     for s in specials::all() {
         s.forget(host, uuid);
     }

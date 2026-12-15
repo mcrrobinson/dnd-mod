@@ -407,7 +407,7 @@ fn wrap_all(host: &dyn ClientHost, lines: &[Text], width: i32) -> Vec<Text> {
 }
 
 /// Role icons: 7x7 cells of `textures/gui/roles.png` (see the assets contract in the report).
-fn role_icon(draw: &mut dyn DrawContext, role: PartyRole, at: [f32; 2]) {
+pub(crate) fn role_icon(draw: &mut dyn DrawContext, role: PartyRole, at: [f32; 2]) {
     let s = PartyRole::ICON_SIZE as f32;
     draw.sprite("dndclasses:roles", [role.icon_u() as f32, 0.0, s, s], [at[0], at[1], s, s], None);
 }

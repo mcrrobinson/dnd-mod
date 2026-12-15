@@ -7,7 +7,7 @@ use mod_api::{AttachmentCodec, AttachmentType, Compound, EntityRef, Holder, Serv
 
 pub type Pos = [i32; 3];
 
-fn get_pos(c: &Compound, key: &str) -> Option<Pos> {
+pub fn get_pos(c: &Compound, key: &str) -> Option<Pos> {
     match c.get(&key.into()) {
         Some(Tag::IntArray(v)) if v.len() == 3 => Some([v[0], v[1], v[2]]),
         Some(Tag::List(v)) if v.len() == 3 => {
@@ -24,7 +24,7 @@ fn get_pos(c: &Compound, key: &str) -> Option<Pos> {
     }
 }
 
-fn put_pos(c: &mut Compound, key: &str, p: Pos) {
+pub fn put_pos(c: &mut Compound, key: &str, p: Pos) {
     c.insert(key.into(), Tag::IntArray(p.to_vec()));
 }
 

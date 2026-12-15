@@ -215,7 +215,7 @@ pub mod systems {
 
     /// The player's party, themselves included.
     pub fn party_members(host: &mut dyn ServerHost, player: PlayerRef) -> Vec<PlayerRef> {
-        let mut out: Vec<PlayerRef> = crate::systems::party::members(host, player.uuid())
+        let mut out: Vec<PlayerRef> = crate::systems::party::members_loaded(player.uuid())
             .into_iter()
             .filter_map(|uuid| host.player(uuid))
             .collect();
@@ -227,7 +227,8 @@ pub mod systems {
 
     /// The player is Downed (crawling, making death saves).
     pub fn is_downed(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
-        crate::systems::downed::is_downed(host, player.uuid())
+        let _ = host;
+        crate::systems::downed::is_downed_now(player.uuid())
     }
 
     /// A Dungeon Master, who neither starts nor keeps up boss fights.

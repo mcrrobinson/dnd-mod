@@ -4,6 +4,7 @@
 //! work packages add a line here and keep their logic in their own module.
 #![allow(dead_code)]
 
+pub mod classes;
 pub mod core;
 
 use mod_api::{self, Hooks, PlayerLoggedInEvent, ServerHost};

@@ -7,9 +7,9 @@ use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
 use mod_api::{
-    AttachmentHolder, AttachmentQueries, AttachmentType, BlockEntityDrawContext, ClientHost, EntityPart, EntityRef,
-    GameRuleValue, GeneralEntityTickEvent, GoalRegistrar, Holder, ItemDisplayContext, ItemDrop, ItemResource,
-    ItemStack, ServerHost,
+    AttachmentHolder, AttachmentQueries, AttachmentType, BlockEntityDrawContext, ClientHost,
+    EntityPart, EntityRef, GameRuleValue, GeneralEntityTickEvent, GoalRegistrar, Holder,
+    ItemDisplayContext, ItemDrop, ItemResource, ItemStack, ServerHost,
 };
 
 use crate::core::Ability;
@@ -72,14 +72,21 @@ static ABSORBED: AttachmentType<mod_api::StackList<ItemResource>> = AttachmentTy
 
 fn goals() -> GoalList {
     // No swim goal: it sinks and crawls along the bottom.
-    vec![(5, spec::wander(0.8)), (6, spec::look_at_player(8.0)), (7, spec::look_around())]
+    vec![
+        (5, spec::wander(0.8)),
+        (6, spec::look_at_player(8.0)),
+        (7, spec::look_around()),
+    ]
 }
 
 fn targets() -> GoalList {
     vec![
         (1, spec::revenge(false)),
         (2, spec::target_players(true)),
-        (3, spec::target_species(&["minecraft:iron_golem"], 10, true, false)),
+        (
+            3,
+            spec::target_species(&["minecraft:iron_golem"], 10, true, false),
+        ),
     ]
 }
 
@@ -108,7 +115,9 @@ pub static SPEC: MobSpec = MobSpec {
         #[cfg(not(target_arch = "wasm32"))]
         _r.entity_part(ID, CubePart);
     }),
-    renderer: Some(|e| crate::entities::geo::renderer::register(e, ID, std::sync::Arc::new(CubeVisual))),
+    renderer: Some(|e| {
+        crate::entities::geo::renderer::register(e, ID, std::sync::Arc::new(CubeVisual))
+    }),
     extra_drops: Some(absorbed_drops),
     ..MobSpec::BASE
 };
@@ -123,7 +132,11 @@ impl EntityPart for CubePart {
         goals.add_goal(2, MeleeGoal::new("CubeEngulfTarget", 1.0, true));
     }
 
-    fn general_entity_tick(&self, host: &mut dyn ServerHost, event: &mut GeneralEntityTickEvent<'_>) {
+    fn general_entity_tick(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut GeneralEntityTickEvent<'_>,
+    ) {
         tick(host, event.entity);
     }
 }
@@ -162,7 +175,10 @@ fn mob_griefing(host: &mut dyn ServerHost, me: EntityRef) -> bool {
     let Some(level) = me.level(host) else {
         return false;
     };
-    !matches!(level.game_rule(host, "minecraft:mob_griefing"), Ok(Some(GameRuleValue::Bool(false))))
+    !matches!(
+        level.game_rule(host, "minecraft:mob_griefing"),
+        Ok(Some(GameRuleValue::Bool(false)))
+    )
 }
 
 // ---- Engulfing ----
@@ -187,7 +203,11 @@ fn engulf_touching(host: &mut dyn ServerHost, me: EntityRef) {
         if kind == ID || kind == "minecraft:armor_stand" || c::is_untouchable_player(host, victim) {
             continue;
         }
-        let inside = before.iter().find(|(id, _)| *id == victim.id()).map(|(_, t)| *t).unwrap_or(0);
+        let inside = before
+            .iter()
+            .find(|(id, _)| *id == victim.id())
+            .map(|(_, t)| *t)
+            .unwrap_or(0);
         if inside >= SPIT_DOWNED_AFTER
             && let Some(player) = c::as_player(host, victim)
             && systems::is_downed(host, player)
@@ -201,12 +221,18 @@ fn engulf_touching(host: &mut dyn ServerHost, me: EntityRef) {
                 victim,
                 Ability::Dex,
                 CUBE_ENGULF_DC,
-                d20::SaveContext { source: Some(me), ..ENGULF_SAVE },
+                d20::SaveContext {
+                    source: Some(me),
+                    ..ENGULF_SAVE
+                },
             );
             if save.succeeded {
                 // Slips aside as it closes in: shoved out, and it won't try again for a moment.
                 shove_out(host, me, victim, CUBE_SPURN_TICKS, 0.3);
-                log::info!("[Grapple] {} slips out of the gelatinous cube", victim.name(host).unwrap_or_default());
+                log::info!(
+                    "[Grapple] {} slips out of the gelatinous cube",
+                    victim.name(host).unwrap_or_default()
+                );
                 continue;
             }
             let _ = sync::trigger(host, me, "engulf");
@@ -232,7 +258,8 @@ fn engulf_touching(host: &mut dyn ServerHost, me: EntityRef) {
 
 /// `Grapple.Holder.isHolding`.
 pub fn is_holding(holder: u32, victim: u32) -> bool {
-    BRAINS.contains(holder) && BRAINS.read(holder, |b| b.engulfed.iter().any(|(id, _)| *id == victim))
+    BRAINS.contains(holder)
+        && BRAINS.read(holder, |b| b.engulfed.iter().any(|(id, _)| *id == victim))
 }
 
 /// Struggled free (Athletics or Acrobatics against the engulf DC): pushed out, not engulfed
@@ -250,11 +277,20 @@ pub fn break_free(holder: u32, victim: u32) {
 fn spit_out(host: &mut dyn ServerHost, me: EntityRef, player: EntityRef) {
     shove_out(host, me, player, SPIT_IMMUNITY, 0.45);
     c::sound(host, me, "minecraft:entity.slime.jump", 1.0, 0.5);
-    log::info!("[Downed] gelatinous cube spat out Downed {}", player.name(host).unwrap_or_default());
+    log::info!(
+        "[Downed] gelatinous cube spat out Downed {}",
+        player.name(host).unwrap_or_default()
+    );
 }
 
 /// Pushes `victim` out of the jelly, away from the middle, and won't engulf it for `immunity` ticks.
-fn shove_out(host: &mut dyn ServerHost, me: EntityRef, victim: EntityRef, immunity: i32, lift: f64) {
+fn shove_out(
+    host: &mut dyn ServerHost,
+    me: EntityRef,
+    victim: EntityRef,
+    immunity: i32,
+    lift: f64,
+) {
     let (a, b) = (c::pos(host, me), c::pos(host, victim));
     let (mut dx, mut dz) = (b[0] - a[0], b[2] - a[2]);
     if dx * dx + dz * dz < 0.01 {
@@ -275,9 +311,21 @@ fn shove_out(host: &mut dyn ServerHost, me: EntityRef, victim: EntityRef, immuni
 /// Slows and gently drags the victim towards the middle, so walking out is a struggle.
 fn hold_inside(host: &mut dyn ServerHost, me: EntityRef, victim: EntityRef, inside: i32) {
     let slowness = host.effect_key("minecraft:slowness");
-    let slowed = mod_api::LivingRef::new(victim).effects(host).unwrap_or_default().iter().any(|fx| Some(fx.id) == slowness);
+    let slowed = mod_api::LivingRef::new(victim)
+        .effects(host)
+        .unwrap_or_default()
+        .iter()
+        .any(|fx| Some(fx.id) == slowness);
     if inside % 10 == 0 || !slowed {
-        c::effect(host, victim, "minecraft:slowness", 30, SLOWNESS_AMPLIFIER, false, false);
+        c::effect(
+            host,
+            victim,
+            "minecraft:slowness",
+            30,
+            SLOWNESS_AMPLIFIER,
+            false,
+            false,
+        );
     }
     let (a, b) = (c::pos(host, me), c::pos(host, victim));
     let (dx, dz) = (a[0] - b[0], a[2] - b[2]);
@@ -291,8 +339,13 @@ fn hold_inside(host: &mut dyn ServerHost, me: EntityRef, victim: EntityRef, insi
 fn digest(host: &mut dyn ServerHost, me: EntityRef, victim: EntityRef) {
     // A hurt with an attacker knocks the victim away; it's meant to stay stuck, so undo that.
     let velocity = victim.velocity(host);
-    let damage = mod_api::LivingRef::new(me).attribute_value(host, "minecraft:attack_damage").unwrap_or(3.0) as f32;
-    if victim.hurt(host, ACID, damage, Some(me), Some(me)).unwrap_or(false) {
+    let damage = mod_api::LivingRef::new(me)
+        .attribute_value(host, "minecraft:attack_damage")
+        .unwrap_or(3.0) as f32;
+    if victim
+        .hurt(host, ACID, damage, Some(me), Some(me))
+        .unwrap_or(false)
+    {
         if let Some(v) = velocity {
             victim.set_velocity(host, v);
         }
@@ -338,7 +391,13 @@ fn absorb_touching_items(host: &mut dyn ServerHost, me: EntityRef) {
         if let Some(mob) = host.mob(me) {
             mob.set_persistence_required(host);
         }
-        c::sound(host, me, "minecraft:entity.slime.squish_small", 0.8, 0.6 + c::rand_f32() * 0.2);
+        c::sound(
+            host,
+            me,
+            "minecraft:entity.slime.squish_small",
+            0.8,
+            0.6 + c::rand_f32() * 0.2,
+        );
     }
 }
 
@@ -408,7 +467,11 @@ pub fn client_tick(host: &dyn ClientHost) {
     let mut next = HashMap::new();
     for row in query.iter().flatten() {
         if let AttachmentHolder::Entity(e) = row.holder {
-            let stacks = row.value.iter().map(|s| s.as_ref().and_then(|(r, n)| r.to_stack(*n))).collect();
+            let stacks = row
+                .value
+                .iter()
+                .map(|s| s.as_ref().and_then(|(r, n)| r.to_stack(*n)))
+                .collect();
             next.insert(e.id(), stacks);
         }
     }
@@ -450,7 +513,11 @@ impl GeoVisual for CubeVisual {
     /// TODO(horizon-api): `model_part` has no translucent entity material, so the jelly hides them
     /// unless its texture is cut out.
     fn draw_extra(&self, view: &AnimView<'_>, draw: &mut dyn BlockEntityDrawContext) {
-        let stacks = client_table().lock().ok().and_then(|t| t.get(&view.entity.id).cloned()).unwrap_or_default();
+        let stacks = client_table()
+            .lock()
+            .ok()
+            .and_then(|t| t.get(&view.entity.id).cloned())
+            .unwrap_or_default();
         let body_yaw = view.living.map_or(view.entity.yaw, |l| l.body_rot);
         let time = view.entity.age;
         for (i, stack) in stacks.iter().enumerate().take(MAX_ABSORBED) {
@@ -466,7 +533,12 @@ impl GeoVisual for CubeVisual {
             draw.rotate_about([0.0, 1.0, 0.0], time * 0.8 + fi * 60.0, [0.0; 3]);
             draw.rotate_about([0.0, 0.0, 1.0], 15.0 * (time * 0.03 + fi).sin(), [0.0; 3]);
             draw.scale([1.3, 1.3, 1.3]);
-            draw.item(stack, ItemDisplayContext::Ground, None, view.entity.id as i32 * 31 + i as i32);
+            draw.item(
+                stack,
+                ItemDisplayContext::Ground,
+                None,
+                view.entity.id as i32 * 31 + i as i32,
+            );
             draw.pop();
         }
     }

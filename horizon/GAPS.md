@@ -569,6 +569,26 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 - **Rest seat** (`entities/rest_seat.rs`, Java `RestSeatEntity`): no code-registered entity types, so the seat is an
   invisible, invulnerable marker armour stand (not saved); the rider sits at the armour stand's passenger height, and
   vanilla's sneak-to-dismount can't be turned off (`RestSeatDismountMixin`), so any sneak gets up and ends the rest.
+- **Dragons** (`entities/dragons/`): no multipart hit shapes (`MultipartDragon`/`DragonPartLayout`), so the breath
+  mouth is a fixed offset from the body and hits land on the one box. Flight is emulated on the `wolf` template
+  (no gravity while steering velocity; gliding without a spot); wild wyverns never despawn (the wolf doesn't).
+  No owner setter: `set_tamed` exists but the owner can't be set, so the wolf's owner goals are inert for a tamed
+  dragon and the Pikehorn keeps its owner in its own attachment. No `fire_immune` in the entity declaration (fire
+  is refused in `living_incoming_damage`). No structure centre lookup (`getStructureContaining`): a Chaser or
+  Frost Drake without a lair attachment takes its spawn block, and `lair_waiting_near` searches by radius. No
+  entity type tag read (`#dndclasses:ancient_dragons` is listed in code). `ClipFluid` has only `None` (breath
+  line of sight passes water). No `canPlaceAt` for fire; breath particles are sent from the server. No
+  `updatePostDeath`, so the Ancient's 60-tick death throes play as particles over vanilla's death. No custom-name
+  read on a live entity (the Ancient's rolled name is set once and kept in its attachment). The Bone Wyvern isn't
+  in the undead group (smite/healing). Ember Wyvern spawn rules (nether roof) and storm-chaser/frostbrand gear
+  immunity aren't checked. Hoard law, the tremor's hoard dust and lair guards wait for world/campaign.
+- **Clockwork Sentinel** (`entities/sentinel.rs`): the `wandering_trader` template has no attack damage (the blow is
+  rolled as the iron golem's, 4-11, plus a toss). The renderer can't bake the vanilla iron golem layer
+  (`bake_layer` needs a `ClientHost`, which renderer registration doesn't get), so it shows the trader's model.
+  No `Monster` filter (the dwarves' list); gnome `defend` and `TinkersLaw` wait for the npcs package.
+- **Deck Avatar** (`entities/deck_avatar.rs`): declared from the `zombie` template, not the Java wither skeleton
+  (look, size); the Wither on hit is added by the part and other damage is refused in `living_incoming_damage`.
+  No `setEquipmentDropChance` (all its drops are cleared instead).
 - **`sling_stone`**: the SDK has no code-registered entity types (only entity parts on declared types), so the
   Halfling Sling's and kobold slingers' stone can't be registered from code yet; `TODO(horizon-api)`.
 ## classes

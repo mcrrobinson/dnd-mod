@@ -35,22 +35,41 @@ pub mod d20 {
     }
 
     /// `SavingThrow.of(target, entry).label(..).tags(..).roll()`.
-    pub fn roll_save(host: &mut dyn ServerHost, target: EntityRef, ability: Ability, dc: i32, cx: SaveContext<'_>) -> SaveResult {
+    pub fn roll_save(
+        host: &mut dyn ServerHost,
+        target: EntityRef,
+        ability: Ability,
+        dc: i32,
+        cx: SaveContext<'_>,
+    ) -> SaveResult {
         let creature = Creature::of(host, target);
         let result = crate::d20::saves::of(creature, ability, dc)
             .label(cx.key)
             .source(cx.source)
             .tags(cx.tags)
             .roll(host);
-        SaveResult { roll: result.roll.natural, total: result.roll.total(), succeeded: result.succeeded() }
+        SaveResult {
+            roll: result.roll.natural,
+            total: result.roll.total(),
+            succeeded: result.succeeded(),
+        }
     }
 
     /// Conditions are indefinite with this many ticks (Java `Conditions.INDEFINITE`).
     pub const INDEFINITE: i32 = cond::INDEFINITE;
 
-    fn builder(host: &mut dyn ServerHost, target: EntityRef, condition: Condition, source: Option<EntityRef>, key: &str, ticks: i32) -> cond::Builder {
+    fn builder(
+        host: &mut dyn ServerHost,
+        target: EntityRef,
+        condition: Condition,
+        source: Option<EntityRef>,
+        key: &str,
+        ticks: i32,
+    ) -> cond::Builder {
         let creature = Creature::of(host, target);
-        let mut b = cond::of(creature, condition).source(host, source).ticks(ticks);
+        let mut b = cond::of(creature, condition)
+            .source(host, source)
+            .ticks(ticks);
         if !key.is_empty() {
             b = b.key(key);
         }
@@ -58,12 +77,24 @@ pub mod d20 {
     }
 
     /// `Conditions.of(target, condition).source(source).key(key).ticks(ticks).apply()`.
-    pub fn apply_condition(host: &mut dyn ServerHost, target: EntityRef, condition: Condition, source: Option<EntityRef>, key: &str, ticks: i32) {
+    pub fn apply_condition(
+        host: &mut dyn ServerHost,
+        target: EntityRef,
+        condition: Condition,
+        source: Option<EntityRef>,
+        key: &str,
+        ticks: i32,
+    ) {
         builder(host, target, condition, source, key, ticks).apply(host);
     }
 
     /// Ends `condition` on `target` (only `source`'s, when given).
-    pub fn remove_condition(host: &mut dyn ServerHost, target: EntityRef, condition: Condition, source: Option<EntityRef>) {
+    pub fn remove_condition(
+        host: &mut dyn ServerHost,
+        target: EntityRef,
+        condition: Condition,
+        source: Option<EntityRef>,
+    ) {
         let creature = Creature::of(host, target);
         match source.and_then(|s| s.uuid(host)) {
             Some(uuid) => {
@@ -75,12 +106,21 @@ pub mod d20 {
         }
     }
 
-    pub fn has_condition(_host: &dyn mod_api::Host, target: EntityRef, condition: Condition) -> bool {
+    pub fn has_condition(
+        _host: &dyn mod_api::Host,
+        target: EntityRef,
+        condition: Condition,
+    ) -> bool {
         cond::has(cond::creature_cached(target), condition)
     }
 
     /// `ConditionEffects.hasFrom(target, condition, source)`.
-    pub fn has_condition_from(host: &mut dyn ServerHost, target: EntityRef, condition: Condition, source: EntityRef) -> bool {
+    pub fn has_condition_from(
+        host: &mut dyn ServerHost,
+        target: EntityRef,
+        condition: Condition,
+        source: EntityRef,
+    ) -> bool {
         let Some(uuid) = source.uuid(host) else {
             return false;
         };
@@ -89,8 +129,16 @@ pub mod d20 {
 
     /// `Conditions.of(..).source(source).endsWithSource().ticks(INDEFINITE)`: lasts until its source
     /// is gone. Returns whether it took (not immune).
-    pub fn apply_until_source_gone(host: &mut dyn ServerHost, target: EntityRef, condition: Condition, source: EntityRef) -> bool {
-        builder(host, target, condition, Some(source), "", INDEFINITE).ends_with_source().apply(host).is_some()
+    pub fn apply_until_source_gone(
+        host: &mut dyn ServerHost,
+        target: EntityRef,
+        condition: Condition,
+        source: EntityRef,
+    ) -> bool {
+        builder(host, target, condition, Some(source), "", INDEFINITE)
+            .ends_with_source()
+            .apply(host)
+            .is_some()
     }
 
     /// A condition with a repeat save that ends it (`repeatSave(ability, dc, every)`).
@@ -105,11 +153,18 @@ pub mod d20 {
         dc: i32,
         every: i32,
     ) {
-        builder(host, target, condition, source, "", ticks).repeat_save(ability, dc, every).apply(host);
+        builder(host, target, condition, source, "", ticks)
+            .repeat_save(ability, dc, every)
+            .apply(host);
     }
 
     /// A condition instance of `condition` with key `key` is on `target`.
-    pub fn has_condition_key(_host: &dyn mod_api::Host, target: EntityRef, condition: Condition, key: &str) -> bool {
+    pub fn has_condition_key(
+        _host: &dyn mod_api::Host,
+        target: EntityRef,
+        condition: Condition,
+        key: &str,
+    ) -> bool {
         cond::get(cond::creature_cached(target), condition).is_some_and(|i| i.key == key)
     }
 
@@ -118,7 +173,12 @@ pub mod d20 {
         cond::can_act(cond::creature_cached(target))
     }
 
-    pub fn is_immune(host: &mut dyn ServerHost, target: EntityRef, condition: Condition, source: Option<EntityRef>) -> bool {
+    pub fn is_immune(
+        host: &mut dyn ServerHost,
+        target: EntityRef,
+        condition: Condition,
+        source: Option<EntityRef>,
+    ) -> bool {
         let creature = Creature::of(host, target);
         cond::is_immune(host, creature, condition, source)
     }
@@ -149,13 +209,24 @@ pub mod d20 {
 
     /// `PerceptionService.noticesPassively(player, Skill.PERCEPTION, dc)`.
     pub fn notices_passively(host: &mut dyn ServerHost, player: PlayerRef, dc: i32) -> bool {
-        crate::d20::perception::notices_passively(host, player, crate::d20::scores::Skill::Perception, dc)
+        crate::d20::perception::notices_passively(
+            host,
+            player,
+            crate::d20::scores::Skill::Perception,
+            dc,
+        )
     }
 
     pub use crate::d20::perception::Mark as PerceptionMark;
 
     /// `Perception.mark(player, entity, mark, ticks)`: shows `player` the tell on `entity`.
-    pub fn perception_mark(host: &mut dyn ServerHost, player: PlayerRef, entity: EntityRef, mark: PerceptionMark, ticks: i32) {
+    pub fn perception_mark(
+        host: &mut dyn ServerHost,
+        player: PlayerRef,
+        entity: EntityRef,
+        mark: PerceptionMark,
+        ticks: i32,
+    ) {
         crate::d20::perception::mark_entity(host, player, entity, mark, ticks);
     }
 
@@ -165,7 +236,8 @@ pub mod d20 {
 
     impl crate::d20::grapple::Holder for MobHolder {
         fn is_holding(&self, host: &mut dyn ServerHost, victim: Creature) -> bool {
-            crate::entities::common::is_alive(host, self.0) && crate::entities::grapple_holding(self.0.id(), victim.entity.id())
+            crate::entities::common::is_alive(host, self.0)
+                && crate::entities::grapple_holding(self.0.id(), victim.entity.id())
         }
         fn break_free(&self, _host: &mut dyn ServerHost, victim: Creature) {
             crate::entities::grapple_broken(self.0.id(), victim.entity.id());
@@ -176,11 +248,15 @@ pub mod d20 {
     }
 
     /// One holder per mob, so a release names the same holder as its hold.
-    static HOLDERS: Mutex<Option<HashMap<u32, Arc<dyn crate::d20::grapple::Holder>>>> = Mutex::new(None);
+    static HOLDERS: Mutex<Option<HashMap<u32, Arc<dyn crate::d20::grapple::Holder>>>> =
+        Mutex::new(None);
 
     fn holder(mob: EntityRef) -> Arc<dyn crate::d20::grapple::Holder> {
         let mut g = HOLDERS.lock().unwrap_or_else(|e| e.into_inner());
-        g.get_or_insert_with(HashMap::new).entry(mob.id()).or_insert_with(|| Arc::new(MobHolder(mob))).clone()
+        g.get_or_insert_with(HashMap::new)
+            .entry(mob.id())
+            .or_insert_with(|| Arc::new(MobHolder(mob)))
+            .clone()
     }
 
     /// The mob left its level: forget its holder.
@@ -197,7 +273,13 @@ pub mod d20 {
     }
 
     /// `Grapple.hold(victim, holder, dc, nameKey)`: the victim may struggle free against `dc`.
-    pub fn grapple_hold(host: &mut dyn ServerHost, victim: EntityRef, holder_mob: EntityRef, dc: i32, key: &str) {
+    pub fn grapple_hold(
+        host: &mut dyn ServerHost,
+        victim: EntityRef,
+        holder_mob: EntityRef,
+        dc: i32,
+        key: &str,
+    ) {
         let creature = Creature::of(host, victim);
         crate::d20::grapple::hold(host, creature, holder(holder_mob), dc, key);
     }
@@ -246,28 +328,63 @@ pub fn register() {
 
     register_weakness(
         beasts::owlbear::ID,
-        Label::tr_args("study.dndclasses.weakness.owlbear_hug", vec![Label::literal((beasts::owlbear::HUG_BREAK_DAMAGE as i32).to_string())]),
+        Label::tr_args(
+            "study.dndclasses.weakness.owlbear_hug",
+            vec![Label::literal(
+                (beasts::owlbear::HUG_BREAK_DAMAGE as i32).to_string(),
+            )],
+        ),
     );
-    register_weakness(beasts::basilisk::ID, Label::tr("study.dndclasses.weakness.basilisk_shield"));
-    register_weakness(beasts::troll::ID, Label::tr("study.dndclasses.weakness.troll"));
-    register_weakness(underdark::mind_flayer::ID, Label::tr("study.dndclasses.weakness.mind_flayer"));
-    register_weakness(beasts::rust_monster::ID, Label::tr("study.dndclasses.weakness.rust_monster"));
-    for kind in [kobolds::KOBOLD, kobolds::SLINGER, kobolds::TRAPMAKER, kobolds::DRAGONSHIELD] {
+    register_weakness(
+        beasts::basilisk::ID,
+        Label::tr("study.dndclasses.weakness.basilisk_shield"),
+    );
+    register_weakness(
+        beasts::troll::ID,
+        Label::tr("study.dndclasses.weakness.troll"),
+    );
+    register_weakness(
+        underdark::mind_flayer::ID,
+        Label::tr("study.dndclasses.weakness.mind_flayer"),
+    );
+    register_weakness(
+        beasts::rust_monster::ID,
+        Label::tr("study.dndclasses.weakness.rust_monster"),
+    );
+    for kind in [
+        kobolds::KOBOLD,
+        kobolds::SLINGER,
+        kobolds::TRAPMAKER,
+        kobolds::DRAGONSHIELD,
+    ] {
         register_weakness(kind, Label::tr("study.dndclasses.weakness.kobold"));
     }
-    register_weakness(kobolds::DRAGONSHIELD, Label::tr("study.dndclasses.weakness.kobold_dragonshield"));
-    register_weakness(lich::LICH, Label::tr("study.dndclasses.weakness.phylactery"));
+    register_weakness(
+        kobolds::DRAGONSHIELD,
+        Label::tr("study.dndclasses.weakness.kobold_dragonshield"),
+    );
+    register_weakness(
+        lich::LICH,
+        Label::tr("study.dndclasses.weakness.phylactery"),
+    );
     register_weakness(
         lich::LICH,
         Label::tr_args(
             "study.dndclasses.weakness.necromancer",
-            vec![Label::literal(((lich::NECROMANCER_DAMAGE_BONUS - 1.0) * 100.0).round().to_string())],
+            vec![Label::literal(
+                ((lich::NECROMANCER_DAMAGE_BONUS - 1.0) * 100.0)
+                    .round()
+                    .to_string(),
+            )],
         ),
     );
     lich::register_saves();
     crate::entities::beholder::register_saves();
     crate::entities::medusa::register_saves();
-    register_weakness(crate::entities::medusa::ID, Label::tr("study.dndclasses.weakness.medusa"));
+    register_weakness(
+        crate::entities::medusa::ID,
+        Label::tr("study.dndclasses.weakness.medusa"),
+    );
     for kind in crate::entities::settlement::duergar::KINDS {
         register_weakness(kind, Label::tr("study.dndclasses.weakness.duergar"));
     }
@@ -279,11 +396,21 @@ pub fn register() {
             .and_then(|l| l.block_state(host, pos))
             .and_then(|s| host.block_state_string(s))
             .unwrap_or_default();
-        crate::entities::settlement::grudges::offence(host, player, pos, &block, crate::entities::settlement::grudges::Offence::Open);
+        crate::entities::settlement::grudges::offence(
+            host,
+            player,
+            pos,
+            &block,
+            crate::entities::settlement::grudges::Offence::Open,
+        );
     });
     crate::obstacles::arcane_seal::set_anti_magic(crate::entities::beholder::anti_magic_blocks);
-    crate::d20::conditions::immunities::set_boss_check(|_host, c| crate::entities::boss::is_boss(c.entity.id()));
-    crate::d20::feats::set_boss_fight_near(|host, player| crate::entities::boss::fight_near(host, player).is_some());
+    crate::d20::conditions::immunities::set_boss_check(|_host, c| {
+        crate::entities::boss::is_boss(c.entity.id())
+    });
+    crate::d20::feats::set_boss_fight_near(|host, player| {
+        crate::entities::boss::fight_near(host, player).is_some()
+    });
 }
 
 pub mod faction {
@@ -292,12 +419,23 @@ pub mod faction {
     /// Java `TierEffects.goblinMayTarget`: Hostile standing, provoked, or Unfriendly and engaged or
     /// within parley range (through `faction::effects`). Provoked here is the goblin's attacker or a
     /// camp grudge; the Java's "hit another of its faction in the last 10 s" isn't checked.
-    pub fn goblin_may_target(host: &mut dyn ServerHost, goblin: EntityRef, player: PlayerRef, engaged: bool) -> bool {
+    pub fn goblin_may_target(
+        host: &mut dyn ServerHost,
+        goblin: EntityRef,
+        player: PlayerRef,
+        engaged: bool,
+    ) -> bool {
         let tier = crate::faction::effects::tier_with_entity(host, player.uuid(), goblin);
-        let attacked = mod_api::LivingRef::new(goblin).last_attacker(host).is_some_and(|a| a.id() == player.entity().id());
-        let provoked = attacked || crate::entities::goblins::provoked_by(host, goblin, player.uuid());
+        let attacked = mod_api::LivingRef::new(goblin)
+            .last_attacker(host)
+            .is_some_and(|a| a.id() == player.entity().id());
+        let provoked =
+            attacked || crate::entities::goblins::provoked_by(host, goblin, player.uuid());
         let at = crate::entities::common::pos(host, goblin);
-        let d = crate::entities::common::dist_sq(at, crate::entities::common::pos(host, player.entity()));
+        let d = crate::entities::common::dist_sq(
+            at,
+            crate::entities::common::pos(host, player.entity()),
+        );
         crate::faction::effects::goblin_may_target(tier, provoked, engaged, d)
     }
 }

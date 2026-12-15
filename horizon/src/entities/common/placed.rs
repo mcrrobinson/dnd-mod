@@ -59,7 +59,12 @@ pub static HOME: AttachmentType<Home> = AttachmentType {
             }
             Ok(c)
         },
-        decode: |c| Ok(Home { pos: get_pos(c, "pos"), range: int(c, "range") }),
+        decode: |c| {
+            Ok(Home {
+                pos: get_pos(c, "pos"),
+                range: int(c, "range"),
+            })
+        },
     }),
     copy_on_death: false,
     sync: false,
@@ -95,7 +100,14 @@ pub fn home(host: &mut dyn ServerHost, e: EntityRef) -> Home {
 }
 
 pub fn set_home(host: &mut dyn ServerHost, e: EntityRef, pos: Pos, range: Option<i32>) {
-    let _ = HOME.set(host, Holder::Entity(e.id()), Home { pos: Some(pos), range });
+    let _ = HOME.set(
+        host,
+        Holder::Entity(e.id()),
+        Home {
+            pos: Some(pos),
+            range,
+        },
+    );
 }
 
 pub fn camp_center(host: &mut dyn ServerHost, e: EntityRef) -> Option<Pos> {
@@ -123,7 +135,13 @@ mod tests {
         c.insert("pos".into(), Tag::IntArray(vec![4, -20, 9]));
         c.insert("range".into(), Tag::Int(12));
         let h = (HOME.codec.as_ref().unwrap().decode)(&c).unwrap();
-        assert_eq!(h, Home { pos: Some([4, -20, 9]), range: Some(12) });
+        assert_eq!(
+            h,
+            Home {
+                pos: Some([4, -20, 9]),
+                range: Some(12)
+            }
+        );
         let back = (HOME.codec.as_ref().unwrap().encode)(&h).unwrap();
         assert_eq!(back, c);
     }

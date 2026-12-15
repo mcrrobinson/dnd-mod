@@ -10,9 +10,10 @@
 //! orcs (the Bloodtusk Horde) are allies, never targeted and never able to hurt a goblin.
 
 use mod_api::{
-    AttributeModifier, AttributeOperation, BossBarColor, BossBarOverlay,
-    EntityPart, EntityRef, GeneralEntityTickEvent, Goal, GoalContext, GoalFlags, GoalRegistrar, Hand, Holder,
-    Identifier, LevelRandomHost, LivingIncomingDamageEvent, LivingRef, ModifierLifetime, ServerHost, SpawnReason,
+    AttributeModifier, AttributeOperation, BossBarColor, BossBarOverlay, EntityPart, EntityRef,
+    GeneralEntityTickEvent, Goal, GoalContext, GoalFlags, GoalRegistrar, Hand, Holder, Identifier,
+    LevelRandomHost, LivingIncomingDamageEvent, LivingRef, ModifierLifetime, ServerHost,
+    SpawnReason,
 };
 
 use crate::entities::boss::{self, BossFight, Phase, minions, structures};
@@ -397,7 +398,13 @@ fn load(host: &mut dyn ServerHost, me: EntityRef) {
     let camp = placed::camp_center(host, me);
     let warlord = me.kind(host).is_some_and(|k| k.id(host) == WARLORD);
     let saved_guard = placed::guard_pos(host, me);
-    let guard = saved_guard.or_else(|| if warlord { structures::home(host, me) } else { None });
+    let guard = saved_guard.or_else(|| {
+        if warlord {
+            structures::home(host, me)
+        } else {
+            None
+        }
+    });
     let home = match (camp, guard) {
         (Some(camp), _) => Some((camp, CAMP_ROAM)),
         (None, Some(g)) => Some((g, GUARD_RADIUS)),

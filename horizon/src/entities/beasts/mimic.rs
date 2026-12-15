@@ -7,8 +7,8 @@
 //! its own magic.
 
 use mod_api::{
-    AttachmentCodec, AttachmentType, Compound, EntityPart, EntityRef, GeneralEntityTickEvent, GoalRegistrar, Holder,
-    ItemDrop, LivingRef, ServerHost, Text,
+    AttachmentCodec, AttachmentType, Compound, EntityPart, EntityRef, GeneralEntityTickEvent,
+    GoalRegistrar, Holder, ItemDrop, LivingRef, ServerHost, Text,
 };
 
 use crate::core::{Ability, nbt};
@@ -74,7 +74,11 @@ struct Saved {
 static SAVED: AttachmentType<Saved> = AttachmentType {
     namespace: crate::core::MOD_ID,
     name: "mimic",
-    default: || Saved { dormant: true, rest_yaw: f32::NAN, loot: None },
+    default: || Saved {
+        dormant: true,
+        rest_yaw: f32::NAN,
+        loot: None,
+    },
     codec: Some(AttachmentCodec {
         encode: |s| {
             let mut c = Compound::new();
@@ -90,7 +94,11 @@ static SAVED: AttachmentType<Saved> = AttachmentType {
                 Some(mod_api::Tag::Float(f)) => f32::from_bits(*f),
                 _ => f32::NAN,
             };
-            Ok(Saved { dormant: nbt::int_or(c, "dormant", 1) != 0, rest_yaw, loot: nbt::string(c, "loot") })
+            Ok(Saved {
+                dormant: nbt::int_or(c, "dormant", 1) != 0,
+                rest_yaw,
+                loot: nbt::string(c, "loot"),
+            })
         },
     }),
     copy_on_death: false,
@@ -98,7 +106,11 @@ static SAVED: AttachmentType<Saved> = AttachmentType {
 };
 
 fn saved(host: &mut dyn ServerHost, me: EntityRef) -> Saved {
-    SAVED.get(host, Holder::Entity(me.id())).unwrap_or(Saved { dormant: true, rest_yaw: f32::NAN, loot: None })
+    SAVED.get(host, Holder::Entity(me.id())).unwrap_or(Saved {
+        dormant: true,
+        rest_yaw: f32::NAN,
+        loot: None,
+    })
 }
 
 fn goals() -> GoalList {
@@ -147,7 +159,9 @@ pub static SPEC: MobSpec = MobSpec {
         #[cfg(not(target_arch = "wasm32"))]
         _r.entity_part(ID, MimicPart);
     }),
-    renderer: Some(|e| crate::entities::geo::renderer::register(e, ID, std::sync::Arc::new(MimicVisual))),
+    renderer: Some(|e| {
+        crate::entities::geo::renderer::register(e, ID, std::sync::Arc::new(MimicVisual))
+    }),
     on_hit: Some(on_hit),
     extra_drops: Some(drops),
     ..MobSpec::BASE
@@ -173,7 +187,15 @@ pub fn place_disguised(
     let yaw = square_yaw(facing_yaw);
     mimic.set_rotation(host, yaw, 0.0);
     mimic.set_head_yaw(host, yaw);
-    let _ = SAVED.set(host, Holder::Entity(mimic.id()), Saved { dormant: true, rest_yaw: yaw, loot: Some(loot_table.into()) });
+    let _ = SAVED.set(
+        host,
+        Holder::Entity(mimic.id()),
+        Saved {
+            dormant: true,
+            rest_yaw: yaw,
+            loot: Some(loot_table.into()),
+        },
+    );
     if let Some(mob) = host.mob(mimic) {
         mob.set_persistence_required(host);
     }
@@ -190,7 +212,11 @@ impl EntityPart for MimicPart {
         goals.add_goal(2, bite);
     }
 
-    fn general_entity_tick(&self, host: &mut dyn ServerHost, event: &mut GeneralEntityTickEvent<'_>) {
+    fn general_entity_tick(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut GeneralEntityTickEvent<'_>,
+    ) {
         tick(host, event.entity);
     }
 }
@@ -265,11 +291,22 @@ fn settle(host: &mut dyn ServerHost, me: EntityRef) {
     let mut s = saved(host, me);
     s.rest_yaw = yaw;
     let _ = SAVED.set(host, Holder::Entity(me.id()), s);
-    if let (Some(block), Some(level), Some(bb)) = (me.block_position(host), me.level(host), me.bounding_box(host)) {
+    if let (Some(block), Some(level), Some(bb)) = (
+        me.block_position(host),
+        me.level(host),
+        me.bounding_box(host),
+    ) {
         let p = c::pos(host, me);
         let (x, z) = (block[0] as f64 + 0.5, block[2] as f64 + 0.5);
         let (dx, dz) = (x - p[0], z - p[2]);
-        let snapped = [bb[0][0] + dx, bb[0][1], bb[0][2] + dz, bb[1][0] + dx, bb[1][1], bb[1][2] + dz];
+        let snapped = [
+            bb[0][0] + dx,
+            bb[0][1],
+            bb[0][2] + dz,
+            bb[1][0] + dx,
+            bb[1][1],
+            bb[1][2] + dz,
+        ];
         if level.has_collisions(host, snapped) == Some(false) {
             me.teleport_to(host, [x, p[1], z], Some([yaw, 0.0]));
         }
@@ -295,7 +332,16 @@ fn bite(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef) {
     if !c::is_alive(host, target) || BRAINS.read(me.id(), |b| b.grab_cooldown > 0) {
         return;
     }
-    let save = d20::roll_save(host, target, Ability::Str, MIMIC_GRAB_DC, d20::SaveContext { source: Some(me), ..GRAB_SAVE });
+    let save = d20::roll_save(
+        host,
+        target,
+        Ability::Str,
+        MIMIC_GRAB_DC,
+        d20::SaveContext {
+            source: Some(me),
+            ..GRAB_SAVE
+        },
+    );
     let name = target.name(host).unwrap_or_default();
     if save.succeeded {
         // Bitten but pulls free of the jaws; it tries again after the cooldown.
@@ -313,7 +359,10 @@ fn bite(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef) {
 }
 
 fn let_go(host: &mut dyn ServerHost, me: EntityRef) {
-    if let Some(victim) = BRAINS.with(me.id(), |b| b.grabbed.take()).and_then(|id| host.entity(id)) {
+    if let Some(victim) = BRAINS
+        .with(me.id(), |b| b.grabbed.take())
+        .and_then(|id| host.entity(id))
+    {
         d20::grapple_release(host, victim, me);
     }
 }
@@ -364,7 +413,12 @@ pub fn hidden(me: u32) -> bool {
 }
 
 /// `Perceivable.perceive`: the passive tell comes once; each Search outlines it again.
-pub fn perceive(host: &mut dyn ServerHost, me: EntityRef, player: mod_api::PlayerRef, searched: bool) {
+pub fn perceive(
+    host: &mut dyn ServerHost,
+    me: EntityRef,
+    player: mod_api::PlayerRef,
+    searched: bool,
+) {
     let first = BRAINS.with(me.id(), |b| {
         if b.noticed.contains(&player.uuid()) {
             false
@@ -376,19 +430,28 @@ pub fn perceive(host: &mut dyn ServerHost, me: EntityRef, player: mod_api::Playe
     if first {
         d20::perception_mark(host, player, me, PerceptionMark::Breath, 0);
         if !searched {
-            let _ = player.action_bar(host, Text::translate("perception.dndclasses.mimic_tell", Vec::new()));
+            let _ = player.action_bar(
+                host,
+                Text::translate("perception.dndclasses.mimic_tell", Vec::new()),
+            );
         }
     }
     if searched {
         // `Perception.OUTLINE_TICKS`.
         d20::perception_mark(host, player, me, PerceptionMark::Outline, 100);
-        let _ = player.action_bar(host, Text::translate("perception.dndclasses.mimic_found", Vec::new()));
+        let _ = player.action_bar(
+            host,
+            Text::translate("perception.dndclasses.mimic_found", Vec::new()),
+        );
     }
 }
 
 fn passive_tell(host: &mut dyn ServerHost, me: EntityRef) {
     let at = c::pos(host, me);
-    let players = me.level(host).and_then(|l| l.online_players(host)).unwrap_or_default();
+    let players = me
+        .level(host)
+        .and_then(|l| l.online_players(host))
+        .unwrap_or_default();
     for player in players {
         let pe = player.entity();
         if !c::is_alive(host, pe)
@@ -420,7 +483,9 @@ fn tick(host: &mut dyn ServerHost, me: EntityRef) {
     if !c::is_alive(host, me) {
         return;
     }
-    let (hit_by, broke) = BRAINS.with(me.id(), |b| (b.hit_by.take(), std::mem::take(&mut b.broke_free)));
+    let (hit_by, broke) = BRAINS.with(me.id(), |b| {
+        (b.hit_by.take(), std::mem::take(&mut b.broke_free))
+    });
     if let Some(attacker) = hit_by {
         let culprit = host.entity(attacker).filter(|e| host.living(*e).is_some());
         rouse(host, me, culprit);
@@ -454,7 +519,10 @@ fn tick(host: &mut dyn ServerHost, me: EntityRef) {
         bite(host, me, victim);
     }
     BRAINS.with(me.id(), |b| b.grab_cooldown = (b.grab_cooldown - 1).max(0));
-    if let Some(victim) = BRAINS.read(me.id(), |b| b.grabbed).map(|id| host.entity(id)) {
+    if let Some(victim) = BRAINS
+        .read(me.id(), |b| b.grabbed)
+        .map(|id| host.entity(id))
+    {
         let left = BRAINS.with(me.id(), |b| {
             b.grab_ticks -= 1;
             b.grab_ticks
@@ -475,7 +543,9 @@ fn tick(host: &mut dyn ServerHost, me: EntityRef) {
             hold_grabbed(host, me, v);
         }
     }
-    let fighting = mob.target(host).is_some_and(|t| t.alive(host).unwrap_or(false));
+    let fighting = mob
+        .target(host)
+        .is_some_and(|t| t.alive(host).unwrap_or(false));
     if fighting {
         BRAINS.with(me.id(), |b| b.idle_ticks = 0);
     } else {
@@ -501,11 +571,17 @@ fn drops(host: &mut dyn ServerHost, me: EntityRef, drops: &mut Vec<ItemDrop>) {
     if let Some(table) = saved(host, me).loot {
         drops.clear();
         if let Ok(Some(loot)) = level.roll_loot(host, &table, at, None, Some(me)) {
-            drops.extend(loot.into_iter().map(|s| ItemDrop::new(s, drop_at, [0.0, 0.2, 0.0], 10)));
+            drops.extend(
+                loot.into_iter()
+                    .map(|s| ItemDrop::new(s, drop_at, [0.0, 0.2, 0.0], 10)),
+            );
         }
     }
     if let Ok(Some(loot)) = level.roll_loot(host, MAGIC_LOOT, at, None, Some(me)) {
-        drops.extend(loot.into_iter().map(|s| ItemDrop::new(s, drop_at, [0.0, 0.2, 0.0], 10)));
+        drops.extend(
+            loot.into_iter()
+                .map(|s| ItemDrop::new(s, drop_at, [0.0, 0.2, 0.0], 10)),
+        );
     }
 }
 

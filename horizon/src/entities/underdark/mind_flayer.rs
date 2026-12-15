@@ -13,8 +13,8 @@
 //! Specials stop while it can't act (stunned and the like).
 
 use mod_api::{
-    AttachmentCodec, AttachmentType, Compound, EntityPart, EntityRef, GeneralEntityTickEvent, Goal, GoalContext,
-    GoalFlags, GoalRegistrar, Holder, LivingRef, ServerHost, SpawnReason,
+    AttachmentCodec, AttachmentType, Compound, EntityPart, EntityRef, GeneralEntityTickEvent, Goal,
+    GoalContext, GoalFlags, GoalRegistrar, Holder, LivingRef, ServerHost, SpawnReason,
 };
 
 use crate::core::{Ability, nbt};
@@ -131,7 +131,12 @@ static SAVED: AttachmentType<(i32, i32)> = AttachmentType {
             nbt::put_int(&mut c, "PendingThralls", s.1);
             Ok(c)
         },
-        decode: |c| Ok((nbt::int_or(c, "BlastCooldown", FIRST_BLAST), nbt::int_or(c, "PendingThralls", 0))),
+        decode: |c| {
+            Ok((
+                nbt::int_or(c, "BlastCooldown", FIRST_BLAST),
+                nbt::int_or(c, "PendingThralls", 0),
+            ))
+        },
     }),
     copy_on_death: false,
     sync: false,
@@ -191,7 +196,9 @@ pub static SPEC: MobSpec = MobSpec {
     keep: &["MindFlayerHoldStill", "MindFlayerLash"],
     on_join: Some(|host, e, fresh| {
         if fresh {
-            let (cd, _) = SAVED.get(host, Holder::Entity(e.id())).unwrap_or((FIRST_BLAST, 0));
+            let (cd, _) = SAVED
+                .get(host, Holder::Entity(e.id()))
+                .unwrap_or((FIRST_BLAST, 0));
             let _ = SAVED.set(host, Holder::Entity(e.id()), (cd, SPAWN_THRALLS));
         }
     }),
@@ -207,7 +214,9 @@ pub static SPEC: MobSpec = MobSpec {
         #[cfg(not(target_arch = "wasm32"))]
         _r.entity_part(ID, FlayerPart);
     }),
-    renderer: Some(|e| crate::entities::geo::renderer::register(e, ID, std::sync::Arc::new(FlayerVisual))),
+    renderer: Some(|e| {
+        crate::entities::geo::renderer::register(e, ID, std::sync::Arc::new(FlayerVisual))
+    }),
     on_hit: Some(on_hit),
     on_death: Some(|host, e| release(host, e, "died")),
     ..MobSpec::BASE
@@ -215,7 +224,9 @@ pub static SPEC: MobSpec = MobSpec {
 
 /// Thralls to call up on its first tick (0 for none): for structures (`setPendingThralls`).
 pub fn set_pending_thralls(host: &mut dyn ServerHost, flayer: EntityRef, count: i32) {
-    let (cd, _) = SAVED.get(host, Holder::Entity(flayer.id())).unwrap_or((FIRST_BLAST, 0));
+    let (cd, _) = SAVED
+        .get(host, Holder::Entity(flayer.id()))
+        .unwrap_or((FIRST_BLAST, 0));
     let _ = SAVED.set(host, Holder::Entity(flayer.id()), (cd, count.max(0)));
     if BRAINS.contains(flayer.id()) {
         BRAINS.with(flayer.id(), |b| b.pending_thralls = count.max(0));
@@ -257,7 +268,11 @@ impl EntityPart for FlayerPart {
         goals.add_goal(3, lash);
     }
 
-    fn general_entity_tick(&self, host: &mut dyn ServerHost, event: &mut GeneralEntityTickEvent<'_>) {
+    fn general_entity_tick(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut GeneralEntityTickEvent<'_>,
+    ) {
         tick(host, event.entity);
     }
 }
@@ -282,7 +297,9 @@ fn save_state(host: &mut dyn ServerHost, me: EntityRef) {
 
 fn tick(host: &mut dyn ServerHost, me: EntityRef) {
     if !BRAINS.read(me.id(), |b| b.loaded) {
-        let (cd, mut pending) = SAVED.get(host, Holder::Entity(me.id())).unwrap_or((FIRST_BLAST, 0));
+        let (cd, mut pending) = SAVED
+            .get(host, Holder::Entity(me.id()))
+            .unwrap_or((FIRST_BLAST, 0));
         // A colony flayer the world placed calls up the count it was given (0: the colony's own).
         if let Ok(Some(count)) = PLACED_THRALLS.get(host, Holder::Entity(me.id())) {
             pending = count;
@@ -299,7 +316,12 @@ fn tick(host: &mut dyn ServerHost, me: EntityRef) {
         return;
     }
     // Damage from anyone but the victim drives it off its hold.
-    let (hits, broke) = BRAINS.with(me.id(), |b| (std::mem::take(&mut b.hits), std::mem::take(&mut b.broke_free)));
+    let (hits, broke) = BRAINS.with(me.id(), |b| {
+        (
+            std::mem::take(&mut b.hits),
+            std::mem::take(&mut b.broke_free),
+        )
+    });
     if broke {
         release(host, me, "struggled free");
     }
@@ -366,7 +388,11 @@ fn tick(host: &mut dyn ServerHost, me: EntityRef) {
         try_levitate(host, me);
     }
     let levitation = host.effect_key("minecraft:levitation");
-    let levitating = LivingRef::new(me).effects(host).unwrap_or_default().iter().any(|fx| Some(fx.id) == levitation);
+    let levitating = LivingRef::new(me)
+        .effects(host)
+        .unwrap_or_default()
+        .iter()
+        .any(|fx| Some(fx.id) == levitation);
     let _ = sync::set_flag(host, me, FLAG_LEVITATING, levitating);
     if now >= BRAINS.read(me.id(), |b| b.next_dominate) && age > 40 {
         BRAINS.with(me.id(), |b| b.next_dominate = now + DOMINATE_INTERVAL);
@@ -392,7 +418,10 @@ fn lash(host: &mut dyn ServerHost, me: EntityRef, victim: EntityRef) {
 }
 
 fn target_of(host: &mut dyn ServerHost, me: EntityRef) -> Option<EntityRef> {
-    host.mob(me).and_then(|m| m.target(host)).map(|t| t.entity()).filter(|t| c::is_alive(host, *t))
+    host.mob(me)
+        .and_then(|m| m.target(host))
+        .map(|t| t.entity())
+        .filter(|t| c::is_alive(host, *t))
 }
 
 fn look_at(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef) {
@@ -402,7 +431,9 @@ fn look_at(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef) {
 }
 
 fn can_see(host: &mut dyn ServerHost, me: EntityRef, e: EntityRef) -> bool {
-    LivingRef::new(me).has_line_of_sight(host, e).unwrap_or(false)
+    LivingRef::new(me)
+        .has_line_of_sight(host, e)
+        .unwrap_or(false)
 }
 
 // ---- Mind Blast ----
@@ -412,13 +443,20 @@ fn eye(host: &mut dyn ServerHost, e: EntityRef) -> [f64; 3] {
 }
 
 fn facing(yaw_deg: f32, pitch_deg: f32) -> [f64; 3] {
-    let (y, p) = ((yaw_deg as f64).to_radians(), (pitch_deg as f64).to_radians());
+    let (y, p) = (
+        (yaw_deg as f64).to_radians(),
+        (pitch_deg as f64).to_radians(),
+    );
     [-y.sin() * p.cos(), -p.sin(), y.cos() * p.cos()]
 }
 
 fn normalize(v: [f64; 3]) -> [f64; 3] {
     let l = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-    if l < 1.0e-9 { v } else { [v[0] / l, v[1] / l, v[2] / l] }
+    if l < 1.0e-9 {
+        v
+    } else {
+        [v[0] / l, v[1] / l, v[2] / l]
+    }
 }
 
 fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
@@ -460,7 +498,11 @@ pub fn in_cone(eye: [f64; 3], axis: [f64; 3], point: [f64; 3]) -> bool {
 
 fn centre(host: &mut dyn ServerHost, e: EntityRef) -> [f64; 3] {
     match e.bounding_box(host) {
-        Some(bb) => [(bb[0][0] + bb[1][0]) / 2.0, (bb[0][1] + bb[1][1]) / 2.0, (bb[0][2] + bb[1][2]) / 2.0],
+        Some(bb) => [
+            (bb[0][0] + bb[1][0]) / 2.0,
+            (bb[0][1] + bb[1][1]) / 2.0,
+            (bb[0][2] + bb[1][2]) / 2.0,
+        ],
         None => c::pos(host, e),
     }
 }
@@ -469,7 +511,9 @@ fn try_start_blast(host: &mut dyn ServerHost, me: EntityRef) {
     let Some(target) = target_of(host, me) else {
         return;
     };
-    if c::dist_sq(c::pos(host, me), c::pos(host, target)) > BLAST_RANGE * BLAST_RANGE || !can_see(host, me, target) {
+    if c::dist_sq(c::pos(host, me), c::pos(host, target)) > BLAST_RANGE * BLAST_RANGE
+        || !can_see(host, me, target)
+    {
         return;
     }
     look_at(host, me, target);
@@ -498,7 +542,15 @@ fn tick_windup(host: &mut dyn ServerHost, me: EntityRef) {
     if me.tick_count(host).unwrap_or(0) % 2 == 0 {
         let p = c::pos(host, me);
         let y = eye(host, me)[1];
-        c::particles(host, me, "minecraft:witch", [p[0], y, p[2]], 4, [0.4, 0.3, 0.4], 0.05);
+        c::particles(
+            host,
+            me,
+            "minecraft:witch",
+            [p[0], y, p[2]],
+            4,
+            [0.4, 0.3, 0.4],
+            0.05,
+        );
     }
     let left = BRAINS.with(me.id(), |b| {
         b.blast_windup -= 1;
@@ -524,16 +576,29 @@ fn fire_blast(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityRef
     }
     let at = c::pos(host, me);
     let r = BLAST_RANGE + 1.0;
-    let victims = c::living_in(host, me, [at[0] - r, at[1] - r, at[2] - r], [at[0] + r, at[1] + r, at[2] + r]);
+    let victims = c::living_in(
+        host,
+        me,
+        [at[0] - r, at[1] - r, at[2] - r],
+        [at[0] + r, at[1] + r, at[2] + r],
+    );
     for victim in victims {
-        if blast_affects(host, me, victim, target) && in_cone(e, axis, centre(host, victim)) && can_see(host, me, victim) {
+        if blast_affects(host, me, victim, target)
+            && in_cone(e, axis, centre(host, victim))
+            && can_see(host, me, victim)
+        {
             blast(host, me, victim);
         }
     }
 }
 
 /// Players, pets, villagers and the like: not other monsters, its thralls or other Mind Flayers.
-fn blast_affects(host: &mut dyn ServerHost, me: EntityRef, e: EntityRef, target: Option<EntityRef>) -> bool {
+fn blast_affects(
+    host: &mut dyn ServerHost,
+    me: EntityRef,
+    e: EntityRef,
+    target: Option<EntityRef>,
+) -> bool {
     if e.id() == me.id() || !c::is_alive(host, e) || is_flayer(host, e) || is_thrall(host, me, e) {
         return false;
     }
@@ -548,13 +613,30 @@ fn is_flayer(host: &mut dyn ServerHost, e: EntityRef) -> bool {
 }
 
 fn blast(host: &mut dyn ServerHost, me: EntityRef, victim: EntityRef) {
-    let save = d20::roll_save(host, victim, Ability::Int, MIND_BLAST_DC, SaveContext { source: Some(me), ..BLAST_SAVE });
+    let save = d20::roll_save(
+        host,
+        victim,
+        Ability::Int,
+        MIND_BLAST_DC,
+        SaveContext {
+            source: Some(me),
+            ..BLAST_SAVE
+        },
+    );
     // A half-damage save.
-    let damage = if save.succeeded { BLAST_DAMAGE / 2.0 } else { BLAST_DAMAGE };
+    let damage = if save.succeeded {
+        BLAST_DAMAGE / 2.0
+    } else {
+        BLAST_DAMAGE
+    };
     log::info!(
         "[MindFlayer] Mind Blast hits {}: {} ({damage} damage)",
         victim.name(host).unwrap_or_default(),
-        if save.succeeded { "half damage" } else { "stunned" }
+        if save.succeeded {
+            "half damage"
+        } else {
+            "stunned"
+        }
     );
     if damage > 0.0 {
         victim.set_invulnerable_time(host, 0);
@@ -577,7 +659,8 @@ fn blast(host: &mut dyn ServerHost, me: EntityRef, victim: EntityRef) {
 // ---- Tentacles ----
 
 fn dazed(host: &mut dyn ServerHost, e: EntityRef) -> bool {
-    d20::has_condition(host, e, Condition::Incapacitated) && !d20::has_condition(host, e, Condition::Petrified)
+    d20::has_condition(host, e, Condition::Incapacitated)
+        && !d20::has_condition(host, e, Condition::Petrified)
 }
 
 fn can_grab(host: &mut dyn ServerHost, me: EntityRef, e: EntityRef) -> bool {
@@ -600,7 +683,12 @@ fn try_grab(host: &mut dyn ServerHost, me: EntityRef) {
     if victim.is_none() {
         let p = c::pos(host, me);
         let r = GRAB_RANGE + 1.0;
-        let around = c::living_in(host, me, [p[0] - r, p[1] - r, p[2] - r], [p[0] + r, p[1] + r, p[2] + r]);
+        let around = c::living_in(
+            host,
+            me,
+            [p[0] - r, p[1] - r, p[2] - r],
+            [p[0] + r, p[1] + r, p[2] + r],
+        );
         victim = around.into_iter().find(|e| can_grab(host, me, *e));
     }
     if let Some(v) = victim {
@@ -619,8 +707,17 @@ fn start_hold(host: &mut dyn ServerHost, me: EntityRef, victim: EntityRef) {
         mob.stop(host);
     }
     c::log_action(host, me, "tentacle grab", Some(victim));
-    log::info!("[Grapple] the mind flayer grabs {}", victim.name(host).unwrap_or_default());
-    d20::grapple_hold(host, victim, me, GRAPPLE_DC, "grapple.dndclasses.mind_flayer");
+    log::info!(
+        "[Grapple] the mind flayer grabs {}",
+        victim.name(host).unwrap_or_default()
+    );
+    d20::grapple_hold(
+        host,
+        victim,
+        me,
+        GRAPPLE_DC,
+        "grapple.dndclasses.mind_flayer",
+    );
     c::sound(host, me, "minecraft:entity.squid.squirt", 1.2, 0.6);
 }
 
@@ -635,12 +732,18 @@ fn release(host: &mut dyn ServerHost, me: EntityRef, why: &str) {
     set_busy(me);
     if let Some(v) = victim.and_then(|id| host.entity(id)) {
         d20::grapple_release(host, v, me);
-        log::info!("[Grapple] the mind flayer lets go of {} ({why})", v.name(host).unwrap_or_default());
+        log::info!(
+            "[Grapple] the mind flayer lets go of {} ({why})",
+            v.name(host).unwrap_or_default()
+        );
     }
 }
 
 fn tick_hold(host: &mut dyn ServerHost, me: EntityRef) {
-    let Some(victim) = BRAINS.read(me.id(), |b| b.held).and_then(|id| host.entity(id)) else {
+    let Some(victim) = BRAINS
+        .read(me.id(), |b| b.held)
+        .and_then(|id| host.entity(id))
+    else {
         release(host, me, "lost hold");
         return;
     };
@@ -676,7 +779,16 @@ fn tick_hold(host: &mut dyn ServerHost, me: EntityRef) {
     }
     if ticks % SQUEEZE_INTERVAL == 0 {
         victim.set_invulnerable_time(host, 0);
-        if victim.hurt(host, "minecraft:mob_attack", SQUEEZE_DAMAGE, Some(me), Some(me)).unwrap_or(false) {
+        if victim
+            .hurt(
+                host,
+                "minecraft:mob_attack",
+                SQUEEZE_DAMAGE,
+                Some(me),
+                Some(me),
+            )
+            .unwrap_or(false)
+        {
             c::sound(host, me, "minecraft:entity.squid.hurt", 1.0, 0.6);
         }
     }
@@ -684,14 +796,31 @@ fn tick_hold(host: &mut dyn ServerHost, me: EntityRef) {
 
 fn extract_brain(host: &mut dyn ServerHost, me: EntityRef, victim: EntityRef) {
     c::log_action(host, me, "Extract Brain", Some(victim));
-    log::info!("[MindFlayer] Extract Brain on {} ({EXTRACT_DAMAGE} damage)", victim.name(host).unwrap_or_default());
+    log::info!(
+        "[MindFlayer] Extract Brain on {} ({EXTRACT_DAMAGE} damage)",
+        victim.name(host).unwrap_or_default()
+    );
     let _ = sync::trigger(host, me, "extract");
     victim.set_invulnerable_time(host, 0);
-    victim.hurt(host, "minecraft:indirect_magic", EXTRACT_DAMAGE, Some(me), Some(me));
+    victim.hurt(
+        host,
+        "minecraft:indirect_magic",
+        EXTRACT_DAMAGE,
+        Some(me),
+        Some(me),
+    );
     c::sound(host, me, "minecraft:entity.generic.eat", 1.5, 0.5);
     let p = c::pos(host, victim);
     let y = eye(host, victim)[1];
-    c::particles(host, victim, "minecraft:damage_indicator", [p[0], y, p[2]], 6, [0.2, 0.2, 0.2], 0.1);
+    c::particles(
+        host,
+        victim,
+        "minecraft:damage_indicator",
+        [p[0], y, p[2]],
+        6,
+        [0.2, 0.2, 0.2],
+        0.1,
+    );
     release(host, me, "brain extracted");
 }
 
@@ -710,10 +839,14 @@ pub fn break_free(holder: u32, victim: u32) {
 
 fn try_blink(host: &mut dyn ServerHost, me: EntityRef, now: i64) {
     let living = LivingRef::new(me);
-    let hurt = living.health(host).unwrap_or(0.0) < living.max_health(host).unwrap_or(0.0) * BLINK_HEALTH;
+    let hurt =
+        living.health(host).unwrap_or(0.0) < living.max_health(host).unwrap_or(0.0) * BLINK_HEALTH;
     let held = BRAINS.read(me.id(), |b| b.held);
     let p = c::pos(host, me);
-    let players = me.level(host).and_then(|l| l.online_players(host)).unwrap_or_default();
+    let players = me
+        .level(host)
+        .and_then(|l| l.online_players(host))
+        .unwrap_or_default();
     let crowded = players.into_iter().any(|pl| {
         let e = pl.entity();
         Some(e.id()) != held
@@ -734,14 +867,39 @@ fn try_blink(host: &mut dyn ServerHost, me: EntityRef, now: i64) {
     if held.is_some() {
         release(host, me, "blinked away");
     }
-    let from = me.block_position(host).unwrap_or([p[0] as i32, p[1] as i32, p[2] as i32]);
-    let moved = c::blink(host, me, from, BLINK_MIN, BLINK_MAX, target, "minecraft:witch")
-        || c::blink(host, me, from, BLINK_MIN, BLINK_MAX, None, "minecraft:witch");
+    let from = me
+        .block_position(host)
+        .unwrap_or([p[0] as i32, p[1] as i32, p[2] as i32]);
+    let moved = c::blink(
+        host,
+        me,
+        from,
+        BLINK_MIN,
+        BLINK_MAX,
+        target,
+        "minecraft:witch",
+    ) || c::blink(
+        host,
+        me,
+        from,
+        BLINK_MIN,
+        BLINK_MAX,
+        None,
+        "minecraft:witch",
+    );
     if moved {
         let _ = sync::trigger(host, me, "blink");
     }
-    c::log_action(host, me, if moved { "blink" } else { "blink (no spot)" }, target);
-    log::info!("[MindFlayer] blink ({})", if hurt { "hurt" } else { "crowded" });
+    c::log_action(
+        host,
+        me,
+        if moved { "blink" } else { "blink (no spot)" },
+        target,
+    );
+    log::info!(
+        "[MindFlayer] blink ({})",
+        if hurt { "hurt" } else { "crowded" }
+    );
 }
 
 fn try_levitate(host: &mut dyn ServerHost, me: EntityRef) {
@@ -754,7 +912,15 @@ fn try_levitate(host: &mut dyn ServerHost, me: EntityRef) {
     let (a, b) = (c::pos(host, me), c::pos(host, target));
     let (dx, dy, dz) = (b[0] - a[0], b[1] - a[1], b[2] - a[2]);
     if dy >= 3.0 && dx * dx + dz * dz <= 64.0 {
-        c::effect(host, me, "minecraft:levitation", LEVITATE_TICKS, 0, false, false);
+        c::effect(
+            host,
+            me,
+            "minecraft:levitation",
+            LEVITATE_TICKS,
+            0,
+            false,
+            false,
+        );
         c::log_action(host, me, "levitate", Some(target));
     }
 }
@@ -769,10 +935,15 @@ pub fn is_thrall(host: &mut dyn ServerHost, me: EntityRef, e: EntityRef) -> bool
 fn thrall_count(host: &mut dyn ServerHost, me: EntityRef) -> usize {
     let p = c::pos(host, me);
     let r = THRALL_COUNT_RANGE;
-    c::living_in(host, me, [p[0] - r, p[1] - r, p[2] - r], [p[0] + r, p[1] + r, p[2] + r])
-        .into_iter()
-        .filter(|e| is_thrall(host, me, *e))
-        .count()
+    c::living_in(
+        host,
+        me,
+        [p[0] - r, p[1] - r, p[2] - r],
+        [p[0] + r, p[1] + r, p[2] + r],
+    )
+    .into_iter()
+    .filter(|e| is_thrall(host, me, *e))
+    .count()
 }
 
 /// Calls up `count` thralls round it, each Charmed by it until it dies. Public so structures can
@@ -783,7 +954,11 @@ pub fn spawn_thralls(host: &mut dyn ServerHost, me: EntityRef, count: i32) {
     };
     let p = c::pos(host, me);
     // Only the vanilla kinds are sure to exist: the drow and duergar come with their packages.
-    let kinds: Vec<&str> = THRALLS.iter().copied().filter(|k| k.starts_with("minecraft:")).collect();
+    let kinds: Vec<&str> = THRALLS
+        .iter()
+        .copied()
+        .filter(|k| k.starts_with("minecraft:"))
+        .collect();
     for _ in 0..count {
         let kind = kinds[c::rand_int(kinds.len() as i32) as usize];
         let angle = c::rand_f32() as f64 * std::f64::consts::TAU;
@@ -799,10 +974,17 @@ pub fn spawn_thralls(host: &mut dyn ServerHost, me: EntityRef, count: i32) {
 pub fn claim_colony_thralls(host: &mut dyn ServerHost, me: EntityRef) -> usize {
     let p = c::pos(host, me);
     let r = COLONY_THRALL_RANGE;
-    let around = c::living_in(host, me, [p[0] - r, p[1] - r, p[2] - r], [p[0] + r, p[1] + r, p[2] + r]);
+    let around = c::living_in(
+        host,
+        me,
+        [p[0] - r, p[1] - r, p[2] - r],
+        [p[0] + r, p[1] + r, p[2] + r],
+    );
     let mut claimed = 0;
     for mob in around {
-        let tagged = mob.tags(host).is_some_and(|t| t.iter().any(|t| t == COLONY_THRALL_TAG));
+        let tagged = mob
+            .tags(host)
+            .is_some_and(|t| t.iter().any(|t| t == COLONY_THRALL_TAG));
         if tagged && !d20::has_condition(host, mob, Condition::Charmed) && enthrall(host, me, mob) {
             claimed += 1;
         }
@@ -826,7 +1008,12 @@ fn try_dominate(host: &mut dyn ServerHost, me: EntityRef) {
     }
     let p = c::pos(host, me);
     let r = DOMINATE_RANGE;
-    let around = c::living_in(host, me, [p[0] - r, p[1] - r, p[2] - r], [p[0] + r, p[1] + r, p[2] + r]);
+    let around = c::living_in(
+        host,
+        me,
+        [p[0] - r, p[1] - r, p[2] - r],
+        [p[0] + r, p[1] + r, p[2] + r],
+    );
     let candidates: Vec<EntityRef> = around
         .into_iter()
         .filter(|m| {
@@ -844,12 +1031,25 @@ fn try_dominate(host: &mut dyn ServerHost, me: EntityRef) {
         return;
     }
     let mob = candidates[c::rand_int(candidates.len() as i32) as usize];
-    let save = d20::roll_save(host, mob, Ability::Wis, DOMINATE_DC, SaveContext { source: Some(me), ..DOMINATE_SAVE });
+    let save = d20::roll_save(
+        host,
+        mob,
+        Ability::Wis,
+        DOMINATE_DC,
+        SaveContext {
+            source: Some(me),
+            ..DOMINATE_SAVE
+        },
+    );
     c::log_action(host, me, "dominate", Some(mob));
     log::info!(
         "[MindFlayer] dominate {}: {}",
         mob.name(host).unwrap_or_default(),
-        if save.succeeded { "resists" } else { "enthralled" }
+        if save.succeeded {
+            "resists"
+        } else {
+            "enthralled"
+        }
     );
     if !save.succeeded {
         enthrall(host, me, mob);

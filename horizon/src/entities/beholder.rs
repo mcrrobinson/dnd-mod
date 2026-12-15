@@ -10,8 +10,8 @@
 
 use mod_api::{
     AttachmentCodec, AttachmentType, BossBarColor, BossBarOverlay, Compound, EntityPart, EntityRef,
-    GeneralEntityTickEvent, Goal, GoalContext, GoalFlags, GoalRegistrar, Hand, Holder, LivingRef, PlayerRef,
-    ServerHost, Tag, Text,
+    GeneralEntityTickEvent, Goal, GoalContext, GoalFlags, GoalRegistrar, Hand, Holder, LivingRef,
+    PlayerRef, ServerHost, Tag, Text,
 };
 
 use crate::core::Ability;
@@ -71,7 +71,12 @@ const DRIFT_RANGE: i32 = 10;
 
 const ANTI_MAGIC: &str = "dndclasses:anti_magic";
 /// The magical buffs class powers give, dispelled when Anti-Magic lands (`AntiMagicEffect.onApplied`).
-const DISPELLED: &[&str] = &["dndclasses:arrow_storm", "dndclasses:mob_repel", "dndclasses:armor_buff", "dndclasses:invulnerability"];
+const DISPELLED: &[&str] = &[
+    "dndclasses:arrow_storm",
+    "dndclasses:mob_repel",
+    "dndclasses:armor_buff",
+    "dndclasses:invulnerability",
+];
 
 /// Geo state bits: eyestalk `i` shut is bit `i`; the central eye shut is bit 8.
 const FLAG_CENTRAL_SHUT: u32 = 1 << 8;
@@ -112,22 +117,54 @@ impl Ray {
 
     fn rgb(self) -> [f32; 3] {
         let c = self.color();
-        [((c >> 16) & 0xFF) as f32 / 255.0, ((c >> 8) & 0xFF) as f32 / 255.0, (c & 0xFF) as f32 / 255.0]
+        [
+            ((c >> 16) & 0xFF) as f32 / 255.0,
+            ((c >> 8) & 0xFF) as f32 / 255.0,
+            (c & 0xFF) as f32 / 255.0,
+        ]
     }
 
     fn save(self) -> (&'static str, Ability, bool, &'static str) {
         match self {
-            Ray::Slow => ("save.dndclasses.slowing_ray", Ability::Dex, false, "save.dndclasses.effect.slowing_ray"),
-            Ray::Levitation => ("save.dndclasses.telekinetic_ray", Ability::Str, false, "save.dndclasses.effect.telekinetic_ray"),
-            Ray::Damage => ("save.dndclasses.enervation_ray", Ability::Con, true, "save.dndclasses.effect.half_damage"),
-            Ray::Fear => ("save.dndclasses.fear_ray", Ability::Wis, false, "save.dndclasses.effect.fear_ray"),
+            Ray::Slow => (
+                "save.dndclasses.slowing_ray",
+                Ability::Dex,
+                false,
+                "save.dndclasses.effect.slowing_ray",
+            ),
+            Ray::Levitation => (
+                "save.dndclasses.telekinetic_ray",
+                Ability::Str,
+                false,
+                "save.dndclasses.effect.telekinetic_ray",
+            ),
+            Ray::Damage => (
+                "save.dndclasses.enervation_ray",
+                Ability::Con,
+                true,
+                "save.dndclasses.effect.half_damage",
+            ),
+            Ray::Fear => (
+                "save.dndclasses.fear_ray",
+                Ability::Wis,
+                false,
+                "save.dndclasses.effect.fear_ray",
+            ),
         }
     }
 }
 
 /// The geo bone of eyestalk `stalk`'s eye or lid (`eye_slow_left`, `lid_fear_right`).
 pub fn stalk_bone(prefix: &str, stalk: usize) -> String {
-    format!("{prefix}{}{}", Ray::of_stalk(stalk).id(), if stalk.is_multiple_of(2) { "_left" } else { "_right" })
+    format!(
+        "{prefix}{}{}",
+        Ray::of_stalk(stalk).id(),
+        if stalk.is_multiple_of(2) {
+            "_left"
+        } else {
+            "_right"
+        }
+    )
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -254,7 +291,9 @@ pub fn in_cone(to: [f64; 3], gaze: [f64; 3]) -> bool {
     if distance > CONE_RANGE {
         return false;
     }
-    distance <= 1.5 || (to[0] * gaze[0] + to[1] * gaze[1] + to[2] * gaze[2]) / distance >= CONE_HALF_ANGLE.to_radians().cos()
+    distance <= 1.5
+        || (to[0] * gaze[0] + to[1] * gaze[1] + to[2] * gaze[2]) / distance
+            >= CONE_HALF_ANGLE.to_radians().cos()
 }
 
 /// `getRotationVector(pitch, yaw)`.
@@ -277,7 +316,11 @@ fn targets() -> GoalList {
 pub static FIGHT: BossFight = BossFight {
     range: 48.0,
     music: Some("dndclasses:music.dragon_fight"),
-    phases: &[Phase { below: 0.5, color: BossBarColor::Red, on_enter: enrage }],
+    phases: &[Phase {
+        below: 0.5,
+        color: BossBarColor::Red,
+        on_enter: enrage,
+    }],
     advancement: Some(ADVANCEMENT),
     ..BossFight::new(BossBarColor::Purple, BossBarOverlay::Notched10)
 };
@@ -303,7 +346,9 @@ pub static SPEC: MobSpec = MobSpec {
         #[cfg(not(target_arch = "wasm32"))]
         _r.entity_part(ID, BeholderPart);
     }),
-    renderer: Some(|e| crate::entities::geo::renderer::register(e, ID, std::sync::Arc::new(BeholderVisual))),
+    renderer: Some(|e| {
+        crate::entities::geo::renderer::register(e, ID, std::sync::Arc::new(BeholderVisual))
+    }),
     on_death: Some(on_death),
     ..MobSpec::BASE
 };
@@ -317,7 +362,11 @@ impl EntityPart for BeholderPart {
         goals.add_goal(5, DriftGoal);
     }
 
-    fn general_entity_tick(&self, host: &mut dyn ServerHost, event: &mut GeneralEntityTickEvent<'_>) {
+    fn general_entity_tick(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut GeneralEntityTickEvent<'_>,
+    ) {
         let me = event.entity;
         if !c::is_alive(host, me) {
             return;
@@ -340,7 +389,8 @@ impl Goal for AttackGoal {
     fn can_use(&mut self, cx: &mut GoalContext<'_>) -> bool {
         let mob = cx.mob();
         let host = cx.host();
-        mob.target(host).is_some_and(|t| t.health(host).is_some_and(|h| h > 0.0))
+        mob.target(host)
+            .is_some_and(|t| t.health(host).is_some_and(|h| h > 0.0))
     }
     fn start(&mut self, cx: &mut GoalContext<'_>) {
         BRAINS.with(cx.mob().entity().id(), |b| b.reposition = 0);
@@ -414,7 +464,11 @@ fn tick(host: &mut dyn ServerHost, me: EntityRef) {
         }
     });
 
-    let target = host.mob(me).and_then(|m| m.target(host)).map(|t| t.entity()).filter(|t| c::is_alive(host, *t));
+    let target = host
+        .mob(me)
+        .and_then(|m| m.target(host))
+        .map(|t| t.entity())
+        .filter(|t| c::is_alive(host, *t));
     let fighting = target.is_some();
     let enraged = is_enraged(me.id());
     let switched = BRAINS.with(me.id(), |b| {
@@ -442,7 +496,11 @@ fn tick(host: &mut dyn ServerHost, me: EntityRef) {
         None
     });
     if let Some(gazing) = switched {
-        let sound = if gazing { "minecraft:entity.elder_guardian.curse" } else { "minecraft:entity.evoker.prepare_attack" };
+        let sound = if gazing {
+            "minecraft:entity.elder_guardian.curse"
+        } else {
+            "minecraft:entity.evoker.prepare_attack"
+        };
         c::sound(host, me, sound, 1.5, 0.7);
     }
     let (gazing, closed) = BRAINS.read(me.id(), |b| (b.gazing, b.closed));
@@ -484,7 +542,14 @@ fn float_move(host: &mut dyn ServerHost, me: EntityRef) {
         return;
     }
     let k = speed * FLYING_SPEED * 0.05 / distance;
-    me.set_velocity(host, [v[0] + delta[0] * k, v[1] + delta[1] * k, v[2] + delta[2] * k]);
+    me.set_velocity(
+        host,
+        [
+            v[0] + delta[0] * k,
+            v[1] + delta[1] * k,
+            v[2] + delta[2] * k,
+        ],
+    );
 }
 
 fn has_room(host: &mut dyn ServerHost, me: EntityRef, spot: [f64; 3]) -> bool {
@@ -492,7 +557,19 @@ fn has_room(host: &mut dyn ServerHost, me: EntityRef, spot: [f64; 3]) -> bool {
         return false;
     };
     let hw = WIDTH / 2.0;
-    !level.has_collisions(host, [spot[0] - hw, spot[1], spot[2] - hw, spot[0] + hw, spot[1] + HEIGHT, spot[2] + hw]).unwrap_or(true)
+    !level
+        .has_collisions(
+            host,
+            [
+                spot[0] - hw,
+                spot[1],
+                spot[2] - hw,
+                spot[0] + hw,
+                spot[1] + HEIGHT,
+                spot[2] + hw,
+            ],
+        )
+        .unwrap_or(true)
 }
 
 /// `BeholderAttackGoal.tick`: stares at the target, hovers at its mode's distance, and bites while gazing.
@@ -521,7 +598,8 @@ fn attack_tick(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef) {
         let (Some(mine), Some(theirs)) = (me.bounding_box(host), target.bounding_box(host)) else {
             return;
         };
-        let reach = (0..3).all(|i| mine[0][i] - 1.2 < theirs[1][i] && mine[1][i] + 1.2 > theirs[0][i]);
+        let reach =
+            (0..3).all(|i| mine[0][i] - 1.2 < theirs[1][i] && mine[1][i] + 1.2 > theirs[0][i]);
         if reach {
             mob.living().swing(host, Hand::Main, false);
             if mob.attack(host, LivingRef::new(target)) {
@@ -533,7 +611,12 @@ fn attack_tick(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef) {
 }
 
 /// Somewhere on the line from the target to the Beholder, at the distance its mode wants, with room for it.
-fn hover_spot(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef, gazing: bool) -> [f64; 3] {
+fn hover_spot(
+    host: &mut dyn ServerHost,
+    me: EntityRef,
+    target: EntityRef,
+    gazing: bool,
+) -> [f64; 3] {
     let (p, t) = (c::pos(host, me), c::pos(host, target));
     let (mut ax, mut az) = (p[0] - t[0], p[2] - t[2]);
     if ax * ax + az * az < 1.0e-4 {
@@ -542,7 +625,11 @@ fn hover_spot(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef, gazin
     let len = (ax * ax + az * az).sqrt();
     let d = if gazing { GAZE_DISTANCE } else { RAY_DISTANCE };
     let (ax, az) = (ax / len * d, az / len * d);
-    let heights: [f64; 3] = if gazing { [0.0, 1.0, -0.5] } else { [3.0, 1.5, 0.0] };
+    let heights: [f64; 3] = if gazing {
+        [0.0, 1.0, -0.5]
+    } else {
+        [3.0, 1.5, 0.0]
+    };
     for h in heights {
         let spot = [t[0] + ax, t[1] + h, t[2] + az];
         if has_room(host, me, spot) {
@@ -575,8 +662,14 @@ fn drift_tick(host: &mut dyn ServerHost, me: EntityRef) {
         return;
     }
     let (home, radius) = BRAINS.read(me.id(), |b| (b.home, b.home_radius));
-    let home = home.or_else(|| me.block_position(host)).unwrap_or([0, 0, 0]);
-    let range = if radius > 0.0 { (radius as i32 - 2).clamp(2, DRIFT_RANGE) } else { DRIFT_RANGE };
+    let home = home
+        .or_else(|| me.block_position(host))
+        .unwrap_or([0, 0, 0]);
+    let range = if radius > 0.0 {
+        (radius as i32 - 2).clamp(2, DRIFT_RANGE)
+    } else {
+        DRIFT_RANGE
+    };
     let between = |lo: i32, hi: i32| lo + c::rand_int(hi - lo + 1);
     for _ in 0..8 {
         let spot = keep_near_home(
@@ -610,7 +703,11 @@ fn gaze(host: &mut dyn ServerHost, me: EntityRef) -> [f64; 3] {
 fn central_eye(host: &mut dyn ServerHost, me: EntityRef) -> [f64; 3] {
     let p = c::pos(host, me);
     let g = gaze(host, me);
-    [p[0] + g[0] * 1.2, p[1] + 1.25 + g[1] * 1.2, p[2] + g[2] * 1.2]
+    [
+        p[0] + g[0] * 1.2,
+        p[1] + 1.25 + g[1] * 1.2,
+        p[2] + g[2] * 1.2,
+    ]
 }
 
 /// `isInCone`: within reach, inside the cone and in sight.
@@ -618,21 +715,35 @@ pub fn is_in_cone(host: &mut dyn ServerHost, me: EntityRef, e: EntityRef) -> boo
     let Some(bb) = e.bounding_box(host) else {
         return false;
     };
-    let centre = [(bb[0][0] + bb[1][0]) / 2.0, (bb[0][1] + bb[1][1]) / 2.0, (bb[0][2] + bb[1][2]) / 2.0];
+    let centre = [
+        (bb[0][0] + bb[1][0]) / 2.0,
+        (bb[0][1] + bb[1][1]) / 2.0,
+        (bb[0][2] + bb[1][2]) / 2.0,
+    ];
     let eye = central_eye(host, me);
     let g = gaze(host, me);
-    in_cone([centre[0] - eye[0], centre[1] - eye[1], centre[2] - eye[2]], g)
-        && LivingRef::new(me).has_line_of_sight(host, e).unwrap_or(false)
+    in_cone(
+        [centre[0] - eye[0], centre[1] - eye[1], centre[2] - eye[2]],
+        g,
+    ) && LivingRef::new(me)
+        .has_line_of_sight(host, e)
+        .unwrap_or(false)
 }
 
 fn tick_cone(host: &mut dyn ServerHost, me: EntityRef, age: i64, fighting: bool) {
     if age % 5 == 0 {
         let p = c::pos(host, me);
         let reach = CONE_RANGE + 4.0;
-        let players = me.level(host).and_then(|l| l.online_players(host)).unwrap_or_default();
+        let players = me
+            .level(host)
+            .and_then(|l| l.online_players(host))
+            .unwrap_or_default();
         for player in players {
             let e = player.entity();
-            if c::dist_sq(c::pos(host, e), p) < reach * reach && !c::is_untouchable_player(host, e) && is_in_cone(host, me, e) {
+            if c::dist_sq(c::pos(host, e), p) < reach * reach
+                && !c::is_untouchable_player(host, e)
+                && is_in_cone(host, me, e)
+            {
                 apply_anti_magic(host, e);
             }
         }
@@ -645,7 +756,13 @@ fn tick_cone(host: &mut dyn ServerHost, me: EntityRef, age: i64, fighting: bool)
 /// Anti-Magic for `ANTI_MAGIC_TICKS`, dispelling the class powers' magical buffs as it lands.
 fn apply_anti_magic(host: &mut dyn ServerHost, e: EntityRef) {
     let living = LivingRef::new(e);
-    let had = host.effect_key(ANTI_MAGIC).is_some_and(|k| living.effects(host).unwrap_or_default().iter().any(|x| x.id == k));
+    let had = host.effect_key(ANTI_MAGIC).is_some_and(|k| {
+        living
+            .effects(host)
+            .unwrap_or_default()
+            .iter()
+            .any(|x| x.id == k)
+    });
     c::effect(host, e, ANTI_MAGIC, ANTI_MAGIC_TICKS, 0, false, true);
     if !had {
         for id in DISPELLED {
@@ -668,7 +785,11 @@ fn cone_particles(host: &mut dyn ServerHost, me: EntityRef) {
         [s[0] / l, 0.0, s[2] / l]
     };
     // side × dir
-    let up = [side[1] * dir[2] - side[2] * dir[1], side[2] * dir[0] - side[0] * dir[2], side[0] * dir[1] - side[1] * dir[0]];
+    let up = [
+        side[1] * dir[2] - side[2] * dir[1],
+        side[2] * dir[0] - side[0] * dir[2],
+        side[0] * dir[1] - side[1] * dir[0],
+    ];
     let tan = CONE_HALF_ANGLE.to_radians().tan();
     for _ in 0..10 {
         let t = 1.0 + c::rand_f32() as f64 * (CONE_RANGE - 1.0);
@@ -690,9 +811,16 @@ pub fn anti_magic_blocks(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
     let Some(key) = host.effect_key(ANTI_MAGIC) else {
         return false;
     };
-    let suppressed = LivingRef::new(player.entity()).effects(host).unwrap_or_default().iter().any(|e| e.id == key);
+    let suppressed = LivingRef::new(player.entity())
+        .effects(host)
+        .unwrap_or_default()
+        .iter()
+        .any(|e| e.id == key);
     if suppressed {
-        let _ = player.action_bar(host, Text::translate("effect.dndclasses.anti_magic.blocked", vec![]));
+        let _ = player.action_bar(
+            host,
+            Text::translate("effect.dndclasses.anti_magic.blocked", vec![]),
+        );
     }
     suppressed
 }
@@ -709,7 +837,11 @@ fn drive_back_frightened(host: &mut dyn ServerHost, me: EntityRef) {
             continue;
         }
         let creature = Creature::of(host, e);
-        if !crate::d20::conditions::has_from(creature, crate::d20::conditions::Condition::Frightened, Some(uuid)) {
+        if !crate::d20::conditions::has_from(
+            creature,
+            crate::d20::conditions::Condition::Frightened,
+            Some(uuid),
+        ) {
             continue;
         }
         let q = c::pos(host, e);
@@ -737,10 +869,17 @@ fn stalk_eye(host: &mut dyn ServerHost, me: EntityRef, stalk: usize) -> [f64; 3]
     };
     // Model texels from the root (24 above the feet, y down) drawn after `scale(-1, -1, 1)` and
     // `rotate(180 - yaw)`.
-    let (mx, h, mz) = (-(pv[0] as f64) / 16.0, (24.0 - pv[1] as f64) / 16.0, pv[2] as f64 / 16.0);
+    let (mx, h, mz) = (
+        -(pv[0] as f64) / 16.0,
+        (24.0 - pv[1] as f64) / 16.0,
+        pv[2] as f64 / 16.0,
+    );
     let yaw = me.body_yaw(host).unwrap_or(0.0) as f64;
     let th = (180.0 - yaw).to_radians();
-    let (x, z) = (mx * th.cos() + mz * th.sin(), -mx * th.sin() + mz * th.cos());
+    let (x, z) = (
+        mx * th.cos() + mz * th.sin(),
+        -mx * th.sin() + mz * th.cos(),
+    );
     [p[0] + x, p[1] + h, p[2] + z]
 }
 
@@ -750,9 +889,21 @@ fn tick_rays(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef) {
     let mut kept = Vec::new();
     for mut charge in charges {
         let eye = stalk_eye(host, me, charge.stalk);
-        c::dust(host, me, Ray::of_stalk(charge.stalk).rgb(), 1.2, eye, 3, [0.15; 3]);
+        c::dust(
+            host,
+            me,
+            Ray::of_stalk(charge.stalk).rgb(),
+            1.2,
+            eye,
+            3,
+            [0.15; 3],
+        );
         charge.ticks -= 1;
-        if charge.ticks <= 0 { fire.push(charge) } else { kept.push(charge) }
+        if charge.ticks <= 0 {
+            fire.push(charge)
+        } else {
+            kept.push(charge)
+        }
     }
     BRAINS.with(me.id(), |b| b.charges = kept);
     for charge in fire {
@@ -767,13 +918,21 @@ fn tick_rays(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef) {
         b.ray_cooldown -= 1;
         b.ray_cooldown <= 0
     });
-    if !ready || !LivingRef::new(me).has_line_of_sight(host, target).unwrap_or(false) {
+    if !ready
+        || !LivingRef::new(me)
+            .has_line_of_sight(host, target)
+            .unwrap_or(false)
+    {
         return;
     }
     let Some(bb) = target.bounding_box(host) else {
         return;
     };
-    let aim = [(bb[0][0] + bb[1][0]) / 2.0, (bb[0][1] + bb[1][1]) / 2.0, (bb[0][2] + bb[1][2]) / 2.0];
+    let aim = [
+        (bb[0][0] + bb[1][0]) / 2.0,
+        (bb[0][1] + bb[1][1]) / 2.0,
+        (bb[0][2] + bb[1][2]) / 2.0,
+    ];
     let volley = if enraged { 2 } else { 1 };
     let any = BRAINS.with(me.id(), |b| {
         for _ in 0..volley {
@@ -781,10 +940,18 @@ fn tick_rays(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef) {
                 break;
             };
             // Aimed where the target is now: it has CHARGE_TICKS to get out of the way.
-            b.charges.push(Charge { stalk, aim, ticks: CHARGE_TICKS });
+            b.charges.push(Charge {
+                stalk,
+                aim,
+                ticks: CHARGE_TICKS,
+            });
             b.last_ray = Some(Ray::of_stalk(stalk));
         }
-        b.ray_cooldown = if enraged { ENRAGED_RAY_COOLDOWN } else { RAY_COOLDOWN };
+        b.ray_cooldown = if enraged {
+            ENRAGED_RAY_COOLDOWN
+        } else {
+            RAY_COOLDOWN
+        };
         !b.charges.is_empty()
     });
     if any {
@@ -797,7 +964,11 @@ fn pick_stalk(closed: u8, charges: &[Charge], last: Option<Ray>) -> Option<usize
     let mut open = Vec::new();
     let mut fresh = Vec::new();
     for i in 0..STALKS {
-        if closed & (1 << i) != 0 || charges.iter().any(|c| Ray::of_stalk(c.stalk) == Ray::of_stalk(i)) {
+        if closed & (1 << i) != 0
+            || charges
+                .iter()
+                .any(|c| Ray::of_stalk(c.stalk) == Ray::of_stalk(i))
+        {
             continue;
         }
         open.push(i);
@@ -811,28 +982,52 @@ fn pick_stalk(closed: u8, charges: &[Charge], last: Option<Ray>) -> Option<usize
 
 fn fire_ray(host: &mut dyn ServerHost, me: EntityRef, charge: Charge) {
     let ray = Ray::of_stalk(charge.stalk);
-    let target = host.mob(me).and_then(|m| m.target(host)).map(|t| t.entity());
+    let target = host
+        .mob(me)
+        .and_then(|m| m.target(host))
+        .map(|t| t.entity());
     c::log_action(host, me, &format!("ray {}", ray.id()), target);
     let Some(level) = me.level(host) else {
         return;
     };
     let from = stalk_eye(host, me, charge.stalk);
-    let dir = [charge.aim[0] - from[0], charge.aim[1] - from[1], charge.aim[2] - from[2]];
+    let dir = [
+        charge.aim[0] - from[0],
+        charge.aim[1] - from[1],
+        charge.aim[2] - from[2],
+    ];
     let len = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).sqrt();
     if len * len < 1.0e-4 {
         return;
     }
     let unit = [dir[0] / len, dir[1] / len, dir[2] / len];
-    let mut to = [from[0] + unit[0] * RAY_RANGE, from[1] + unit[1] * RAY_RANGE, from[2] + unit[2] * RAY_RANGE];
-    if let Some(hit) = level.clip(host, from, to, mod_api::ClipBlock::Collider, mod_api::ClipFluid::None)
-        && !hit.miss
+    let mut to = [
+        from[0] + unit[0] * RAY_RANGE,
+        from[1] + unit[1] * RAY_RANGE,
+        from[2] + unit[2] * RAY_RANGE,
+    ];
+    if let Some(hit) = level.clip(
+        host,
+        from,
+        to,
+        mod_api::ClipBlock::Collider,
+        mod_api::ClipFluid::None,
+    ) && !hit.miss
     {
         to = hit.location;
     }
     // `ProjectileUtil.getEntityCollision`: the nearest living thing whose box (grown by its margin) the segment
     // passes through.
-    let min = [from[0].min(to[0]) - 1.0, from[1].min(to[1]) - 1.0, from[2].min(to[2]) - 1.0];
-    let max = [from[0].max(to[0]) + 1.0, from[1].max(to[1]) + 1.0, from[2].max(to[2]) + 1.0];
+    let min = [
+        from[0].min(to[0]) - 1.0,
+        from[1].min(to[1]) - 1.0,
+        from[2].min(to[2]) - 1.0,
+    ];
+    let max = [
+        from[0].max(to[0]) + 1.0,
+        from[1].max(to[1]) + 1.0,
+        from[2].max(to[2]) + 1.0,
+    ];
     let mut victim = None;
     let mut best = f64::MAX;
     for e in c::living_in(host, me, min, max) {
@@ -853,16 +1048,31 @@ fn fire_ray(host: &mut dyn ServerHost, me: EntityRef, charge: Charge) {
         }
     }
     if victim.is_some() {
-        to = [from[0] + (to[0] - from[0]) * best, from[1] + (to[1] - from[1]) * best, from[2] + (to[2] - from[2]) * best];
+        to = [
+            from[0] + (to[0] - from[0]) * best,
+            from[1] + (to[1] - from[1]) * best,
+            from[2] + (to[2] - from[2]) * best,
+        ];
     }
     let length = c::dist_sq(from, to).sqrt();
     let mut d = 0.0;
     while d < length {
-        let p = [from[0] + unit[0] * d, from[1] + unit[1] * d, from[2] + unit[2] * d];
+        let p = [
+            from[0] + unit[0] * d,
+            from[1] + unit[1] * d,
+            from[2] + unit[2] * d,
+        ];
         c::dust(host, me, ray.rgb(), 1.2, p, 1, [0.0; 3]);
         d += 0.35;
     }
-    level.play_sound(host, "minecraft:entity.evoker.cast_spell", from, mod_api::SoundSource::Hostile, 1.5, 1.4);
+    level.play_sound(
+        host,
+        "minecraft:entity.evoker.cast_spell",
+        from,
+        mod_api::SoundSource::Hostile,
+        1.5,
+        1.4,
+    );
     if let Some(v) = victim {
         apply_ray(host, me, ray, v);
     }
@@ -909,14 +1119,18 @@ fn apply_ray(host: &mut dyn ServerHost, me: EntityRef, ray: Ray, victim: EntityR
     }
     match ray {
         Ray::Slow => {
-            let result = save.on_failure("save.dndclasses.effect.slowing_ray.failure").roll(host);
+            let result = save
+                .on_failure("save.dndclasses.effect.slowing_ray.failure")
+                .roll(host);
             victim.hurt(host, "minecraft:indirect_magic", 2.0, Some(me), Some(me));
             if result.failed() {
                 c::effect(host, victim, "minecraft:slowness", 120, 2, false, true);
             }
         }
         Ray::Levitation => {
-            let result = save.on_failure("save.dndclasses.effect.telekinetic_ray.failure").roll(host);
+            let result = save
+                .on_failure("save.dndclasses.effect.telekinetic_ray.failure")
+                .roll(host);
             if result.failed() {
                 c::effect(host, victim, "minecraft:levitation", 50, 1, false, true);
             }
@@ -925,10 +1139,19 @@ fn apply_ray(host: &mut dyn ServerHost, me: EntityRef, ray: Ray, victim: EntityR
             let full = if enraged { 10.0 } else { 8.0 };
             // TODO(merge): d20 — `DragonSaves.isUnaffected` (nothing to save against) isn't exposed; every victim saves.
             let result = save.roll(host);
-            victim.hurt(host, "minecraft:indirect_magic", result.damage(full), Some(me), Some(me));
+            victim.hurt(
+                host,
+                "minecraft:indirect_magic",
+                result.damage(full),
+                Some(me),
+                Some(me),
+            );
         }
         Ray::Fear => {
-            let result = save.tags(&["fear"]).on_failure("save.dndclasses.effect.fear_ray.failure").roll(host);
+            let result = save
+                .tags(&["fear"])
+                .on_failure("save.dndclasses.effect.fear_ray.failure")
+                .roll(host);
             if result.failed() {
                 crate::d20::conditions::of(creature, crate::d20::conditions::Condition::Frightened)
                     .source(host, Some(me))
@@ -957,7 +1180,10 @@ pub fn register_saves() {
 // ---- Enrage and death ----
 
 fn enrage(host: &mut dyn ServerHost, me: EntityRef) {
-    let target = host.mob(me).and_then(|m| m.target(host)).map(|t| t.entity());
+    let target = host
+        .mob(me)
+        .and_then(|m| m.target(host))
+        .map(|t| t.entity());
     c::log_action(host, me, "enrage", target);
     c::sound(host, me, "minecraft:entity.elder_guardian.curse", 2.0, 0.8);
     // It opens every eye in its fury.
@@ -974,7 +1200,10 @@ fn enrage(host: &mut dyn ServerHost, me: EntityRef) {
 /// A solid hit (at least [`EYE_SHUT_DAMAGE`]) on eyestalk `stalk` shuts that eye for a while and drops its
 /// charge (`damagePart`).
 pub fn shut_eye(host: &mut dyn ServerHost, me: EntityRef, stalk: usize, amount: f32) {
-    if stalk >= STALKS || amount < EYE_SHUT_DAMAGE || BRAINS.read(me.id(), |b| b.closed & (1 << stalk) != 0) {
+    if stalk >= STALKS
+        || amount < EYE_SHUT_DAMAGE
+        || BRAINS.read(me.id(), |b| b.closed & (1 << stalk) != 0)
+    {
         return;
     }
     let age = me.tick_count(host).unwrap_or(0) as i64;
@@ -990,7 +1219,12 @@ pub fn shut_eye(host: &mut dyn ServerHost, me: EntityRef, stalk: usize, amount: 
 fn on_death(host: &mut dyn ServerHost, me: EntityRef) {
     FIGHT.on_death(host, me);
     // A lair's eye tyrant was floating over a way down: its floor splits open into an Underdark rift.
-    let home = BRAINS.read(me.id(), |b| b.home).or_else(|| SAVED.get(host, Holder::Entity(me.id())).ok().and_then(|s| s.home));
+    let home = BRAINS.read(me.id(), |b| b.home).or_else(|| {
+        SAVED
+            .get(host, Holder::Entity(me.id()))
+            .ok()
+            .and_then(|s| s.home)
+    });
     if let (Some(home), Some(level)) = (home, me.level(host)) {
         tear_open(host, me, level, [home[0], home[1] - LAIR_HOVER, home[2]]);
     }
@@ -1003,7 +1237,10 @@ const LAIR_HOVER: i32 = 5;
 /// Only over a lair's floor (its obsidian pupil), and only once.
 fn tear_open(host: &mut dyn ServerHost, me: EntityRef, level: mod_api::LevelRef, centre: [i32; 3]) {
     let id_at = |host: &mut dyn ServerHost, p: [i32; 3]| {
-        level.block_state(host, p).and_then(|s| host.block_state_string(s)).unwrap_or_default()
+        level
+            .block_state(host, p)
+            .and_then(|s| host.block_state_string(s))
+            .unwrap_or_default()
     };
     let here = id_at(host, centre);
     // TODO(horizon-api): `getStructureContaining(home, BEHOLDER_LAIR)` has no read; the lair's pupil block stands in.
@@ -1025,7 +1262,20 @@ fn tear_open(host: &mut dyn ServerHost, me: EntityRef, level: mod_api::LevelRef,
                 let below = [p[0], p[1] - 1, p[2]];
                 let fx = below[0] as f64;
                 let (fy, fz) = (below[1] as f64, below[2] as f64);
-                if !level.has_collisions(host, [fx + 0.01, fy + 0.01, fz + 0.01, fx + 0.99, fy + 0.99, fz + 0.99]).unwrap_or(true) {
+                if !level
+                    .has_collisions(
+                        host,
+                        [
+                            fx + 0.01,
+                            fy + 0.01,
+                            fz + 0.01,
+                            fx + 0.99,
+                            fy + 0.99,
+                            fz + 0.99,
+                        ],
+                    )
+                    .unwrap_or(true)
+                {
                     let _ = level.set_block(host, below, deepslate, crate::blocks::notify_all());
                 }
             } else if c::rand_f32() < 0.5 {
@@ -1033,11 +1283,45 @@ fn tear_open(host: &mut dyn ServerHost, me: EntityRef, level: mod_api::LevelRef,
             }
         }
     }
-    let at = [centre[0] as f64 + 0.5, centre[1] as f64 + 0.5, centre[2] as f64 + 0.5];
-    level.play_sound(host, "minecraft:entity.ravager.roar", at, mod_api::SoundSource::Hostile, 2.0, 0.5);
-    level.play_sound(host, "minecraft:entity.generic.explode", at, mod_api::SoundSource::Blocks, 1.5, 0.6);
-    c::particles(host, me, "minecraft:explosion", [at[0], at[1] + 0.5, at[2]], 6, [1.5, 0.2, 1.5], 0.0);
-    c::particles(host, me, "minecraft:reverse_portal", [at[0], at[1] + 0.5, at[2]], 120, [1.2, 0.3, 1.2], 0.05);
+    let at = [
+        centre[0] as f64 + 0.5,
+        centre[1] as f64 + 0.5,
+        centre[2] as f64 + 0.5,
+    ];
+    level.play_sound(
+        host,
+        "minecraft:entity.ravager.roar",
+        at,
+        mod_api::SoundSource::Hostile,
+        2.0,
+        0.5,
+    );
+    level.play_sound(
+        host,
+        "minecraft:entity.generic.explode",
+        at,
+        mod_api::SoundSource::Blocks,
+        1.5,
+        0.6,
+    );
+    c::particles(
+        host,
+        me,
+        "minecraft:explosion",
+        [at[0], at[1] + 0.5, at[2]],
+        6,
+        [1.5, 0.2, 1.5],
+        0.0,
+    );
+    c::particles(
+        host,
+        me,
+        "minecraft:reverse_portal",
+        [at[0], at[1] + 0.5, at[2]],
+        120,
+        [1.2, 0.3, 1.2],
+        0.05,
+    );
     for player in level.online_players(host).unwrap_or_default() {
         if c::dist_sq(c::pos(host, player.entity()), at) < 64.0 * 64.0 {
             let mut line = Text::translate("underdark.dndclasses.beholder_rift", vec![]);
@@ -1046,7 +1330,12 @@ fn tear_open(host: &mut dyn ServerHost, me: EntityRef, level: mod_api::LevelRef,
             let _ = player.tell(host, line);
         }
     }
-    log::info!("[dndclasses] [Underdark] Beholder rift torn open at {} {} {}", centre[0], centre[1], centre[2]);
+    log::info!(
+        "[dndclasses] [Underdark] Beholder rift torn open at {} {} {}",
+        centre[0],
+        centre[1],
+        centre[2]
+    );
 }
 
 // ---- Client ----
@@ -1064,7 +1353,12 @@ impl GeoVisual for BeholderVisual {
         Some("idle")
     }
     /// Tilts the body to its gaze and shuts the closed eyes (lid instead of eye).
-    fn adjust(&self, asset: &crate::entities::geo::GeoAsset, view: &AnimView<'_>, pose: &mut [crate::entities::geo::controller::BonePose]) {
+    fn adjust(
+        &self,
+        asset: &crate::entities::geo::GeoAsset,
+        view: &AnimView<'_>,
+        pose: &mut [crate::entities::geo::controller::BonePose],
+    ) {
         let model = &asset.model;
         if let (Some(i), Some(l)) = (model.bone("body"), view.living)
             && let Some(p) = pose.get_mut(i)
@@ -1112,7 +1406,10 @@ mod tests {
     fn home_leash() {
         let p = keep_near_home(Some([0, 64, 0]), 5.0, [20.5, 80.0, 0.5]);
         assert!((p[0] - 5.5).abs() < 1.0e-9 && (p[1] - 70.0).abs() < 1.0e-9);
-        assert_eq!(keep_near_home(Some([0, 64, 0]), 0.0, [20.0, 80.0, 0.0]), [20.0, 80.0, 0.0]);
+        assert_eq!(
+            keep_near_home(Some([0, 64, 0]), 0.0, [20.0, 80.0, 0.0]),
+            [20.0, 80.0, 0.0]
+        );
     }
 
     #[test]
@@ -1126,9 +1423,23 @@ mod tests {
 
     #[test]
     fn segment_hits_box() {
-        let t = segment_box([0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [4.0, -1.0, -1.0], [6.0, 1.0, 1.0]).unwrap();
+        let t = segment_box(
+            [0.0, 0.0, 0.0],
+            [10.0, 0.0, 0.0],
+            [4.0, -1.0, -1.0],
+            [6.0, 1.0, 1.0],
+        )
+        .unwrap();
         assert!((t - 0.4).abs() < 1.0e-9);
-        assert!(segment_box([0.0, 5.0, 0.0], [10.0, 5.0, 0.0], [4.0, -1.0, -1.0], [6.0, 1.0, 1.0]).is_none());
+        assert!(
+            segment_box(
+                [0.0, 5.0, 0.0],
+                [10.0, 5.0, 0.0],
+                [4.0, -1.0, -1.0],
+                [6.0, 1.0, 1.0]
+            )
+            .is_none()
+        );
     }
 
     #[test]

@@ -14,7 +14,9 @@
 //! The gaze runs from the part's tick, so it works on a `NoAI` basilisk too, and stops while the
 //! basilisk can't act.
 
-use mod_api::{EntityPart, EntityRef, GeneralEntityTickEvent, GoalRegistrar, LivingRef, ServerHost, Text};
+use mod_api::{
+    EntityPart, EntityRef, GeneralEntityTickEvent, GoalRegistrar, LivingRef, ServerHost, Text,
+};
 
 use crate::core::Ability;
 use crate::entities::common::melee::{self, MeleeGoal};
@@ -121,7 +123,9 @@ pub static SPEC: MobSpec = MobSpec {
         #[cfg(not(target_arch = "wasm32"))]
         _r.entity_part(ID, BasiliskPart);
     }),
-    renderer: Some(|e| crate::entities::geo::renderer::register(e, ID, std::sync::Arc::new(BasiliskVisual))),
+    renderer: Some(|e| {
+        crate::entities::geo::renderer::register(e, ID, std::sync::Arc::new(BasiliskVisual))
+    }),
     ..MobSpec::BASE
 };
 
@@ -135,7 +139,11 @@ impl EntityPart for BasiliskPart {
         goals.add_goal(2, bite);
     }
 
-    fn general_entity_tick(&self, host: &mut dyn ServerHost, event: &mut GeneralEntityTickEvent<'_>) {
+    fn general_entity_tick(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut GeneralEntityTickEvent<'_>,
+    ) {
         tick(host, event.entity);
     }
 }
@@ -168,10 +176,34 @@ fn bite(host: &mut dyn ServerHost, me: EntityRef, victim: EntityRef) {
         return;
     }
     c::log_action(host, me, "bite", Some(victim));
-    let save = d20::roll_save(host, victim, Ability::Con, BITE_DC, SaveContext { source: Some(me), ..BITE_SAVE });
+    let save = d20::roll_save(
+        host,
+        victim,
+        Ability::Con,
+        BITE_DC,
+        SaveContext {
+            source: Some(me),
+            ..BITE_SAVE
+        },
+    );
     if !save.succeeded {
-        d20::apply_condition(host, victim, Condition::Poisoned, Some(me), "", POISON_TICKS);
-        c::effect(host, victim, "minecraft:poison", POISON_TICKS, 0, false, true);
+        d20::apply_condition(
+            host,
+            victim,
+            Condition::Poisoned,
+            Some(me),
+            "",
+            POISON_TICKS,
+        );
+        c::effect(
+            host,
+            victim,
+            "minecraft:poison",
+            POISON_TICKS,
+            0,
+            false,
+            true,
+        );
     }
 }
 
@@ -181,7 +213,11 @@ fn bite(host: &mut dyn ServerHost, me: EntityRef, victim: EntityRef) {
 fn eyes_pos(host: &mut dyn ServerHost, me: EntityRef) -> [f64; 3] {
     let p = c::pos(host, me);
     let yaw = (me.body_yaw(host).unwrap_or(0.0) as f64).to_radians();
-    [p[0] - yaw.sin() * HEAD_FORWARD, p[1] + EYE_HEIGHT, p[2] + yaw.cos() * HEAD_FORWARD]
+    [
+        p[0] - yaw.sin() * HEAD_FORWARD,
+        p[1] + EYE_HEIGHT,
+        p[2] + yaw.cos() * HEAD_FORWARD,
+    ]
 }
 
 /// Whether a viewer at `eye` looking along `look` looks within `degrees` of `target`.
@@ -195,7 +231,12 @@ pub fn looks_at(eye: [f64; 3], look: [f64; 3], target: [f64; 3], degrees: f64) -
     cos >= degrees.to_radians().cos()
 }
 
-fn is_looked_at_by(host: &mut dyn ServerHost, me: EntityRef, viewer: EntityRef, degrees: f64) -> bool {
+fn is_looked_at_by(
+    host: &mut dyn ServerHost,
+    me: EntityRef,
+    viewer: EntityRef,
+    degrees: f64,
+) -> bool {
     let (Some(eye), Some(look)) = (viewer.eye_position(host), viewer.view_vector(host)) else {
         return false;
     };
@@ -208,7 +249,11 @@ fn is_blind(host: &mut dyn ServerHost, e: EntityRef) -> bool {
         return true;
     }
     let blindness = host.effect_key("minecraft:blindness");
-    LivingRef::new(e).effects(host).unwrap_or_default().iter().any(|fx| Some(fx.id) == blindness)
+    LivingRef::new(e)
+        .effects(host)
+        .unwrap_or_default()
+        .iter()
+        .any(|fx| Some(fx.id) == blindness)
 }
 
 /// Already turning to stone or a statue: no new save.
@@ -218,13 +263,18 @@ fn already_petrifying(host: &mut dyn ServerHost, e: EntityRef) -> bool {
 }
 
 fn can_see(host: &mut dyn ServerHost, viewer: EntityRef, me: EntityRef) -> bool {
-    LivingRef::new(viewer).has_line_of_sight(host, me).unwrap_or(false)
+    LivingRef::new(viewer)
+        .has_line_of_sight(host, me)
+        .unwrap_or(false)
 }
 
 fn tick_gaze(host: &mut dyn ServerHost, me: EntityRef) {
     let now = c::game_time(host, me);
     let at = c::pos(host, me);
-    let players = me.level(host).and_then(|l| l.online_players(host)).unwrap_or_default();
+    let players = me
+        .level(host)
+        .and_then(|l| l.online_players(host))
+        .unwrap_or_default();
     let mut gazed = false;
     for player in players {
         let pe = player.entity();
@@ -237,7 +287,9 @@ fn tick_gaze(host: &mut dyn ServerHost, me: EntityRef) {
         {
             continue;
         }
-        if LivingRef::new(pe).is_blocking(host).unwrap_or(false) && is_looked_at_by(host, me, pe, SHIELD_ANGLE) {
+        if LivingRef::new(pe).is_blocking(host).unwrap_or(false)
+            && is_looked_at_by(host, me, pe, SHIELD_ANGLE)
+        {
             reflect(host, me, pe, now);
             continue;
         }
@@ -270,13 +322,32 @@ fn tick_gaze(host: &mut dyn ServerHost, me: EntityRef) {
 fn gaze(host: &mut dyn ServerHost, me: EntityRef, pe: EntityRef, player: mod_api::PlayerRef) {
     c::log_action(host, me, "gaze", Some(pe));
     // TODO(horizon-api): the line is GRAY in the Java (`TextStyle` isn't exported).
-    let _ = player.action_bar(host, Text::translate("entity.dndclasses.basilisk.gaze", Vec::new()));
-    let save = d20::roll_save(host, pe, Ability::Con, GAZE_DC, SaveContext { source: Some(me), ..GAZE_SAVE });
+    let _ = player.action_bar(
+        host,
+        Text::translate("entity.dndclasses.basilisk.gaze", Vec::new()),
+    );
+    let save = d20::roll_save(
+        host,
+        pe,
+        Ability::Con,
+        GAZE_DC,
+        SaveContext {
+            source: Some(me),
+            ..GAZE_SAVE
+        },
+    );
     if save.succeeded {
         return;
     }
     if save.total <= GAZE_DC - FAIL_BY {
-        d20::apply_condition(host, pe, Condition::Petrified, Some(me), PETRIFYING_KEY, PETRIFIED_TICKS);
+        d20::apply_condition(
+            host,
+            pe,
+            Condition::Petrified,
+            Some(me),
+            PETRIFYING_KEY,
+            PETRIFIED_TICKS,
+        );
     } else {
         petrifying(host, pe, me);
     }
@@ -309,19 +380,42 @@ fn reflect(host: &mut dyn ServerHost, me: EntityRef, pe: EntityRef, now: i64) {
     BRAINS.with(me.id(), |b| b.next_reflect = now + REFLECT_COOLDOWN);
     c::log_action(host, me, "reflected gaze", Some(pe));
     let _ = sync::trigger(host, me, "gaze");
-    let save = d20::roll_save(host, me, Ability::Con, GAZE_DC, SaveContext { source: Some(pe), ..REFLECT_SAVE });
+    let save = d20::roll_save(
+        host,
+        me,
+        Ability::Con,
+        GAZE_DC,
+        SaveContext {
+            source: Some(pe),
+            ..REFLECT_SAVE
+        },
+    );
     let name = pe.name(host).unwrap_or_default();
     log::info!(
         "[Basilisk] {name} reflects its gaze back with a shield: {}",
-        if save.succeeded { "it resists" } else { "it turns to stone" }
+        if save.succeeded {
+            "it resists"
+        } else {
+            "it turns to stone"
+        }
     );
     if save.succeeded {
         return;
     }
-    d20::apply_condition(host, me, Condition::Petrified, None, "reflection", d20::INDEFINITE);
+    d20::apply_condition(
+        host,
+        me,
+        Condition::Petrified,
+        None,
+        "reflection",
+        d20::INDEFINITE,
+    );
     if let Some(player) = c::as_player(host, pe) {
         let mine = Text::literal(me.name(host).unwrap_or_default());
-        let _ = player.action_bar(host, Text::translate("entity.dndclasses.basilisk.reflected", vec![mine]));
+        let _ = player.action_bar(
+            host,
+            Text::translate("entity.dndclasses.basilisk.reflected", vec![mine]),
+        );
     }
     c::sound(host, me, "minecraft:block.stone.place", 1.5, 0.6);
 }
@@ -330,13 +424,19 @@ fn reflect(host: &mut dyn ServerHost, me: EntityRef, pe: EntityRef, now: i64) {
 fn gaze_at_mobs(host: &mut dyn ServerHost, me: EntityRef) {
     let p = c::pos(host, me);
     let r = GAZE_RANGE;
-    let around = c::living_in(host, me, [p[0] - r - 1.6, p[1] - r, p[2] - r - 1.6], [p[0] + r + 1.6, p[1] + r + 2.0, p[2] + r + 1.6]);
+    let around = c::living_in(
+        host,
+        me,
+        [p[0] - r - 1.6, p[1] - r, p[2] - r - 1.6],
+        [p[0] + r + 1.6, p[1] + r + 2.0, p[2] + r + 1.6],
+    );
     for mob in around {
         if mob.id() == me.id() || c::as_player(host, mob).is_some() {
             continue;
         }
         let kind = mob.kind(host).map(|k| k.id(host)).unwrap_or_default();
-        if kind == ID || kind == "minecraft:armor_stand" || c::dist_sq(c::pos(host, mob), p) > r * r {
+        if kind == ID || kind == "minecraft:armor_stand" || c::dist_sq(c::pos(host, mob), p) > r * r
+        {
             continue;
         }
         if already_petrifying(host, mob)
@@ -348,9 +448,25 @@ fn gaze_at_mobs(host: &mut dyn ServerHost, me: EntityRef) {
             continue;
         }
         c::log_action(host, me, "gaze", Some(mob));
-        let save = d20::roll_save(host, mob, Ability::Con, GAZE_DC, SaveContext { source: Some(me), ..GAZE_SAVE });
+        let save = d20::roll_save(
+            host,
+            mob,
+            Ability::Con,
+            GAZE_DC,
+            SaveContext {
+                source: Some(me),
+                ..GAZE_SAVE
+            },
+        );
         if !save.succeeded {
-            d20::apply_condition(host, mob, Condition::Petrified, Some(me), PETRIFYING_KEY, d20::INDEFINITE);
+            d20::apply_condition(
+                host,
+                mob,
+                Condition::Petrified,
+                Some(me),
+                PETRIFYING_KEY,
+                d20::INDEFINITE,
+            );
         }
     }
 }
@@ -393,6 +509,11 @@ mod tests {
         assert!(looks_at(eye, [0.0, 0.0, 1.0], [0.0, 0.0, 5.0], GAZE_ANGLE));
         // 45 degrees off: outside the 30 degree gaze, inside the 60 degree shield cone.
         assert!(!looks_at(eye, [0.0, 0.0, 1.0], [5.0, 0.0, 5.0], GAZE_ANGLE));
-        assert!(looks_at(eye, [0.0, 0.0, 1.0], [5.0, 0.0, 5.0], SHIELD_ANGLE));
+        assert!(looks_at(
+            eye,
+            [0.0, 0.0, 1.0],
+            [5.0, 0.0, 5.0],
+            SHIELD_ANGLE
+        ));
     }
 }

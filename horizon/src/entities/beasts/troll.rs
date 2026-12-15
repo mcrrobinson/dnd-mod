@@ -11,8 +11,9 @@
 //!   Fire or acid while it's down kill it for good, and only that true death drops loot and XP.
 
 use mod_api::{
-    AttachmentCodec, AttachmentType, Compound, EntityPart, EntityRef, GeneralEntityTickEvent, Goal, GoalContext,
-    GoalFlags, GoalRegistrar, Hand, Holder, LevelRandomHost, LivingIncomingDamageEvent, LivingRef, ServerHost,
+    AttachmentCodec, AttachmentType, Compound, EntityPart, EntityRef, GeneralEntityTickEvent, Goal,
+    GoalContext, GoalFlags, GoalRegistrar, Hand, Holder, LevelRandomHost,
+    LivingIncomingDamageEvent, LivingRef, ServerHost,
 };
 
 use crate::core::nbt;
@@ -112,7 +113,12 @@ static SAVED: AttachmentType<(bool, i32)> = AttachmentType {
             nbt::put_int(&mut c, "FelledTicks", s.1);
             Ok(c)
         },
-        decode: |c| Ok((nbt::int_or(c, "Felled", 0) != 0, nbt::int_or(c, "FelledTicks", 0))),
+        decode: |c| {
+            Ok((
+                nbt::int_or(c, "Felled", 0) != 0,
+                nbt::int_or(c, "FelledTicks", 0),
+            ))
+        },
     }),
     copy_on_death: false,
     sync: false,
@@ -132,7 +138,10 @@ fn targets() -> GoalList {
         (1, spec::revenge(false)),
         (2, spec::target_players(true)),
         (3, spec::target_species(spec::MERCHANTS, 10, true, false)),
-        (3, spec::target_species(&["minecraft:iron_golem"], 10, true, false)),
+        (
+            3,
+            spec::target_species(&["minecraft:iron_golem"], 10, true, false),
+        ),
     ]
 }
 
@@ -158,7 +167,9 @@ pub static SPEC: MobSpec = MobSpec {
         #[cfg(not(target_arch = "wasm32"))]
         _r.entity_part(ID, TrollPart);
     }),
-    renderer: Some(|e| crate::entities::geo::renderer::register(e, ID, std::sync::Arc::new(TrollVisual))),
+    renderer: Some(|e| {
+        crate::entities::geo::renderer::register(e, ID, std::sync::Arc::new(TrollVisual))
+    }),
     on_hit: Some(on_hit),
     on_incoming: Some(on_incoming),
     on_death: None,
@@ -186,11 +197,13 @@ fn on_incoming(_level: &mut dyn LevelRandomHost, e: &mut LivingIncomingDamageEve
         b.felled
     });
     if bane && BRAINS.read(id, |b| b.burned) {
-        e.container.set_new_damage(e.container.new_damage().max(100.0));
+        e.container
+            .set_new_damage(e.container.new_damage().max(100.0));
         e.container.set_post_attack_invulnerability_ticks(0);
     } else if felled {
         if bypasses(damage_type) {
-            e.container.set_new_damage(e.container.new_damage().max(1000.0));
+            e.container
+                .set_new_damage(e.container.new_damage().max(1000.0));
         } else {
             // Ignores everything else while it's down (`canTakeDamage` false for mobs too).
             e.cancelled = true;
@@ -245,7 +258,9 @@ fn log_burned(host: &mut dyn ServerHost, me: EntityRef) {
         .read(me.id(), |b| b.last_player_hit)
         .filter(|(_, at)| c::game_time(host, me) - at <= CREDIT_TICKS)
         .and_then(|(id, _)| host.entity(id));
-    let name = credit.and_then(|p| p.name(host)).unwrap_or_else(|| "fire".into());
+    let name = credit
+        .and_then(|p| p.name(host))
+        .unwrap_or_else(|| "fire".into());
     log::info!("[Troll] burned by {name}");
     c::log_action(host, me, "burned", credit);
 }
@@ -284,7 +299,9 @@ fn rise(host: &mut dyn ServerHost, me: EntityRef) {
 
 fn game_time_of(cx: &GoalContext<'_>) -> i64 {
     let mob = cx.mob().entity();
-    mob.level(cx.host()).and_then(|l| l.game_time(cx.host())).unwrap_or(0)
+    mob.level(cx.host())
+        .and_then(|l| l.game_time(cx.host()))
+        .unwrap_or(0)
 }
 
 /// Keeps a felled troll on the ground: no moving, jumping or looking about.
@@ -292,7 +309,9 @@ struct LieStill;
 
 impl Goal for LieStill {
     fn flags(&self) -> GoalFlags {
-        GoalFlags::MOVE.union(GoalFlags::JUMP).union(GoalFlags::LOOK)
+        GoalFlags::MOVE
+            .union(GoalFlags::JUMP)
+            .union(GoalFlags::LOOK)
     }
     fn name(&self) -> &'static str {
         "TrollLieStill"
@@ -327,7 +346,10 @@ impl Goal for ComboGoal {
     fn can_use(&mut self, cx: &mut GoalContext<'_>) -> bool {
         let mob = cx.mob();
         let host = cx.host();
-        !BRAINS.read(mob.entity().id(), |b| b.felled) && mob.target(host).is_some_and(|t| t.alive(host).unwrap_or(false))
+        !BRAINS.read(mob.entity().id(), |b| b.felled)
+            && mob
+                .target(host)
+                .is_some_and(|t| t.alive(host).unwrap_or(false))
     }
     fn can_continue(&mut self, cx: &mut GoalContext<'_>) -> bool {
         self.can_use(cx)
@@ -363,7 +385,10 @@ impl Goal for ComboGoal {
             cx.move_to(b, 1.15);
         }
         BRAINS.with(me.id(), |g| {
-            if !g.felled && g.combo.is_none() && g.start_combo.is_none() && now >= g.next_combo_time
+            if !g.felled
+                && g.combo.is_none()
+                && g.start_combo.is_none()
+                && now >= g.next_combo_time
                 && d <= COMBO_REACH * COMBO_REACH
             {
                 g.start_combo = Some(t.id());
@@ -381,7 +406,11 @@ impl EntityPart for TrollPart {
         goals.add_goal(2, ComboGoal { repath: 0 });
     }
 
-    fn general_entity_tick(&self, host: &mut dyn ServerHost, event: &mut GeneralEntityTickEvent<'_>) {
+    fn general_entity_tick(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut GeneralEntityTickEvent<'_>,
+    ) {
         tick(host, event.entity);
     }
 }
@@ -389,7 +418,9 @@ impl EntityPart for TrollPart {
 // ---- Ticking ----
 
 fn load(host: &mut dyn ServerHost, me: EntityRef) {
-    let (felled, ticks) = SAVED.get(host, Holder::Entity(me.id())).unwrap_or((false, 0));
+    let (felled, ticks) = SAVED
+        .get(host, Holder::Entity(me.id()))
+        .unwrap_or((false, 0));
     BRAINS.with(me.id(), |b| {
         b.loaded = true;
         b.felled = felled;
@@ -448,7 +479,15 @@ pub fn tick(host: &mut dyn ServerHost, me: EntityRef) {
             }
             if me.tick_count(host).unwrap_or(0) % 10 == 0 {
                 let p = c::pos(host, me);
-                c::particles(host, me, "minecraft:happy_villager", [p[0], p[1] + 0.4, p[2]], 2, [0.6, 0.2, 0.6], 0.0);
+                c::particles(
+                    host,
+                    me,
+                    "minecraft:happy_villager",
+                    [p[0], p[1] + 0.4, p[2]],
+                    2,
+                    [0.6, 0.2, 0.6],
+                    0.0,
+                );
             }
         }
         return;
@@ -460,26 +499,48 @@ pub fn tick(host: &mut dyn ServerHost, me: EntityRef) {
         let p = c::pos(host, me);
         let y = c::body_y(host, me, 0.6);
         let last_bane = BRAINS.read(me.id(), |b| b.last_bane_time);
-        let suppressed = me.is_on_fire(host).unwrap_or(false) || last_bane.is_some_and(|t| now - t < BANE_TICKS);
+        let suppressed =
+            me.is_on_fire(host).unwrap_or(false) || last_bane.is_some_and(|t| now - t < BANE_TICKS);
         let living = LivingRef::new(me);
         if suppressed {
-            c::particles(host, me, "minecraft:smoke", [p[0], y, p[2]], 4, [0.4, 0.5, 0.4], 0.01);
+            c::particles(
+                host,
+                me,
+                "minecraft:smoke",
+                [p[0], y, p[2]],
+                4,
+                [0.4, 0.5, 0.4],
+                0.01,
+            );
         } else if living.health(host).unwrap_or(0.0) < living.max_health(host).unwrap_or(0.0) {
             living.heal(host, REGEN_AMOUNT);
-            c::particles(host, me, "minecraft:happy_villager", [p[0], y, p[2]], 4, [0.5, 0.6, 0.5], 0.0);
+            c::particles(
+                host,
+                me,
+                "minecraft:happy_villager",
+                [p[0], y, p[2]],
+                4,
+                [0.5, 0.6, 0.5],
+                0.0,
+            );
         }
     }
 }
 
 fn tick_combo(host: &mut dyn ServerHost, me: EntityRef, now: i64) {
-    if let Some(target) = BRAINS.with(me.id(), |b| b.start_combo.take()).and_then(|id| host.entity(id)) {
+    if let Some(target) = BRAINS
+        .with(me.id(), |b| b.start_combo.take())
+        .and_then(|id| host.entity(id))
+    {
         start_combo(host, me, target);
         return;
     }
     let Some(combo) = BRAINS.read(me.id(), |b| b.combo.clone()) else {
         return;
     };
-    let Some(target) = host.entity(combo.target).filter(|t| c::is_alive(host, *t) && t.level(host) == me.level(host))
+    let Some(target) = host
+        .entity(combo.target)
+        .filter(|t| c::is_alive(host, *t) && t.level(host) == me.level(host))
     else {
         end_combo(me, now);
         return;
@@ -495,19 +556,34 @@ fn tick_combo(host: &mut dyn ServerHost, me: EntityRef, now: i64) {
     if left > 0 {
         return;
     }
-    if c::dist_sq(c::pos(host, me), c::pos(host, target)) <= COMBO_FOLLOW_REACH * COMBO_FOLLOW_REACH {
+    if c::dist_sq(c::pos(host, me), c::pos(host, target)) <= COMBO_FOLLOW_REACH * COMBO_FOLLOW_REACH
+    {
         let rend = combo.first_landed;
         let _ = sync::trigger(host, me, if rend { REND } else { CLAW_RIGHT });
         LivingRef::new(me).swing(host, Hand::Off, false);
         // The right claw comes inside the left's hit cooldown; let it through.
         target.set_invulnerable_time(host, 0);
-        let hit = claw(host, me, target, if rend { REND_BONUS } else { 0.0 }, if rend { REND_KNOCKBACK } else { 0.0 });
+        let hit = claw(
+            host,
+            me,
+            target,
+            if rend { REND_BONUS } else { 0.0 },
+            if rend { REND_KNOCKBACK } else { 0.0 },
+        );
         if hit && rend {
             c::log_action(host, me, "rend", Some(target));
             c::sound(host, me, "minecraft:entity.player.attack.crit", 1.0, 0.6);
             let p = c::pos(host, target);
             let y = c::body_y(host, target, 0.5);
-            c::particles(host, target, "minecraft:damage_indicator", [p[0], y, p[2]], 4, [0.3, 0.3, 0.3], 0.1);
+            c::particles(
+                host,
+                target,
+                "minecraft:damage_indicator",
+                [p[0], y, p[2]],
+                4,
+                [0.3, 0.3, 0.3],
+                0.1,
+            );
         }
     }
     end_combo(me, now);
@@ -523,7 +599,13 @@ fn start_combo(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef) {
     if landed && let Some(v) = velocity {
         target.set_velocity(host, v);
     }
-    BRAINS.with(me.id(), |b| b.combo = Some(Combo { target: target.id(), ticks: COMBO_GAP, first_landed: landed }));
+    BRAINS.with(me.id(), |b| {
+        b.combo = Some(Combo {
+            target: target.id(),
+            ticks: COMBO_GAP,
+            first_landed: landed,
+        })
+    });
 }
 
 fn end_combo(me: EntityRef, now: i64) {
@@ -535,9 +617,20 @@ fn end_combo(me: EntityRef, now: i64) {
 }
 
 /// One claw: the attack damage plus `bonus`, and a shove of `knockback` away from the troll.
-fn claw(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef, bonus: f32, knockback: f64) -> bool {
-    let damage = LivingRef::new(me).attribute_value(host, "minecraft:attack_damage").unwrap_or(7.0) as f32 + bonus;
-    let hit = target.hurt(host, "minecraft:mob_attack", damage, Some(me), Some(me)).unwrap_or(false);
+fn claw(
+    host: &mut dyn ServerHost,
+    me: EntityRef,
+    target: EntityRef,
+    bonus: f32,
+    knockback: f64,
+) -> bool {
+    let damage = LivingRef::new(me)
+        .attribute_value(host, "minecraft:attack_damage")
+        .unwrap_or(7.0) as f32
+        + bonus;
+    let hit = target
+        .hurt(host, "minecraft:mob_attack", damage, Some(me), Some(me))
+        .unwrap_or(false);
     if hit && knockback > 0.0 {
         let (a, b) = (c::pos(host, me), c::pos(host, target));
         let (dx, dz) = (b[0] - a[0], b[2] - a[2]);
@@ -571,7 +664,11 @@ impl GeoVisual for TrollVisual {
         Some(if view.has(FLAG_FELLED) {
             "felled"
         } else if view.moving {
-            if view.has(FLAG_FIGHTING) { "run" } else { "walk" }
+            if view.has(FLAG_FIGHTING) {
+                "run"
+            } else {
+                "walk"
+            }
         } else {
             "idle"
         })

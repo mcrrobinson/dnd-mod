@@ -10,9 +10,10 @@
 //! (Strength I to every orc near) on dropping below half health.
 
 use mod_api::{
-    AttachmentCodec, AttachmentType, BossBarColor, BossBarOverlay, Compound, EntityPart, EntityRef, EquipmentSlot,
-    GeneralEntityTickEvent, Goal, GoalContext, GoalFlags, GoalRegistrar, Hand, Holder, Identifier, ItemStack,
-    LevelRandomHost, LivingIncomingDamageEvent, LivingRef, PlayerRef, ServerHost, Tag, Text,
+    AttachmentCodec, AttachmentType, BossBarColor, BossBarOverlay, Compound, EntityPart, EntityRef,
+    EquipmentSlot, GeneralEntityTickEvent, Goal, GoalContext, GoalFlags, GoalRegistrar, Hand,
+    Holder, Identifier, ItemStack, LevelRandomHost, LivingIncomingDamageEvent, LivingRef,
+    PlayerRef, ServerHost, Tag, Text,
 };
 
 use super::anger::{self, Anger, AngerOutcome};
@@ -67,13 +68,25 @@ pub const QUARTERMASTER_TAG: &str = "dndclasses.role.orc_quartermaster";
 pub const DUEL_FLOOR: f32 = 3.0;
 
 const FIRST_NAMES: &[&str] = &[
-    "Dench", "Feng", "Gell", "Henk", "Holg", "Imsh", "Keth", "Krusk", "Mhurren", "Ront", "Shump", "Thokk", "Grukk",
-    "Mazg", "Urzul", "Rogash", "Baggi", "Emen", "Engong", "Kansif", "Myev", "Neega", "Ovak", "Ownka", "Shautha",
-    "Sutha", "Vola", "Volen", "Yevelda", "Brakka", "Gorza",
+    "Dench", "Feng", "Gell", "Henk", "Holg", "Imsh", "Keth", "Krusk", "Mhurren", "Ront", "Shump",
+    "Thokk", "Grukk", "Mazg", "Urzul", "Rogash", "Baggi", "Emen", "Engong", "Kansif", "Myev",
+    "Neega", "Ovak", "Ownka", "Shautha", "Sutha", "Vola", "Volen", "Yevelda", "Brakka", "Gorza",
 ];
 const EPITHETS: &[&str] = &[
-    "Bloodtusk", "Skullsplitter", "Ironjaw", "Bonegnawer", "Redhand", "Gutripper", "Stonefist", "Ashmaw", "Wolfbane",
-    "Blackscar", "Halfear", "Dustborn", "Gorefang", "Rockhide",
+    "Bloodtusk",
+    "Skullsplitter",
+    "Ironjaw",
+    "Bonegnawer",
+    "Redhand",
+    "Gutripper",
+    "Stonefist",
+    "Ashmaw",
+    "Wolfbane",
+    "Blackscar",
+    "Halfear",
+    "Dustborn",
+    "Gorefang",
+    "Rockhide",
 ];
 
 /// `OrcHostility.isHordeEnemy`: hobbits, mountain dwarves, elves and villagers (`MerchantEntity`).
@@ -185,7 +198,10 @@ static SAVED: AttachmentType<Saved> = AttachmentType {
             c.insert("Variant".into(), Tag::Int(s.variant));
             s.anger.write(&mut c);
             if let Some(u) = s.duelist {
-                c.insert("Duelist".into(), Tag::IntArray(anger::uuid_ints(u).to_vec()));
+                c.insert(
+                    "Duelist".into(),
+                    Tag::IntArray(anger::uuid_ints(u).to_vec()),
+                );
             }
             Ok(c)
         },
@@ -198,7 +214,9 @@ static SAVED: AttachmentType<Saved> = AttachmentType {
                 },
                 anger: Anger::read(c),
                 duelist: match c.get(&"Duelist".into()) {
-                    Some(Tag::IntArray(v)) if v.len() == 4 => Some(anger::ints_uuid([v[0], v[1], v[2], v[3]])),
+                    Some(Tag::IntArray(v)) if v.len() == 4 => {
+                        Some(anger::ints_uuid([v[0], v[1], v[2], v[3]]))
+                    }
                     _ => None,
                 },
             })
@@ -219,7 +237,11 @@ pub struct OrcHome {
 
 impl Default for OrcHome {
     fn default() -> Self {
-        OrcHome { pos: None, range: DEFAULT_HOME_RANGE, hold: NO_HOLD }
+        OrcHome {
+            pos: None,
+            range: DEFAULT_HOME_RANGE,
+            hold: NO_HOLD,
+        }
     }
 }
 
@@ -345,52 +367,76 @@ macro_rules! orc_spec {
 }
 
 // Attack damage lives in [`Kind::base_damage`]: the `wandering_trader` template has no attribute for it.
-pub static WARRIOR_SPEC: MobSpec = orc_spec!(WARRIOR, 8, [
-    ("minecraft:max_health", 30.0),
-    ("minecraft:armor", 4.0),
-    ("minecraft:movement_speed", 0.28),
-    ("minecraft:knockback_resistance", 0.2),
-    ("minecraft:follow_range", 24.0),
-]);
+pub static WARRIOR_SPEC: MobSpec = orc_spec!(
+    WARRIOR,
+    8,
+    [
+        ("minecraft:max_health", 30.0),
+        ("minecraft:armor", 4.0),
+        ("minecraft:movement_speed", 0.28),
+        ("minecraft:knockback_resistance", 0.2),
+        ("minecraft:follow_range", 24.0),
+    ]
+);
 
-pub static ARCHER_SPEC: MobSpec = orc_spec!(ARCHER, 8, [
-    ("minecraft:max_health", 22.0),
-    ("minecraft:armor", 2.0),
-    ("minecraft:movement_speed", 0.27),
-    ("minecraft:follow_range", 24.0),
-]);
+pub static ARCHER_SPEC: MobSpec = orc_spec!(
+    ARCHER,
+    8,
+    [
+        ("minecraft:max_health", 22.0),
+        ("minecraft:armor", 2.0),
+        ("minecraft:movement_speed", 0.27),
+        ("minecraft:follow_range", 24.0),
+    ]
+);
 
-pub static CHAMPION_SPEC: MobSpec = orc_spec!(CHAMPION, 0, [
-    ("minecraft:max_health", 40.0),
-    ("minecraft:armor", 6.0),
-    ("minecraft:movement_speed", 0.3),
-    ("minecraft:knockback_resistance", 0.4),
-    ("minecraft:follow_range", 24.0),
-]);
+pub static CHAMPION_SPEC: MobSpec = orc_spec!(
+    CHAMPION,
+    0,
+    [
+        ("minecraft:max_health", 40.0),
+        ("minecraft:armor", 6.0),
+        ("minecraft:movement_speed", 0.3),
+        ("minecraft:knockback_resistance", 0.4),
+        ("minecraft:follow_range", 24.0),
+    ]
+);
 
-pub static QUARTERMASTER_SPEC: MobSpec = orc_spec!(QUARTERMASTER, 8, [
-    ("minecraft:max_health", 30.0),
-    ("minecraft:armor", 4.0),
-    ("minecraft:movement_speed", 0.25),
-    ("minecraft:follow_range", 16.0),
-]);
+pub static QUARTERMASTER_SPEC: MobSpec = orc_spec!(
+    QUARTERMASTER,
+    8,
+    [
+        ("minecraft:max_health", 30.0),
+        ("minecraft:armor", 4.0),
+        ("minecraft:movement_speed", 0.25),
+        ("minecraft:follow_range", 16.0),
+    ]
+);
 
 pub static WAR_CHIEF_FIGHT: BossFight = BossFight {
     range: 48.0,
     music: Some("dndclasses:music.dragon_fight"),
-    phases: &[Phase { below: 0.5, color: BossBarColor::Purple, on_enter: war_cry }],
+    phases: &[Phase {
+        below: 0.5,
+        color: BossBarColor::Purple,
+        on_enter: war_cry,
+    }],
     ..BossFight::new(BossBarColor::Red, BossBarOverlay::Notched10)
 };
 
 pub static WAR_CHIEF_SPEC: MobSpec = MobSpec {
     on_death: Some(|host, e| WAR_CHIEF_FIGHT.on_death(host, e)),
-    ..orc_spec!(WAR_CHIEF, 60, [
-        ("minecraft:max_health", 90.0),
-        ("minecraft:armor", 8.0),
-        ("minecraft:movement_speed", 0.3),
-        ("minecraft:knockback_resistance", 0.8),
-        ("minecraft:follow_range", 24.0),
-    ])
+    ..orc_spec!(
+        WAR_CHIEF,
+        60,
+        [
+            ("minecraft:max_health", 90.0),
+            ("minecraft:armor", 8.0),
+            ("minecraft:movement_speed", 0.3),
+            ("minecraft:knockback_resistance", 0.8),
+            ("minecraft:follow_range", 24.0),
+        ]
+    )
 };
 
 pub struct OrcPart;
@@ -405,7 +451,11 @@ impl EntityPart for OrcPart {
         goals.add_goal(2, CrossbowGoal);
     }
 
-    fn general_entity_tick(&self, host: &mut dyn ServerHost, event: &mut GeneralEntityTickEvent<'_>) {
+    fn general_entity_tick(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut GeneralEntityTickEvent<'_>,
+    ) {
         let me = event.entity;
         if !c::is_alive(host, me) {
             return;
@@ -451,7 +501,9 @@ fn on_join(host: &mut dyn ServerHost, me: EntityRef, _fresh: bool) {
         initialise(host, me, kind);
         let _ = SAVED.set(host, Holder::Entity(me.id()), saved.clone());
     }
-    let mut home = ORC_HOME.get(host, Holder::Entity(me.id())).unwrap_or_default();
+    let mut home = ORC_HOME
+        .get(host, Holder::Entity(me.id()))
+        .unwrap_or_default();
     if home.pos.is_none() {
         // A home from the shared `home` attachment, else where it stands now.
         let shared = placed::home(host, me);
@@ -489,7 +541,11 @@ fn initialise(host: &mut dyn ServerHost, me: EntityRef, kind: Kind) {
     // chief, champion and quartermaster, 5% for warriors, 8% for an archer's crossbow).
     match kind {
         Kind::Warrior => {
-            let axe = if c::rand_int(2) == 0 { "minecraft:iron_axe" } else { "minecraft:stone_axe" };
+            let axe = if c::rand_int(2) == 0 {
+                "minecraft:iron_axe"
+            } else {
+                "minecraft:stone_axe"
+            };
             equip(host, me, EquipmentSlot::MainHand, axe);
             if c::rand_f32() < 0.4 {
                 equip(host, me, EquipmentSlot::Head, "minecraft:iron_helmet");
@@ -506,7 +562,12 @@ fn initialise(host: &mut dyn ServerHost, me: EntityRef, kind: Kind) {
         }
         Kind::WarChief => {
             me.add_tag(host, WAR_CHIEF_TAG);
-            equip(host, me, EquipmentSlot::MainHand, crate::items::weapons::ORCISH_GREATAXE);
+            equip(
+                host,
+                me,
+                EquipmentSlot::MainHand,
+                crate::items::weapons::ORCISH_GREATAXE,
+            );
             equip(host, me, EquipmentSlot::Head, "minecraft:golden_helmet");
         }
     }
@@ -516,7 +577,11 @@ fn initialise(host: &mut dyn ServerHost, me: EntityRef, kind: Kind) {
 
 /// No friendly fire between the horde and its goblin allies.
 fn on_incoming(_level: &mut dyn LevelRandomHost, e: &mut LivingIncomingDamageEvent<'_>) {
-    if e.entity > 0 && is_orc(e.entity as u32) && e.source.causing > 0 && is_ally(e.source.causing as u32) {
+    if e.entity > 0
+        && is_orc(e.entity as u32)
+        && e.source.causing > 0
+        && is_ally(e.source.causing as u32)
+    {
         e.cancelled = true;
     }
 }
@@ -535,7 +600,9 @@ fn is_dueling(_player: u128) -> bool {
 }
 
 fn is_peaceful(host: &mut dyn ServerHost, me: EntityRef) -> bool {
-    me.level(host).and_then(|l| l.difficulty(host)).is_some_and(|d| d == "peaceful")
+    me.level(host)
+        .and_then(|l| l.difficulty(host))
+        .is_some_and(|d| d == "peaceful")
 }
 
 fn is_barbarian(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
@@ -545,7 +612,9 @@ fn is_barbarian(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
 /// `OrcHostility.tolerated`: Unfriendly or better with the horde, Blood-Sworn at this hold, or near a Blood-Sworn
 /// party member.
 pub fn tolerated(host: &mut dyn ServerHost, orc: EntityRef, player: PlayerRef) -> bool {
-    if crate::faction::effects::tier_with_entity(host, player.uuid(), orc) != ReputationTier::Hostile {
+    if crate::faction::effects::tier_with_entity(host, player.uuid(), orc)
+        != ReputationTier::Hostile
+    {
         return true;
     }
     let hold = ORCS.read(orc.id(), |o| o.hold);
@@ -569,16 +638,27 @@ pub fn attacks_on_sight(host: &mut dyn ServerHost, orc: EntityRef, player: Playe
     if kind == Kind::Quartermaster || is_dueling(player.uuid()) || tolerated(host, orc, player) {
         return false;
     }
-    let range = if is_barbarian(host, player) { BARBARIAN_RANGE } else { SIGHT_RANGE };
+    let range = if is_barbarian(host, player) {
+        BARBARIAN_RANGE
+    } else {
+        SIGHT_RANGE
+    };
     c::dist_sq(c::pos(host, orc), c::pos(host, player.entity())) <= range * range
 }
 
 fn struck_by(host: &mut dyn ServerHost, orc: EntityRef, player: PlayerRef) -> bool {
-    LivingRef::new(orc).last_attacker(host).is_some_and(|a| a.id() == player.entity().id())
+    LivingRef::new(orc)
+        .last_attacker(host)
+        .is_some_and(|a| a.id() == player.entity().id())
 }
 
 /// `OrcHostility.mayFight`; `engaged` when the orc is already fighting the player.
-pub fn may_fight(host: &mut dyn ServerHost, orc: EntityRef, player: PlayerRef, engaged: bool) -> bool {
+pub fn may_fight(
+    host: &mut dyn ServerHost,
+    orc: EntityRef,
+    player: PlayerRef,
+    engaged: bool,
+) -> bool {
     let (kind, anger, duelist) = ORCS.read(orc.id(), |o| (o.kind, o.anger, o.duelist));
     let wronged = struck_by(host, orc, player) || anger.at(player.uuid());
     if kind == Kind::Champion {
@@ -590,7 +670,10 @@ pub fn may_fight(host: &mut dyn ServerHost, orc: EntityRef, player: PlayerRef, e
     if wronged {
         return true;
     }
-    if engaged && !c::is_untouchable_player(host, player.entity()) && kind != Kind::Quartermaster && !is_peaceful(host, orc)
+    if engaged
+        && !c::is_untouchable_player(host, player.entity())
+        && kind != Kind::Quartermaster
+        && !is_peaceful(host, orc)
     {
         return !tolerated(host, orc, player);
     }
@@ -610,13 +693,21 @@ fn near_home(host: &mut dyn ServerHost, orc: EntityRef, e: EntityRef) -> bool {
         return true;
     };
     let p = e.block_position(host).unwrap_or(home);
-    let d = [(p[0] - home[0]) as f64, (p[1] - home[1]) as f64, (p[2] - home[2]) as f64];
+    let d = [
+        (p[0] - home[0]) as f64,
+        (p[1] - home[1]) as f64,
+        (p[2] - home[2]) as f64,
+    ];
     d[0] * d[0] + d[1] * d[1] + d[2] * d[2] < (HUNT_RANGE * HUNT_RANGE) as f64
 }
 
 fn sound_pitch(kind: Kind) -> f32 {
     let base = 1.0 + (c::rand_f32() - c::rand_f32()) * 0.2;
-    base * if kind == Kind::WarChief { 0.8 * 0.85 } else { 0.8 }
+    base * if kind == Kind::WarChief {
+        0.8 * 0.85
+    } else {
+        0.8
+    }
 }
 
 /// `OrcEntity.provoke`: turns on `player`, with a piglin brute's angry shout if it wasn't angry at them already.
@@ -629,7 +720,13 @@ pub fn provoke(host: &mut dyn ServerHost, orc: EntityRef, player: PlayerRef) {
     }
     let mut a = ORCS.read(orc.id(), |o| o.anger);
     if anger::provoke(host, orc, &mut a, player) {
-        c::sound(host, orc, "minecraft:entity.piglin_brute.angry", 1.0, sound_pitch(kind));
+        c::sound(
+            host,
+            orc,
+            "minecraft:entity.piglin_brute.angry",
+            1.0,
+            sound_pitch(kind),
+        );
     }
     ORCS.with(orc.id(), |o| o.anger = a);
     save(host, orc);
@@ -638,7 +735,11 @@ pub fn provoke(host: &mut dyn ServerHost, orc: EntityRef, player: PlayerRef) {
 /// `SettlementGrudges.forgive` for an orc: drops its grudge against `player`. True if it held one.
 pub fn forgive(host: &mut dyn ServerHost, orc: EntityRef, player: u128) -> bool {
     let a = ORCS.read(orc.id(), |o| o.anger);
-    let targeting = host.mob(orc).and_then(|m| m.target(host)).and_then(|t| t.entity().known_uuid(host)) == Some(player);
+    let targeting = host
+        .mob(orc)
+        .and_then(|m| m.target(host))
+        .and_then(|t| t.entity().known_uuid(host))
+        == Some(player);
     if !a.at(player) && !targeting {
         return false;
     }
@@ -654,10 +755,22 @@ fn rally(host: &mut dyn ServerHost, orc: EntityRef, player: PlayerRef) {
     let Some(bp) = orc.block_position(host) else {
         return;
     };
-    let min = [bp[0] as f64 - RALLY_RANGE, bp[1] as f64 - RALLY_RANGE, bp[2] as f64 - RALLY_RANGE];
-    let max = [bp[0] as f64 + 1.0 + RALLY_RANGE, bp[1] as f64 + 1.0 + RALLY_RANGE, bp[2] as f64 + 1.0 + RALLY_RANGE];
+    let min = [
+        bp[0] as f64 - RALLY_RANGE,
+        bp[1] as f64 - RALLY_RANGE,
+        bp[2] as f64 - RALLY_RANGE,
+    ];
+    let max = [
+        bp[0] as f64 + 1.0 + RALLY_RANGE,
+        bp[1] as f64 + 1.0 + RALLY_RANGE,
+        bp[2] as f64 + 1.0 + RALLY_RANGE,
+    ];
     for other in c::living_in(host, orc, min, max) {
-        if other.id() != orc.id() && is_orc(other.id()) && kind_of(other.id()) != Some(Kind::Champion) && c::is_alive(host, other) {
+        if other.id() != orc.id()
+            && is_orc(other.id())
+            && kind_of(other.id()) != Some(Kind::Champion)
+            && c::is_alive(host, other)
+        {
             provoke(host, other, player);
         }
     }
@@ -678,7 +791,8 @@ fn tick(host: &mut dyn ServerHost, me: EntityRef) {
         let Some(player) = host.entity(attacker).and_then(|a| c::as_player(host, a)) else {
             continue;
         };
-        let duel_blow = kind == Kind::Champion && ORCS.read(me.id(), |o| o.duelist == Some(player.uuid()));
+        let duel_blow =
+            kind == Kind::Champion && ORCS.read(me.id(), |o| o.duelist == Some(player.uuid()));
         if !c::is_untouchable_player(host, player.entity()) && !duel_blow {
             provoke(host, me, player);
             rally(host, me, player);
@@ -699,8 +813,13 @@ fn tick(host: &mut dyn ServerHost, me: EntityRef) {
     }
 
     // Who it may fight: the Java `setTarget` override for a new target, and a stand-down check every second.
-    let target = host.mob(me).and_then(|m| m.target(host)).map(|t| t.entity());
-    let last = ORCS.with(me.id(), |o| std::mem::replace(&mut o.last_target, target.map(|t| t.id())));
+    let target = host
+        .mob(me)
+        .and_then(|m| m.target(host))
+        .map(|t| t.entity());
+    let last = ORCS.with(me.id(), |o| {
+        std::mem::replace(&mut o.last_target, target.map(|t| t.id()))
+    });
     if let Some(t) = target {
         let new = last != Some(t.id());
         let mut keep = true;
@@ -708,7 +827,9 @@ fn tick(host: &mut dyn ServerHost, me: EntityRef) {
             keep = may_target(host, me, t, !new);
         }
         if keep && new && c::as_player(host, t).is_none() {
-            let horde_enemy = t.kind(host).is_some_and(|k| HORDE_ENEMIES.contains(&k.id(host).as_str()));
+            let horde_enemy = t
+                .kind(host)
+                .is_some_and(|k| HORDE_ENEMIES.contains(&k.id(host).as_str()));
             keep = !horde_enemy || near_home(host, me, t);
         }
         if !keep {
@@ -729,7 +850,10 @@ fn tick(host: &mut dyn ServerHost, me: EntityRef) {
         Kind::WarChief => chief_tick(host, me, age),
         Kind::Champion => {
             // A Champion whose duel is gone (no duel survives a restart) climbs back out of the pit.
-            if age % 20 == 0 && ORCS.read(me.id(), |o| o.duelist.is_some()) && !is_dueling(ORCS.read(me.id(), |o| o.duelist.unwrap_or(0))) {
+            if age % 20 == 0
+                && ORCS.read(me.id(), |o| o.duelist.is_some())
+                && !is_dueling(ORCS.read(me.id(), |o| o.duelist.unwrap_or(0)))
+            {
                 me.discard(host);
             }
         }
@@ -754,7 +878,11 @@ fn strike(host: &mut dyn ServerHost, me: EntityRef, kind: Kind, victim: EntityRe
 // ---- The War Chief ----
 
 fn chief_tick(host: &mut dyn ServerHost, me: EntityRef, age: i64) {
-    let Some(target) = host.mob(me).and_then(|m| m.target(host)).map(|t| t.entity()) else {
+    let Some(target) = host
+        .mob(me)
+        .and_then(|m| m.target(host))
+        .map(|t| t.entity())
+    else {
         return;
     };
     if c::is_alive(host, target)
@@ -783,16 +911,35 @@ pub fn slam(host: &mut dyn ServerHost, me: EntityRef, age: i64) {
         return;
     };
     let at = c::pos(host, me);
-    let min = [bp[0] as f64 - SLAM_RADIUS, bp[1] as f64 - SLAM_RADIUS, bp[2] as f64 - SLAM_RADIUS];
-    let max = [bp[0] as f64 + 1.0 + SLAM_RADIUS, bp[1] as f64 + 1.0 + SLAM_RADIUS, bp[2] as f64 + 1.0 + SLAM_RADIUS];
+    let min = [
+        bp[0] as f64 - SLAM_RADIUS,
+        bp[1] as f64 - SLAM_RADIUS,
+        bp[2] as f64 - SLAM_RADIUS,
+    ];
+    let max = [
+        bp[0] as f64 + 1.0 + SLAM_RADIUS,
+        bp[1] as f64 + 1.0 + SLAM_RADIUS,
+        bp[2] as f64 + 1.0 + SLAM_RADIUS,
+    ];
     let mut hit = Vec::new();
     for e in c::living_in(host, me, min, max) {
-        if e.id() != me.id() && c::is_alive(host, e) && c::dist_sq(at, c::pos(host, e)) <= SLAM_RADIUS * SLAM_RADIUS && slam_hits(host, me, e) {
+        if e.id() != me.id()
+            && c::is_alive(host, e)
+            && c::dist_sq(at, c::pos(host, e)) <= SLAM_RADIUS * SLAM_RADIUS
+            && slam_hits(host, me, e)
+        {
             hit.push(e);
         }
     }
     for &victim in &hit {
-        if victim.hurt(host, "minecraft:mob_attack", SLAM_DAMAGE, Some(me), Some(me)) == Some(true) {
+        if victim.hurt(
+            host,
+            "minecraft:mob_attack",
+            SLAM_DAMAGE,
+            Some(me),
+            Some(me),
+        ) == Some(true)
+        {
             let p = c::pos(host, victim);
             let (mut x, mut z) = (p[0] - at[0], p[2] - at[2]);
             if x * x + z * z < 1.0e-4 {
@@ -803,25 +950,65 @@ pub fn slam(host: &mut dyn ServerHost, me: EntityRef, age: i64) {
             c::add_velocity(host, victim, [0.0, 0.4, 0.0]);
         }
     }
-    c::particles(host, me, "minecraft:explosion", [at[0], at[1] + 0.2, at[2]], 6, [1.5, 0.1, 1.5], 0.0);
-    c::particles(host, me, "minecraft:campfire_cosy_smoke", [at[0], at[1] + 0.1, at[2]], 12, [2.0, 0.1, 2.0], 0.01);
+    c::particles(
+        host,
+        me,
+        "minecraft:explosion",
+        [at[0], at[1] + 0.2, at[2]],
+        6,
+        [1.5, 0.1, 1.5],
+        0.0,
+    );
+    c::particles(
+        host,
+        me,
+        "minecraft:campfire_cosy_smoke",
+        [at[0], at[1] + 0.1, at[2]],
+        12,
+        [2.0, 0.1, 2.0],
+        0.01,
+    );
     c::sound(host, me, "minecraft:entity.ravager.stunned", 1.5, 0.7);
-    c::log_action(host, me, &format!("slam ({} hit for {SLAM_DAMAGE})", hit.len()), None);
+    c::log_action(
+        host,
+        me,
+        &format!("slam ({} hit for {SLAM_DAMAGE})", hit.len()),
+        None,
+    );
 }
 
 /// War Cry: Strength I for 10 s to every orc within 16 blocks, himself included.
 fn war_cry(host: &mut dyn ServerHost, me: EntityRef) {
     let (min, max) = c::box_grown(host, me, WAR_CRY_RANGE);
-    let orcs: Vec<EntityRef> = c::living_in(host, me, min, max).into_iter().filter(|e| is_orc(e.id())).collect();
+    let orcs: Vec<EntityRef> = c::living_in(host, me, min, max)
+        .into_iter()
+        .filter(|e| is_orc(e.id()))
+        .collect();
     for &orc in &orcs {
         if c::is_alive(host, orc) {
-            c::effect(host, orc, "minecraft:strength", WAR_CRY_DURATION, 0, false, true);
+            c::effect(
+                host,
+                orc,
+                "minecraft:strength",
+                WAR_CRY_DURATION,
+                0,
+                false,
+                true,
+            );
         }
     }
     c::sound(host, me, "minecraft:entity.ravager.roar", 2.0, 0.8);
     let p = c::pos(host, me);
     let y = c::body_y(host, me, 0.9);
-    c::particles(host, me, "minecraft:angry_villager", [p[0], y, p[2]], 8, [0.6, 0.4, 0.6], 0.0);
+    c::particles(
+        host,
+        me,
+        "minecraft:angry_villager",
+        [p[0], y, p[2]],
+        8,
+        [0.6, 0.4, 0.6],
+        0.0,
+    );
     c::log_action(host, me, &format!("war cry ({} orcs)", orcs.len()), None);
 }
 
@@ -842,7 +1029,9 @@ impl Goal for CrossbowGoal {
         let mob = cx.mob();
         let host = cx.host();
         kind_of(mob.entity().id()) == Some(Kind::Archer)
-            && mob.target(host).is_some_and(|t| t.health(host).is_some_and(|h| h > 0.0))
+            && mob
+                .target(host)
+                .is_some_and(|t| t.health(host).is_some_and(|h| h > 0.0))
     }
     fn stop(&mut self, cx: &mut GoalContext<'_>) {
         ORCS.with(cx.mob().entity().id(), |o| o.stage = Stage::Uncharged);
@@ -857,13 +1046,19 @@ fn archer_tick(host: &mut dyn ServerHost, me: EntityRef) {
     let Some(mob) = host.mob(me) else {
         return;
     };
-    let Some(target) = mob.target(host).map(|t| t.entity()).filter(|t| c::is_alive(host, *t)) else {
+    let Some(target) = mob
+        .target(host)
+        .map(|t| t.entity())
+        .filter(|t| c::is_alive(host, *t))
+    else {
         return;
     };
     if mainhand_id(host, me) != "minecraft:crossbow" {
         return;
     }
-    let sees = LivingRef::new(me).has_line_of_sight(host, target).unwrap_or(false);
+    let sees = LivingRef::new(me)
+        .has_line_of_sight(host, target)
+        .unwrap_or(false);
     let distance = c::dist_sq(c::pos(host, me), c::pos(host, target));
     let in_range = sees && distance <= ARCHER_RANGE * ARCHER_RANGE;
     let mut spot = None;
@@ -937,7 +1132,13 @@ fn shoot(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef) {
     {
         arrow.set_owner(host, Some(me));
     }
-    c::sound(host, me, "minecraft:item.crossbow.shoot", 1.0, 1.0 / (c::rand_f32() * 0.5 + 1.0) + 0.2);
+    c::sound(
+        host,
+        me,
+        "minecraft:item.crossbow.shoot",
+        1.0,
+        1.0 / (c::rand_f32() * 0.5 + 1.0) + 0.2,
+    );
 }
 
 fn gaussian() -> f64 {
@@ -949,16 +1150,40 @@ fn gaussian() -> f64 {
 fn can_stand_at(host: &mut dyn ServerHost, level: mod_api::LevelRef, p: [i32; 3]) -> bool {
     let (x, y, z) = (p[0] as f64, p[1] as f64, p[2] as f64);
     // A full top face below (approximated by a solid sliver at its top), nothing in the feet or head blocks.
-    level.has_collisions(host, [x + 0.05, y - 0.05, z + 0.05, x + 0.95, y - 0.01, z + 0.95]).unwrap_or(false)
-        && !level.has_collisions(host, [x + 0.01, y, z + 0.01, x + 0.99, y + 1.99, z + 0.99]).unwrap_or(true)
+    level
+        .has_collisions(
+            host,
+            [x + 0.05, y - 0.05, z + 0.05, x + 0.95, y - 0.01, z + 0.95],
+        )
+        .unwrap_or(false)
+        && !level
+            .has_collisions(host, [x + 0.01, y, z + 0.01, x + 0.99, y + 1.99, z + 0.99])
+            .unwrap_or(true)
 }
 
-fn clear_around(host: &mut dyn ServerHost, level: mod_api::LevelRef, from: [f64; 3], eyes: [f64; 3]) -> bool {
-    let offsets = [[0.0, 0.0], [SPOT_SLACK, 0.0], [-SPOT_SLACK, 0.0], [0.0, SPOT_SLACK], [0.0, -SPOT_SLACK]];
+fn clear_around(
+    host: &mut dyn ServerHost,
+    level: mod_api::LevelRef,
+    from: [f64; 3],
+    eyes: [f64; 3],
+) -> bool {
+    let offsets = [
+        [0.0, 0.0],
+        [SPOT_SLACK, 0.0],
+        [-SPOT_SLACK, 0.0],
+        [0.0, SPOT_SLACK],
+        [0.0, -SPOT_SLACK],
+    ];
     offsets.iter().all(|o| {
         let start = [from[0] + o[0], from[1], from[2] + o[1]];
         level
-            .clip(host, start, eyes, mod_api::ClipBlock::Collider, mod_api::ClipFluid::None)
+            .clip(
+                host,
+                start,
+                eyes,
+                mod_api::ClipBlock::Collider,
+                mod_api::ClipFluid::None,
+            )
             .is_none_or(|hit| hit.miss)
     })
 }
@@ -987,13 +1212,19 @@ fn firing_spot(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef) -> O
             }
             for ox in -1..=1 {
                 for oz in -1..=1 {
-                    let feet = [block[0] as f64 + 0.5 + ox as f64 * SPOT_STEP, block[1] as f64, block[2] as f64 + 0.5 + oz as f64 * SPOT_STEP];
+                    let feet = [
+                        block[0] as f64 + 0.5 + ox as f64 * SPOT_STEP,
+                        block[1] as f64,
+                        block[2] as f64 + 0.5 + oz as f64 * SPOT_STEP,
+                    ];
                     let distance = c::dist_sq(at, feet);
                     if distance >= best_distance {
                         continue;
                     }
                     let from = [feet[0], feet[1] + eye_height, feet[2]];
-                    if c::dist_sq(from, eyes) <= ARCHER_RANGE * ARCHER_RANGE && clear_around(host, level, from, eyes) {
+                    if c::dist_sq(from, eyes) <= ARCHER_RANGE * ARCHER_RANGE
+                        && clear_around(host, level, from, eyes)
+                    {
                         best = Some(feet);
                         best_distance = distance;
                     }
@@ -1040,14 +1271,32 @@ pub fn interact(host: &mut dyn ServerHost, orc: EntityRef, player: PlayerRef) {
     let tier = crate::faction::effects::tier_with_entity(host, player.uuid(), orc);
     if crate::faction::effects::refuses_service(tier) || !serves(host, orc, player) {
         let name = orc.name(host).unwrap_or_default();
-        let line = crate::items::colored(Text::translate("entity.dndclasses.orc_quartermaster.refuses", vec![Text::literal(name)]), "red");
+        let line = crate::items::colored(
+            Text::translate(
+                "entity.dndclasses.orc_quartermaster.refuses",
+                vec![Text::literal(name)],
+            ),
+            "red",
+        );
         let _ = player.action_bar(host, line);
-        c::sound(host, orc, "minecraft:entity.piglin_brute.angry", 1.0, sound_pitch(Kind::Quartermaster));
+        c::sound(
+            host,
+            orc,
+            "minecraft:entity.piglin_brute.angry",
+            1.0,
+            sound_pitch(Kind::Quartermaster),
+        );
         return;
     }
     // TODO(horizon-api): no merchant offers on a mod mob: `OrcTrades.quartermaster` and the Orcish Warplate kin
     // stock aren't offered.
-    c::sound(host, orc, "minecraft:entity.piglin_brute.ambient", 1.0, sound_pitch(Kind::Quartermaster) * 1.2);
+    c::sound(
+        host,
+        orc,
+        "minecraft:entity.piglin_brute.ambient",
+        1.0,
+        sound_pitch(Kind::Quartermaster) * 1.2,
+    );
 }
 
 pub fn clear() {
@@ -1070,10 +1319,22 @@ mod tests {
     #[test]
     fn blows() {
         // "7 damage plus its stone or iron axe"; the War Chief's 2 + the Greataxe's 10 = 12.
-        assert_eq!(Kind::Warrior.base_damage() + weapon_bonus("minecraft:iron_axe"), 15.0);
-        assert_eq!(Kind::WarChief.base_damage() + weapon_bonus(crate::items::weapons::ORCISH_GREATAXE), 12.0);
-        assert_eq!(Kind::Champion.base_damage() + weapon_bonus("minecraft:iron_axe"), 8.0);
-        assert_eq!(Kind::Quartermaster.base_damage() + weapon_bonus("minecraft:iron_ingot"), 7.0);
+        assert_eq!(
+            Kind::Warrior.base_damage() + weapon_bonus("minecraft:iron_axe"),
+            15.0
+        );
+        assert_eq!(
+            Kind::WarChief.base_damage() + weapon_bonus(crate::items::weapons::ORCISH_GREATAXE),
+            12.0
+        );
+        assert_eq!(
+            Kind::Champion.base_damage() + weapon_bonus("minecraft:iron_axe"),
+            8.0
+        );
+        assert_eq!(
+            Kind::Quartermaster.base_damage() + weapon_bonus("minecraft:iron_ingot"),
+            7.0
+        );
     }
 
     #[test]

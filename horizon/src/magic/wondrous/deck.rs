@@ -421,12 +421,9 @@ fn spawn_knight(_host: &mut dyn ServerHost, _player: PlayerRef) -> bool {
     false
 }
 
-/// The Skull: the Avatar of Death rises. TODO(merge): entities (`DeckAvatarEntity.rise`).
+/// The Skull: the Avatar of Death rises (`DeckAvatarEntity.rise`).
 fn rise_avatar(host: &mut dyn ServerHost, player: PlayerRef) {
-    log::info!(
-        "[Deck] the Avatar of Death would rise for {}: entity not merged",
-        player.name(host).unwrap_or_default()
-    );
+    crate::entities::deck_avatar::rise(host, player, None);
 }
 
 fn tell(host: &mut dyn ServerHost, player: PlayerRef, text: Text, color: &str) {

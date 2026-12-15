@@ -17,8 +17,8 @@
 //! the shadows back.
 
 use mod_api::{
-    AttachmentCodec, AttachmentType, BossBarColor, BossBarOverlay, Compound, EntityRef, Hand, Holder, LivingRef,
-    ServerHost, Tag, Text,
+    AttachmentCodec, AttachmentType, BossBarColor, BossBarOverlay, Compound, EntityRef, Hand,
+    Holder, LivingRef, ServerHost, Tag, Text,
 };
 
 use super::drow;
@@ -61,8 +61,18 @@ const WEB_SAVE: &str = "save.dndclasses.web_storm";
 const WEB_EFFECT: &str = "save.dndclasses.effect.web_storm";
 
 const MATRONS: &[&str] = &[
-    "Quenthel", "Triel", "Yvonnel", "Malice", "SiNafay", "Mez'Barris", "Zeerith", "Ghenni", "Miz'ri", "Ulviirala",
-    "Byrtyn", "Lirdnolu",
+    "Quenthel",
+    "Triel",
+    "Yvonnel",
+    "Malice",
+    "SiNafay",
+    "Mez'Barris",
+    "Zeerith",
+    "Ghenni",
+    "Miz'ri",
+    "Ulviirala",
+    "Byrtyn",
+    "Lirdnolu",
 ];
 
 #[derive(Clone, Debug, Default)]
@@ -148,8 +158,16 @@ pub static FIGHT: BossFight = BossFight {
     range: SPEECH_RANGE,
     music: Some("dndclasses:music.matron_fight"),
     phases: &[
-        Phase { below: 0.5, color: BossBarColor::Pink, on_enter: enter_web_storm },
-        Phase { below: 0.25, color: BossBarColor::Red, on_enter: call_the_elites },
+        Phase {
+            below: 0.5,
+            color: BossBarColor::Pink,
+            on_enter: enter_web_storm,
+        },
+        Phase {
+            below: 0.25,
+            color: BossBarColor::Red,
+            on_enter: call_the_elites,
+        },
     ],
     advancement: Some(ADVANCEMENT),
     ..BossFight::new(BossBarColor::Purple, BossBarOverlay::Notched10)
@@ -170,11 +188,18 @@ pub fn is_storming(id: u32) -> bool {
 /// "Matron X of House Y" (`DrowMatronEntity.drowName`).
 pub fn random_name() -> Text {
     let first = MATRONS[c::rand_int(MATRONS.len() as i32) as usize];
-    Text::translate("entity.dndclasses.drow_matron.named", vec![Text::literal(first), Text::literal(drow::house())])
+    Text::translate(
+        "entity.dndclasses.drow_matron.named",
+        vec![Text::literal(first), Text::literal(drow::house())],
+    )
 }
 
 fn save(host: &mut dyn ServerHost, me: EntityRef) {
-    let saved = BRAINS.read(me.id(), |m| Saved { greeted: m.greeted, floating: m.floating, webs: m.webs.clone() });
+    let saved = BRAINS.read(me.id(), |m| Saved {
+        greeted: m.greeted,
+        floating: m.floating,
+        webs: m.webs.clone(),
+    });
     let _ = SAVED.set(host, Holder::Entity(me.id()), saved);
 }
 
@@ -185,7 +210,9 @@ pub(super) fn load(host: &mut dyn ServerHost, me: EntityRef) {
         // Saved mid-storm: the storm is over, so she gets her gravity back.
         me.set_no_gravity(host, false);
     }
-    let home = boss::structures::home(host, me).or_else(|| placed::home(host, me).pos).or_else(|| me.block_position(host));
+    let home = boss::structures::home(host, me)
+        .or_else(|| placed::home(host, me).pos)
+        .or_else(|| me.block_position(host));
     if let Some(h) = home {
         placed::set_home(host, me, h, Some(WANDER_RADIUS));
         if let Some(mob) = host.mob(me) {
@@ -212,10 +239,17 @@ fn speak(host: &mut dyn ServerHost, me: EntityRef, line: &str) {
     let name = me.name(host).unwrap_or_default();
     let mut say = Text::translate(format!("entity.dndclasses.drow_matron.say.{line}"), vec![]);
     say.style.italic = Some(true);
-    let mut text = Text::translate("chat.dndclasses.drow_matron.speech", vec![Text::literal(name), say]);
+    let mut text = Text::translate(
+        "chat.dndclasses.drow_matron.speech",
+        vec![Text::literal(name), say],
+    );
     text.style.color = Some("dark_purple".into());
     let p = c::pos(host, me);
-    for player in me.level(host).and_then(|l| l.online_players(host)).unwrap_or_default() {
+    for player in me
+        .level(host)
+        .and_then(|l| l.online_players(host))
+        .unwrap_or_default()
+    {
         if c::dist_sq(c::pos(host, player.entity()), p) < SPEECH_RANGE * SPEECH_RANGE {
             let _ = player.tell(host, text.clone());
         }
@@ -265,18 +299,28 @@ pub(super) fn tick(host: &mut dyn ServerHost, me: EntityRef, target: Option<Enti
     let Some(target) = target else {
         return;
     };
-    if BRAINS.read(me.id(), |m| m.global_cooldown > 0) || !conditions::can_act(Creature::of(host, me)) {
+    if BRAINS.read(me.id(), |m| m.global_cooldown > 0)
+        || !conditions::can_act(Creature::of(host, me))
+    {
         return;
     }
     let d2 = c::dist_sq(c::pos(host, me), c::pos(host, target));
     let m = BRAINS.get(me.id()).unwrap_or_default();
-    if boss::phase(me.id()) >= 1 && m.web_storm_cooldown <= 0 && d2 <= WEB_STORM_RANGE * WEB_STORM_RANGE {
+    if boss::phase(me.id()) >= 1
+        && m.web_storm_cooldown <= 0
+        && d2 <= WEB_STORM_RANGE * WEB_STORM_RANGE
+    {
         web_storm(host, me, Some(target));
     } else if m.swarm_cooldown <= 0 && d2 <= 24.0 * 24.0 {
         swarm(host, me, target);
     } else if m.lash_cooldown <= 0 && d2 <= LASH_RANGE * LASH_RANGE {
         lash(host, me, target);
-    } else if m.darkness_cooldown <= 0 && d2 <= 16.0 * 16.0 && LivingRef::new(me).has_line_of_sight(host, target).unwrap_or(false) {
+    } else if m.darkness_cooldown <= 0
+        && d2 <= 16.0 * 16.0
+        && LivingRef::new(me)
+            .has_line_of_sight(host, target)
+            .unwrap_or(false)
+    {
         darkness(host, me, target);
     }
 }
@@ -286,20 +330,42 @@ fn leash(host: &mut dyn ServerHost, me: EntityRef) {
     let Some(home) = BRAINS.read(me.id(), |m| m.home) else {
         return;
     };
-    let center = [home[0] as f64 + 0.5, home[1] as f64 + 0.5, home[2] as f64 + 0.5];
+    let center = [
+        home[0] as f64 + 0.5,
+        home[1] as f64 + 0.5,
+        home[2] as f64 + 0.5,
+    ];
     let from = c::pos(host, me);
     if c::dist_sq(from, center) < HOME_RADIUS * HOME_RADIUS {
         return;
     }
     let mid = c::body_y(host, me, 0.5);
-    c::particles(host, me, "minecraft:squid_ink", [from[0], mid, from[2]], 30, [0.4, 0.8, 0.4], 0.05);
+    c::particles(
+        host,
+        me,
+        "minecraft:squid_ink",
+        [from[0], mid, from[2]],
+        30,
+        [0.4, 0.8, 0.4],
+        0.05,
+    );
     let Some(level) = me.level(host) else {
         return;
     };
     let width = c::width(host, me);
     let height = me.dimensions(host).map_or(2.2, |d| d[1]);
-    let Some(spot) = c::standing_room(host, level, [center[0], home[1] as f64, center[2]], 0.0, 3.0, 12, 2, 3, width / 2.0, height)
-    else {
+    let Some(spot) = c::standing_room(
+        host,
+        level,
+        [center[0], home[1] as f64, center[2]],
+        0.0,
+        3.0,
+        12,
+        2,
+        3,
+        width / 2.0,
+        height,
+    ) else {
         return;
     };
     if !me.teleport_to(host, spot, None) {
@@ -310,8 +376,19 @@ fn leash(host: &mut dyn ServerHost, me: EntityRef) {
     }
     c::sound(host, me, "minecraft:entity.enderman.teleport", 1.0, 0.6);
     let mid = c::body_y(host, me, 0.5);
-    c::particles(host, me, "minecraft:squid_ink", [spot[0], mid, spot[2]], 30, [0.4, 0.8, 0.4], 0.05);
-    let target = host.mob(me).and_then(|m| m.target(host)).map(|t| t.entity());
+    c::particles(
+        host,
+        me,
+        "minecraft:squid_ink",
+        [spot[0], mid, spot[2]],
+        30,
+        [0.4, 0.8, 0.4],
+        0.05,
+    );
+    let target = host
+        .mob(me)
+        .and_then(|m| m.target(host))
+        .map(|t| t.entity());
     c::log_action(host, me, "shadow step home", target);
 }
 
@@ -346,16 +423,35 @@ fn lash(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef) {
     c::sound(host, me, "minecraft:entity.spider.ambient", 2.0, 0.4);
     let p = c::pos(host, me);
     let y = c::body_y(host, me, 0.5);
-    c::particles(host, me, "minecraft:squid_ink", [p[0], y, p[2]], 40, [LASH_RANGE * 0.3, 0.4, LASH_RANGE * 0.3], 0.05);
+    c::particles(
+        host,
+        me,
+        "minecraft:squid_ink",
+        [p[0], y, p[2]],
+        40,
+        [LASH_RANGE * 0.3, 0.4, LASH_RANGE * 0.3],
+        0.05,
+    );
     let players = drow::players_within(host, me, LASH_RANGE);
-    drow::frighten(host, me, &players, LASH_DC, LASH_SAVE, "save.dndclasses.effect.matron_lash.failed", LASH_TICKS);
+    drow::frighten(
+        host,
+        me,
+        &players,
+        LASH_DC,
+        LASH_SAVE,
+        "save.dndclasses.effect.matron_lash.failed",
+        LASH_TICKS,
+    );
 }
 
 // ---- Phase 1: the Web Storm ----
 
 fn enter_web_storm(host: &mut dyn ServerHost, me: EntityRef) {
     speak(host, me, "web_storm");
-    let target = host.mob(me).and_then(|m| m.target(host)).map(|t| t.entity());
+    let target = host
+        .mob(me)
+        .and_then(|m| m.target(host))
+        .map(|t| t.entity());
     c::log_action(host, me, "phase: web storm", target);
     web_storm(host, me, target);
 }
@@ -370,7 +466,15 @@ fn web_storm(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityRef>
     c::sound(host, me, "minecraft:entity.spider.ambient", 1.5, 0.6);
     let p = c::pos(host, me);
     let y = c::body_y(host, me, 0.8);
-    c::particles(host, me, "minecraft:cloud", [p[0], y, p[2]], 60, [4.0, 1.5, 4.0], 0.05);
+    c::particles(
+        host,
+        me,
+        "minecraft:cloud",
+        [p[0], y, p[2]],
+        60,
+        [4.0, 1.5, 4.0],
+        0.05,
+    );
     for player in drow::players_within(host, me, WEB_STORM_RANGE) {
         let creature = Creature::player(player);
         let result = crate::d20::saves::of(creature, Ability::Dex, WEB_STORM_DC)
@@ -403,7 +507,10 @@ fn web_storm(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityRef>
 }
 
 fn is_air(state: &str) -> bool {
-    matches!(state, "minecraft:air" | "minecraft:cave_air" | "minecraft:void_air")
+    matches!(
+        state,
+        "minecraft:air" | "minecraft:cave_air" | "minecraft:void_air"
+    )
 }
 
 /// A cobweb at the player's feet (if there's room) and Restrained. Returns where the web went.
@@ -411,10 +518,15 @@ fn ensnare(host: &mut dyn ServerHost, me: EntityRef, player: EntityRef) -> Optio
     let feet = player.block_position(host)?;
     let level = me.level(host)?;
     let mut placed_at = None;
-    let state = level.block_state(host, feet).and_then(|s| host.block_state_string(s)).unwrap_or_default();
+    let state = level
+        .block_state(host, feet)
+        .and_then(|s| host.block_state_string(s))
+        .unwrap_or_default();
     if is_air(&state)
         && let Some(cobweb) = host.block_state_id("minecraft:cobweb")
-        && level.set_block(host, feet, cobweb, crate::blocks::notify_all()).unwrap_or(false)
+        && level
+            .set_block(host, feet, cobweb, crate::blocks::notify_all())
+            .unwrap_or(false)
     {
         let until = level.game_time(host).unwrap_or(0) + WEB_TICKS;
         BRAINS.with(me.id(), |m| m.webs.push((feet, until)));
@@ -423,10 +535,22 @@ fn ensnare(host: &mut dyn ServerHost, me: EntityRef, player: EntityRef) -> Optio
     }
     let creature = Creature::of(host, player);
     if !conditions::is_immune(host, creature, Condition::Restrained, Some(me)) {
-        conditions::of(creature, Condition::Restrained).source(host, Some(me)).key(WEB_KEY).ticks(WEB_RESTRAIN_TICKS).apply(host);
+        conditions::of(creature, Condition::Restrained)
+            .source(host, Some(me))
+            .key(WEB_KEY)
+            .ticks(WEB_RESTRAIN_TICKS)
+            .apply(host);
     }
     let p = c::pos(host, player);
-    c::particles(host, player, "minecraft:cloud", [p[0], p[1] + 0.3, p[2]], 12, [0.3, 0.2, 0.3], 0.01);
+    c::particles(
+        host,
+        player,
+        "minecraft:cloud",
+        [p[0], p[1] + 0.3, p[2]],
+        12,
+        [0.3, 0.2, 0.3],
+        0.01,
+    );
     placed_at
 }
 
@@ -447,7 +571,8 @@ fn tick_storm(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityRef
     if left % 20 == 10 {
         let target = target.or_else(|| {
             let players = drow::players_within(host, me, WEB_STORM_RANGE);
-            (!players.is_empty()).then(|| players[c::rand_int(players.len() as i32) as usize].entity())
+            (!players.is_empty())
+                .then(|| players[c::rand_int(players.len() as i32) as usize].entity())
         });
         if let Some(t) = target {
             c::log_action(host, me, "storm missiles", Some(t));
@@ -490,7 +615,10 @@ fn clear_old_webs(host: &mut dyn ServerHost, me: EntityRef, all: bool) {
         }
         let loaded = level.is_loaded(host, pos);
         if loaded {
-            let state = level.block_state(host, pos).and_then(|s| host.block_state_string(s)).unwrap_or_default();
+            let state = level
+                .block_state(host, pos)
+                .and_then(|s| host.block_state_string(s))
+                .unwrap_or_default();
             if state == "minecraft:cobweb"
                 && let Some(air) = host.block_state_id("minecraft:air")
             {
@@ -510,21 +638,35 @@ fn clear_old_webs(host: &mut dyn ServerHost, me: EntityRef, all: bool) {
 
 fn call_the_elites(host: &mut dyn ServerHost, me: EntityRef) {
     speak(host, me, "elites");
-    let target = host.mob(me).and_then(|m| m.target(host)).map(|t| t.entity());
-    let foe = target.filter(|t| c::as_player(host, *t).is_some()).or_else(|| LivingRef::new(me).last_attacker(host));
+    let target = host
+        .mob(me)
+        .and_then(|m| m.target(host))
+        .map(|t| t.entity());
+    let foe = target
+        .filter(|t| c::as_player(host, *t).is_some())
+        .or_else(|| LivingRef::new(me).last_attacker(host));
     c::log_action(host, me, "call the elites", foe);
-    let sanctum = BRAINS.read(me.id(), |m| m.home).or_else(|| me.block_position(host)).unwrap_or([0; 3]);
+    let sanctum = BRAINS
+        .read(me.id(), |m| m.home)
+        .or_else(|| me.block_position(host))
+        .unwrap_or([0; 3]);
     let (min, max) = c::box_grown(host, me, CALL_RANGE);
     let p = c::pos(host, me);
     let mut answered = 0;
     for e in c::living_in(host, me, min, max) {
-        if drow::kind_of(e.id()) == Some(drow::Kind::Elite) && c::is_alive(host, e) && c::dist_sq(c::pos(host, e), p) <= CALL_RANGE * CALL_RANGE {
+        if drow::kind_of(e.id()) == Some(drow::Kind::Elite)
+            && c::is_alive(host, e)
+            && c::dist_sq(c::pos(host, e), p) <= CALL_RANGE * CALL_RANGE
+        {
             drow::answer_call(host, e, sanctum, foe);
             answered += 1;
         }
     }
     c::sound(host, me, "minecraft:event.raid.horn", 2.0, 1.4);
-    log::info!("[DrowMatron] {} calls the elites: {answered} answer", me.name(host).unwrap_or_default());
+    log::info!(
+        "[DrowMatron] {} calls the elites: {answered} answer",
+        me.name(host).unwrap_or_default()
+    );
 }
 
 // ---- Death ----
@@ -538,8 +680,22 @@ pub(super) fn on_death(host: &mut dyn ServerHost, me: EntityRef) {
 
 /// The lash and web saves for creature study (`DrowSaves`).
 pub fn register_saves() {
-    crate::d20::saves::register_mob_save(drow::MATRON, LASH_SAVE, Ability::Wis, LASH_DC, false, LASH_EFFECT);
-    crate::d20::saves::register_mob_save(drow::MATRON, WEB_SAVE, Ability::Dex, WEB_STORM_DC, false, WEB_EFFECT);
+    crate::d20::saves::register_mob_save(
+        drow::MATRON,
+        LASH_SAVE,
+        Ability::Wis,
+        LASH_DC,
+        false,
+        LASH_EFFECT,
+    );
+    crate::d20::saves::register_mob_save(
+        drow::MATRON,
+        WEB_SAVE,
+        Ability::Dex,
+        WEB_STORM_DC,
+        false,
+        WEB_EFFECT,
+    );
 }
 
 #[cfg(test)]

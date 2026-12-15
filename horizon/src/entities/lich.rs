@@ -13,10 +13,10 @@
 //! Necromancers, and Necromancers deal [`NECROMANCER_DAMAGE_BONUS`]x damage to it and its phylactery.
 
 use mod_api::{
-    AttachmentCodec, AttachmentType, AttributeModifier, AttributeOperation, BossBarColor, BossBarOverlay, Compound,
-    EntityPart, EntityRef, GeneralEntityTickEvent, Goal, GoalContext, GoalFlags, GoalRegistrar, Holder, Identifier,
-    LevelRandomHost, LivingIncomingDamageEvent, LivingRef, ModifierLifetime, PlayerRef, ServerHost, SpawnReason, Tag,
-    Text,
+    AttachmentCodec, AttachmentType, AttributeModifier, AttributeOperation, BossBarColor,
+    BossBarOverlay, Compound, EntityPart, EntityRef, GeneralEntityTickEvent, Goal, GoalContext,
+    GoalFlags, GoalRegistrar, Holder, Identifier, LevelRandomHost, LivingIncomingDamageEvent,
+    LivingRef, ModifierLifetime, PlayerRef, ServerHost, SpawnReason, Tag, Text,
 };
 
 use crate::core::{Ability, DndClass};
@@ -74,7 +74,12 @@ pub enum Spell {
 }
 
 impl Spell {
-    const ALL: [Spell; 4] = [Spell::WitherBolt, Spell::RayOfFrost, Spell::FrostNova, Spell::RaiseDead];
+    const ALL: [Spell; 4] = [
+        Spell::WitherBolt,
+        Spell::RayOfFrost,
+        Spell::FrostNova,
+        Spell::RaiseDead,
+    ];
 
     fn index(self) -> usize {
         self as usize
@@ -171,7 +176,9 @@ static SAVED: AttachmentType<Saved> = AttachmentType {
             } else {
                 match c.get(&"PhylacteryState".into()) {
                     Some(Tag::String(s)) if s.to_string_lossy() == "LINKED" => LinkState::Linked,
-                    Some(Tag::String(s)) if s.to_string_lossy() == "DESTROYED" => LinkState::Destroyed,
+                    Some(Tag::String(s)) if s.to_string_lossy() == "DESTROYED" => {
+                        LinkState::Destroyed
+                    }
                     _ => LinkState::None,
                 }
             };
@@ -201,7 +208,11 @@ struct PhylSaved {
 static PHYL_SAVED: AttachmentType<PhylSaved> = AttachmentType {
     namespace: crate::core::MOD_ID,
     name: "phylactery",
-    default: || PhylSaved { lich: None, reform_ticks: -1, lair: None },
+    default: || PhylSaved {
+        lich: None,
+        reform_ticks: -1,
+        lair: None,
+    },
     codec: Some(AttachmentCodec {
         encode: |s| {
             let mut c = Compound::new();
@@ -287,7 +298,8 @@ pub fn is_reforming(phylactery: u32) -> bool {
 }
 
 fn is_necromancer(host: &mut dyn ServerHost, e: EntityRef) -> bool {
-    c::as_player(host, e).is_some_and(|p| crate::classes::common::class_of(host, p.uuid()) == DndClass::Necromancer)
+    c::as_player(host, e)
+        .is_some_and(|p| crate::classes::common::class_of(host, p.uuid()) == DndClass::Necromancer)
 }
 
 fn is_necromancer_id(id: i32) -> bool {
@@ -298,12 +310,19 @@ fn is_necromancer_id(id: i32) -> bool {
 pub fn note_entity(host: &mut dyn ServerHost, id: u32, kind: &str, joined: bool) {
     match kind {
         LICH | PHYLACTERY => {}
-        "minecraft:zombie" | "minecraft:husk" | "minecraft:skeleton" | "minecraft:stray" | "minecraft:wither_skeleton" => {
+        "minecraft:zombie"
+        | "minecraft:husk"
+        | "minecraft:skeleton"
+        | "minecraft:stray"
+        | "minecraft:wither_skeleton" => {
             if !joined {
                 LICH_SIDE.forget(id);
                 return;
             }
-            let tagged = host.entity(id).and_then(|e| e.tags(host)).is_some_and(|t| t.iter().any(|t| t == MINION_TAG));
+            let tagged = host
+                .entity(id)
+                .and_then(|e| e.tags(host))
+                .is_some_and(|t| t.iter().any(|t| t == MINION_TAG));
             if !tagged {
                 return;
             }
@@ -331,7 +350,11 @@ fn on_incoming(_level: &mut dyn LevelRandomHost, e: &mut LivingIncomingDamageEve
     if PHYLS.contains(victim)
         && matches!(
             e.source.damage_type,
-            "minecraft:drown" | "minecraft:fall" | "minecraft:in_wall" | "minecraft:freeze" | "minecraft:cramming"
+            "minecraft:drown"
+                | "minecraft:fall"
+                | "minecraft:in_wall"
+                | "minecraft:freeze"
+                | "minecraft:cramming"
         )
     {
         e.cancelled = true;
@@ -359,7 +382,10 @@ fn lich_targets() -> GoalList {
         (1, spec::revenge(true)),
         // Rivals first: a Necromancer in sight is picked in the tick (no target predicate in the spec).
         (3, spec::target_players(true)),
-        (4, spec::target_species(&["minecraft:iron_golem"], 10, true, false)),
+        (
+            4,
+            spec::target_species(&["minecraft:iron_golem"], 10, true, false),
+        ),
     ]
 }
 
@@ -367,8 +393,16 @@ pub static LICH_FIGHT: BossFight = BossFight {
     range: SPEECH_RANGE,
     music: Some("dndclasses:music.lich_fight"),
     phases: &[
-        Phase { below: 0.6, color: BossBarColor::Blue, on_enter: enter_raise_phase },
-        Phase { below: 0.3, color: BossBarColor::Red, on_enter: enter_desperate_phase },
+        Phase {
+            below: 0.6,
+            color: BossBarColor::Blue,
+            on_enter: enter_raise_phase,
+        },
+        Phase {
+            below: 0.3,
+            color: BossBarColor::Red,
+            on_enter: enter_desperate_phase,
+        },
     ],
     advancement: Some(ADVANCEMENT),
     ..BossFight::new(BossBarColor::Purple, BossBarOverlay::Notched10)
@@ -409,7 +443,9 @@ pub static LICH_SPEC: MobSpec = MobSpec {
         #[cfg(not(target_arch = "wasm32"))]
         _r.entity_part(LICH, LichPart);
     }),
-    renderer: Some(|e| crate::entities::geo::renderer::register(e, LICH, std::sync::Arc::new(LichVisual))),
+    renderer: Some(|e| {
+        crate::entities::geo::renderer::register(e, LICH, std::sync::Arc::new(LichVisual))
+    }),
     on_hit: Some(lich_hit),
     on_incoming: Some(on_incoming),
     on_death: Some(lich_death),
@@ -443,7 +479,13 @@ pub static PHYLACTERY_SPEC: MobSpec = MobSpec {
         #[cfg(not(target_arch = "wasm32"))]
         _r.entity_part(PHYLACTERY, PhylacteryPart);
     }),
-    renderer: Some(|e| crate::entities::geo::renderer::register(e, PHYLACTERY, std::sync::Arc::new(PhylacteryVisual))),
+    renderer: Some(|e| {
+        crate::entities::geo::renderer::register(
+            e,
+            PHYLACTERY,
+            std::sync::Arc::new(PhylacteryVisual),
+        )
+    }),
     on_hit: Some(|hit| {
         if hit.attacker != 0 && PHYLS.contains(hit.victim) {
             PHYLS.with(hit.victim, |p| p.hits.push(hit.attacker));
@@ -475,7 +517,9 @@ pub fn experience(kind: &str, id: u32) -> Option<i32> {
 /// Gives a Lich a lair to keep to (a dungeon's boss room): it blinks back whenever it's more than
 /// `leash` blocks from `centre`. Without one it keeps within [`LEASH_RANGE`] of its phylactery.
 pub fn set_lair(host: &mut dyn ServerHost, lich: EntityRef, centre: [i32; 3], leash: f64) {
-    let mut saved = SAVED.get(host, Holder::Entity(lich.id())).unwrap_or_default();
+    let mut saved = SAVED
+        .get(host, Holder::Entity(lich.id()))
+        .unwrap_or_default();
     saved.lair = Some((centre, leash));
     let _ = SAVED.set(host, Holder::Entity(lich.id()), saved.clone());
     if LICHES.contains(lich.id()) {
@@ -486,7 +530,9 @@ pub fn set_lair(host: &mut dyn ServerHost, lich: EntityRef, centre: [i32; 3], le
 
 /// Where the phylactery goes when the Lich first ticks (structures).
 pub fn set_phylactery_spot(host: &mut dyn ServerHost, lich: EntityRef, pos: [i32; 3]) {
-    let mut saved = SAVED.get(host, Holder::Entity(lich.id())).unwrap_or_default();
+    let mut saved = SAVED
+        .get(host, Holder::Entity(lich.id()))
+        .unwrap_or_default();
     saved.phylactery_pos = Some(pos);
     let home = saved.lair.map_or(pos, |(p, _)| p);
     let _ = SAVED.set(host, Holder::Entity(lich.id()), saved);
@@ -498,12 +544,18 @@ pub fn set_phylactery_spot(host: &mut dyn ServerHost, lich: EntityRef, pos: [i32
 fn speech(speaker: Text, line: &str, args: Vec<Text>) -> Text {
     let mut said = Text::translate(format!("entity.dndclasses.lich.say.{line}"), args);
     said.style.italic = Some(true);
-    crate::items::colored(Text::translate("chat.dndclasses.lich.speech", vec![speaker, said]), "dark_purple")
+    crate::items::colored(
+        Text::translate("chat.dndclasses.lich.speech", vec![speaker, said]),
+        "dark_purple",
+    )
 }
 
 fn broadcast(host: &mut dyn ServerHost, from: EntityRef, message: Text) {
     let p = c::pos(host, from);
-    let players = from.level(host).and_then(|l| l.online_players(host)).unwrap_or_default();
+    let players = from
+        .level(host)
+        .and_then(|l| l.online_players(host))
+        .unwrap_or_default();
     for player in players {
         if c::dist_sq(c::pos(host, player.entity()), p) < SPEECH_RANGE * SPEECH_RANGE {
             let _ = player.tell(host, message.clone());
@@ -539,7 +591,8 @@ impl Goal for CasterMovement {
     fn can_use(&mut self, cx: &mut GoalContext<'_>) -> bool {
         let mob = cx.mob();
         let host = cx.host();
-        mob.target(host).is_some_and(|t| t.alive(host).unwrap_or(false))
+        mob.target(host)
+            .is_some_and(|t| t.alive(host).unwrap_or(false))
     }
     fn start(&mut self, _cx: &mut GoalContext<'_>) {
         self.repath = 0;
@@ -561,7 +614,8 @@ impl Goal for CasterMovement {
             return;
         };
         let sees = mob.living().has_line_of_sight(host, t).unwrap_or(false);
-        let casting = LICHES.contains(mob.entity().id()) && LICHES.read(mob.entity().id(), |l| l.casting.is_some());
+        let casting = LICHES.contains(mob.entity().id())
+            && LICHES.read(mob.entity().id(), |l| l.casting.is_some());
         let yaw = mob.entity().rotation(host).map_or(0.0, |r| r[0]);
         if let Some(eye) = t.eye_position(host) {
             cx.look_at(eye);
@@ -590,7 +644,11 @@ impl EntityPart for LichPart {
         goals.add_goal(2, CasterMovement { repath: 0 });
     }
 
-    fn general_entity_tick(&self, host: &mut dyn ServerHost, event: &mut GeneralEntityTickEvent<'_>) {
+    fn general_entity_tick(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut GeneralEntityTickEvent<'_>,
+    ) {
         let me = event.entity;
         if !c::is_alive(host, me) {
             return;
@@ -648,7 +706,10 @@ fn lich_tick(host: &mut dyn ServerHost, me: EntityRef) {
         tick_link(host, me, phyl, now, age);
     }
     tick_lair_leash(host, me, now, age);
-    let target = host.mob(me).and_then(|m| m.target(host)).map(|t| t.entity());
+    let target = host
+        .mob(me)
+        .and_then(|m| m.target(host))
+        .map(|t| t.entity());
     tick_spells(host, me, target, now);
 }
 
@@ -660,14 +721,19 @@ fn tick_target(host: &mut dyn ServerHost, me: EntityRef, age: i64) {
     let current = mob.target(host).map(|t| t.entity());
     if age % 10 == 0 && !current.is_some_and(|t| is_necromancer(host, t)) {
         let p = c::pos(host, me);
-        let players = me.level(host).and_then(|l| l.online_players(host)).unwrap_or_default();
+        let players = me
+            .level(host)
+            .and_then(|l| l.online_players(host))
+            .unwrap_or_default();
         for player in players {
             let e = player.entity();
             if c::is_alive(host, e)
                 && !c::is_untouchable_player(host, e)
                 && c::dist_sq(c::pos(host, e), p) <= 40.0 * 40.0
                 && is_necromancer(host, e)
-                && LivingRef::new(me).has_line_of_sight(host, e).unwrap_or(false)
+                && LivingRef::new(me)
+                    .has_line_of_sight(host, e)
+                    .unwrap_or(false)
             {
                 mob.set_target(host, Some(LivingRef::new(e)));
                 break;
@@ -680,7 +746,10 @@ fn tick_target(host: &mut dyn ServerHost, me: EntityRef, age: i64) {
         l.last_target = target.map(|t| t.id());
         changed
     });
-    let Some(player) = target.filter(|_| changed).and_then(|t| c::as_player(host, t)) else {
+    let Some(player) = target
+        .filter(|_| changed)
+        .and_then(|t| c::as_player(host, t))
+    else {
         return;
     };
     if is_necromancer(host, player.entity()) {
@@ -694,7 +763,11 @@ fn tick_target(host: &mut dyn ServerHost, me: EntityRef, age: i64) {
             }
         });
         if first {
-            let line = if c::rand_f32() < 0.5 { "necromancer" } else { "necromancer_alt" };
+            let line = if c::rand_f32() < 0.5 {
+                "necromancer"
+            } else {
+                "necromancer_alt"
+            };
             let name = Text::literal(player.name(host).unwrap_or_default());
             speak(host, me, line, vec![name]);
         }
@@ -723,9 +796,19 @@ fn tick_hits(host: &mut dyn ServerHost, me: EntityRef, now: i64) {
     }
 }
 
-fn blink(host: &mut dyn ServerHost, me: EntityRef, center: Option<[i32; 3]>, min: f64, max: f64) -> bool {
+fn blink(
+    host: &mut dyn ServerHost,
+    me: EntityRef,
+    center: Option<[i32; 3]>,
+    min: f64,
+    max: f64,
+) -> bool {
     let p = c::pos(host, me);
-    let at = center.unwrap_or([p[0].floor() as i32, p[1].floor() as i32, p[2].floor() as i32]);
+    let at = center.unwrap_or([
+        p[0].floor() as i32,
+        p[1].floor() as i32,
+        p[2].floor() as i32,
+    ]);
     c::blink(host, me, at, min, max, None, "minecraft:soul")
 }
 
@@ -739,14 +822,24 @@ fn enter_raise_phase(host: &mut dyn ServerHost, me: EntityRef) {
     LICHES.with(me.id(), |l| l.next_cast[Spell::RaiseDead.index()] = now);
     let p = c::pos(host, me);
     let y = c::body_y(host, me, 0.6);
-    c::particles(host, me, "minecraft:sculk_soul", [p[0], y, p[2]], 20, [0.8, 1.0, 0.8], 0.02);
+    c::particles(
+        host,
+        me,
+        "minecraft:sculk_soul",
+        [p[0], y, p[2]],
+        20,
+        [0.8, 1.0, 0.8],
+        0.02,
+    );
 }
 
 fn enter_desperate_phase(host: &mut dyn ServerHost, me: EntityRef) {
     speak(host, me, "phase_desperate", vec![]);
     let living = LivingRef::new(me);
     if let Ok(id) = Identifier::parse(DESPERATE_SPEED_ID) {
-        let has = living.attribute_modifiers(host, "minecraft:movement_speed").is_some_and(|m| m.iter().any(|m| m.id == id));
+        let has = living
+            .attribute_modifiers(host, "minecraft:movement_speed")
+            .is_some_and(|m| m.iter().any(|m| m.id == id));
         if !has {
             living.add_attribute_modifier(
                 host,
@@ -763,7 +856,11 @@ fn enter_desperate_phase(host: &mut dyn ServerHost, me: EntityRef) {
 }
 
 fn save_dc(me: EntityRef) -> i32 {
-    if is_desperate(me) { LAST_PHASE_DC } else { BOSS_DC }
+    if is_desperate(me) {
+        LAST_PHASE_DC
+    } else {
+        BOSS_DC
+    }
 }
 
 /// Dread Presence: every player within [`DREAD_RADIUS`] makes a WIS save (DC 15, 16 in the last
@@ -773,22 +870,54 @@ pub fn dread_presence(host: &mut dyn ServerHost, me: EntityRef) {
     if LICHES.with(me.id(), |l| std::mem::replace(&mut l.last_dread, now)) == now {
         return; // both thresholds passed by one hit: one Dread Presence
     }
-    let mut line = Text::translate("chat.dndclasses.lich.dread_presence", vec![display_name(host, me)]);
+    let mut line = Text::translate(
+        "chat.dndclasses.lich.dread_presence",
+        vec![display_name(host, me)],
+    );
     line.style.italic = Some(true);
     broadcast(host, me, crate::items::colored(line, "dark_purple"));
     if let Some(level) = me.level(host) {
         let at = c::pos(host, me);
-        level.play_sound(host, "minecraft:entity.elder_guardian.curse", at, mod_api::SoundSource::Hostile, 1.5, 0.6);
+        level.play_sound(
+            host,
+            "minecraft:entity.elder_guardian.curse",
+            at,
+            mod_api::SoundSource::Hostile,
+            1.5,
+            0.6,
+        );
     }
     let p = c::pos(host, me);
     let mid = c::body_y(host, me, 0.5);
-    c::particles(host, me, "minecraft:sculk_soul", [p[0], mid, p[2]], 64, [1.5, 0.1, 1.5], 0.3);
-    c::particles(host, me, "minecraft:squid_ink", [p[0], mid, p[2]], 30, [0.6, 1.0, 0.6], 0.05);
+    c::particles(
+        host,
+        me,
+        "minecraft:sculk_soul",
+        [p[0], mid, p[2]],
+        64,
+        [1.5, 0.1, 1.5],
+        0.3,
+    );
+    c::particles(
+        host,
+        me,
+        "minecraft:squid_ink",
+        [p[0], mid, p[2]],
+        30,
+        [0.6, 1.0, 0.6],
+        0.05,
+    );
     let dc = save_dc(me);
-    let players = me.level(host).and_then(|l| l.online_players(host)).unwrap_or_default();
+    let players = me
+        .level(host)
+        .and_then(|l| l.online_players(host))
+        .unwrap_or_default();
     for player in players {
         let e = player.entity();
-        if !c::is_alive(host, e) || c::is_untouchable_player(host, e) || c::dist_sq(c::pos(host, e), p) > DREAD_RADIUS * DREAD_RADIUS {
+        if !c::is_alive(host, e)
+            || c::is_untouchable_player(host, e)
+            || c::dist_sq(c::pos(host, e), p) > DREAD_RADIUS * DREAD_RADIUS
+        {
             continue;
         }
         let necro = is_necromancer(host, e);
@@ -802,14 +931,17 @@ pub fn dread_presence(host: &mut dyn ServerHost, me: EntityRef) {
             .on_failure("save.dndclasses.effect.dread_presence.failure")
             .roll(host);
         if save.fresh && save.failed() {
-            crate::d20::conditions::of(Creature::player(player), crate::d20::conditions::Condition::Frightened)
-                .source(host, Some(me))
-                .key("dread")
-                .ticks(DREAD_FRIGHTENED_TICKS)
-                .save_label(DREAD_SAVE)
-                .repeat_save(Ability::Wis, dc, FEAR_REPEAT_TICKS)
-                .save_tags(&["fear"])
-                .apply(host);
+            crate::d20::conditions::of(
+                Creature::player(player),
+                crate::d20::conditions::Condition::Frightened,
+            )
+            .source(host, Some(me))
+            .key("dread")
+            .ticks(DREAD_FRIGHTENED_TICKS)
+            .save_label(DREAD_SAVE)
+            .repeat_save(Ability::Wis, dc, FEAR_REPEAT_TICKS)
+            .save_tags(&["fear"])
+            .apply(host);
         }
     }
 }
@@ -817,14 +949,18 @@ pub fn dread_presence(host: &mut dyn ServerHost, me: EntityRef) {
 // ---- Phylactery link ----
 
 fn find_phylactery(host: &mut dyn ServerHost, me: EntityRef) -> Option<EntityRef> {
-    let (state, id, uuid) = LICHES.read(me.id(), |l| (l.saved.state, l.phylactery_id, l.saved.phylactery));
+    let (state, id, uuid) = LICHES.read(me.id(), |l| {
+        (l.saved.state, l.phylactery_id, l.saved.phylactery)
+    });
     if state != LinkState::Linked {
         return None;
     }
     let found = id
         .and_then(|id| host.entity(id))
         .or_else(|| uuid.and_then(|u| host.entity_by_uuid(mod_api::EntityUuid(u))))
-        .filter(|e| c::is_alive(host, *e) && e.kind(host).is_some_and(|k| k.id(host) == PHYLACTERY));
+        .filter(|e| {
+            c::is_alive(host, *e) && e.kind(host).is_some_and(|k| k.id(host) == PHYLACTERY)
+        });
     LICHES.with(me.id(), |l| l.phylactery_id = found.map(|e| e.id()));
     found
 }
@@ -845,12 +981,16 @@ fn link(host: &mut dyn ServerHost, me: EntityRef, phyl: EntityRef) {
         l.phylactery_id = Some(phyl.id());
     });
     save_lich(host, me);
-    let home = LICHES.read(me.id(), |l| l.saved.lair.map(|(p, _)| p)).or(pos);
+    let home = LICHES
+        .read(me.id(), |l| l.saved.lair.map(|(p, _)| p))
+        .or(pos);
     if let Some(home) = home {
         placed::restrict(host, me, home, HOME_RADIUS);
     }
     let lich_uuid = me.uuid(host);
-    let mut ps = PHYL_SAVED.get(host, Holder::Entity(phyl.id())).unwrap_or_default();
+    let mut ps = PHYL_SAVED
+        .get(host, Holder::Entity(phyl.id()))
+        .unwrap_or_default();
     ps.lich = lich_uuid;
     let _ = PHYL_SAVED.set(host, Holder::Entity(phyl.id()), ps.clone());
     PHYLS.with(phyl.id(), |p| {
@@ -867,9 +1007,23 @@ fn create_phylactery(host: &mut dyn ServerHost, me: EntityRef) {
     let spot = LICHES.read(me.id(), |l| l.saved.phylactery_pos);
     let (hw, h) = (0.4, 1.25);
     let free = |host: &mut dyn ServerHost, at: [f64; 3]| {
-        !level.has_collisions(host, [at[0] - hw, at[1], at[2] - hw, at[0] + hw, at[1] + h, at[2] + hw]).unwrap_or(true)
+        !level
+            .has_collisions(
+                host,
+                [
+                    at[0] - hw,
+                    at[1],
+                    at[2] - hw,
+                    at[0] + hw,
+                    at[1] + h,
+                    at[2] + hw,
+                ],
+            )
+            .unwrap_or(true)
     };
-    let mut at = spot.map(|p| [p[0] as f64 + 0.5, p[1] as f64, p[2] as f64 + 0.5]).filter(|a| free(host, *a));
+    let mut at = spot
+        .map(|p| [p[0] as f64 + 0.5, p[1] as f64, p[2] as f64 + 0.5])
+        .filter(|a| free(host, *a));
     if at.is_none() {
         let p = c::pos(host, me);
         at = Some(c::standing_room(host, level, p, 4.0, 7.0, 16, 2, 3, hw, h).unwrap_or(p));
@@ -893,13 +1047,28 @@ fn create_phylactery(host: &mut dyn ServerHost, me: EntityRef) {
 
 /// A Phylactery Pedestal under a new phylactery that isn't already on one, when mob griefing is on
 /// and there's room for it a block up. Returns where the phylactery stands.
-fn raise_pedestal(host: &mut dyn ServerHost, level: mod_api::LevelRef, at: [f64; 3], hw: f64, h: f64) -> [f64; 3] {
-    let feet = [at[0].floor() as i32, (at[1] + 0.01).floor() as i32, at[2].floor() as i32];
-    let below = level.block_state(host, [feet[0], feet[1] - 1, feet[2]]).and_then(|s| host.block_state_string(s));
+fn raise_pedestal(
+    host: &mut dyn ServerHost,
+    level: mod_api::LevelRef,
+    at: [f64; 3],
+    hw: f64,
+    h: f64,
+) -> [f64; 3] {
+    let feet = [
+        at[0].floor() as i32,
+        (at[1] + 0.01).floor() as i32,
+        at[2].floor() as i32,
+    ];
+    let below = level
+        .block_state(host, [feet[0], feet[1] - 1, feet[2]])
+        .and_then(|s| host.block_state_string(s));
     if below.is_some_and(|b| b.starts_with(PEDESTAL)) {
         return at;
     }
-    let griefing = matches!(level.game_rule(host, "minecraft:mob_griefing"), Ok(Some(mod_api::GameRuleValue::Bool(true))));
+    let griefing = matches!(
+        level.game_rule(host, "minecraft:mob_griefing"),
+        Ok(Some(mod_api::GameRuleValue::Bool(true)))
+    );
     let air = level
         .block_state(host, feet)
         .and_then(|s| host.block_state_string(s))
@@ -908,11 +1077,19 @@ fn raise_pedestal(host: &mut dyn ServerHost, level: mod_api::LevelRef, at: [f64;
         return at;
     }
     let y = feet[1] as f64 + 1.0;
-    if level.has_collisions(host, [at[0] - hw, y, at[2] - hw, at[0] + hw, y + h, at[2] + hw]).unwrap_or(true) {
+    if level
+        .has_collisions(
+            host,
+            [at[0] - hw, y, at[2] - hw, at[0] + hw, y + h, at[2] + hw],
+        )
+        .unwrap_or(true)
+    {
         return at;
     }
     if let Some(state) = host.block_state_id(PEDESTAL)
-        && level.set_block(host, feet, state, crate::blocks::notify_all()).unwrap_or(false)
+        && level
+            .set_block(host, feet, state, crate::blocks::notify_all())
+            .unwrap_or(false)
     {
         return [at[0], y, at[2]];
     }
@@ -924,19 +1101,42 @@ fn tick_link(host: &mut dyn ServerHost, me: EntityRef, phyl: EntityRef, now: i64
     LICHES.with(me.id(), |l| l.saved.phylactery_pos = ppos);
     let distance = c::dist_sq(c::pos(host, me), c::pos(host, phyl)).sqrt();
     let living = LivingRef::new(me);
-    if age % 20 == 0 && living.health(host).unwrap_or(0.0) < living.max_health(host).unwrap_or(0.0) {
+    if age % 20 == 0 && living.health(host).unwrap_or(0.0) < living.max_health(host).unwrap_or(0.0)
+    {
         // The phylactery slowly mends the Lich: another reason to smash it.
         living.heal(host, 1.0);
     }
     if age % 10 == 0 && distance < 24.0 {
         // A faint thread of souls between the Lich and its phylactery.
-        let from = [c::pos(host, phyl)[0], c::body_y(host, phyl, 0.8), c::pos(host, phyl)[2]];
-        let to = [c::pos(host, me)[0], c::body_y(host, me, 0.6), c::pos(host, me)[2]];
+        let from = [
+            c::pos(host, phyl)[0],
+            c::body_y(host, phyl, 0.8),
+            c::pos(host, phyl)[2],
+        ];
+        let to = [
+            c::pos(host, me)[0],
+            c::body_y(host, me, 0.6),
+            c::pos(host, me)[2],
+        ];
         let t = ((age / 10) % 8) as f64 / 8.0;
-        let p = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, from[2] + (to[2] - from[2]) * t];
-        c::particles(host, me, "minecraft:soul_fire_flame", p, 1, [0.02, 0.02, 0.02], 0.0);
+        let p = [
+            from[0] + (to[0] - from[0]) * t,
+            from[1] + (to[1] - from[1]) * t,
+            from[2] + (to[2] - from[2]) * t,
+        ];
+        c::particles(
+            host,
+            me,
+            "minecraft:soul_fire_flame",
+            p,
+            1,
+            [0.02, 0.02, 0.02],
+            0.0,
+        );
     }
-    let (lair, casting, next_blink) = LICHES.read(me.id(), |l| (l.saved.lair, l.casting.is_some(), l.next_blink));
+    let (lair, casting, next_blink) = LICHES.read(me.id(), |l| {
+        (l.saved.lair, l.casting.is_some(), l.next_blink)
+    });
     if lair.is_none() && age % 20 == 0 && distance > LEASH_RANGE && !casting && now >= next_blink {
         LICHES.with(me.id(), |l| l.next_blink = now + 100);
         blink(host, me, ppos, 2.0, 5.0);
@@ -947,12 +1147,16 @@ fn tick_link(host: &mut dyn ServerHost, me: EntityRef, phyl: EntityRef, now: i64
 }
 
 fn tick_lair_leash(host: &mut dyn ServerHost, me: EntityRef, now: i64, age: i64) {
-    let (lair, casting, next_blink) = LICHES.read(me.id(), |l| (l.saved.lair, l.casting.is_some(), l.next_blink));
+    let (lair, casting, next_blink) = LICHES.read(me.id(), |l| {
+        (l.saved.lair, l.casting.is_some(), l.next_blink)
+    });
     let Some((centre, leash)) = lair else {
         return;
     };
     let at = me.block_position(host).unwrap_or(centre);
-    let d = (((at[0] - centre[0]).pow(2) + (at[1] - centre[1]).pow(2) + (at[2] - centre[2]).pow(2)) as f64).sqrt();
+    let d = (((at[0] - centre[0]).pow(2) + (at[1] - centre[1]).pow(2) + (at[2] - centre[2]).pow(2))
+        as f64)
+        .sqrt();
     if age % 20 == 0 && !casting && now >= next_blink && d > leash {
         LICHES.with(me.id(), |l| l.next_blink = now + 100);
         blink(host, me, Some(centre), 2.0, 5.0);
@@ -960,7 +1164,12 @@ fn tick_lair_leash(host: &mut dyn ServerHost, me: EntityRef, now: i64, age: i64)
 }
 
 /// The phylactery was hit: come back to defend it and turn on the attacker.
-fn defend_phylactery(host: &mut dyn ServerHost, me: EntityRef, phyl: EntityRef, attacker: EntityRef) {
+fn defend_phylactery(
+    host: &mut dyn ServerHost,
+    me: EntityRef,
+    phyl: EntityRef,
+    attacker: EntityRef,
+) {
     if c::is_untouchable_player(host, attacker) {
         return;
     }
@@ -990,7 +1199,8 @@ fn on_phylactery_destroyed(host: &mut dyn ServerHost, me: EntityRef, attacker: O
     save_lich(host, me);
     speak(host, me, "phylactery_destroyed", vec![]);
     c::sound(host, me, "minecraft:entity.wither.hurt", 2.0, 0.5);
-    if let Some(a) = attacker.filter(|a| host.living(*a).is_some() && !c::is_untouchable_player(host, *a))
+    if let Some(a) =
+        attacker.filter(|a| host.living(*a).is_some() && !c::is_untouchable_player(host, *a))
         && let Some(mob) = host.mob(me)
     {
         mob.set_target(host, Some(LivingRef::new(a)));
@@ -1001,7 +1211,9 @@ fn on_phylactery_destroyed(host: &mut dyn ServerHost, me: EntityRef, attacker: O
 
 fn lich_death(host: &mut dyn ServerHost, me: EntityRef) {
     if !LICHES.contains(me.id()) {
-        LICHES.with(me.id(), |l| l.saved = SAVED.get(host, Holder::Entity(me.id())).unwrap_or_default());
+        LICHES.with(me.id(), |l| {
+            l.saved = SAVED.get(host, Holder::Entity(me.id())).unwrap_or_default()
+        });
     }
     if let Some(phyl) = find_phylactery(host, me) {
         LICHES.with(me.id(), |l| l.soul_fled = true);
@@ -1021,7 +1233,15 @@ fn lich_death(host: &mut dyn ServerHost, me: EntityRef) {
     for minion in minions_of(host, me) {
         let p = c::pos(host, minion);
         let y = c::body_y(host, minion, 0.5);
-        c::particles(host, minion, "minecraft:soul", [p[0], y, p[2]], 8, [0.3, 0.5, 0.3], 0.02);
+        c::particles(
+            host,
+            minion,
+            "minecraft:soul",
+            [p[0], y, p[2]],
+            8,
+            [0.3, 0.5, 0.3],
+            0.02,
+        );
         minion.hurt(host, "minecraft:generic_kill", f32::MAX, None, None);
     }
 }
@@ -1029,11 +1249,16 @@ fn lich_death(host: &mut dyn ServerHost, me: EntityRef) {
 fn minions_of(host: &mut dyn ServerHost, me: EntityRef) -> Vec<EntityRef> {
     let p = c::pos(host, me);
     let r = MINION_RANGE;
-    c::living_in(host, me, [p[0] - r, p[1] - r, p[2] - r], [p[0] + r, p[1] + r, p[2] + r])
-        .into_iter()
-        .filter(|e| is_lich_side(e.id()) && !LICHES.contains(e.id()) && !PHYLS.contains(e.id()))
-        .filter(|e| c::is_alive(host, *e))
-        .collect()
+    c::living_in(
+        host,
+        me,
+        [p[0] - r, p[1] - r, p[2] - r],
+        [p[0] + r, p[1] + r, p[2] + r],
+    )
+    .into_iter()
+    .filter(|e| is_lich_side(e.id()) && !LICHES.contains(e.id()) && !PHYLS.contains(e.id()))
+    .filter(|e| c::is_alive(host, *e))
+    .collect()
 }
 
 // ---- Spells (`LichSpells`) ----
@@ -1047,10 +1272,22 @@ fn tick_spells(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityRe
                 mob.look_at(host, eye);
             }
         }
-        let particle = if matches!(spell, Spell::WitherBolt | Spell::RaiseDead) { "minecraft:soul_fire_flame" } else { "minecraft:snowflake" };
+        let particle = if matches!(spell, Spell::WitherBolt | Spell::RaiseDead) {
+            "minecraft:soul_fire_flame"
+        } else {
+            "minecraft:snowflake"
+        };
         let p = c::pos(host, me);
         let y = c::body_y(host, me, 0.9);
-        c::particles(host, me, particle, [p[0], y, p[2]], 2, [0.4, 0.4, 0.4], 0.02);
+        c::particles(
+            host,
+            me,
+            particle,
+            [p[0], y, p[2]],
+            2,
+            [0.4, 0.4, 0.4],
+            0.02,
+        );
         if now >= at {
             LICHES.with(me.id(), |l| l.casting = None);
             cast(host, me, spell, target);
@@ -1068,7 +1305,11 @@ fn tick_spells(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityRe
             l.next_cast[spell.index()] = now + cd;
         });
         let _ = sync::trigger(host, me, spell.animation());
-        let sound = if spell == Spell::RaiseDead { "minecraft:entity.evoker.prepare_summon" } else { "minecraft:entity.evoker.prepare_attack" };
+        let sound = if spell == Spell::RaiseDead {
+            "minecraft:entity.evoker.prepare_summon"
+        } else {
+            "minecraft:entity.evoker.prepare_attack"
+        };
         c::sound(host, me, sound, 2.0, 0.7);
     }
 }
@@ -1077,9 +1318,16 @@ fn ready(me: EntityRef, spell: Spell, now: i64) -> bool {
     now >= LICHES.read(me.id(), |l| l.next_cast[spell.index()])
 }
 
-fn choose_spell(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef, now: i64) -> Option<Spell> {
+fn choose_spell(
+    host: &mut dyn ServerHost,
+    me: EntityRef,
+    target: EntityRef,
+    now: i64,
+) -> Option<Spell> {
     let distance = c::dist_sq(c::pos(host, me), c::pos(host, target)).sqrt();
-    let sees = LivingRef::new(me).has_line_of_sight(host, target).unwrap_or(false);
+    let sees = LivingRef::new(me)
+        .has_line_of_sight(host, target)
+        .unwrap_or(false);
     // The nova and Raise Dead need entity scans: only look every SCAN_INTERVAL ticks.
     let scan = LICHES.with(me.id(), |l| {
         if now >= l.next_scan {
@@ -1089,10 +1337,16 @@ fn choose_spell(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef, now
             false
         }
     });
-    if scan && ready(me, Spell::FrostNova, now) && !enemies_within(host, me, NOVA_RADIUS - 1.0).is_empty() {
+    if scan
+        && ready(me, Spell::FrostNova, now)
+        && !enemies_within(host, me, NOVA_RADIUS - 1.0).is_empty()
+    {
         return Some(Spell::FrostNova);
     }
-    if scan && ready(me, Spell::RaiseDead, now) && minions_of(host, me).len() < max_minions(phase(me)) {
+    if scan
+        && ready(me, Spell::RaiseDead, now)
+        && minions_of(host, me).len() < max_minions(phase(me))
+    {
         return Some(Spell::RaiseDead);
     }
     if sees && ready(me, Spell::RayOfFrost, now) && distance <= FROST_RANGE {
@@ -1120,7 +1374,11 @@ fn staff_tip(host: &mut dyn ServerHost, me: EntityRef) -> [f64; 3] {
     let p = c::pos(host, me);
     // The staff is held to the Lich's right, a little forward.
     let (side, forward) = (-0.4, 0.3);
-    [p[0] - yaw.sin() * forward + yaw.cos() * side, p[1] + 2.2, p[2] + yaw.cos() * forward + yaw.sin() * side]
+    [
+        p[0] - yaw.sin() * forward + yaw.cos() * side,
+        p[1] + 2.2,
+        p[2] + yaw.cos() * forward + yaw.sin() * side,
+    ]
 }
 
 /// Lich bolts in flight: wither skulls whose blast hurts but never breaks blocks.
@@ -1141,12 +1399,24 @@ fn wither_bolt(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityRe
     let ty = c::body_y(host, t, 0.5);
     for i in 0..bolts {
         let spread = (i as f64 - (bolts - 1) as f64 / 2.0) * 1.5;
-        let dir = [tp[0] - tip[0] + spread * yaw.cos(), ty - tip[1], tp[2] - tip[2] + spread * yaw.sin()];
+        let dir = [
+            tp[0] - tip[0] + spread * yaw.cos(),
+            ty - tip[1],
+            tp[2] - tip[2] + spread * yaw.sin(),
+        ];
         let mut extra = Compound::new();
         if desperate && i == 1 {
             extra.insert("dangerous".into(), Tag::Byte(1));
         }
-        if let Some(id) = c::summon_hurting_projectile(host, &dimension, "minecraft:wither_skull", tip, dir, me, extra) {
+        if let Some(id) = c::summon_hurting_projectile(
+            host,
+            &dimension,
+            "minecraft:wither_skull",
+            tip,
+            dir,
+            me,
+            extra,
+        ) {
             BOLTS.with(id, |owner| *owner = me.id());
         }
     }
@@ -1155,7 +1425,10 @@ fn wither_bolt(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityRe
 
 /// `Hooks::projectile_impact` for a Lich bolt: the wither skull's hit, then a blast that breaks no
 /// blocks. True to cancel vanilla's impact.
-pub fn projectile_impact(host: &mut dyn ServerHost, event: &mod_api::ProjectileImpactEvent<'_>) -> bool {
+pub fn projectile_impact(
+    host: &mut dyn ServerHost,
+    event: &mod_api::ProjectileImpactEvent<'_>,
+) -> bool {
     if !BOLTS.contains(event.projectile) {
         return false;
     }
@@ -1167,16 +1440,37 @@ pub fn projectile_impact(host: &mut dyn ServerHost, event: &mod_api::ProjectileI
     let lich = host.entity(owner);
     if let Some(victim) = event.entity.and_then(|id| host.entity(id))
         && !is_lich_side(victim.id())
-        && victim.hurt(host, "minecraft:wither_skull", 8.0, Some(skull), lich).unwrap_or(false)
+        && victim
+            .hurt(host, "minecraft:wither_skull", 8.0, Some(skull), lich)
+            .unwrap_or(false)
         && c::is_alive(host, victim)
         && host.living(victim).is_some()
     {
         // `WitherSkull.onHitEntity`: Wither II for 10 s (40 s on Hard).
-        let hard = victim.level(host).and_then(|l| l.difficulty(host)).is_some_and(|d| d == "hard");
-        c::effect(host, victim, "minecraft:wither", if hard { 800 } else { 200 }, 1, false, true);
+        let hard = victim
+            .level(host)
+            .and_then(|l| l.difficulty(host))
+            .is_some_and(|d| d == "hard");
+        c::effect(
+            host,
+            victim,
+            "minecraft:wither",
+            if hard { 800 } else { 200 },
+            1,
+            false,
+            true,
+        );
     }
     if let Some(level) = skull.level(host) {
-        let _ = level.explode(host, Some(skull), event.at, 1.0, false, mod_api::ExplosionInteraction::None, Default::default());
+        let _ = level.explode(
+            host,
+            Some(skull),
+            event.at,
+            1.0,
+            false,
+            mod_api::ExplosionInteraction::None,
+            Default::default(),
+        );
     }
     skull.discard(host);
     true
@@ -1186,7 +1480,10 @@ fn ray_of_frost(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityR
     let Some(t) = target.filter(|t| c::is_alive(host, *t)) else {
         return;
     };
-    if !LivingRef::new(me).has_line_of_sight(host, t).unwrap_or(false) {
+    if !LivingRef::new(me)
+        .has_line_of_sight(host, t)
+        .unwrap_or(false)
+    {
         return;
     }
     let tip = staff_tip(host, me);
@@ -1197,10 +1494,30 @@ fn ray_of_frost(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityR
     let points = ((len * 3.0) as i32).max(4);
     for i in 0..=points {
         let f = i as f64 / points as f64;
-        let p = [tip[0] + step[0] * f, tip[1] + step[1] * f, tip[2] + step[2] * f];
-        c::particles(host, me, "minecraft:snowflake", p, 2, [0.05, 0.05, 0.05], 0.0);
+        let p = [
+            tip[0] + step[0] * f,
+            tip[1] + step[1] * f,
+            tip[2] + step[2] * f,
+        ];
+        c::particles(
+            host,
+            me,
+            "minecraft:snowflake",
+            p,
+            2,
+            [0.05, 0.05, 0.05],
+            0.0,
+        );
     }
-    c::particles(host, me, "minecraft:item_snowball", end, 12, [0.3, 0.4, 0.3], 0.05);
+    c::particles(
+        host,
+        me,
+        "minecraft:item_snowball",
+        end,
+        12,
+        [0.3, 0.4, 0.3],
+        0.05,
+    );
     c::sound(host, t, "minecraft:entity.player.hurt_freeze", 1.5, 0.8);
     c::sound(host, me, "minecraft:block.glass.break", 0.8, 1.6);
     chill(host, me, t, 7.0, 100, 2);
@@ -1208,9 +1525,25 @@ fn ray_of_frost(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityR
 
 fn frost_nova(host: &mut dyn ServerHost, me: EntityRef) {
     let p = c::pos(host, me);
-    c::particles(host, me, "minecraft:snowflake", [p[0], p[1] + 0.3, p[2]], 48, [1.5, 0.05, 1.5], 0.5);
+    c::particles(
+        host,
+        me,
+        "minecraft:snowflake",
+        [p[0], p[1] + 0.3, p[2]],
+        48,
+        [1.5, 0.05, 1.5],
+        0.5,
+    );
     let mid = c::body_y(host, me, 0.5);
-    c::particles(host, me, "minecraft:item_snowball", [p[0], mid, p[2]], 40, [1.5, 0.6, 1.5], 0.1);
+    c::particles(
+        host,
+        me,
+        "minecraft:item_snowball",
+        [p[0], mid, p[2]],
+        40,
+        [1.5, 0.6, 1.5],
+        0.1,
+    );
     c::sound(host, me, "minecraft:block.powder_snow.break", 2.0, 0.5);
     c::sound(host, me, "minecraft:entity.evoker.cast_spell", 1.5, 0.6);
     let dc = save_dc(me);
@@ -1231,29 +1564,60 @@ fn frost_nova(host: &mut dyn ServerHost, me: EntityRef) {
 }
 
 /// Frost damage plus slowness and freezing (the powder snow overlay and its chip damage).
-fn chill(host: &mut dyn ServerHost, me: EntityRef, victim: EntityRef, damage: f32, slow_ticks: i32, amplifier: i32) {
+fn chill(
+    host: &mut dyn ServerHost,
+    me: EntityRef,
+    victim: EntityRef,
+    damage: f32,
+    slow_ticks: i32,
+    amplifier: i32,
+) {
     victim.hurt(host, "minecraft:indirect_magic", damage, Some(me), Some(me));
-    c::effect(host, victim, "minecraft:slowness", slow_ticks, amplifier, false, true);
+    c::effect(
+        host,
+        victim,
+        "minecraft:slowness",
+        slow_ticks,
+        amplifier,
+        false,
+        true,
+    );
     // `getMinFreezeDamageTicks` is 140.
-    let frozen = victim.ticks_frozen(host).unwrap_or(0).max(140 + slow_ticks * 2);
+    let frozen = victim
+        .ticks_frozen(host)
+        .unwrap_or(0)
+        .max(140 + slow_ticks * 2);
     victim.set_ticks_frozen(host, frozen);
 }
 
 fn enemies_within(host: &mut dyn ServerHost, me: EntityRef, radius: f64) -> Vec<EntityRef> {
     let p = c::pos(host, me);
-    let target = host.mob(me).and_then(|m| m.target(host)).map(|t| t.entity().id());
+    let target = host
+        .mob(me)
+        .and_then(|m| m.target(host))
+        .map(|t| t.entity().id());
     let r = radius + 1.0;
-    let found = c::living_in(host, me, [p[0] - r, p[1] - r, p[2] - r], [p[0] + r, p[1] + r, p[2] + r]);
+    let found = c::living_in(
+        host,
+        me,
+        [p[0] - r, p[1] - r, p[2] - r],
+        [p[0] + r, p[1] + r, p[2] + r],
+    );
     found
         .into_iter()
         .filter(|e| {
-            if !c::is_alive(host, *e) || is_lich_side(e.id()) || c::dist_sq(c::pos(host, *e), p) > radius * radius {
+            if !c::is_alive(host, *e)
+                || is_lich_side(e.id())
+                || c::dist_sq(c::pos(host, *e), p) > radius * radius
+            {
                 return false;
             }
             if c::as_player(host, *e).is_some() {
                 return !c::is_untouchable_player(host, *e);
             }
-            Some(e.id()) == target || e.kind(host).is_some_and(|k| k.id(host) == "minecraft:iron_golem")
+            Some(e.id()) == target
+                || e.kind(host)
+                    .is_some_and(|k| k.id(host) == "minecraft:iron_golem")
         })
         .collect()
 }
@@ -1263,9 +1627,17 @@ fn pick_minion(phase: usize, index: usize) -> &'static str {
         return "minecraft:wither_skeleton";
     }
     if index % 2 == 1 {
-        return if phase >= 1 && c::rand_f32() < 0.5 { "minecraft:stray" } else { "minecraft:skeleton" };
+        return if phase >= 1 && c::rand_f32() < 0.5 {
+            "minecraft:stray"
+        } else {
+            "minecraft:skeleton"
+        };
     }
-    if c::rand_int(4) == 0 { "minecraft:husk" } else { "minecraft:zombie" }
+    if c::rand_int(4) == 0 {
+        "minecraft:husk"
+    } else {
+        "minecraft:zombie"
+    }
 }
 
 fn raise_dead(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityRef>) {
@@ -1298,9 +1670,25 @@ fn raise_dead(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityRef
         if let (Some(t), Some(m)) = (target.filter(|t| c::is_alive(host, *t)), host.mob(minion)) {
             m.set_target(host, Some(LivingRef::new(t)));
         }
-        c::particles(host, minion, "minecraft:soul", [spot[0], spot[1] + 0.2, spot[2]], 15, [0.4, 0.2, 0.4], 0.03);
+        c::particles(
+            host,
+            minion,
+            "minecraft:soul",
+            [spot[0], spot[1] + 0.2, spot[2]],
+            15,
+            [0.4, 0.2, 0.4],
+            0.03,
+        );
         let mid = c::body_y(host, minion, 0.5);
-        c::particles(host, minion, "minecraft:large_smoke", [spot[0], mid, spot[2]], 10, [0.3, 0.6, 0.3], 0.01);
+        c::particles(
+            host,
+            minion,
+            "minecraft:large_smoke",
+            [spot[0], mid, spot[2]],
+            10,
+            [0.3, 0.6, 0.3],
+            0.01,
+        );
     }
     c::sound(host, me, "minecraft:entity.evoker.cast_spell", 2.0, 0.5);
     c::sound(host, me, "minecraft:entity.zombie_villager.cure", 0.6, 0.5);
@@ -1314,7 +1702,11 @@ pub struct PhylacteryPart;
 impl EntityPart for PhylacteryPart {
     fn register_goals(&self, _goals: &mut GoalRegistrar<'_>) {}
 
-    fn general_entity_tick(&self, host: &mut dyn ServerHost, event: &mut GeneralEntityTickEvent<'_>) {
+    fn general_entity_tick(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut GeneralEntityTickEvent<'_>,
+    ) {
         let me = event.entity;
         if !c::is_alive(host, me) {
             return;
@@ -1340,7 +1732,9 @@ fn save_phyl(host: &mut dyn ServerHost, phyl: EntityRef) {
 
 fn phylactery_tick(host: &mut dyn ServerHost, me: EntityRef) {
     if !PHYLS.read(me.id(), |p| p.loaded) {
-        let saved = PHYL_SAVED.get(host, Holder::Entity(me.id())).unwrap_or_default();
+        let saved = PHYL_SAVED
+            .get(host, Holder::Entity(me.id()))
+            .unwrap_or_default();
         PHYLS.with(me.id(), |p| {
             p.loaded = true;
             p.saved = saved;
@@ -1348,7 +1742,11 @@ fn phylactery_tick(host: &mut dyn ServerHost, me: EntityRef) {
         let _ = sync::set_flag(host, me, 1, is_reforming(me.id()));
     }
     // `checkDespawn`: gone on Peaceful.
-    if me.level(host).and_then(|l| l.difficulty(host)).is_some_and(|d| d == "peaceful") {
+    if me
+        .level(host)
+        .and_then(|l| l.difficulty(host))
+        .is_some_and(|d| d == "peaceful")
+    {
         me.discard(host);
         return;
     }
@@ -1374,13 +1772,29 @@ fn phylactery_tick(host: &mut dyn ServerHost, me: EntityRef) {
     let p = c::pos(host, me);
     if age % 20 == 0 {
         let y = c::body_y(host, me, 0.8);
-        c::particles(host, me, "minecraft:soul_fire_flame", [p[0], y, p[2]], 1, [0.15, 0.15, 0.15], 0.005);
+        c::particles(
+            host,
+            me,
+            "minecraft:soul_fire_flame",
+            [p[0], y, p[2]],
+            1,
+            [0.15, 0.15, 0.15],
+            0.005,
+        );
     }
     let left = PHYLS.read(me.id(), |p| p.saved.reform_ticks);
     if left >= 0 {
         let angle = age as f64 * 0.4;
         let y = c::body_y(host, me, 0.6);
-        c::particles(host, me, "minecraft:soul", [p[0] + angle.cos() * 0.8, y, p[2] + angle.sin() * 0.8], 1, [0.0, 0.05, 0.0], 0.01);
+        c::particles(
+            host,
+            me,
+            "minecraft:soul",
+            [p[0] + angle.cos() * 0.8, y, p[2] + angle.sin() * 0.8],
+            1,
+            [0.0, 0.05, 0.0],
+            0.01,
+        );
         if left % 100 == 0 && left > 0 {
             c::sound(host, me, "minecraft:block.beacon.ambient", 2.0, 0.5);
         }
@@ -1405,11 +1819,23 @@ fn begin_reform(host: &mut dyn ServerHost, phyl: EntityRef, lich: EntityRef) {
     phyl.add_tag(host, REFORMING_TAG);
     let _ = sync::set_flag(host, phyl, 1, true);
     // A trail of souls from the body to the phylactery.
-    let a = [c::pos(host, lich)[0], c::body_y(host, lich, 0.6), c::pos(host, lich)[2]];
-    let b = [c::pos(host, phyl)[0], c::body_y(host, phyl, 0.7), c::pos(host, phyl)[2]];
+    let a = [
+        c::pos(host, lich)[0],
+        c::body_y(host, lich, 0.6),
+        c::pos(host, lich)[2],
+    ];
+    let b = [
+        c::pos(host, phyl)[0],
+        c::body_y(host, phyl, 0.7),
+        c::pos(host, phyl)[2],
+    ];
     for i in 0..=20 {
         let t = i as f64 / 20.0;
-        let p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+        let p = [
+            a[0] + (b[0] - a[0]) * t,
+            a[1] + (b[1] - a[1]) * t,
+            a[2] + (b[2] - a[2]) * t,
+        ];
         c::particles(host, phyl, "minecraft:soul", p, 2, [0.1, 0.1, 0.1], 0.01);
     }
     c::sound(host, phyl, "minecraft:particle.soul_escape", 3.0, 0.6);
@@ -1429,7 +1855,20 @@ fn reform_lich(host: &mut dyn ServerHost, phyl: EntityRef) {
     let p = c::pos(host, phyl);
     let angle = c::rand_f32() as f64 * std::f64::consts::TAU;
     let mut at = [p[0] + angle.cos() * 1.5, p[1], p[2] + angle.sin() * 1.5];
-    if level.has_collisions(host, [at[0] - 0.45, at[1], at[2] - 0.45, at[0] + 0.45, at[1] + 2.5, at[2] + 0.45]).unwrap_or(true) {
+    if level
+        .has_collisions(
+            host,
+            [
+                at[0] - 0.45,
+                at[1],
+                at[2] - 0.45,
+                at[0] + 0.45,
+                at[1] + 2.5,
+                at[2] + 0.45,
+            ],
+        )
+        .unwrap_or(true)
+    {
         at = p;
     }
     let Some(lich) = level.spawn_mob(host, LICH, at, SpawnReason::MobSummoned) else {
@@ -1454,8 +1893,24 @@ fn reform_lich(host: &mut dyn ServerHost, phyl: EntityRef) {
         }
     }
     let mid = c::body_y(host, lich, 0.5);
-    c::particles(host, lich, "minecraft:soul_fire_flame", [at[0], mid, at[2]], 60, [0.5, 1.0, 0.5], 0.05);
-    c::particles(host, lich, "minecraft:large_smoke", [at[0], mid, at[2]], 30, [0.5, 1.0, 0.5], 0.02);
+    c::particles(
+        host,
+        lich,
+        "minecraft:soul_fire_flame",
+        [at[0], mid, at[2]],
+        60,
+        [0.5, 1.0, 0.5],
+        0.05,
+    );
+    c::particles(
+        host,
+        lich,
+        "minecraft:large_smoke",
+        [at[0], mid, at[2]],
+        30,
+        [0.5, 1.0, 0.5],
+        0.02,
+    );
     c::sound(host, lich, "minecraft:entity.wither.spawn", 1.0, 1.4);
     speak(host, lich, "reform", vec![]);
     dread_presence(host, lich);
@@ -1478,15 +1933,34 @@ fn reform_lich(host: &mut dyn ServerHost, phyl: EntityRef) {
 fn phylactery_death(host: &mut dyn ServerHost, me: EntityRef) {
     let p = c::pos(host, me);
     let y = c::body_y(host, me, 0.6);
-    c::particles(host, me, "minecraft:soul", [p[0], y, p[2]], 40, [0.4, 0.4, 0.4], 0.08);
+    c::particles(
+        host,
+        me,
+        "minecraft:soul",
+        [p[0], y, p[2]],
+        40,
+        [0.4, 0.4, 0.4],
+        0.08,
+    );
     c::sound(host, me, "minecraft:block.glass.break", 2.0, 0.5);
     c::sound(host, me, "minecraft:entity.wither.death", 0.6, 1.6);
     if is_reforming(me.id()) {
         // The Lich had nowhere left to go: this is its true death.
-        if let Some(player) = LivingRef::new(me).kill_credit(host).and_then(|k| c::as_player(host, k)) {
+        if let Some(player) = LivingRef::new(me)
+            .kill_credit(host)
+            .and_then(|k| c::as_player(host, k))
+        {
             boss::grant_advancement(host, player, ADVANCEMENT);
         }
-        broadcast(host, me, speech(Text::translate("entity.dndclasses.lich", vec![]), "unmade", vec![]));
+        broadcast(
+            host,
+            me,
+            speech(
+                Text::translate("entity.dndclasses.lich", vec![]),
+                "unmade",
+                vec![],
+            ),
+        );
     } else if let Some(lich) = find_lich(host, me) {
         let attacker = LivingRef::new(me).last_attacker(host);
         on_phylactery_destroyed(host, lich, attacker);
@@ -1495,8 +1969,22 @@ fn phylactery_death(host: &mut dyn ServerHost, me: EntityRef) {
 
 /// Registers the Lich's saves for creature study (`BossSaves` entries).
 pub fn register_saves() {
-    crate::d20::saves::register_mob_save(LICH, FROST_NOVA_SAVE, Ability::Con, BOSS_DC, true, FROST_NOVA_EFFECT);
-    crate::d20::saves::register_mob_save(LICH, DREAD_SAVE, Ability::Wis, BOSS_DC, false, DREAD_EFFECT);
+    crate::d20::saves::register_mob_save(
+        LICH,
+        FROST_NOVA_SAVE,
+        Ability::Con,
+        BOSS_DC,
+        true,
+        FROST_NOVA_EFFECT,
+    );
+    crate::d20::saves::register_mob_save(
+        LICH,
+        DREAD_SAVE,
+        Ability::Wis,
+        BOSS_DC,
+        false,
+        DREAD_EFFECT,
+    );
 }
 
 // ---- Client ----

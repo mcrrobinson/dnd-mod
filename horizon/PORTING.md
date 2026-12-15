@@ -71,3 +71,60 @@ See `STATUS.md` (one row per work package).
 - **Stubs to replace on merge** (`entities/stubs.rs`, `TODO(merge)`): `d20::roll_save`, `apply_condition`/`remove_condition`, `grapple_hold`/`grapple_release`; `systems::party_members`, `is_downed`, `is_dm`; `faction::goblin_may_target`. The d20 grapple calls back `entities::grapple_broken(holder, victim)` and `entities::grapple_holding(holder, victim)`.
 - **Still to port**: Troll, Basilisk, Gelatinous Cube, Mimic, River Pikehorn, Magmamunchers (+ Alpha), Mind Flayer, kobolds, Clockwork Sentinel, wyverns/drakes, the humanoid NPC races (dwarves, duergar, elves, hobbits, tieflings, gnomes, dragonborn, orcs, drow), bosses Lich (+ phylactery), Orc War Chief, Beholder, Matron Mother, Medusa, Ancient Red Dragon, and multipart dragons (`DragonPart`/layouts).
 
+### d20 (`src/d20/`, package d20)
+
+Rolls, sheets, saves and conditions. Everything takes the server host; creatures are `d20::Creature`
+(`Creature::player(PlayerRef)`, `Creature::of(host, EntityRef)`, `Creature::by_id(host, id)`), players keyed by UUID.
+
+- Sheet (`d20::sheet`, Java `AbilityScores`): `sheet(host, player) -> Arc<CharacterSheet>`, `score`, `modifier`,
+  `check_bonus`, `save_bonus`, `passive`, `proficiency`, `peek(uuid)`, `invalidate(host, player)`,
+  `register(id, dynamic, |host, player, c: &mut Contribution| ...)`. `Contribution` has the Java builder methods
+  (`base`, `add`, `set_at_least`, `shift`, `override_score`, `save_bonus`, `skill_bonus`, `check_bonus`, `proficiency`,
+  `save_proficiency`, `check_proficiency_floor`, `advantage`/`disadvantage(RollFilter, ...)`, `reroll_natural_ones`,
+  `feature`, `crit_range`). Pure rules in `d20::scores` (`modifier(score)`, `proficiency_bonus(level)`, `Skill`,
+  `Proficiency`, `RollQuery`, `RollFilter`, `ClassAbilities`). Client copy: `sheet::client_sheet()`.
+  - Hooks for other packages: `sheet::set_level_source(fn(host, uuid) -> i32)` (systems: class level; default 1 when
+    classed), re-register `sheet::ASI` (systems: ability score improvements), `class_features::set_rage_source`,
+    `class_features::set_aura_source` (classes: Rage, Aura of Protection).
+- Rolls (`d20::dice`, `d20::checks`): `RollBuilder` (Java `D20.Builder`), `checks::skill / ability_check / save / flat`,
+  `d20::roll_d20(host, player, Advantage) -> Roll`, `dice::force` / `clear_forced` (forceroll), `dice::register_reroll`,
+  `dice::register_fumble_range`, `dice::wish_next`. Show with `d20::hud::show(host, player, &roll, Label)`.
+- Saves (`d20::saves`, Java `SavingThrow`): `saves::of(target, Ability, dc)` builder (`.label`, `.exposure_entity`,
+  `.exposure`, `.halves_damage`, `.tags`, `.advantage`, `.bonus`, `.on_success`, `.on_failure`, `.silent`, `.secret`,
+  `.main_panel`) then `.roll(host) -> SaveResult` (`succeeded`, `failed`, `damage(full)`, `duration(ticks)`,
+  `with_damage_multipliers`, `overruled`); shortcut `d20::roll_save(host, target, ability, dc, tags)`. Hooks:
+  `register_pre_roll`, `register_result_hook`, `register_reroll`; creature listings `register_mob_save`, `mob_saves`,
+  `of_entry`; `saved_this_tick`.
+- Text that crosses to the HUD is a `d20::Label` (translation key + args; `&str` converts as a key).
+- Conditions (`d20::conditions`, Java `Conditions`): `of(target, Condition)` builder (`.source(host, entity)`, `.source_name(_key)`,
+  `.key`, `.ticks`, `.save(ability, dc)`, `.transient_instance`) then `.apply(host)`; `has`, `mask`, `all`, `get`, `can_act`,
+  `can_move`, `remove`, `remove_from`, `remove_key`, `end_matching`; host-less `mask_by_entity_id`, `creature_cached`,
+  `player_uuid_cached`. Effects in `conditions::effects` (`register_mob_attack_mode`, `register_no_blind_spots`,
+  `blocked(host, player, what)`). Class hooks in `conditions::class_features` (`set_courage_source`, `set_berserker_check`,
+  `register_poison_immunity`). `/dndcondition` usages exported (`command::usages(prefix)`) so `/dm` can mount them.
+- Data-driven saves (`d20::save_rules`, Java `SaveRules`): `data/<ns>/saving_throws/*.json`, reloaded with `/reload`; feeds
+  `saves::mob_saves` for creature study.
+- Checks: `checks::Eligibility {Primary, Secondary, Untrained, None}` (`can_try`).
+- Perception (`d20::perception`): `Perceivable` + `register_provider`, `hide_block` / `hide_entity`, `register_target_handler`
+  (V key), `set_trap_sense`. Stealth: `stealth::register_concealment`, `stealth::factor`.
+- Lockpicking / traps: `lockpicking::{set_dungeon_dc, on_opened, on_spring, pick_lock}`; `traps::Trap` (world implements),
+  `traps::set_xp_sink` (systems: class XP; obstacles use it too).
+- Attacks: `attacks::{register_auto_crit, register_mode, register_damage_bonus, on_after_attack, set_weapon_bonus}`.
+  Persuasion: `persuasion::set_dc_shift` (campaign).
+- Feats (`d20::feats`): `Feat`, `has(host, uuid, feat)`; setters `set_feats_source`, `set_choose_feat`, `set_bolt`,
+  `set_boss_fight_near`, `set_rests_on`; `after_long_rest`.
+- Creature study (`d20::study`): `register_weakness`, `register_insight`; lore tags `dndclasses:lore/<id>`.
+- Grapple (`d20::grapple`): `Holder` trait (mobs implement `is_holding`, `break_free`, `entity`), `hold`, `hold_with_key`,
+  `release`, `is_held`, `escape_skill`.
+
+### obstacles (`src/obstacles/`, package d20)
+
+- `ObstacleType` trait (Java `ObstacleType`, same hooks; positions are `obstacles::At { level, pos }`), registered with
+  `obstacles::register_type(Arc<dyn ObstacleType>)` before `Hooks::blocks` runs. Blocks are declared from the type
+  (`state` = `sealed|open`, shapes/light by state, `dndclasses:obstacle` block entity).
+- `obstacles::groups`: `group`, `open`, `seal`, `reset`, `open_for`, `set_tier`, `set_reseal_ticks`, `configure`,
+  `claim_reward`, `data_int`, `set_data_int`, `fields` / `edit` (saved `Tier`, `Critical`, `ResealTicks`, `OpenedAt`,
+  `GroupSeed`, `Data`).
+- `obstacles::interactions`: `use_obstacle`, `solve`, `is_protected`, `alarm`; listeners `on_solved`, `on_alarm`;
+  `set_party(roll, assisters)` (party synergies). `obstacles::text` builds hint lines.
+- `obstacles::arcane_seal::set_anti_magic` (mobs: Beholder).

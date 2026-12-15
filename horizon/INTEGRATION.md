@@ -25,7 +25,5 @@ row once done.
 | magic | `wondrous/rod.rs` | `obstacles::interactions::is_protected` |
 | items | `potions.rs`, `staffs.rs`, `instruments.rs` class | `lifecycle::class_of` (or keep the `CHARACTER` read) |
 | items | `misc.rs` conditions | d20 conditions |
-| quest | `contracts.rs` party / XP | `party::members` / `same_party`; `progression::add_xp` |
-| quest | `mod.rs` party leave | `party::command::add_leave_listener` |
 | entities | `stubs.rs` party | `party::members_loaded(uuid)` (needs no host) |
 | entities | `stubs.rs` downed / dm | `downed::is_downed_now(uuid)`; `dm::is_dm` |

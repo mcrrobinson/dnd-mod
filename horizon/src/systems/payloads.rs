@@ -24,8 +24,9 @@ pub const DOWNED_HELP_HOLD: &str = "dndclasses:downed_help_hold";
 /// Open the Attunement Table screen (Java `open_attunement`).
 pub const OPEN_ATTUNEMENT: &str = "dndclasses:open_attunement";
 
-/// What the attunement screen asks for, with a node, subclass or entity id (Java
-/// `unlock_skill`, `equip_skill`, `rank_up_skill`, `bestiary_unlock`, `choose_subclass`).
+/// What the attunement screen asks for, with a node, subclass or entity id, or an ability's short
+/// key (Java `unlock_skill`, `equip_skill`, `rank_up_skill`, `bestiary_unlock`, `choose_subclass`,
+/// `ability_increase`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SkillAction {
     Unlock,
@@ -33,11 +34,18 @@ pub enum SkillAction {
     RankUp,
     BestiaryUnlock,
     ChooseSubclass,
+    IncreaseAbility,
 }
 
 impl SkillAction {
-    pub const ALL: [SkillAction; 5] =
-        [SkillAction::Unlock, SkillAction::Equip, SkillAction::RankUp, SkillAction::BestiaryUnlock, SkillAction::ChooseSubclass];
+    pub const ALL: [SkillAction; 6] = [
+        SkillAction::Unlock,
+        SkillAction::Equip,
+        SkillAction::RankUp,
+        SkillAction::BestiaryUnlock,
+        SkillAction::ChooseSubclass,
+        SkillAction::IncreaseAbility,
+    ];
 
     pub fn id(self) -> &'static str {
         match self {
@@ -46,6 +54,7 @@ impl SkillAction {
             SkillAction::RankUp => "dndclasses:rank_up_skill",
             SkillAction::BestiaryUnlock => "dndclasses:bestiary_unlock",
             SkillAction::ChooseSubclass => "dndclasses:choose_subclass",
+            SkillAction::IncreaseAbility => "dndclasses:ability_increase",
         }
     }
 
@@ -57,6 +66,8 @@ impl SkillAction {
             SkillAction::RankUp => actions::rank_up(host, player, id, false),
             SkillAction::BestiaryUnlock => actions::unlock_bestiary(host, player, id, false),
             SkillAction::ChooseSubclass => actions::choose_subclass(host, player, id, false),
+            SkillAction::IncreaseAbility => crate::d20::scores::ability_by_id(id)
+                .is_some_and(|a| actions::increase_ability(host, player, a, false)),
         };
     }
 }

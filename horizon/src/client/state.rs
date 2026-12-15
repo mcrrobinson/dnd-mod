@@ -12,6 +12,7 @@ use crate::systems::downed::stabilise::{HELPING, Helping};
 use crate::systems::downed::{DOWNED, Snapshot as DownedSnapshot};
 use crate::systems::party::events::{MemberView, PARTY_VIEW};
 use crate::systems::progression::{AllProgress, ClassProgress, PROGRESSION};
+use crate::systems::rest::{REST_VIEW, RestView};
 
 #[derive(Clone, Debug, Default)]
 pub struct Snapshot {
@@ -27,6 +28,8 @@ pub struct Snapshot {
     pub downed: DownedSnapshot,
     /// The Downed player the local player is helping up, if any.
     pub helping: Helping,
+    /// Charges, Hit Dice and the rest in progress (Java `RestSnapshot.client`).
+    pub rest: RestView,
     /// Client ticks in this world, for animations.
     pub ticks: u64,
 }
@@ -61,6 +64,7 @@ pub fn client_tick(host: &mut dyn ClientHost) {
         party: PARTY_VIEW.get_existing(host, holder).ok().flatten().unwrap_or_default(),
         downed: DOWNED.get_existing(host, holder).ok().flatten().unwrap_or_default(),
         helping: HELPING.get_existing(host, holder).ok().flatten().unwrap_or_default(),
+        rest: REST_VIEW.get_existing(host, holder).ok().flatten().unwrap_or_default(),
         ticks: get().ticks + 1,
     };
     *STATE.lock().unwrap_or_else(|e| e.into_inner()) = Some(snapshot);

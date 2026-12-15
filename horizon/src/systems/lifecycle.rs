@@ -185,6 +185,7 @@ pub fn on_join(host: &mut dyn ServerHost, uuid: u128) {
     let Some(player) = host.player(uuid) else { return };
     super::party::on_join(host, uuid);
     super::downed::events::on_join(host, player);
+    super::rest::on_join(host, player);
     // Touch the synced attachments so a first-time player gets them.
     let c = character(host, uuid);
     let _ = ancestry_of(host, uuid);
@@ -219,6 +220,7 @@ pub fn on_clone(host: &mut dyn ServerHost, event: &mod_api::PlayerCloneEvent<'_>
 pub fn on_respawned(host: &mut dyn ServerHost, uuid: u128) {
     if let Some(player) = host.player(uuid) {
         super::downed::events::on_respawned(host, player);
+        super::rest::on_respawned(host, player);
     }
     after_respawn(host, uuid, None);
 }
@@ -270,6 +272,8 @@ pub fn on_logout(host: &mut dyn ServerHost, uuid: u128) {
     super::party::on_logout(host, uuid);
     if let Some(player) = host.player(uuid) {
         super::downed::events::on_logout(host, player);
+        super::rest::session::cancel(host, player, None);
+        super::rest::on_logout(host, player);
     }
     super::downed::stabilise::forget(uuid);
     for s in specials::all() {

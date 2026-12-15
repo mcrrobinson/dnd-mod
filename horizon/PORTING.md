@@ -78,9 +78,16 @@ Other packages extend the systems through registries; call the `add_*`/`register
 | `class_info::class/race/subclass` | `class_info.json` / `race_info.json` (Java `ClassInfo`). |
 | `commands::add(usage, op_level, fn(host, source, invocation))` | Add a sub-command; `run_mod_command` routes by literals. Custom argument kinds `dndclasses:class`, `dndclasses:race`, `dndclasses:ancestry`. |
 | `class_events::add_bow(item_id)` | Modded bows Fighters can't draw. |
-| `rest::cancel_session`, `rest::charges::{can_afford, spend}`, `downed::{is_downed, as_healer}` | Stubs until the rest/downed parts land (same package). |
-| Payloads | `dndclasses:power_up` C2S bool, `dndclasses:powerup_effects` S2C bool, `dndclasses:character_pick` C2S, `dndclasses:character_state` S2C (`payloads.rs`). |
-| Game rule | `dndclasses:dnd_races` (bool, category `dndclasses:dnd`), was `dndRaces`. |
+| `party::{members, leader, same_party, online_members, nearby_members, broadcast, player_by_entity}` | Party reads (Java `PartyManager`). `party::command::add_leave_listener(fn(host, uuid))` (quests), `party::synergies::{add_side_roles, add_excluded}` (hirelings count as roles, DMs never count), `party::events::share_xp` (shared XP channels). |
+| `downed::{is_downed, is_downed_now, is_stable, saves, snapshot, tally, down, stabilise, revive, bleed_out, as_healer, add_after_downed}` | Downed state (Java `Downed`). `downed::saves::add_modifier(&'static DeathSaveModifier)` (bonus/advantage/reroll: feats, Halfling, party wipe), `downed::events::add_extra_ally` (hirelings keep a solo player Downed instead of Last Stand). |
+| `rest::{add_after_rest, add_refusal, add_danger}` | Java `RestEvents.AFTER_REST` / `ALLOW_REST`; `add_danger` is for boss fights (stops short rests and camps starting). |
+| `rest::{complete, complete_with, can_short_rest, can_long_rest, try_long_rest, forget_long_rest, is_resting, cancel_session, view}` | Rest actions and reads (tavern rooms call `can_long_rest`/`try_long_rest`). |
+| `rest::charges::{can_afford, spend, restore, set, add_temp, override_cost, cost, max}` / `rest::hit_dice::{set_remaining, set_con_modifier}` | Charges (Well Rested: `add_temp`) and Hit Dice; abilities sets the CON modifier. |
+| `rest::bed::add_rule(fn(host, player, bed_pos) -> Option<Rule>)` | Special beds (tavern rooms: `Rule { source: Tavern, asleep_ticks }`). |
+| `rest::camp::{use_campfire, is_bedroll, add_bedroll, set_perception}` | The Bedroll item's `use_on_block` on a lit campfire calls `use_campfire`; abilities sets the watch's Perception bonus. |
+| `rest::session::set_seat(sit, stand)` | The entities package's rest seat (Java `RestSeatEntity`). |
+| Payloads | `dndclasses:power_up` C2S bool, `dndclasses:powerup_effects` S2C bool, `dndclasses:character_pick` C2S, `dndclasses:character_state` S2C, `dndclasses:downed_give_up` C2S bool, `dndclasses:downed_help_hold` C2S VarInt (`payloads.rs`). Party, Downed and rest HUD state are synced attachments (`party_view`, `downed`, `helping`, `rest_view`). |
+| Game rules | Category `dndclasses:dnd`: `dnd_races` (was `dndRaces`), `dnd_rests`, `dnd_charge_trickle_minutes`, `dnd_death_saves`, `dnd_last_stand`, `dnd_pvp_downed`. |
 
 ### client (`src/client/`)
 
@@ -92,4 +99,4 @@ Other packages extend the systems through registries; call the `add_*`/`register
 | `client::state::get()` | Snapshot of the local player's synced attachments (character, ancestry, mana, progression), refreshed every client tick, for draw hooks that only get `&dyn ClientHost`. |
 | `client::outbox::queue(FnOnce(&mut dyn ClientHost))` | Defer work that needs `&mut ClientHost` (sending payloads, opening screens) from a `&dyn` hook. |
 | `client::events::on_special_fired(fn())` | Runs when the server confirms a special. |
-| `client::mana_hud::CHARGES` | Rest charges view the mana bar draws. |
+| `client::state::get().{party, downed, helping, rest}` | Party, Downed and rest views for HUDs. |

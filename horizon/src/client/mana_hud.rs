@@ -6,6 +6,7 @@
 use mod_api::{ClientHost, DrawContext, GuiLayerPlacement};
 
 use crate::core::mana::MANA_ICONS;
+use crate::systems::rest::RestView;
 use crate::systems::specials;
 
 /// GUI sprites (see the assets contract in STATUS.md): 9x9 pips, 7x7 gems.
@@ -22,31 +23,8 @@ pub fn register() {
     super::hud::add_layer("mana", GuiLayerPlacement::Above("minecraft:player_health".into()), draw);
 }
 
-/// What the charge gems show (the rest package fills it in; Java `RestSnapshot.client`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct ChargeView {
-    pub enabled: bool,
-    pub charges: i32,
-    pub max: i32,
-    pub temp: i32,
-    /// 0 none, 1 short, 2 long.
-    pub session_kind: i32,
-    pub session_progress: i32,
-    pub session_total: i32,
-}
-
-/// Set by the rest package's client side.
-pub static CHARGES: std::sync::Mutex<ChargeView> = std::sync::Mutex::new(ChargeView {
-    enabled: false,
-    charges: 0,
-    max: 0,
-    temp: 0,
-    session_kind: 0,
-    session_progress: 0,
-    session_total: 0,
-});
 /// Most gems drawn (Java `Charges.MAX_SHOWN`).
-pub const MAX_SHOWN: i32 = 8;
+pub const MAX_SHOWN: i32 = crate::systems::rest::charges::MAX_SHOWN;
 
 /// Top of the mana row: the first free row above the right-hand status bars (food at h - 39,
 /// extra mount heart rows 10px apiece, then the air bubbles while they show).
@@ -83,7 +61,7 @@ fn draw(host: &dyn ClientHost, draw: &mut dyn DrawContext) {
         let sprite = if i < mana.min(MANA_ICONS) { FULL_POWER } else { EMPTY_POWER };
         draw.sprite(sprite, [0.0, 0.0, 9.0, 9.0], [x + (i * 9) as f32 + 10.0, y, 9.0, 9.0], None);
     }
-    let rest = *CHARGES.lock().unwrap_or_else(|e| e.into_inner());
+    let rest = state.rest;
     let charges = rest.enabled && rest.max > 0;
     if charges {
         draw_charges(draw, rest, x, y);
@@ -92,7 +70,7 @@ fn draw(host: &dyn ClientHost, draw: &mut dyn DrawContext) {
     let progress = state.progress();
     if let Some(active) = progress.active_node() {
         let cost = specials::mana_cost_for(&progress, &active).min(MANA_ICONS);
-        let affordable = mana >= cost && (!charges || rest.charges + rest.temp >= active.charge_cost());
+        let affordable = mana >= cost && (!charges || rest.charges + rest.temp >= crate::systems::rest::charges::cost(Some(&active)));
         let color = if affordable { 0xFFE0_B040 } else { 0xFF50_5050 };
         // In the 1px gap below the pips.
         draw.fill([x + 10.0, y + 9.0, (cost * 9 - 1) as f32, 1.0], color);
@@ -100,7 +78,7 @@ fn draw(host: &dyn ClientHost, draw: &mut dyn DrawContext) {
 }
 
 /// The charge gems above the pips, right-aligned: full on the right, then empty, then temporary.
-fn draw_charges(draw: &mut dyn DrawContext, rest: ChargeView, x: f32, y: f32) {
+fn draw_charges(draw: &mut dyn DrawContext, rest: RestView, x: f32, y: f32) {
     let max = rest.max.min(MAX_SHOWN);
     let temp = rest.temp.min(3);
     let full = rest.charges.min(max);

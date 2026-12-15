@@ -21,3 +21,6 @@ and what the port does meanwhile. Code marks them `TODO(horizon-api)`.
 | No hurt-time read / use-action query | `Stabilise` interruptions, empty-hand check | a health drop interrupts; only an empty main hand may help |
 | Client vignette blend, heartbeat sound, outline / stranger particles | `DownedHud`, `DownedOutlineMixin` | red edge fills on the HUD; no sound, outline or particles |
 | Singleplayer host leaving can't be told from a normal logout | `DownedEvents.onLeave` | only `server_stopping` keeps the Downed state; a host leaving otherwise bleeds out |
+| No sleep start/stop hooks for players | `BedRest` (`EntitySleepEvents`) | sleep is polled every server tick; `sleep_finished_time` finishes rests when the night is skipped |
+| No client movement lock | `RestMovementLockMixin` (no moving while a rest is in progress) | moving more than 1.5 blocks interrupts the short rest instead |
+| No server boss-fight query | `RestSession.inBossFight`, `DownedCombat` boss check | `rest::add_danger` lets the entities package add it |

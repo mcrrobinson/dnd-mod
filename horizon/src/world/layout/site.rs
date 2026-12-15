@@ -61,7 +61,7 @@ pub trait Site {
     }
     /// A boolean key of the structure JSON (e.g. `desolate`), false when missing.
     fn flag(&self, key: &str) -> bool;
-    /// A string key of the structure JSON (e.g. an ancient lair's `color`), `None` when missing.
+    /// A string key of the structure JSON (e.g. an ancient lair's `color`, a dungeon's `theme`), `None` when missing.
     fn text(&self, _key: &str) -> Option<String> {
         None
     }

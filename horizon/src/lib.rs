@@ -6,9 +6,10 @@
 
 pub mod core;
 pub mod d20;
+pub mod obstacles;
 
 use mod_api::{
-    self, AddServerReloadListenersEvent, AttackEntityEvent, BreakBlockEvent, ClientHost, ClientTickPostEvent, EntityInteractEvent, EntityJoinLevelEvent,
+    self, AddServerReloadListenersEvent, AttackEntityEvent, BlocksEvent, BreakBlockEvent, ClientHost, ClientTickPostEvent, EntityInteractEvent, EntityJoinLevelEvent,
     EntityLeaveLevelEvent, Flow, GuiLayerDrawEvent, Host, HostSide, Hooks, InteractionResult, LevelRandomHost,
     LivingChangeTargetEvent, LivingDeathEvent, LivingVisibilityEvent, LivingIncomingDamageEvent, MobEffectAddedDetailEvent, PlayerLoggedInEvent, PlayerLoggedOutEvent,
     PlayerRespawnedEvent, RegisterCommandsEvent, RegisterGuiLayersEvent, Registrar, RegistrationContext,
@@ -26,10 +27,15 @@ struct DndMod;
 impl Hooks for DndMod {
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
         d20::register(r);
+        obstacles::register(r);
     }
 
     fn register_gui_layers(&self, _cx: &RegistrationContext, event: &mut RegisterGuiLayersEvent<'_>) {
         d20::register_gui_layers(event.layers);
+    }
+
+    fn blocks(&self, _cx: &RegistrationContext, event: &mut BlocksEvent<'_>) {
+        obstacles::blocks(event.blocks);
     }
 
     fn add_server_reload_listeners(&self, _host: &dyn Host, event: &mut AddServerReloadListenersEvent<'_>) {
@@ -42,10 +48,12 @@ impl Hooks for DndMod {
 
     fn server_tick(&self, host: &mut dyn ServerHost, _event: &mut ServerTickEvent<'_>) {
         d20::server_tick(host);
+        obstacles::server_tick(host);
     }
 
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
         d20::server_stopped();
+        obstacles::server_stopped();
     }
 
     fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
@@ -56,6 +64,7 @@ impl Hooks for DndMod {
 
     fn player_logged_out(&self, _host: &mut dyn ServerHost, event: &mut PlayerLoggedOutEvent<'_>) {
         d20::player_logged_out(event.player);
+        obstacles::player_logged_out(event.player);
     }
 
     fn player_respawned(&self, host: &mut dyn ServerHost, event: &mut PlayerRespawnedEvent<'_>) {
@@ -97,7 +106,7 @@ impl Hooks for DndMod {
     }
 
     fn break_block(&self, host: &mut dyn ServerHost, event: &mut BreakBlockEvent<'_>) -> Flow {
-        cancel_if(d20::break_block(host, event.pos))
+        cancel_if(d20::break_block(host, event.pos) || obstacles::on_break(host, event.pos))
     }
 
     fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {
@@ -105,7 +114,7 @@ impl Hooks for DndMod {
             HostSide::Server(host) => {
                 let c = event.click;
                 let main = matches!(c.hand, mod_api::Hand::Main);
-                cancel_if(d20::use_block(host, c.player, c.pos, main, c.stack.is_some()))
+                cancel_if(d20::use_block(host, c.player, c.pos, main, c.stack.is_some()) || obstacles::on_use(host, c.player, c.pos, c.hit.face, main, c.stack))
             }
             HostSide::Client(_) => Flow::Continue,
         }

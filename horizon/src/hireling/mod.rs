@@ -92,12 +92,19 @@ pub const NEVER_TARGET: &[&str] = &[
     "minecraft:iron_golem",
     "dndclasses:innkeeper",
     "dndclasses:hobbit",
-    "dndclasses:elf",
-    "dndclasses:dragonborn",
+    "dndclasses:wood_elf",
+    "dndclasses:elf_fletcher",
+    "dndclasses:elf_speaker",
+    "dndclasses:elf_warden",
+    "dndclasses:dragonborn_elder",
+    "dndclasses:dragonborn_templar",
     "dndclasses:tiefling_exile",
     "dndclasses:tiefling_pactbroker",
     "dndclasses:gnome_tinker",
-    "dndclasses:duergar",
+    "dndclasses:duergar_arbalester",
+    "dndclasses:duergar_factor",
+    "dndclasses:duergar_soldier",
+    "dndclasses:duergar_taskmaster",
 ];
 
 // ---- Runtime tables ----

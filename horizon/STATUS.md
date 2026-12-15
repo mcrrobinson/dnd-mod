@@ -10,4 +10,4 @@
 | items | horizon/items | items, armor, magic items, enchantments, potions, staffs, instruments, banner patterns, block behaviour | todo |
 | entities | horizon/entities | mobs, bosses, AI, renderers, geckolib conversion | todo |
 | world | horizon/world | structures, Underdark dimension, features | todo |
-| campaign | horizon/campaign | quests, factions, dialogue, DM, dungeons, tavern, raids, hirelings, music | todo |
+| campaign | horizon/campaign | quests, factions, dialogue, DM, dungeons, tavern, raids, hirelings, music | in progress: quest engine (data, manager, party sharing, rewards, drops, visits, `/quest`, synced Journal view, persistence), factions + reputation (`/rep`, kills, caps, rivals, decay, raid/bounty/trade/theft API) done; dialogue + Journal UI, tavern + hirelings in progress on sub-branches; dungeon runtime, DM mode, raids, music todo |

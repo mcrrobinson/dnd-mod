@@ -5,7 +5,9 @@
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 
-use mod_api::{BossBarColor, BossBarOverlay, BossBarRef, EntityRef, LevelRef, ServerHost, SoundSource, Text};
+use mod_api::{
+    BossBarColor, BossBarOverlay, BossBarRef, EntityRef, LevelRef, ServerHost, SoundSource, Text,
+};
 
 use super::access;
 use super::encounters::{self, Champion, MAX_PARTY};
@@ -22,6 +24,7 @@ pub const BAR_RANGE: f64 = 32.0;
 pub const CHAIN_TICKS: i64 = 60;
 pub const CHAINED_TAG: &str = "dndclasses.dungeon_champion_chained";
 pub const MATRIARCH_TAG: &str = "dndclasses.dungeon_champion_matriarch";
+// The champion's attribute modifier ids.
 const HEALTH_ID: &str = "dndclasses:champion_health";
 const DAMAGE_ID: &str = "dndclasses:champion_damage";
 const KNOCKBACK_ID: &str = "dndclasses:champion_knockback";
@@ -45,14 +48,40 @@ pub fn health_mult(party_size: usize) -> f64 {
 
 /// Makes `mob` the room's champion: health for the party, +25% damage, knockback resistance, its name, and
 /// the Grimclaw's chains.
-pub fn make(host: &mut dyn ServerHost, level: LevelRef, mob: EntityRef, champion: &Champion, party_size: usize) {
-    let Some(living) = host.living(mob) else { return };
+pub fn make(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    mob: EntityRef,
+    champion: &Champion,
+    party_size: usize,
+) {
+    let Some(living) = host.living(mob) else {
+        return;
+    };
     if champion.base_health > 0.0 {
         living.set_attribute_base(host, "minecraft:max_health", champion.base_health);
     }
-    encounters::add_modifier(host, mob, "minecraft:max_health", HEALTH_ID, health_mult(party_size) - 1.0);
-    encounters::add_modifier(host, mob, "minecraft:attack_damage", DAMAGE_ID, DAMAGE_BONUS);
-    add_flat(host, mob, "minecraft:knockback_resistance", KNOCKBACK_ID, KNOCKBACK_RESISTANCE);
+    encounters::add_modifier(
+        host,
+        mob,
+        "minecraft:max_health",
+        HEALTH_ID,
+        health_mult(party_size) - 1.0,
+    );
+    encounters::add_modifier(
+        host,
+        mob,
+        "minecraft:attack_damage",
+        DAMAGE_ID,
+        DAMAGE_BONUS,
+    );
+    add_flat(
+        host,
+        mob,
+        "minecraft:knockback_resistance",
+        KNOCKBACK_ID,
+        KNOCKBACK_RESISTANCE,
+    );
     if let Some(max) = living.max_health(host) {
         living.set_health(host, max);
     }
@@ -70,20 +99,53 @@ pub fn make(host: &mut dyn ServerHost, level: LevelRef, mob: EntityRef, champion
         let until = level.game_time(host).unwrap_or(0) + CHAIN_TICKS;
         live(|l| l.chained_until.insert(mob.id(), until));
         if let Some(p) = mob.position(host) {
-            access::sound(host, level, p, "minecraft:block.chain.place", SoundSource::Hostile, 2.0, 0.6);
+            access::sound(
+                host,
+                level,
+                p,
+                "minecraft:block.chain.place",
+                SoundSource::Hostile,
+                2.0,
+                0.6,
+            );
         }
     }
-    // TODO(merge): entities — the Ossuary Cube starts with `absorbed_stacks` stacks of `absorbed_loot` inside
-    // it (`GelatinousCubeEntity.absorb`); the Gelatinous Cube isn't ported yet.
+    // The Ossuary Cube starts with a few things already inside it, which it drops when it dies.
+    let cube = mob.kind(host).map(|k| k.id(host)).as_deref()
+        == Some(crate::entities::beasts::gelatinous_cube::ID);
+    if let (true, Some(table), Some(at)) =
+        (cube, champion.absorbed_loot.as_deref(), mob.position(host))
+        && champion.absorbed_stacks > 0
+    {
+        let stacks = level
+            .roll_loot(host, table, at, None, None)
+            .ok()
+            .flatten()
+            .unwrap_or_default();
+        for stack in stacks.into_iter().take(champion.absorbed_stacks as usize) {
+            let _ = crate::entities::beasts::gelatinous_cube::absorb(host, mob, stack);
+        }
+    }
 }
 
 fn add_flat(host: &mut dyn ServerHost, mob: EntityRef, attribute: &str, id: &str, amount: f64) {
-    let (Some(living), Ok(id)) = (host.living(mob), mod_api::Identifier::parse(id)) else { return };
-    if living.attribute_modifiers(host, attribute).is_some_and(|m| m.iter().any(|m| m.id == id)) {
+    let (Some(living), Ok(id)) = (host.living(mob), mod_api::Identifier::parse(id)) else {
+        return;
+    };
+    if living
+        .attribute_modifiers(host, attribute)
+        .is_some_and(|m| m.iter().any(|m| m.id == id))
+    {
         return;
     }
-    let modifier = mod_api::AttributeModifier::new(id, amount, mod_api::AttributeOperation::AddValue);
-    living.add_attribute_modifier(host, attribute, modifier, mod_api::ModifierLifetime::Permanent);
+    let modifier =
+        mod_api::AttributeModifier::new(id, amount, mod_api::AttributeOperation::AddValue);
+    living.add_attribute_modifier(
+        host,
+        attribute,
+        modifier,
+        mod_api::ModifierLifetime::Permanent,
+    );
 }
 
 pub fn is_champion(host: &dyn ServerHost, entity: EntityRef) -> bool {
@@ -95,14 +157,24 @@ fn tick_chained(host: &mut dyn ServerHost, level: LevelRef, champion: EntityRef)
     if !access::has_tag(host, champion, CHAINED_TAG) {
         return;
     }
-    let Some(living) = host.living(champion) else { return };
+    let Some(living) = host.living(champion) else {
+        return;
+    };
     let now = level.game_time(host).unwrap_or(0);
     let until = live(|l| l.chained_until.get(&champion.id()).copied()).unwrap_or(0);
     let hurt = living.health(host).unwrap_or(0.0) < living.max_health(host).unwrap_or(0.0);
     let at = champion.position(host).unwrap_or_default();
     if !hurt && now < until {
         if util::random_int(3) == 0 {
-            access::sound(host, level, at, "minecraft:block.chain.step", SoundSource::Hostile, 1.5, 0.5);
+            access::sound(
+                host,
+                level,
+                at,
+                "minecraft:block.chain.step",
+                SoundSource::Hostile,
+                1.5,
+                0.5,
+            );
         }
         return;
     }
@@ -111,9 +183,33 @@ fn tick_chained(host: &mut dyn ServerHost, level: LevelRef, champion: EntityRef)
     if let Some(m) = host.mob(champion) {
         m.set_no_ai(host, false);
     }
-    access::sound(host, level, at, "minecraft:block.chain.break", SoundSource::Hostile, 2.0, 0.6);
-    access::sound(host, level, at, "minecraft:entity.polar_bear.warning", SoundSource::Hostile, 2.5, 0.5);
-    access::particles(host, level, "minecraft:crit", [at[0], at[1] + 1.0, at[2]], [0.8, 0.6, 0.8], 0.2, 30);
+    access::sound(
+        host,
+        level,
+        at,
+        "minecraft:block.chain.break",
+        SoundSource::Hostile,
+        2.0,
+        0.6,
+    );
+    access::sound(
+        host,
+        level,
+        at,
+        "minecraft:entity.polar_bear.warning",
+        SoundSource::Hostile,
+        2.5,
+        0.5,
+    );
+    access::particles(
+        host,
+        level,
+        "minecraft:crit",
+        [at[0], at[1] + 1.0, at[2]],
+        [0.8, 0.6, 0.8],
+        0.2,
+        30,
+    );
     if mob_kind(host, champion) == "dndclasses:owlbear" {
         let _ = crate::entities::geo::sync::trigger(host, champion, "roar");
     }
@@ -122,7 +218,9 @@ fn tick_chained(host: &mut dyn ServerHost, level: LevelRef, champion: EntityRef)
         if !access::counts(host, p) {
             continue;
         }
-        let Some(pos) = p.entity().position(host) else { continue };
+        let Some(pos) = p.entity().position(host) else {
+            continue;
+        };
         let d = (pos[0] - at[0]).powi(2) + (pos[1] - at[1]).powi(2) + (pos[2] - at[2]).powi(2);
         if d <= BAR_RANGE * BAR_RANGE && best.is_none_or(|(b, _)| d < b) {
             best = Some((d, p));
@@ -133,7 +231,11 @@ fn tick_chained(host: &mut dyn ServerHost, level: LevelRef, champion: EntityRef)
     {
         m.set_target(host, Some(target));
     }
-    log::info!("[Dungeon] champion {} broke its chains ({})", mob_kind(host, champion), if hurt { "hurt" } else { "time" });
+    log::info!(
+        "[Dungeon] champion {} broke its chains ({})",
+        mob_kind(host, champion),
+        if hurt { "hurt" } else { "time" }
+    );
 }
 
 fn mob_kind(host: &dyn ServerHost, e: EntityRef) -> String {
@@ -141,16 +243,26 @@ fn mob_kind(host: &dyn ServerHost, e: EntityRef) -> String {
 }
 
 /// The ward's check on its champion: the chains, then the boss bar for players within 32 blocks.
-// TODO(merge): entities — the Mimic Matriarch's wake-up (`tickMatriarch`) waits for the Mimic.
+// TODO(port): the Mimic Matriarch's wake-up (`DungeonChampion.tickMatriarch`), with the gallery.
 pub fn tick(host: &mut dyn ServerHost, level: LevelRef, champion: EntityRef) {
     tick_chained(host, level, champion);
-    let Some(living) = host.living(champion) else { return };
+    let Some(living) = host.living(champion) else {
+        return;
+    };
     let bar = match live(|l| l.bars.get(&champion.id()).copied()) {
         Some(bar) => bar,
         None => {
             let id = format!("dndclasses:champion/e{}", champion.id());
-            let name = champion.name(host).map(Text::literal).unwrap_or_else(util::empty);
-            let Some(bar) = host.boss_bar(&id).or_else(|| host.create_boss_bar(&id, name).ok().flatten()) else { return };
+            let name = champion
+                .name(host)
+                .map(Text::literal)
+                .unwrap_or_else(util::empty);
+            let Some(bar) = host
+                .boss_bar(&id)
+                .or_else(|| host.create_boss_bar(&id, name).ok().flatten())
+            else {
+                return;
+            };
             bar.set_color(host, BossBarColor::White);
             bar.set_overlay(host, BossBarOverlay::Notched10);
             bar.set_max(host, 1000);
@@ -166,7 +278,8 @@ pub fn tick(host: &mut dyn ServerHost, level: LevelRef, champion: EntityRef) {
     for p in level.online_players(host).unwrap_or_default() {
         let near = !p.is_spectator(host).unwrap_or(false)
             && p.entity().position(host).is_some_and(|q| {
-                (q[0] - at[0]).powi(2) + (q[1] - at[1]).powi(2) + (q[2] - at[2]).powi(2) <= BAR_RANGE * BAR_RANGE
+                (q[0] - at[0]).powi(2) + (q[1] - at[1]).powi(2) + (q[2] - at[2]).powi(2)
+                    <= BAR_RANGE * BAR_RANGE
             });
         let shown = viewers.contains(&p);
         if near && !shown {
@@ -182,7 +295,10 @@ pub fn remove_bar(entity: u32) {
     live(|l| {
         l.chained_until.remove(&entity);
         if let Some(bar) = l.bars.remove(&entity) {
-            PENDING_REMOVAL.lock().unwrap_or_else(|e| e.into_inner()).push(bar);
+            PENDING_REMOVAL
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .push(bar);
         }
     });
 }
@@ -195,13 +311,17 @@ pub fn server_tick(host: &mut dyn ServerHost, tick: u64) {
     if tick.is_multiple_of(20) {
         let gone: Vec<u32> = live(|l| l.bars.keys().copied().collect::<Vec<u32>>())
             .into_iter()
-            .filter(|id| host.entity(*id).is_none_or(|e| !host.living(e).and_then(|l| l.alive(host)).unwrap_or(false)))
+            .filter(|id| {
+                host.entity(*id)
+                    .is_none_or(|e| !host.living(e).and_then(|l| l.alive(host)).unwrap_or(false))
+            })
             .collect();
         for id in gone {
             remove_bar(id);
         }
     }
-    let bars: Vec<BossBarRef> = std::mem::take(&mut *PENDING_REMOVAL.lock().unwrap_or_else(|e| e.into_inner()));
+    let bars: Vec<BossBarRef> =
+        std::mem::take(&mut *PENDING_REMOVAL.lock().unwrap_or_else(|e| e.into_inner()));
     for bar in bars {
         bar.remove(host);
     }

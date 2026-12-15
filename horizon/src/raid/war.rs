@@ -601,10 +601,8 @@ impl Raid {
             self.add_raider(host, level, goblins::WARRIOR, spawn);
         }
         if final_wave && let Some(warlord) = self.add_raider(host, level, goblins::WARLORD, spawn) {
-            // TODO(merge): entities — Java `GoblinWarlordEntity.setGuardPos(rally)`: the warlord holds the rally
-            // point between fights. The goblins' saved guard spot is private to `entities::goblins`; until it's
-            // exposed the warlord is steered to the rally like the warriors.
-            let _ = warlord;
+            // The warlord holds the rally point between fights.
+            goblins::set_guard_pos(host, warlord, self.rally);
         }
         if self.wave == 1 {
             let listeners = self.players_in_range(host, level);

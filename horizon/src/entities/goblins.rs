@@ -481,6 +481,20 @@ pub fn set_camp_center(host: &mut dyn ServerHost, goblin: EntityRef, center: [i3
     });
 }
 
+/// Posts a warlord at `pos`: it stays within [`GUARD_RADIUS`] blocks of it unless it's chasing something
+/// (Java `GoblinWarlordEntity.setGuardPos`; a goblin raid's rally point).
+pub fn set_guard_pos(host: &mut dyn ServerHost, goblin: EntityRef, pos: [i32; 3]) {
+    let _ = placed::GUARD_POS.set(host, Holder::Entity(goblin.id()), Some(pos));
+    if let Some(mob) = host.mob(goblin) {
+        mob.restrict_to(host, pos, GUARD_RADIUS);
+    }
+    brain(goblin.id(), |b| {
+        if b.camp_center.is_none() {
+            b.home = Some((pos, GUARD_RADIUS));
+        }
+    });
+}
+
 pub fn camp_center(goblin: u32) -> Option<[i32; 3]> {
     BRAINS.read(goblin, |b| b.camp_center)
 }

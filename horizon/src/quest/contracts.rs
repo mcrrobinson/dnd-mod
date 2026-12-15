@@ -1,5 +1,4 @@
-//! The other packages' APIs the campaign systems call, in one place. What is still a stub names its
-//! owner with `TODO(merge)`.
+//! The other packages' APIs the campaign systems call, in one place.
 
 use mod_api::{EntityRef, ItemStack, ServerHost};
 
@@ -75,7 +74,11 @@ pub fn share_class_xp(host: &mut dyn ServerHost, player: PlayerId, amount: i32, 
 ///
 /// Java never set `QuestHooks.magicItem`, so quest rewards always use the fallback table; kept as the
 /// hook point.
-pub fn magic_item(_host: &mut dyn ServerHost, _player: PlayerId, _rarity: &str) -> Option<ItemStack> {
+pub fn magic_item(
+    _host: &mut dyn ServerHost,
+    _player: PlayerId,
+    _rarity: &str,
+) -> Option<ItemStack> {
     None
 }
 

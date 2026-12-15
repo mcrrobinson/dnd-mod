@@ -3,6 +3,7 @@
 //! `world::layout`); the dimension registration is Horizon glue in `dimension`.
 
 pub mod dimension;
+pub mod drow;
 pub mod fungi;
 pub mod lair;
 pub mod landing;
@@ -41,5 +42,7 @@ pub fn structures() -> Vec<&'static crate::world::layout::StructureDef> {
         &lair::BASILISK_DEN,
         &lair::TROLL_BRIDGE,
         &lair::ILLITHID_COLONY,
+        &drow::DROW_OUTPOST,
+        &drow::DROW_SPIRE,
     ]
 }

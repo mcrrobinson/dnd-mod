@@ -16,6 +16,9 @@ pub enum Frame {
     World { origin: Pos },
     /// Local (a, y, b) written as if the front faced south, turned round `center` to face the real front.
     Oriented { center: Pos, rotation: Rotation },
+    /// [`Frame::Oriented`] mirrored across the front-back axis first (Java `DuergarPiece`): local a flips to -a,
+    /// and states and directions are mirrored east-west before they're turned.
+    Mirrored { center: Pos, rotation: Rotation },
     /// Vanilla `StructurePiece` orientation: x across the front, z from the front edge, y up from the box's
     /// floor; states written facing north.
     Facing { bbox: BBox, facing: Dir },
@@ -44,6 +47,7 @@ impl Frame {
         match *self {
             Frame::World { origin } => add(origin, [x, y, z]),
             Frame::Oriented { center, rotation } => add(center, rotation.rotate_pos([x, y, z])),
+            Frame::Mirrored { center, rotation } => add(center, rotation.rotate_pos([-x, y, z])),
             Frame::Facing { bbox, facing } => {
                 let wx = match facing {
                     Dir::North | Dir::South => bbox.min[0] + x,
@@ -65,6 +69,7 @@ impl Frame {
         match *self {
             Frame::World { .. } => local,
             Frame::Oriented { rotation, .. } => rotation.rotate(local),
+            Frame::Mirrored { rotation, .. } => rotation.rotate(Mirror::FrontBack.apply(local)),
             Frame::Facing { facing, .. } => {
                 if matches!(local, Dir::Up | Dir::Down) {
                     return local;
@@ -80,6 +85,7 @@ impl Frame {
         match *self {
             Frame::World { .. } => b,
             Frame::Oriented { rotation, .. } => b.rotated(rotation),
+            Frame::Mirrored { rotation, .. } => b.mirrored(Mirror::FrontBack).rotated(rotation),
             Frame::Facing { facing, .. } => {
                 let (mirror, rotation) = Self::facing_transform(facing);
                 b.mirrored(mirror).rotated(rotation)

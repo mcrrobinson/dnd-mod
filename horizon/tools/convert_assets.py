@@ -14,6 +14,7 @@ Run from anywhere with `python3 -I horizon/tools/convert_assets.py`. Regenerates
 Spawn egg models (parent minecraft:item/template_spawn_egg, gone in 26.3) are copied plainly;
 gen_registry.py replaces them afterwards.
 """
+import json
 import os
 import sys
 
@@ -198,6 +199,44 @@ def convert_models(counts):
         counts["blockstates"] += 1
 
 
+# Keys the Rust port reads that the Java en_us.json lacks: Java built these lines from literals or concatenation,
+# or the code's own fallback carries the English. Appended to the copied en_us.json; a key Java gains wins.
+PORT_LANG = [
+    # Java DungeonMaps.create: Text.translatable("item.dndclasses.dungeon_map", name) = "Map to %s".
+    ("item.dndclasses.dungeon_map.named", "Map to %s"),
+    # Java SendingStoneScreen's title, field and button (screen.dndclasses.sending_stone*), now a notice dialog.
+    ("item.dndclasses.sending_stone.screen.title", "Sending Stone"),
+    ("item.dndclasses.sending_stone.screen.label", "Message"),
+    ("item.dndclasses.sending_stone.screen.send", "Send"),
+    # Java ObstacleText.name: name + " (" + tier + ")"; cannot: name + ". " + who.
+    ("obstacle.dndclasses.name_tier", "%s (%s)"),
+    ("obstacle.dndclasses.cannot", "%s. %s"),
+    # Java SavingThrow: a failed save that would have halved the damage reads "full damage".
+    ("save.dndclasses.effect.half_damage.failure", "full damage"),
+    # The code's fallbacks (Java sent these as literals).
+    ("dialogue.dndclasses.trade_again", "Right-click again to trade."),
+    ("message.dndclasses.brewing_stand.paladin", "Paladins cannot brew potions!"),
+    ("message.dndclasses.staff.wizard_only", "Only Wizards can wield elemental staffs!"),
+]
+
+
+def add_port_lang(counts):
+    """Append PORT_LANG to the copied en_us.json, keeping the Java file's text byte for byte above it."""
+    path = os.path.join(OUT, "lang", "en_us.json")
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    have = json.loads(text)
+    extra = [(k, v) for k, v in PORT_LANG if k not in have]
+    if extra:
+        body = text.rstrip()
+        assert body.endswith("}"), "en_us.json doesn't end in }"
+        body = body[:-1].rstrip()
+        lines = ",\n".join("    %s: %s" % (json.dumps(k), json.dumps(v, ensure_ascii=False)) for k, v in extra)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(body + ",\n" + lines + "\n}\n")
+    counts["lang keys added for the port"] = len(extra)
+
+
 def check_lang():
     for f in hz.walk(os.path.join(SRC, "lang")):
         d = hz.load(os.path.join(SRC, "lang", f))
@@ -225,6 +264,7 @@ def main():
         counts[top] = n
     hz.copy(os.path.join(SRC, "sounds.json"), os.path.join(OUT, "sounds.json"))
     convert_models(counts)
+    add_port_lang(counts)
     check_lang()
 
     icon = os.path.join(SRC, "icon.png")

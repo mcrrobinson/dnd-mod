@@ -21,6 +21,8 @@ import hz_common as hz  # noqa: E402
 SRC = os.path.join(hz.SRC, "data")
 OUT = os.path.join(hz.HORIZON, "data")
 OWNED_BY_REGISTRY = "horizon"  # data/dndclasses/horizon/ is gen_registry.py's
+# Hand-written by a code package, not converted: the 26.3 enchantment definitions (the enchantments package).
+HAND_WRITTEN = ("enchantment",)
 
 FOLDERS = [  # 1.19.4 -> 26.3 (1.21 singular folders, 26.3 worldgen renames)
     ("recipes", "recipe"),
@@ -1150,7 +1152,7 @@ def main():
     hz.wipe(os.path.join(OUT, "minecraft"))
     if os.path.isdir(out_mod):
         for child in sorted(os.listdir(out_mod)):
-            if child != OWNED_BY_REGISTRY:
+            if child != OWNED_BY_REGISTRY and child not in HAND_WRITTEN:
                 hz.wipe(os.path.join(out_mod, child))
 
     worldgen_extra = {}

@@ -9,15 +9,17 @@ use super::util::PlayerId;
 pub fn add_server_reload_listeners(listeners: &mut dyn ServerReloadListeners) {
     super::reload::add(listeners, "factions", super::reload::factions);
     super::reload::add(listeners, "quests", super::reload::quests);
+    super::reload::add(listeners, crate::dm::encounter::FOLDER, super::reload::encounters);
 }
 
 pub fn register_commands(commands: &mut Vec<Command>) {
     super::command::register(commands);
     crate::faction::command::register(commands);
+    crate::dm::command::register(commands);
 }
 
 pub fn run_command(host: &mut dyn ServerHost, source: &CommandSource, command: &CommandInvocation) -> Flow {
-    for handler in [super::command::run, crate::faction::command::run] {
+    for handler in [super::command::run, crate::faction::command::run, crate::dm::command::run] {
         if let Flow::Cancel = handler(host, source, command) {
             return Flow::Cancel;
         }
@@ -28,6 +30,7 @@ pub fn run_command(host: &mut dyn ServerHost, source: &CommandSource, command: &
 pub fn player_logged_in(host: &mut dyn ServerHost, player: PlayerId) {
     crate::faction::sync(host, player);
     super::on_login(host, player);
+    crate::dm::on_login(host, player);
 }
 
 pub fn player_logged_out(_host: &mut dyn ServerHost, player: PlayerId) {
@@ -37,16 +40,19 @@ pub fn player_logged_out(_host: &mut dyn ServerHost, player: PlayerId) {
 pub fn server_tick(host: &mut dyn ServerHost, tick: u64) {
     crate::faction::tick(host, tick);
     super::server_tick(host, tick);
+    crate::dm::server_tick(host, tick);
 }
 
 pub fn level_tick_post(host: &mut dyn ServerHost, level: LevelRef) {
     if level.dimension().id(host).as_deref() == Some("minecraft:overworld") {
         super::overworld_tick(host);
+        crate::dm::overworld_tick(host);
     }
 }
 
 pub fn server_stopped() {
     super::server_stopped();
+    crate::dm::server_stopped();
 }
 
 /// A mob died: credit its killer (a player, or a pet's owner) for quests and reputation.

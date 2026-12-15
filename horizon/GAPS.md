@@ -18,3 +18,19 @@ and what the port does meanwhile. Code marks them `TODO(horizon-api)`.
 - **Hit reputation** (Java `ServerLivingEntityEvents.ALLOW_DAMAGE` → `FactionEvents.onHit`): the damage hooks
   get a level host without attachment access, so `hit_member` penalties aren't applied yet (`faction::on_hit`
   is ready for a server-host damage hook).
+- **SNBT to Compound** (Java `StringNbtReader.parse`, used by encounter `nbt`): no public parser (only
+  `item_from_snbt`); the campaign carries a small one (`dm::snbt`).
+- **Summon with spawn setup** (Java `MobEntity.initialize` after loading NBT): `summon` takes NBT the way
+  `/summon` does, which skips spawn setup. Encounters with `"initialize": true` summon with an empty compound
+  and merge the NBT afterwards; unverified that this runs `finalizeSpawn`.
+- **Block entity placement**: no call to place a block with block-entity data; encounter chests use
+  `/setblock ... minecraft:chest{LootTable:...}`. Particles (`/dm encounter clear` poof) likewise go through
+  `/particle`.
+- **DM veil tracking** (Java `DmEntityTrackerMixin`, `DmTracked`): no way to hide one player from chosen
+  clients. Veiled DMs fly, are invulnerable and silent, but other players can still see them.
+- **DM state for offline players**: DM / veil / grant flags are player attachments, so `/dm status` lists online
+  players only, and `/dm grant` can't target offline players. Resending the command tree after a grant
+  (Java `sendCommandTree`) has no API.
+- **DM damage / interaction gates**: freeze and veil need `living_incoming_damage`, attack, use and break hooks
+  that other packages also implement; exposed as `dm::blocks_damage`, `dm::blocks_interaction` and
+  `dm::untargetable` for the hook owners to call.

@@ -46,3 +46,8 @@ pub fn factions(files: Vec<(String, Vec<u8>)>) -> Box<dyn FnOnce() + Send> {
     let loaded = crate::faction::load(&files);
     Box::new(move || crate::faction::publish(loaded))
 }
+
+pub fn encounters(files: Vec<(String, Vec<u8>)>) -> Box<dyn FnOnce() + Send> {
+    let loaded = crate::dm::encounter::load(&files);
+    Box::new(move || crate::dm::encounter::publish(loaded))
+}

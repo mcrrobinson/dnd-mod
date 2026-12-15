@@ -675,38 +675,8 @@ impl GeoVisual for RustMonsterVisual {
     }
 }
 
-/// TODO(merge): items — `items::corrosion` (Java `magic/Corrosion`): the rust levels on a stack,
-/// the +N it eats first, armour and attack penalties, and crumbling. Until then the tags are
-/// read for real and a corrosion step is only logged.
-pub mod corrosion {
-    use mod_api::{EntityRef, EquipmentSlot, Host, Identifier, ItemStack, LivingRef, ServerHost};
-
-    /// Gear that rusts: iron, chain and gold, and the mod's metal sets.
-    pub const CORRODIBLE: &str = "dndclasses:corrodible";
-    /// What a rust monster eats off the floor: corrodible gear plus ingots, nuggets and raw ore.
-    pub const RUST_MONSTER_FOOD: &str = "dndclasses:rust_monster_food";
-
-    pub fn in_tag(host: &dyn Host, stack: &ItemStack, tag: &str) -> bool {
-        let Ok(id) = Identifier::parse(tag) else {
-            return false;
-        };
-        let tags = host.tags();
-        tags.key(&id).and_then(|key| tags.is_in_tag(stack.item(), key)).unwrap_or(false)
-    }
-
-    /// TODO(merge): items — `Corrosion.canCorrode` also spares attuned items.
-    pub fn can_corrode(host: &dyn Host, stack: Option<&ItemStack>) -> bool {
-        stack.is_some_and(|s| in_tag(host, s, CORRODIBLE))
-    }
-
-    /// TODO(merge): items — `Corrosion.corrode(holder, stack, slot)`: one step of rust.
-    pub fn corrode(host: &mut dyn ServerHost, holder: EntityRef, slot: EquipmentSlot) {
-        let stack = LivingRef::new(holder).equipment(host, slot);
-        let name = stack.and_then(|s| s.display_name_plain(host)).unwrap_or_default();
-        let who = holder.name(host).unwrap_or_default();
-        log::info!("[Rust] would corrode {name} ({who}, {slot:?}): items not merged");
-    }
-}
+/// Rust on gear (Java `magic/Corrosion`), owned by the magic items.
+pub use crate::magic::corrosion;
 
 #[cfg(test)]
 mod tests {

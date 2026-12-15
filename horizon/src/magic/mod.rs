@@ -3,9 +3,11 @@
 
 pub mod attunement;
 pub mod commands;
+pub mod corrosion;
 pub mod curse;
 pub mod data;
 pub mod effects;
+pub mod forge;
 pub mod gear;
 pub mod identify;
 pub mod inv;
@@ -51,6 +53,7 @@ pub fn register(r: &mut dyn mod_api::Registrar) {
     scrolls::register(r);
     loot::register(r);
     wondrous::register(r);
+    forge::register(r);
 }
 
 /// Once a second per player (Java `MagicEffects.secondTick`): stale bonds, lore identification,
@@ -61,6 +64,7 @@ pub fn second_tick(host: &mut dyn ServerHost, player: PlayerRef) {
     curse::second_tick(host, player);
     effects::second_tick(host, player);
     wondrous::second_tick(host, player);
+    forge::second_tick(host, player);
 }
 
 /// From `player_tick_post` on the server.

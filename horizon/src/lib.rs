@@ -400,6 +400,11 @@ impl Hooks for DndMod {
     }
 
     fn anvil_update(&self, host: HostSide, event: &mut AnvilUpdateEvent<'_>) -> Flow {
+        let read: &dyn mod_api::Host = match &host {
+            HostSide::Server(h) => &**h,
+            HostSide::Client(h) => &**h,
+        };
+        magic::corrosion::anvil_update(read, event.update);
         classes::anvil_update(host, event);
         Flow::Continue
     }
@@ -476,10 +481,12 @@ impl Hooks for DndMod {
 
     fn item_attribute_modifier(&self, event: &mut ItemAttributeModifierEvent<'_>) {
         magic::gear::item_attribute_modifier(event.stack, event.modifiers);
+        magic::corrosion::item_attribute_modifier(event.stack, event.modifiers);
     }
 
     fn item_tooltip(&self, host: &dyn ClientHost, event: &mut ItemTooltipEvent<'_>) {
         magic::names::item_tooltip(host, event.player, event.stack, event.lines);
+        magic::corrosion::item_tooltip(host, event.stack, event.lines);
     }
 
     fn modify_default_components(

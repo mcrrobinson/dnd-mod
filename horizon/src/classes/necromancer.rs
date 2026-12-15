@@ -194,7 +194,8 @@ pub fn activate(host: &mut dyn ServerHost, player: u128, rank: u8) -> bool {
     if rank >= BONE_WYVERN_RANK && !has_bone_wyvern(host, player) {
         let at = [center[0], center[1] + 1.5, center[2]];
         if let Some(entity) = level.spawn_mob(host, BONE_WYVERN, at, SpawnReason::MobSummoned) {
-            // TODO(merge): entities — `BoneWyvernEntity.setOwner(player)`; the owner tag stands in.
+            // `BoneWyvernEntity.setOwner(player)`: the SDK can't set an owner, so the Bone Wyvern reads its
+            // Necromancer from `owner_of_servant` (`entities::dragons::owner_of`).
             setup(host, entity, player, &tag, life);
         }
     }

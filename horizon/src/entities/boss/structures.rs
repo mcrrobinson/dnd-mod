@@ -185,7 +185,7 @@ pub type SlainCheck = fn(&mut dyn ServerHost, &Pending) -> bool;
 
 static SLAIN: std::sync::Mutex<Option<SlainCheck>> = std::sync::Mutex::new(None);
 
-/// Set by the dragons module (TODO: with the Ancient lairs).
+/// Set by the dragons module (`entities::dragons`, the Ancient lairs' slain state).
 pub fn set_slain_check(check: SlainCheck) {
     if let Ok(mut s) = SLAIN.lock() {
         *s = Some(check);

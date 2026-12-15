@@ -12,6 +12,7 @@ pub mod beasts;
 pub mod beholder;
 pub mod boss;
 pub mod common;
+pub mod dragons;
 pub mod geo;
 pub mod goblins;
 pub mod kobolds;
@@ -62,6 +63,13 @@ const SPECS: &[&MobSpec] = &[
     &underdark::drow::ELITE_SPEC,
     &underdark::drow::MATRON_SPEC,
     &settlement::dwarves::SPEC,
+    &dragons::WYVERN_SPEC,
+    &dragons::EMBER_SPEC,
+    &dragons::BONE_SPEC,
+    &dragons::CHASER_SPEC,
+    &dragons::FROST_SPEC,
+    &dragons::ANCIENT_SPEC,
+    &dragons::pikehorn::SPEC,
 ];
 
 fn spec(kind: &str) -> Option<&'static MobSpec> {
@@ -72,6 +80,7 @@ fn spec(kind: &str) -> Option<&'static MobSpec> {
 pub fn register(r: &mut dyn Registrar) {
     common::register_particles(r);
     interop::register();
+    dragons::register();
     for f in SPECS.iter().filter_map(|s| s.register) {
         f(r);
     }
@@ -98,6 +107,7 @@ pub fn entity_join(host: &mut dyn ServerHost, event: &mut EntityJoinLevelEvent<'
     settlement::orcs::note_entity(event.entity, event.kind, true);
     underdark::drow::note_entity(event.entity, event.kind, true);
     settlement::dwarves::note_entity(event.entity, event.kind, true);
+    dragons::note_entity(event.entity, event.kind, true);
     if event.kind == "minecraft:marker" {
         boss::structures::note_marker(host, event.entity, true);
     }
@@ -120,6 +130,7 @@ pub fn entity_leave(host: &mut dyn ServerHost, event: &mut EntityLeaveLevelEvent
     settlement::orcs::note_entity(event.entity, event.kind, false);
     underdark::drow::note_entity(event.entity, event.kind, false);
     settlement::dwarves::note_entity(event.entity, event.kind, false);
+    dragons::note_entity(event.entity, event.kind, false);
     if event.kind == "minecraft:marker" {
         boss::structures::note_marker(host, event.entity, false);
     }
@@ -215,6 +226,7 @@ pub fn server_tick(host: &mut dyn ServerHost) {
     boss::structures::tick(host);
     kobolds::server_tick(host);
     underdark::drow::server_tick(host);
+    dragons::server_tick(host);
 }
 
 /// `Hooks::music`: boss fight tracks.
@@ -229,6 +241,7 @@ pub fn server_stopped() {
     interop::d20::clear_holders();
     settlement::orcs::clear();
     underdark::drow::clear();
+    dragons::server_stopped();
     for clear in SPECS.iter().filter_map(|s| s.clear) {
         clear();
     }
@@ -245,6 +258,13 @@ pub fn grapple_broken(holder: u32, victim: u32) {
 
 /// `Hooks::entity_interact`: right-clicking a mob (a dormant mimic wakes and bites).
 pub fn interact(host: mod_api::HostSide<'_>, event: &mut mod_api::EntityInteractEvent<'_>) -> Option<mod_api::InteractionResult> {
+    if event.kind == dragons::pikehorn::ID {
+        return dragons::pikehorn::interact(host, event);
+    }
+    if dragons::refuses_interact(event.kind) {
+        // The `wolf` template would take a bone, sit or wear armour: none of it is the Java dragons'.
+        return Some(mod_api::InteractionResult::Consume);
+    }
     if event.kind == beasts::magmamuncher::MUNCHER {
         let refused = match &host {
             mod_api::HostSide::Server(h) => beasts::magmamuncher::refuses_item(&**h, event.stack),

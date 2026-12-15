@@ -500,7 +500,7 @@ impl LairPiece {
             let at = add(self.center, [if i == 0 { 5 } else { -5 }, 1, 0]);
             let yaw = b.random.next_float() * 360.0;
             let mut nbt = place::mob_nbt(self.kind.dragon(), at, yaw, true);
-            // TODO(merge): entities — LairDragonEntity.setLair reads this attachment.
+            // `entities::dragons::LAIR` reads it (Java `LairDragonEntity.setLair`).
             place::attach(
                 &mut nbt,
                 "lair",

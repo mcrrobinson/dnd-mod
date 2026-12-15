@@ -8,10 +8,16 @@ pub mod core;
 pub mod d20;
 
 use mod_api::{
-    self, ClientHost, ClientTickPostEvent, GuiLayerDrawEvent, Hooks, PlayerLoggedInEvent, PlayerLoggedOutEvent,
-    PlayerRespawnedEvent, RegisterGuiLayersEvent, Registrar, RegistrationContext, ServerHost, ServerStoppedEvent,
-    ServerTickEvent,
+    self, AttackEntityEvent, BreakBlockEvent, ClientHost, ClientTickPostEvent, EntityInteractEvent, EntityJoinLevelEvent,
+    EntityLeaveLevelEvent, Flow, GuiLayerDrawEvent, Host, HostSide, Hooks, InteractionResult, LevelRandomHost,
+    LivingChangeTargetEvent, LivingDeathEvent, LivingIncomingDamageEvent, PlayerLoggedInEvent, PlayerLoggedOutEvent,
+    PlayerRespawnedEvent, RegisterCommandsEvent, RegisterGuiLayersEvent, Registrar, RegistrationContext,
+    RightClickBlockEvent, RightClickItemEvent, RunModCommandEvent, ServerHost, ServerStoppedEvent, ServerTickEvent,
 };
+
+fn cancel_if(cancel: bool) -> Flow {
+    if cancel { Flow::Cancel } else { Flow::Continue }
+}
 
 #[derive(Default)]
 struct DndMod;
@@ -54,5 +60,66 @@ impl Hooks for DndMod {
 
     fn gui_layer_draw(&self, host: &dyn ClientHost, event: &mut GuiLayerDrawEvent<'_>) {
         d20::gui_layer_draw(host, event.layer, event.draw);
+    }
+
+    fn register_commands(&self, _host: &mut dyn ServerHost, event: &mut RegisterCommandsEvent<'_>) {
+        d20::register_commands(event.commands);
+    }
+
+    fn run_mod_command(&self, host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>) -> Flow {
+        cancel_if(d20::run_command(host, event.command))
+    }
+
+    fn entity_join_level(&self, host: &mut dyn ServerHost, event: &mut EntityJoinLevelEvent<'_>) -> Flow {
+        d20::entity_join_level(host, event.entity, event.kind);
+        Flow::Continue
+    }
+
+    fn entity_leave_level(&self, _host: &mut dyn ServerHost, event: &mut EntityLeaveLevelEvent<'_>) {
+        d20::entity_leave_level(event.entity, event.kind);
+    }
+
+    fn living_death(&self, host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>) -> Flow {
+        d20::living_death(host, event.entity);
+        Flow::Continue
+    }
+
+    fn attack_entity(&self, host: &mut dyn ServerHost, event: &mut AttackEntityEvent<'_>) -> Flow {
+        cancel_if(u32::try_from(event.entity).is_ok_and(|id| d20::attack_entity(host, id)))
+    }
+
+    fn break_block(&self, host: &mut dyn ServerHost, _event: &mut BreakBlockEvent<'_>) -> Flow {
+        cancel_if(d20::player_action_blocked(host, None, "break"))
+    }
+
+    fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {
+        match host {
+            HostSide::Server(host) => cancel_if(d20::player_action_blocked(host, Some(event.click.player), "use block")),
+            HostSide::Client(_) => Flow::Continue,
+        }
+    }
+
+    fn right_click_item(&self, host: HostSide, event: &mut RightClickItemEvent<'_>) -> Flow {
+        match host {
+            HostSide::Server(host) => cancel_if(d20::player_action_blocked(host, Some(event.click.player), "use item")),
+            HostSide::Client(_) => Flow::Continue,
+        }
+    }
+
+    fn entity_interact(&self, host: HostSide, _event: &mut EntityInteractEvent<'_>) -> Option<InteractionResult> {
+        match host {
+            HostSide::Server(host) => d20::player_action_blocked(host, None, "use entity").then_some(InteractionResult::Fail),
+            HostSide::Client(_) => None,
+        }
+    }
+
+    fn living_incoming_damage(&self, _level: &mut dyn LevelRandomHost, event: &mut LivingIncomingDamageEvent<'_>) -> Flow {
+        d20::living_incoming_damage(event.entity, event.source, event.victim.position, event.container);
+        Flow::Continue
+    }
+
+    fn living_change_target(&self, host: &dyn Host, event: &mut LivingChangeTargetEvent<'_>) -> Flow {
+        d20::living_change_target(host, event.mob.entity(), event.new_target);
+        Flow::Continue
     }
 }

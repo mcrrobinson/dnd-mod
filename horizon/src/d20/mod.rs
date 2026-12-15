@@ -4,6 +4,7 @@
 
 pub mod checks;
 pub mod class_features;
+pub mod conditions;
 pub mod dice;
 pub mod hud;
 pub mod label;
@@ -108,7 +109,19 @@ pub fn recent_log(n: usize) -> Vec<String> {
 pub fn register(r: &mut dyn Registrar) {
     sheet::bootstrap();
     class_features::register();
+    conditions::register();
+    conditions::effects::register_keys(r);
+    conditions::command::register_arguments(r);
     hud::register(r);
+}
+
+pub fn register_commands(out: &mut Vec<mod_api::Command>) {
+    conditions::command::commands(out);
+}
+
+/// True when a d20 command handled it.
+pub fn run_command(host: &mut dyn ServerHost, cmd: &mod_api::CommandInvocation) -> bool {
+    conditions::command::run_root(host, cmd)
 }
 
 pub fn register_gui_layers(layers: &mut Vec<mod_api::GuiLayer>) {
@@ -118,26 +131,113 @@ pub fn register_gui_layers(layers: &mut Vec<mod_api::GuiLayer>) {
 pub fn server_tick(host: &mut dyn ServerHost) {
     sheet::tick();
     saves::tick(host);
+    conditions::ticker::tick(host);
 }
 
 pub fn server_stopped() {
     class_features::server_stopped();
+    conditions::class_features::server_stopped();
+    conditions::reset();
 }
 
 pub fn player_logged_in(host: &mut dyn ServerHost, player: u128) {
     if let Some(p) = host.player(player) {
         sheet::invalidate(host, p);
+        conditions::load(host, Creature::player(p));
     }
 }
 
 pub fn player_logged_out(player: u128) {
     sheet::forget(player);
     saves::forget(player);
+    conditions::unload_player(player);
 }
 
 pub fn player_respawned(host: &mut dyn ServerHost, player: u128) {
     if let Some(p) = host.player(player) {
         sheet::invalidate(host, p);
+        conditions::load(host, Creature::player(p));
+    }
+}
+
+/// A non-player entity joined a level: its saved conditions go live.
+pub fn entity_join_level(host: &mut dyn ServerHost, entity: u32, kind: &str) {
+    if kind == "minecraft:player" {
+        return;
+    }
+    if let Some(e) = host.entity(entity)
+        && host.living(e).is_some()
+    {
+        conditions::load(host, Creature { entity: e, player: None });
+    }
+}
+
+pub fn entity_leave_level(entity: u32, kind: &str) {
+    if kind != "minecraft:player" {
+        conditions::unload_entity(entity);
+    }
+}
+
+pub fn living_death(host: &mut dyn ServerHost, entity: u32) {
+    if let Some(c) = Creature::by_id(host, entity) {
+        conditions::end_matching(host, c, |_| true, conditions::EndReason::Death, None);
+    }
+}
+
+/// The acting player's attack on an entity; true cancels it.
+pub fn attack_entity(host: &mut dyn ServerHost, target: u32) -> bool {
+    let Some(p) = host.players().acting_player() else { return false };
+    let me = Creature::player(p);
+    if conditions::effects::blocked(host, me, "attack") {
+        return true;
+    }
+    let Some(t) = Creature::by_id(host, target) else { return false };
+    if conditions::effects::charm_refuses(host, me, t) {
+        return true;
+    }
+    let pickaxe = host
+        .living(p.entity())
+        .and_then(|l| l.hand_item(host, mod_api::Hand::Main))
+        .is_some_and(|s| {
+            let id = s.item().id(host);
+            let entry = mod_api::Identifier::parse(&id).ok().zip(mod_api::Identifier::parse("minecraft:item").ok());
+            entry.and_then(|(id, reg)| host.registry_entry_in_tag(&mod_api::RegistryEntry::new(reg, id), "minecraft:pickaxes")).unwrap_or(false)
+        });
+    if conditions::effects::statue_refuses(t, pickaxe) {
+        return true;
+    }
+    conditions::effects::break_charm_on_hit(host, me, t);
+    false
+}
+
+/// An Incapacitated player's block/item/entity use or block break; true cancels it.
+pub fn player_action_blocked(host: &mut dyn ServerHost, player: Option<u128>, what: &str) -> bool {
+    let p = match player {
+        Some(u) => host.player(u),
+        None => host.players().acting_player(),
+    };
+    p.is_some_and(|p| conditions::effects::blocked(host, Creature::player(p), what))
+}
+
+/// Condition damage multipliers in the host-less damage hook.
+pub fn living_incoming_damage(target: i32, source: &mod_api::HurtSource<'_>, victim: [f64; 3], container: &mut mod_api::DamageContainer) {
+    let (Ok(target), amount) = (u32::try_from(target), container.new_damage()) else { return };
+    let attacker = u32::try_from(source.causing).ok();
+    let melee = source.direct >= 0 && source.direct == source.causing;
+    let projectile = source.direct >= 0 && source.direct != source.causing;
+    let distance = source.position.map(|p| (0..3).map(|i| (p[i] - victim[i]).powi(2)).sum::<f64>().sqrt());
+    let changed = conditions::effects::modify_damage(target, attacker, melee, projectile, distance, amount);
+    if (changed - amount).abs() > f32::EPSILON {
+        container.set_new_damage(changed);
+    }
+}
+
+/// A mob picking a target; clears it when conditions forbid it.
+pub fn living_change_target(host: &dyn Host, mob: EntityRef, new_target: &mut Option<mod_api::LivingRef>) {
+    if let Some(t) = *new_target
+        && conditions::effects::blocks_target(host, conditions::creature_cached(mob), conditions::creature_cached(t.entity()))
+    {
+        *new_target = None;
     }
 }
 

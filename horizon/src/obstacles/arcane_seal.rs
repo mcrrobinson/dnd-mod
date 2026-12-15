@@ -24,7 +24,7 @@ pub const GREATER_ID: &str = "dndclasses:greater_arcane_seal";
 
 /// Whether Anti-Magic stops this player (and tells them so). From the mobs package (the Beholder).
 pub type AntiMagic = fn(&mut dyn ServerHost, PlayerRef) -> bool;
-// TODO(merge): mobs — `obstacles::arcane_seal::set_anti_magic(anti_magic_effect::blocks)`.
+// Set by the entities package (`entities::beholder::anti_magic_blocks`).
 static ANTI_MAGIC: RwLock<Option<AntiMagic>> = RwLock::new(None);
 
 pub fn set_anti_magic(f: AntiMagic) {

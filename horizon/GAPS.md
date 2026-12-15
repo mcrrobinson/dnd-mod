@@ -518,6 +518,12 @@ What the converted resources and JSON declarations can't express yet. The per-id
   they draw as the template. Not ported: the Trial of Strength and Blood-Sworn records (`OrcTrial`, `BloodSworn`: the
   Fighting Pit's drum needs `RacialHomes.Visit.pieceAt`), OrcLaw (the Longhouse hoard: same), the hold key lookup for
   orcs without an `orc_home` attachment, and the Quartermaster's trades (no merchant offers on a mod mob).
+- **Beholder** (`entities/beholder.rs`): no multipart hit shapes, so its eyestalks can't be struck shut
+  (`beholder::shut_eye` is ready for a part hook); ray origins are the eye bones' rest pivots. The `zombie` template
+  has no flying speed (a constant) and still burns in daylight (its lair is underground); body control isn't
+  disabled, so the body turns to the head over a few ticks. The rift on death checks for the lair floor's obsidian
+  pupil under its home instead of `getStructureContaining(home, beholder_lair)`; spawn-override Beholders don't look
+  up their cavern's home. `DragonSaves.isUnaffected` isn't exposed, so every enervation victim saves.
 ## classes
 
 | Gap | Java | Port meanwhile |

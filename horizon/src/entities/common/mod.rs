@@ -89,6 +89,8 @@ const PARTICLES: &[&str] = &[
     "minecraft:sculk_soul",
     "minecraft:item_snowball",
     "minecraft:campfire_cosy_smoke",
+    "minecraft:dust",
+    "minecraft:reverse_portal",
 ];
 
 fn particle_keys() -> &'static OnceLock<HashMap<&'static str, ParticleKey>> {
@@ -119,6 +121,14 @@ pub fn particles(
         return;
     };
     level.send_particles(host, &ParticleOptions::simple(key), None, at, spread, speed, count);
+}
+
+/// `DustParticleEffect(rgb, scale)` particles in `entity`'s level.
+pub fn dust(host: &mut dyn ServerHost, entity: EntityRef, rgb: [f32; 3], scale: f32, at: [f64; 3], count: i32, spread: [f64; 3]) {
+    let (Some(key), Some(level)) = (particle("minecraft:dust"), entity.level(host)) else {
+        return;
+    };
+    level.send_particles(host, &ParticleOptions::dust(key, rgb, scale), None, at, spread, 0.0, count);
 }
 
 /// Block crumbs of the block under `entity` (`BlockStateParticleEffect(BLOCK, state)`).

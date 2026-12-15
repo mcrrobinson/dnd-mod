@@ -300,7 +300,7 @@ impl CavernPiece {
         if c.contains(home) {
             let yaw = random.next_float() * 360.0;
             let mut nbt = place::mob_nbt("dndclasses:beholder", home, yaw, true);
-            // TODO(merge): entities — BeholderEntity.setHome reads this attachment.
+            // Read by `entities::beholder` (Java BeholderEntity.setHome).
             place::attach(&mut nbt, "home", Nbt::compound().with("pos", Nbt::pos(home)));
             c.entity(nbt);
         }

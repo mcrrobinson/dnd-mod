@@ -9,6 +9,7 @@
 //! `lib.rs` calls the functions at the bottom of this file from its hooks.
 
 pub mod beasts;
+pub mod beholder;
 pub mod boss;
 pub mod common;
 pub mod geo;
@@ -52,6 +53,7 @@ const SPECS: &[&MobSpec] = &[
     &settlement::orcs::CHAMPION_SPEC,
     &settlement::orcs::QUARTERMASTER_SPEC,
     &settlement::orcs::WAR_CHIEF_SPEC,
+    &beholder::SPEC,
 ];
 
 fn spec(kind: &str) -> Option<&'static MobSpec> {

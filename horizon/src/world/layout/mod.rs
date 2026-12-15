@@ -16,12 +16,14 @@ pub mod desolation;
 pub mod enclave;
 pub mod dir;
 pub mod families;
+pub mod fortress;
 pub mod obstacles;
 pub mod place;
 pub mod random;
 pub mod sanctum;
 pub mod site;
 pub mod spread;
+pub mod stronghold;
 pub mod temple;
 pub mod village;
 
@@ -161,6 +163,8 @@ pub fn structures() -> Vec<&'static StructureDef> {
         &village::HOBBIT_VILLAGE,
         &enclave::ELVEN_ENCLAVE,
         &sanctum::BRIMSTONE_SANCTUM,
+        &fortress::DWARVEN_FORTRESS,
+        &stronghold::ORC_STRONGHOLD,
     ]
 }
 

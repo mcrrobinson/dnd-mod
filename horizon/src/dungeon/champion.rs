@@ -268,7 +268,8 @@ fn closest_player(
 /// it's still asleep (its bar stays hidden).
 fn tick_matriarch(host: &mut dyn ServerHost, level: LevelRef, champion: EntityRef) -> bool {
     use crate::entities::beasts::mimic;
-    if !access::has_tag(host, champion, MATRIARCH_TAG) || mob_kind(host, champion) != mimic::ID {
+    let is_mimic = mob_kind(host, champion) == mimic::ID;
+    if !is_mimic || !access::has_tag(host, champion, MATRIARCH_TAG) {
         return false;
     }
     let room = champion.tags(host).and_then(|tags| {

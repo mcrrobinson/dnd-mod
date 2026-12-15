@@ -57,8 +57,7 @@ impl Hooks for DndMod {
     }
 
     fn living_death(&self, host: &mut dyn ServerHost, event: &mut mod_api::LivingDeathEvent<'_>) -> mod_api::Flow {
-        entities::living_death(host, event);
-        mod_api::Flow::Continue
+        entities::living_death(host, event)
     }
 
     fn living_experience_drop(

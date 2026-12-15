@@ -103,12 +103,24 @@ pub fn damage_post(_level: &mut dyn LevelRandomHost, event: &mut LivingDamagePos
 }
 
 /// `Hooks::living_death`.
-pub fn living_death(host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>) {
+pub fn living_death(host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>) -> Flow {
+    if let Some(f) = spec(event.kind).and_then(|s| s.prevent_death)
+        && let Some(e) = host.entity(event.entity)
+        && f(host, e, event.source.damage_type)
+    {
+        event.cancelled = true;
+        return Flow::Cancel;
+    }
     if let Some(f) = spec(event.kind).and_then(|s| s.on_death)
         && let Some(e) = host.entity(event.entity)
     {
         f(host, e);
     }
+    Flow::Continue
+}
+
+fn no_drops(kind: &str, id: u32) -> bool {
+    spec(kind).and_then(|s| s.no_drops).is_some_and(|f| f(id))
 }
 
 /// `Hooks::living_experience_drop`: the Java's `experiencePoints` in place of the template's.
@@ -119,7 +131,7 @@ pub fn experience_drop(host: &mut dyn ServerHost, event: &mut LivingExperienceDr
     {
         event.amount = spec.xp;
     }
-    if host.entity(event.entity).is_some_and(|e| boss::minions::gives_nothing(host, e)) {
+    if no_drops(event.kind, event.entity) || host.entity(event.entity).is_some_and(|e| boss::minions::gives_nothing(host, e)) {
         event.amount = 0;
     }
 }
@@ -127,7 +139,7 @@ pub fn experience_drop(host: &mut dyn ServerHost, event: &mut LivingExperienceDr
 /// `Hooks::living_drops`: boss minions and no-loot encounter mobs drop nothing (Java
 /// `BossMinionDropMixin`).
 pub fn drops(host: &mut dyn ServerHost, event: &mut mod_api::LivingDropsEvent<'_>) -> Flow {
-    if host.entity(event.entity).is_some_and(|e| boss::minions::gives_nothing(host, e)) {
+    if no_drops(event.kind, event.entity) || host.entity(event.entity).is_some_and(|e| boss::minions::gives_nothing(host, e)) {
         event.drops.clear();
         event.cancelled = true;
         return Flow::Cancel;

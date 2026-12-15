@@ -240,6 +240,7 @@ pub static WARLORD_SPEC: MobSpec = MobSpec {
     on_hit: Some(warlord_hit),
     on_incoming: Some(on_incoming),
     on_death: Some(|host, e| WARLORD_FIGHT.on_death(host, e)),
+    ..MobSpec::BASE
 };
 
 /// Boss bar for players near a warlord fighting a player; turns red when it enrages.

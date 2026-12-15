@@ -485,3 +485,8 @@ What the converted resources and JSON declarations can't express yet. The per-id
 - **`MoveTowardsRestrictionGoal`** (Java `GoToWalkTargetGoal`) has no `GoalSpec`; goblins use a small mod goal.
 - **`Mob.setTarget` override** (goblins refuse orcs and players their faction standing protects): no target-change hook;
   the part's tick drops a refused target the next tick.
+- **Damage type tags** (troll: `dndclasses:troll_bane`, `bypasses_death_saves`): `HurtSource` has the type id only and
+  there is no tag read; the tags' members are listed in code.
+- **Troll burn credit** (`setAttacking`): no way to set the kill credit, so a troll burned by fire alone gives no
+  player-kill loot. Flint and steel / fire charge on a felled troll (`interactMob`) isn't ported: `entity_interact`
+  has no acting player or stack damage call; setting it alight by other means still finishes it.

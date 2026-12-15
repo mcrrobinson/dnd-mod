@@ -9,7 +9,7 @@ use std::sync::{Mutex, OnceLock, RwLock};
 
 use mod_api::{
     ActiveEffect, AttachmentType, AttributeModifier, AttributeOperation, ClientHost, Compound, EntityRef, Holder,
-    Identifier, KeyRegistration, ModifierLifetime, PayloadCodec, PayloadId, PlayerRef, Registrar, ServerHost,
+    Identifier, ModifierLifetime, PayloadCodec, PayloadId, PlayerRef, Registrar, ServerHost,
     SoundSource, ToClient, ToServer, VarInt,
 };
 
@@ -46,7 +46,8 @@ pub const GUARDIAN_RANGE: f64 = 4.0;
 pub const GUARDIAN_TICKS: u64 = 60;
 pub const GUARDIAN_RESTRAIN_TICKS: i32 = 20;
 
-pub const TOGGLE_KEY_ID: &str = "feat_toggle";
+/// Registered by the shared key list (`client::keys::FEAT_TOGGLE`).
+pub const TOGGLE_KEY_ID: &str = crate::client::keys::FEAT_TOGGLE;
 pub const TOGGLE_KEY_LABEL: &str = "key.dnd-classes.feat-toggle";
 
 macro_rules! feats {
@@ -731,7 +732,6 @@ static TOGGLE_TOKEN: OnceLock<ToServer<Empty>> = OnceLock::new();
 static CLEAVE_TOKEN: OnceLock<ToClient<Empty>> = OnceLock::new();
 
 fn register_payloads(r: &mut dyn Registrar) {
-    r.register_key_mapping(KeyRegistration::new(TOGGLE_KEY_ID, "key.keyboard.n").label(TOGGLE_KEY_LABEL).category("category.dnd-classes.dnd-classes"));
     let mut payloads = r.payload_handlers();
     let view = payloads.registrar("1");
     let choose = view.optional().play_to_server_typed::<ChooseFeatPacket>(PayloadId(CHOOSE_PAYLOAD.into()), |v, cx| {

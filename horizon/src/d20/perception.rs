@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
 use mod_api::{
-    ClientHost, CrosshairTarget, EntityRef, KeyRegistration, LevelRef, PayloadCodec, PayloadId, PlayerRef, Registrar, ServerHost,
+    ClientHost, CrosshairTarget, EntityRef, LevelRef, PayloadCodec, PayloadId, PlayerRef, Registrar, ServerHost,
     ToClient, ToServer, VarInt,
 };
 
@@ -39,7 +39,8 @@ pub const STUDY_RANGE: f64 = 16.0;
 /// How long a Search outlines what it found.
 pub const OUTLINE_TICKS: i32 = 100;
 
-pub const KEY_ID: &str = "study";
+/// Registered by the shared key list (`client::keys::STUDY`).
+pub const KEY_ID: &str = crate::client::keys::STUDY;
 pub const KEY_LABEL: &str = "key.dnd-classes.study";
 pub const STUDY_PAYLOAD: &str = "dndclasses:study";
 pub const PERCEIVED_PAYLOAD: &str = "dndclasses:perceived";
@@ -328,7 +329,6 @@ static PERCEIVED_TOKEN: OnceLock<ToClient<PerceivedPacket>> = OnceLock::new();
 static LAST_SEARCH: Mutex<Option<HashMap<u128, u64>>> = Mutex::new(None);
 
 pub(crate) fn register(r: &mut dyn Registrar) {
-    r.register_key_mapping(KeyRegistration::new(KEY_ID, "key.keyboard.v").label(KEY_LABEL).category("category.dnd-classes.dnd-classes"));
     let mut payloads = r.payload_handlers();
     let view = payloads.registrar("1");
     let study = view.optional().play_to_server_typed::<StudyPacket>(PayloadId(STUDY_PAYLOAD.into()), |value, cx| {

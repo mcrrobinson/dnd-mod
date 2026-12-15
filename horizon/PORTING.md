@@ -128,3 +128,48 @@ Rolls, sheets, saves and conditions. Everything takes the server host; creatures
 - `obstacles::interactions`: `use_obstacle`, `solve`, `is_protected`, `alarm`; listeners `on_solved`, `on_alarm`;
   `set_party(roll, assisters)` (party synergies). `obstacles::text` builds hint lines.
 - `obstacles::arcane_seal::set_anti_magic` (mobs: Beholder).
+### systems (`src/systems/`)
+
+Other packages extend the systems through registries; call the `add_*`/`register` functions from your own
+`register` path (they're plain statics, so registering before the first tick is enough).
+
+| Contract | Use |
+|-|-|
+| `specials::ClassSpecial` + `specials::register(&'static dyn ClassSpecial)` | One per class (classes package). Required: `class()`, `root_special()`. Optional: `nodes()`/`subclass_ids()`/`ranks()` (skill tree; registering also indexes it in `progression::tree`), `activate` (power key, default `root_special`), `mana_cost`, `after_activate`, `power_key_override` (Druid), `kill_xp`/`on_kill`, `modify_dealt_damage`/`modify_taken_damage`, `second_tick`, `forget`, `on_class_reset`, `after_stats_applied`, bestiary (`uses_bestiary`, `learns_from`, `bestiary_rank`), rests (`recharge_group`, `short_rest_charges`, `on_short_rest`), `attribute_bonuses` (skill attribute modifiers, applied by `attribute_rules`). |
+| `specials::add_gate` / `add_late_gate(fn(host, PlayerRef) -> bool)` | Return `true` to swallow a power-key press (before / after the mana check). |
+| `specials::power_up(host, player)` | What the Z key does on the server; `payloads::POWER_UP` calls it. |
+| `progression::add_xp(host, player, amount)` / `add_xp_modifier` | XP sources and multipliers (party share, feats). `progression::get/current/save` read and write `PROGRESSION` (per class, synced). `progression::tree::*` reads skill trees. |
+| `progression::actions::{unlock, equip, rank_up, set_rank, learn, unlock_bestiary, choose_subclass, clear_subclass, open_attunement, at_attunement_table}` | Spending progress; the blocks package's Attunement Table calls `open_attunement(host, player, pos)` (block id `dndclasses:attunement_table`). |
+| `progression::events::{add_kill_listener, add_second_listener, add_no_xp}` | Kill and per-second hooks (magic items, feats); `add_no_xp` for boss minions. |
+| `lifecycle::add_class_change_listener` / `add_race_listener` / `add_forget_listener` | React to `/dndclass set`, a picker choice, race change, logout. |
+| `lifecycle::change_class` / `change_race` / `class_of` / `race_of` / `active_race_of` (honours the `dnd_races` rule) / `ancestry_of` (`ANCESTRY` attachment) | Character reads and writes. |
+| `lifecycle::set_respawn_hint(uuid, text)` | Shown after the next respawn (Java `DnDClasses.respawnMessage`). |
+| `attribute_rules::add(fn(host, PlayerRef))` / `add_every_tick(rule, filter)` | Attribute rules re-run every second, on respawn and class change (Java `ClassAttributeRules`). |
+| `class_stats::apply/max_health/pick_health` | Per-class base attributes (Java `ClassStats`). |
+| `class_info::class/race/subclass` | `class_info.json` / `race_info.json` (Java `ClassInfo`). |
+| `commands::add(usage, op_level, fn(host, source, invocation))` | Add a sub-command; `run_mod_command` routes by literals. Custom argument kinds `dndclasses:class`, `dndclasses:race`, `dndclasses:ancestry`. |
+| `class_events::add_bow(item_id)` | Modded bows Fighters can't draw. |
+| `party::{members, leader, same_party, online_members, nearby_members, broadcast, player_by_entity}` | Party reads (Java `PartyManager`). `party::command::add_leave_listener(fn(host, uuid))` (quests), `party::synergies::{add_side_roles, add_excluded}` (hirelings count as roles, DMs never count), `party::events::share_xp` (shared XP channels). |
+| `downed::{is_downed, is_downed_now, is_stable, saves, snapshot, tally, down, stabilise, revive, bleed_out, as_healer, add_after_downed}` | Downed state (Java `Downed`). `downed::saves::add_modifier(&'static DeathSaveModifier)` (bonus/advantage/reroll: feats, Halfling, party wipe), `downed::events::add_extra_ally` (hirelings keep a solo player Downed instead of Last Stand). |
+| `rest::{add_after_rest, add_refusal, add_danger}` | Java `RestEvents.AFTER_REST` / `ALLOW_REST`; `add_danger` is for boss fights (stops short rests and camps starting). |
+| `rest::{complete, complete_with, can_short_rest, can_long_rest, try_long_rest, forget_long_rest, is_resting, cancel_session, view}` | Rest actions and reads (tavern rooms call `can_long_rest`/`try_long_rest`). |
+| `rest::charges::{can_afford, spend, restore, set, add_temp, override_cost, cost, max}` / `rest::hit_dice::{set_remaining, set_con_modifier}` | Charges (Well Rested: `add_temp`) and Hit Dice; abilities sets the CON modifier. |
+| `rest::bed::add_rule(fn(host, player, bed_pos) -> Option<Rule>)` | Special beds (tavern rooms: `Rule { source: Tavern, asleep_ticks }`). |
+| `rest::camp::{use_campfire, is_bedroll, add_bedroll, set_perception}` | The Bedroll item's `use_on_block` on a lit campfire calls `use_campfire`; abilities sets the watch's Perception bonus. |
+| `rest::session::set_seat(sit, stand)` | The entities package's rest seat (Java `RestSeatEntity`). |
+| Payloads | `dndclasses:power_up` C2S bool, `dndclasses:powerup_effects` S2C bool, `dndclasses:character_pick` C2S, `dndclasses:character_state` S2C, `dndclasses:downed_give_up` C2S bool, `dndclasses:downed_help_hold` C2S VarInt, `dndclasses:open_attunement` S2C, `dndclasses:{unlock_skill, equip_skill, rank_up_skill, bestiary_unlock, choose_subclass}` C2S String (`payloads.rs`). Party, Downed and rest HUD state are synced attachments (`party_view`, `downed`, `helping`, `rest_view`). |
+| Game rules | Category `dndclasses:dnd`: `dnd_races` (was `dndRaces`), `dnd_rests`, `dnd_charge_trickle_minutes`, `dnd_death_saves`, `dnd_last_stand`, `dnd_pvp_downed`. |
+
+### client (`src/client/`)
+
+| Contract | Use |
+|-|-|
+| `client::keys::on_press(id, fn(&mut dyn ClientHost))` | The key mappings in `keys::KEYS` (Z power-up, O skill tree, N feat toggle, K DM panel, V study, J journal, G instrument, B racial, Y roll) are registered here; packages attach the press. |
+| `client::hud::add_layer(name, placement, fn(&dyn ClientHost, &mut dyn DrawContext))` | HUD layers; register from `register`. |
+| `client::screens::ModScreen` + `screens::open(Box<dyn ModScreen>)` | One mod screen slot driven by the screen hooks. |
+| `client::state::get()` | Snapshot of the local player's synced attachments (character, ancestry, mana, progression), refreshed every client tick, for draw hooks that only get `&dyn ClientHost`. |
+| `client::outbox::queue(FnOnce(&mut dyn ClientHost))` | Defer work that needs `&mut ClientHost` (sending payloads, opening screens) from a `&dyn` hook. |
+| `client::events::on_special_fired(fn())` | Runs when the server confirms a special. |
+| `client::state::get().{party, downed, helping, rest}` | Party, Downed and rest views for HUDs. |
+| `client::guidebook::{set_feat_entries, set_codex}` | Feats and Obstacle Codex pages of the class guidebook. The item `dndclasses:class_guidebook` (items package) opens the book on use. |
+| `client::skill_tree::add_tab(ExtraTab)` | Character (abilities, feats) and Magic Items tabs of the skill tree / Attunement Table screen. |

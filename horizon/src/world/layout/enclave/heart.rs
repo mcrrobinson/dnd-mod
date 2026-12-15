@@ -6,7 +6,8 @@ use crate::world::layout::block::{AIR, BlockSpec, lantern, leaves};
 use crate::world::layout::canvas::{BBox, Canvas, Pos};
 use crate::world::layout::dir::Dir;
 use crate::world::layout::families::{
-    HEARTWOOD_PLANKS, HEARTWOOD_WOOD, LIVING_WOOD, MOONSTONE_BRICKS, POLISHED_MOONSTONE, STRIPPED_HEARTWOOD_LOG,
+    HEARTWOOD_PLANKS, HEARTWOOD_WOOD, LIVING_WOOD, MOONSTONE_BRICKS, POLISHED_MOONSTONE,
+    STRIPPED_HEARTWOOD_LOG,
 };
 use crate::world::layout::{Piece, PieceData};
 
@@ -71,7 +72,11 @@ fn climb(ring: &[[i32; 2]], i: usize) -> Dir {
 
 /// Which way the step in ring cell `i` faces: the way you come in going up.
 fn facing(ring: &[[i32; 2]], i: usize) -> Dir {
-    if i == 0 { climb(ring, 0) } else { climb(ring, i - 1) }
+    if i == 0 {
+        climb(ring, 0)
+    } else {
+        climb(ring, i - 1)
+    }
 }
 
 /// Local y of the stair block in ring cell `i`, or -1 where the stair doesn't pass.
@@ -89,7 +94,8 @@ pub fn ring_index(x: i32, z: i32) -> i32 {
 /// Whether local x/z is on the bridge deck round the trunk.
 pub fn is_deck(x: i32, z: i32) -> bool {
     let c = x.abs().max(z.abs());
-    (DECK_IN..=DECK_OUT).contains(&c) && f64::from(x * x + z * z) <= (f64::from(DECK_OUT) + 1.6).powi(2)
+    (DECK_IN..=DECK_OUT).contains(&c)
+        && f64::from(x * x + z * z) <= (f64::from(DECK_OUT) + 1.6).powi(2)
 }
 
 fn in_trunk(x: i32, y: i32, z: i32) -> bool {
@@ -112,7 +118,11 @@ impl HeartTree {
     pub fn bounds(o: Pos) -> BBox {
         BBox::new(
             [o[0] - REACH, o[1] - 4, o[2] - REACH],
-            [o[0] + REACH, o[1] + CANOPY_Y + CANOPY_HALF_HEIGHT + 2, o[2] + REACH],
+            [
+                o[0] + REACH,
+                o[1] + CANOPY_Y + CANOPY_HALF_HEIGHT + 2,
+                o[2] + REACH,
+            ],
         )
     }
 
@@ -139,11 +149,24 @@ impl HeartTree {
 
     /// Roots flaring out 3 blocks from each face and corner, sinking into the ground.
     fn roots(&self, b: &mut Eb) {
-        let dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+        let dirs = [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+            [1, 1],
+            [1, -1],
+            [-1, 1],
+            [-1, -1],
+        ];
         for d in dirs {
             let diagonal = d[0] != 0 && d[1] != 0;
             for step in (if diagonal { 2 } else { 1 })..=3 {
-                let reach = if diagonal { TRUNK + step - 1 } else { TRUNK + step };
+                let reach = if diagonal {
+                    TRUNK + step - 1
+                } else {
+                    TRUNK + step
+                };
                 let (x, z) = (d[0] * reach, d[1] * reach);
                 let height = 3 - step;
                 for y in 0..=height {
@@ -172,7 +195,12 @@ impl HeartTree {
             b.set(x, y, z, HEARTWOOD_PLANKS.stairs(facing(&ring, i), false));
             // Hold each step up with an upside-down stair under it (the first steps sit on the ground).
             if y > 1 {
-                b.set(x, y - 1, z, HEARTWOOD_PLANKS.stairs(facing(&ring, i).opposite(), true));
+                b.set(
+                    x,
+                    y - 1,
+                    z,
+                    HEARTWOOD_PLANKS.stairs(facing(&ring, i).opposite(), true),
+                );
             } else {
                 b.anchor(x, y, z, BlockSpec::new("minecraft:dirt"));
             }
@@ -207,10 +235,12 @@ impl HeartTree {
                 if x == 0 || z == 0 || x.abs() == z.abs() {
                     b.id(x, y - 1, z, STRIPPED);
                 }
-                let edge = [Dir::North, Dir::East, Dir::South, Dir::West].iter().any(|d| {
-                    let (nx, nz) = (x + d.dx(), z + d.dz());
-                    !is_deck(nx, nz) && nx.abs().max(nz.abs()) > DECK_IN
-                });
+                let edge = [Dir::North, Dir::East, Dir::South, Dir::West]
+                    .iter()
+                    .any(|d| {
+                        let (nx, nz) = (x + d.dx(), z + d.dz());
+                        !is_deck(nx, nz) && nx.abs().max(nz.abs()) > DECK_IN
+                    });
                 if edge {
                     b.set(x, y, z, POLISHED_MOONSTONE.base());
                     b.set(x, y + 1, z, HEARTWOOD_PLANKS.fence());
@@ -219,12 +249,22 @@ impl HeartTree {
         }
         // Lanterns on the corners of the rail.
         for c in [[1, 1], [1, -1], [-1, 1], [-1, -1]] {
-            b.set(c[0] * (DECK_OUT - 1), y + 1, c[1] * (DECK_OUT - 1), lantern(false));
+            b.set(
+                c[0] * (DECK_OUT - 1),
+                y + 1,
+                c[1] * (DECK_OUT - 1),
+                lantern(false),
+            );
         }
         // Struts from the trunk to under the deck's corners.
         for c in [[1, 1], [1, -1], [-1, 1], [-1, -1]] {
             for s in 1..3 {
-                b.id(c[0] * (TRUNK + 1 + s), y - 3 + s, c[1] * (TRUNK + 1 + s), STRIPPED);
+                b.id(
+                    c[0] * (TRUNK + 1 + s),
+                    y - 3 + s,
+                    c[1] * (TRUNK + 1 + s),
+                    STRIPPED,
+                );
             }
         }
     }
@@ -251,7 +291,8 @@ impl HeartTree {
                     let dy = f64::from(y - CANOPY_Y) / f64::from(CANOPY_HALF_HEIGHT);
                     let d = f64::from(x * x + z * z) / f64::from(r * r) + dy * dy;
                     let n = b.noise(x, y, z);
-                    if d > 1.0 - 0.25 * f64::from(n) || in_trunk(x, y, z) || b.name(x, y, z) == WOOD {
+                    if d > 1.0 - 0.25 * f64::from(n) || in_trunk(x, y, z) || b.name(x, y, z) == WOOD
+                    {
                         continue;
                     }
                     b.set(x, y, z, leaves("dndclasses:silverleaf"));
@@ -266,9 +307,18 @@ impl HeartTree {
                 if hang < 0.12 {
                     let length = 1 + (b.noise(x, -8, z) * 4.0) as i32;
                     for s in 1..=length {
-                        let name = if s == length { "minecraft:cave_vines" } else { "minecraft:cave_vines_plant" };
+                        let name = if s == length {
+                            "minecraft:cave_vines"
+                        } else {
+                            "minecraft:cave_vines_plant"
+                        };
                         let berries = b.noise(x, -9 - s, z) < 0.6;
-                        b.set(x, lowest - s, z, BlockSpec::new(name).flag("berries", berries));
+                        b.set(
+                            x,
+                            lowest - s,
+                            z,
+                            BlockSpec::new(name).flag("berries", berries),
+                        );
                     }
                 } else if hang > 0.95 {
                     b.id(x, lowest - 1, z, "minecraft:iron_chain");
@@ -321,7 +371,14 @@ impl Piece for HeartTree {
         // The forest's own trees are left to mingle with ours, except round the stair, which they'd bury.
         // TODO(horizon-api): EnclaveRegrowth cleared forest regrown into the stair shaft and deck headroom on chunk
         // load (ServerChunkEvents.CHUNK_LOAD + the chunk's structure starts); no hook gives those yet.
-        b.clear_forest(-STAIR_SHAFT, 1, -STAIR_SHAFT, STAIR_SHAFT, STAIR_SHAFT_TOP, STAIR_SHAFT);
+        b.clear_forest(
+            -STAIR_SHAFT,
+            1,
+            -STAIR_SHAFT,
+            STAIR_SHAFT,
+            STAIR_SHAFT_TOP,
+            STAIR_SHAFT,
+        );
         self.trunk(&mut b);
         self.roots(&mut b);
         self.stair(&mut b);
@@ -367,7 +424,10 @@ impl Piece for SpeakersHall {
     fn bbox(&self) -> BBox {
         let o = self.origin;
         let r = Self::RADIUS + 1;
-        BBox::new([o[0] - r, o[1] + Self::Y, o[2] - r], [o[0] + r, o[1] + Self::Y + 3, o[2] + r])
+        BBox::new(
+            [o[0] - r, o[1] + Self::Y, o[2] - r],
+            [o[0] + r, o[1] + Self::Y + 3, o[2] + r],
+        )
     }
     fn save(&self, out: &mut PieceData) {
         out.pos("O", self.origin).long("Seed", self.seed);
@@ -383,13 +443,24 @@ impl Piece for SpeakersHall {
                 }
                 // A ring of moonstone inlaid in the floor, round the trunk.
                 let inlay = (f64::from(x * x + z * z).sqrt() - 4.0).abs() < 0.5;
-                b.set(x, y0, z, if inlay { MOONSTONE_BRICKS.base() } else { HEARTWOOD_PLANKS.base() });
+                b.set(
+                    x,
+                    y0,
+                    z,
+                    if inlay {
+                        MOONSTONE_BRICKS.base()
+                    } else {
+                        HEARTWOOD_PLANKS.base()
+                    },
+                );
                 b.air(x, y0 + 1, z, x, y0 + 3, z);
                 b.id(x, y0 - 1, z, STRIPPED);
-                let edge = [Dir::North, Dir::East, Dir::South, Dir::West].iter().any(|d| {
-                    let (nx, nz) = (x + d.dx(), z + d.dz());
-                    !Self::is_floor(nx, nz) && nx.abs().max(nz.abs()) > TRUNK
-                });
+                let edge = [Dir::North, Dir::East, Dir::South, Dir::West]
+                    .iter()
+                    .any(|d| {
+                        let (nx, nz) = (x + d.dx(), z + d.dz());
+                        !Self::is_floor(nx, nz) && nx.abs().max(nz.abs()) > TRUNK
+                    });
                 if edge {
                     b.id(x, y0 + 1, z, "dndclasses:starglass_pane");
                 } else if b.noise(x, y0, z) < 0.45 {
@@ -418,9 +489,25 @@ impl Piece for SpeakersHall {
         b.set(-1, y0 + 1, 3, AIR);
         b.set(1, y0 + 1, 3, AIR);
         b.id(0, y0 + 1, 4, "minecraft:enchanting_table");
-        b.set(0, y0 + 1, -4, BlockSpec::new("minecraft:lectern").facing(Dir::North));
-        b.set(4, y0 + 1, 0, BlockSpec::new("minecraft:loom").facing(Dir::West));
-        b.b.container(-4, y0 + 1, 0, BlockSpec::new("minecraft:chest").facing(Dir::East), HEART_LOOT);
+        b.set(
+            0,
+            y0 + 1,
+            -4,
+            BlockSpec::new("minecraft:lectern").facing(Dir::North),
+        );
+        b.set(
+            4,
+            y0 + 1,
+            0,
+            BlockSpec::new("minecraft:loom").facing(Dir::West),
+        );
+        b.b.container(
+            -4,
+            y0 + 1,
+            0,
+            BlockSpec::new("minecraft:chest").facing(Dir::East),
+            HEART_LOOT,
+        );
         b.id(-4, y0 + 1, 1, "minecraft:potted_flowering_azalea_bush");
         b.id(-4, y0 + 1, -1, "minecraft:potted_lily_of_the_valley");
         for c in [[1, 1], [1, -1], [-1, 1], [-1, -1]] {
@@ -431,7 +518,9 @@ impl Piece for SpeakersHall {
             0,
             y0 + 2,
             -TRUNK - 1,
-            BlockSpec::new("dndclasses:wanted_poster").facing(Dir::North).int("sketch", 3),
+            BlockSpec::new("dndclasses:wanted_poster")
+                .facing(Dir::North)
+                .int("sketch", 3),
         );
         b.elf(3, y0 + 1, 3, "dndclasses:elf_speaker");
     }

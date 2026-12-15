@@ -49,7 +49,9 @@ impl Piece for GroundsPiece {
         let bottom = c.min_y();
         for x in self.bbox.min[0].max(chunk.min[0])..=self.bbox.max[0].min(chunk.max[0]) {
             for z in self.bbox.min[2].max(chunk.min[2])..=self.bbox.max[2].min(chunk.max[2]) {
-                let Some(top) = c.surface_no_leaves(x, z) else { continue };
+                let Some(top) = c.surface_no_leaves(x, z) else {
+                    continue;
+                };
                 let mut pos = [x, top - 1, z];
                 while pos[1] > bottom && c.probe(pos).is_some_and(|p| p.name == "minecraft:lava") {
                     c.set(pos, BlockSpec::new("minecraft:water"));

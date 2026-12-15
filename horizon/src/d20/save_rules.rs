@@ -15,8 +15,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
 use mod_api::{
-    ActiveEffect, AddServerReloadListenersEvent, FileToIdConverter, Identifier, PlayerRef, ReloadApply, ReloadResourceError,
-    ServerHost, ServerReloadContext, ServerReloadListener,
+    ActiveEffect, AddServerReloadListenersEvent, FileToIdConverter, Identifier, PlayerRef,
+    ReloadApply, ReloadResourceError, ServerHost, ServerReloadContext, ServerReloadListener,
 };
 
 use crate::core::Ability;
@@ -94,7 +94,11 @@ impl Rule {
 }
 
 fn qualify(id: &str) -> String {
-    if id.contains(':') { id.to_string() } else { format!("minecraft:{id}") }
+    if id.contains(':') {
+        id.to_string()
+    } else {
+        format!("minecraft:{id}")
+    }
 }
 
 /// Parses one rule; Ok(None) when it's switched off (`"enabled": false`).
@@ -110,19 +114,36 @@ pub fn parse(id: &str, o: &Json) -> Result<Option<Rule>, String> {
     if effect.is_none() == damage_type.is_none() {
         return Err("needs exactly one of \"effect\" and \"damage_type\"".into());
     }
-    let ability_text = o.get("ability").and_then(Json::as_str).ok_or("missing \"ability\"")?;
-    let ability = ability_by_id(ability_text).ok_or_else(|| format!("unknown ability {ability_text}"))?;
-    let default_dc = o.get("default_dc").or_else(|| o.get("dc")).and_then(Json::as_i32);
+    let ability_text = o
+        .get("ability")
+        .and_then(Json::as_str)
+        .ok_or("missing \"ability\"")?;
+    let ability =
+        ability_by_id(ability_text).ok_or_else(|| format!("unknown ability {ability_text}"))?;
+    let default_dc = o
+        .get("default_dc")
+        .or_else(|| o.get("dc"))
+        .and_then(Json::as_i32);
     let mut dc_by_source = HashMap::new();
     if let Some(m) = o.get("dc_by_source").and_then(Json::as_object) {
         for (k, v) in m {
-            dc_by_source.insert(qualify(k), v.as_i32().ok_or_else(|| format!("bad dc for {k}"))?);
+            dc_by_source.insert(
+                qualify(k),
+                v.as_i32().ok_or_else(|| format!("bad dc for {k}"))?,
+            );
         }
     }
     if default_dc.is_none() && dc_by_source.is_empty() {
         return Err("needs \"dc\"/\"default_dc\" or \"dc_by_source\"".into());
     }
-    let success = o.get("on_success").and_then(Json::as_str).unwrap_or(if effect.is_some() { "half_duration" } else { "half" });
+    let success = o
+        .get("on_success")
+        .and_then(Json::as_str)
+        .unwrap_or(if effect.is_some() {
+            "half_duration"
+        } else {
+            "half"
+        });
     let on_success = match success.to_ascii_lowercase().as_str() {
         "half_duration" => OnSuccess::HalfDuration,
         "half" => OnSuccess::Half,
@@ -135,7 +156,15 @@ pub fn parse(id: &str, o: &Json) -> Result<Option<Rule>, String> {
     if on_success == OnSuccess::Half && damage_type.is_none() {
         return Err("half needs a \"damage_type\"".into());
     }
-    let tags = o.get("tags").and_then(Json::as_array).map(|a| a.iter().filter_map(|t| t.as_str().map(String::from)).collect()).unwrap_or_default();
+    let tags = o
+        .get("tags")
+        .and_then(Json::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(|t| t.as_str().map(String::from))
+                .collect()
+        })
+        .unwrap_or_default();
     let condition = match o.get("condition").and_then(Json::as_str) {
         Some(c) => {
             let cond = Condition::by_id(c).ok_or_else(|| format!("unknown condition {c}"))?;
@@ -154,10 +183,16 @@ pub fn parse(id: &str, o: &Json) -> Result<Option<Rule>, String> {
         default_dc,
         dc_by_source,
         on_success,
-        hostile_source_only: o.get("hostile_source_only").and_then(Json::as_bool).unwrap_or(false),
+        hostile_source_only: o
+            .get("hostile_source_only")
+            .and_then(Json::as_bool)
+            .unwrap_or(false),
         label: o.get("label").and_then(Json::as_str).map(String::from),
         tags,
-        window: o.get("window").and_then(Json::as_i32).map_or(DEFAULT_WINDOW, |w| i64::from(w.max(1))),
+        window: o
+            .get("window")
+            .and_then(Json::as_i32)
+            .map_or(DEFAULT_WINDOW, |w| i64::from(w.max(1))),
         condition,
     }))
 }
@@ -171,11 +206,19 @@ pub fn rules() -> Vec<Rule> {
 struct Listener;
 
 impl ServerReloadListener for Listener {
-    fn prepare(&self, context: &ServerReloadContext) -> Result<Box<dyn ReloadApply>, ReloadResourceError> {
+    fn prepare(
+        &self,
+        context: &ServerReloadContext,
+    ) -> Result<Box<dyn ReloadApply>, ReloadResourceError> {
         let mut loaded = Vec::new();
         for id in context.list() {
-            let Some(bytes) = context.read(id) else { continue };
-            let parsed = std::str::from_utf8(bytes).map_err(|e| e.to_string()).and_then(json::parse).and_then(|j| parse(&id.to_string(), &j));
+            let Some(bytes) = context.read(id) else {
+                continue;
+            };
+            let parsed = std::str::from_utf8(bytes)
+                .map_err(|e| e.to_string())
+                .and_then(json::parse)
+                .and_then(|j| parse(&id.to_string(), &j));
             match parsed {
                 Ok(Some(rule)) => loaded.push(rule),
                 Ok(None) => {}
@@ -183,7 +226,10 @@ impl ServerReloadListener for Listener {
             }
         }
         Ok(<dyn ReloadApply>::new(move || {
-            log(format!("[SaveRules] Loaded {} data-driven saving throws", loaded.len()));
+            log(format!(
+                "[SaveRules] Loaded {} data-driven saving throws",
+                loaded.len()
+            ));
             if let Ok(mut r) = RULES.write() {
                 *r = loaded;
             }
@@ -192,8 +238,15 @@ impl ServerReloadListener for Listener {
 }
 
 pub(crate) fn add_reload_listener(event: &mut AddServerReloadListenersEvent<'_>) {
-    let (Ok(id), Ok(converter)) = (Identifier::parse("dndclasses:saving_throws"), FileToIdConverter::json(FOLDER)) else { return };
-    let _ = event.listeners.add_listener(id, converter, Arc::new(Listener));
+    let (Ok(id), Ok(converter)) = (
+        Identifier::parse("dndclasses:saving_throws"),
+        FileToIdConverter::json(FOLDER),
+    ) else {
+        return;
+    };
+    let _ = event
+        .listeners
+        .add_listener(id, converter, Arc::new(Listener));
 }
 
 pub(crate) fn register() {
@@ -202,7 +255,13 @@ pub(crate) fn register() {
             .iter()
             .filter_map(|r| {
                 let dc = *r.dc_by_source.get(entity_type)?;
-                Some(MobSave { label_key: r.label_key(), ability: r.ability, dc, halves_damage: r.on_success == OnSuccess::Half, effect_key: r.on_success.effect_key().into() })
+                Some(MobSave {
+                    label_key: r.label_key(),
+                    ability: r.ability,
+                    dc,
+                    halves_damage: r.on_success == OnSuccess::Half,
+                    effect_key: r.on_success.effect_key().into(),
+                })
             })
             .collect()
     });
@@ -215,7 +274,8 @@ static TYPES: Mutex<Option<HashMap<u32, String>>> = Mutex::new(None);
 
 pub(crate) fn entity_joined(id: u32, kind: &str) {
     if let Ok(mut t) = TYPES.lock() {
-        t.get_or_insert_with(HashMap::new).insert(id, kind.to_string());
+        t.get_or_insert_with(HashMap::new)
+            .insert(id, kind.to_string());
     }
 }
 
@@ -228,7 +288,10 @@ pub(crate) fn entity_left(id: u32) {
 }
 
 fn type_of(id: u32) -> Option<String> {
-    TYPES.lock().ok().and_then(|t| t.as_ref().and_then(|t| t.get(&id).cloned()))
+    TYPES
+        .lock()
+        .ok()
+        .and_then(|t| t.as_ref().and_then(|t| t.get(&id).cloned()))
 }
 
 /// Enemy entity types seen (from `entity_type_is_enemy`), for the host-less hostile check.
@@ -237,19 +300,27 @@ static ENEMY_TYPES: Mutex<Option<HashMap<String, bool>>> = Mutex::new(None);
 pub(crate) fn note_enemy(host: &mut dyn ServerHost, kind: &str) {
     let enemy = host.entity_type_is_enemy(kind);
     if let Ok(mut m) = ENEMY_TYPES.lock() {
-        m.get_or_insert_with(HashMap::new).insert(kind.to_string(), enemy);
+        m.get_or_insert_with(HashMap::new)
+            .insert(kind.to_string(), enemy);
     }
 }
 
 fn is_enemy_type(kind: &str) -> bool {
-    ENEMY_TYPES.lock().ok().and_then(|m| m.as_ref().and_then(|m| m.get(kind).copied())).unwrap_or(false)
+    ENEMY_TYPES
+        .lock()
+        .ok()
+        .and_then(|m| m.as_ref().and_then(|m| m.get(kind).copied()))
+        .unwrap_or(false)
 }
 
 // ---------------------------------------------------------------- effects
 
 static REAPPLYING: AtomicBool = AtomicBool::new(false);
 
-fn nearest_hostile_source(host: &mut dyn ServerHost, player: PlayerRef) -> Option<mod_api::EntityRef> {
+fn nearest_hostile_source(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+) -> Option<mod_api::EntityRef> {
     let me = player.entity();
     let (level, [x, y, z]) = (me.level(host)?, me.position(host)?);
     let r = SOURCE_SEARCH;
@@ -267,24 +338,50 @@ fn nearest_hostile_source(host: &mut dyn ServerHost, player: PlayerRef) -> Optio
 }
 
 /// A player was given an effect. Rolls the matching rule's save and shortens or removes the effect.
-pub fn on_effect_added(host: &mut dyn ServerHost, entity: Option<i32>, effect: &str, duration: i32, amplifier: i32, new: bool) {
+pub fn on_effect_added(
+    host: &mut dyn ServerHost,
+    entity: Option<i32>,
+    effect: &str,
+    duration: i32,
+    amplifier: i32,
+    new: bool,
+) {
     if REAPPLYING.load(Ordering::Relaxed) || !new || duration < 0 {
         return;
     }
-    let Some(uuid) = entity.and_then(|e| u32::try_from(e).ok()).and_then(conditions::player_uuid_cached) else { return };
-    let Some(player) = host.player(uuid) else { return };
+    let Some(uuid) = entity
+        .and_then(|e| u32::try_from(e).ok())
+        .and_then(conditions::player_uuid_cached)
+    else {
+        return;
+    };
+    let Some(player) = host.player(uuid) else {
+        return;
+    };
     if player.is_creative(host).unwrap_or(false) || player.is_spectator(host).unwrap_or(false) {
         return;
     }
-    let candidates: Vec<Rule> = rules().into_iter().filter(|r| r.effect.as_deref() == Some(effect)).collect();
+    let candidates: Vec<Rule> = rules()
+        .into_iter()
+        .filter(|r| r.effect.as_deref() == Some(effect))
+        .collect();
     if candidates.is_empty() {
         return;
     }
     // TODO(horizon-api): the effect hook names no source; the nearest hostile mob targeting the player stands in.
-    let Some(source) = nearest_hostile_source(host, player) else { return };
+    let Some(source) = nearest_hostile_source(host, player) else {
+        return;
+    };
     let kind = source.kind(host).map(|k| k.id(host));
-    let hostile = kind.as_deref().is_some_and(|k| host.entity_type_is_enemy(k));
-    let Some((rule, dc)) = candidates.into_iter().find_map(|r| r.dc_for(kind.as_deref(), hostile).map(|dc| (r, dc))) else { return };
+    let hostile = kind
+        .as_deref()
+        .is_some_and(|k| host.entity_type_is_enemy(k));
+    let Some((rule, dc)) = candidates
+        .into_iter()
+        .find_map(|r| r.dc_for(kind.as_deref(), hostile).map(|dc| (r, dc)))
+    else {
+        return;
+    };
     let me = Creature::player(player);
     if saves::saved_this_tick(host, me) {
         return;
@@ -300,21 +397,34 @@ pub fn on_effect_added(host: &mut dyn ServerHost, entity: Option<i32>, effect: &
         .roll(host);
     let apply_condition = |host: &mut dyn ServerHost, ticks: i32| {
         if let Some(c) = rule.condition {
-            conditions::of(me, c).source(host, Some(source)).key(&format!("rule:{}", rule.id)).ticks(ticks).apply(host);
+            conditions::of(me, c)
+                .source(host, Some(source))
+                .key(&format!("rule:{}", rule.id))
+                .ticks(ticks)
+                .apply(host);
         }
     };
     if result.failed() {
         apply_condition(host, duration);
         return;
     }
-    let (Some(l), Some(key)) = (host.living(player.entity()), host.effect_key(effect)) else { return };
-    let ticks = if rule.on_success == OnSuccess::Negate { 0 } else { result.duration(duration) };
+    let (Some(l), Some(key)) = (host.living(player.entity()), host.effect_key(effect)) else {
+        return;
+    };
+    let ticks = if rule.on_success == OnSuccess::Negate {
+        0
+    } else {
+        result.duration(duration)
+    };
     let current = l.effect(host, key);
     REAPPLYING.store(true, Ordering::Relaxed);
     l.remove_effect(host, key);
     if ticks > 0 {
         let (visible, icon) = current.map_or((true, true), |c| (c.visible, c.show_icon));
-        l.add_effect(host, &ActiveEffect::new(key, ticks, amplifier, false, visible, icon));
+        l.add_effect(
+            host,
+            &ActiveEffect::new(key, ticks, amplifier, false, visible, icon),
+        );
         apply_condition(host, ticks);
     }
     REAPPLYING.store(false, Ordering::Relaxed);
@@ -329,11 +439,19 @@ static EXPOSED: Mutex<Option<HashMap<ExposureKey, u64>>> = Mutex::new(None);
 static PENDING_LANE: Mutex<Vec<(u128, Roll, Label)>> = Mutex::new(Vec::new());
 
 /// The damage a player takes after a matching rule's save, rolled host-less.
-pub fn on_damage(victim: u32, damage_type: &str, causing: Option<u32>, direct: Option<u32>, amount: f32) -> f32 {
+pub fn on_damage(
+    victim: u32,
+    damage_type: &str,
+    causing: Option<u32>,
+    direct: Option<u32>,
+    amount: f32,
+) -> f32 {
     if amount <= 0.0 {
         return amount;
     }
-    let Some(player) = conditions::player_uuid_cached(victim) else { return amount };
+    let Some(player) = conditions::player_uuid_cached(victim) else {
+        return amount;
+    };
     if causing.is_some_and(conditions::is_player_entity) {
         return amount;
     }
@@ -347,7 +465,9 @@ pub fn on_damage(victim: u32, damage_type: &str, causing: Option<u32>, direct: O
     else {
         return amount;
     };
-    let Some(sheet) = sheet::peek(player) else { return amount };
+    let Some(sheet) = sheet::peek(player) else {
+        return amount;
+    };
     let now = sheet::now_ticks();
     let exposure = direct.or(causing).unwrap_or(0);
     let key = (player, format!("rule:{}", rule.id), exposure);
@@ -369,10 +489,20 @@ pub fn on_damage(victim: u32, damage_type: &str, causing: Option<u32>, direct: O
     let tags: Vec<&str> = rule.tags.iter().map(String::as_str).collect();
     let mode = sheet.advantage(None, &RollQuery::save(rule.ability, &tags));
     let auto_fail = matches!(rule.ability, Ability::Str | Ability::Dex)
-        && [Condition::Stunned, Condition::Paralyzed, Condition::Petrified].iter().any(|c| conditions::mask_by_entity_id(victim) & c.bit() != 0);
+        && [
+            Condition::Stunned,
+            Condition::Paralyzed,
+            Condition::Petrified,
+        ]
+        .iter()
+        .any(|c| conditions::mask_by_entity_id(victim) & c.bit() != 0);
     let modifier = sheet.save(rule.ability);
     let d = dice::DiceResult::roll(|| dice::dice(1, 20), mode, sheet.reroll_natural_ones);
-    let outcome = if auto_fail { Outcome::Failure } else { dice::judge(d.natural, modifier, dc, 20, 1) };
+    let outcome = if auto_fail {
+        Outcome::Failure
+    } else {
+        dice::judge(d.natural, modifier, dc, 20, 1)
+    };
     let roll = Roll {
         label: Label::tr(rule.label_key()),
         ability: Some(rule.ability),
@@ -407,7 +537,10 @@ pub fn on_damage(victim: u32, damage_type: &str, causing: Option<u32>, direct: O
 }
 
 pub(crate) fn tick(host: &mut dyn ServerHost) {
-    let pending: Vec<(u128, Roll, Label)> = PENDING_LANE.lock().map(|mut v| std::mem::take(&mut *v)).unwrap_or_default();
+    let pending: Vec<(u128, Roll, Label)> = PENDING_LANE
+        .lock()
+        .map(|mut v| std::mem::take(&mut *v))
+        .unwrap_or_default();
     for (uuid, roll, detail) in pending {
         if let Some(p) = host.player(uuid) {
             log(roll.log_line(&Creature::player(p).name(host)));
@@ -441,7 +574,10 @@ mod tests {
         assert_eq!(r.on_success, OnSuccess::Half);
         let off = json::parse(r#"{"enabled": false}"#).unwrap();
         assert_eq!(parse("x:y", &off), Ok(None));
-        let bad = json::parse(r#"{"effect": "minecraft:poison", "ability": "CON", "dc": 12, "on_success": "half"}"#).unwrap();
+        let bad = json::parse(
+            r#"{"effect": "minecraft:poison", "ability": "CON", "dc": 12, "on_success": "half"}"#,
+        )
+        .unwrap();
         assert!(parse("x:y", &bad).is_err());
         let hostile = json::parse(r#"{"effect": "poison", "ability": "con", "default_dc": 12, "hostile_source_only": true}"#).unwrap();
         let r = parse("x:p", &hostile).unwrap().unwrap();

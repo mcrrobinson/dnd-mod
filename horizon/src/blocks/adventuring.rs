@@ -14,8 +14,12 @@ use mod_api::{
 use super::{action_bar, dir_name, horizontal_facing, with};
 use crate::items::colored;
 
-pub const BEDROLLS: [&str; 4] =
-    ["dndclasses:bedroll", "dndclasses:green_bedroll", "dndclasses:blue_bedroll", "dndclasses:brown_bedroll"];
+pub const BEDROLLS: [&str; 4] = [
+    "dndclasses:bedroll",
+    "dndclasses:green_bedroll",
+    "dndclasses:blue_bedroll",
+    "dndclasses:brown_bedroll",
+];
 pub const SIGNPOST: &str = "dndclasses:adventurers_signpost";
 
 /// Vanilla's bed takes half the fall damage (`BedBlock.onLandedUpon`, 0.5); a bedroll is thin and
@@ -44,8 +48,14 @@ struct BedrollItem;
 
 #[mod_api::horizon_part]
 impl ItemPart for BedrollItem {
-    fn use_on(&self, host: mod_api::HostSide, event: &mut mod_api::UseOnEvent<'_>) -> Option<InteractionResult> {
-        let mod_api::HostSide::Server(host) = host else { return None };
+    fn use_on(
+        &self,
+        host: mod_api::HostSide,
+        event: &mut mod_api::UseOnEvent<'_>,
+    ) -> Option<InteractionResult> {
+        let mod_api::HostSide::Server(host) = host else {
+            return None;
+        };
         let player = host.player(event.player)?;
         if !crate::systems::rest::session::is_lit_campfire(host, player, event.pos) {
             return None;
@@ -66,7 +76,11 @@ struct AttunementTable;
 
 #[mod_api::horizon_part]
 impl mod_api::BlockPart for AttunementTable {
-    fn use_without_item(&self, host: &mut dyn ServerHost, event: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
         let player = host.player(event.click.player)?;
         crate::systems::progression::actions::open_attunement(host, player, event.click.pos);
         Some(InteractionResult::Success)
@@ -87,11 +101,19 @@ struct Bedroll;
 #[mod_api::horizon_part]
 impl mod_api::BlockPart for Bedroll {
     /// Where a bed would explode, a bedroll just says so (Java `onUse`).
-    fn use_without_item(&self, host: &mut dyn ServerHost, event: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
         if bed_works(event.click.dimension) {
             return None;
         }
-        action_bar(host, event.click.player, Text::translate("block.dndclasses.bedroll.cant_sleep_here", vec![]));
+        action_bar(
+            host,
+            event.click.player,
+            Text::translate("block.dndclasses.bedroll.cant_sleep_here", vec![]),
+        );
         Some(InteractionResult::Success)
     }
 
@@ -114,7 +136,10 @@ pub static SIGNPOSTS: AttachmentType<BTreeMap<String, Vec<String>>> = Attachment
     namespace: "dndclasses",
     name: "signpost_lines",
     default: BTreeMap::new,
-    codec: Some(AttachmentCodec { encode: encode_lines, decode: decode_lines }),
+    codec: Some(AttachmentCodec {
+        encode: encode_lines,
+        decode: decode_lines,
+    }),
     copy_on_death: false,
     sync: false,
 };
@@ -122,7 +147,10 @@ pub static SIGNPOSTS: AttachmentType<BTreeMap<String, Vec<String>>> = Attachment
 fn encode_lines(map: &BTreeMap<String, Vec<String>>) -> Result<Compound, AttachmentError> {
     let mut root = Compound::new();
     for (key, lines) in map {
-        let list = lines.iter().map(|l| Tag::String(l.as_str().into())).collect();
+        let list = lines
+            .iter()
+            .map(|l| Tag::String(l.as_str().into()))
+            .collect();
         root.insert(key.as_str().into(), Tag::List(list));
     }
     Ok(root)
@@ -133,7 +161,13 @@ fn decode_lines(root: &Compound) -> Result<BTreeMap<String, Vec<String>>, Attach
         .iter()
         .filter_map(|(k, v)| {
             let Tag::List(list) = v else { return None };
-            let lines = list.iter().filter_map(|t| if let Tag::String(s) = t { Some(s.to_string_lossy()) } else { None });
+            let lines = list.iter().filter_map(|t| {
+                if let Tag::String(s) = t {
+                    Some(s.to_string_lossy())
+                } else {
+                    None
+                }
+            });
             Some((k.to_string_lossy(), lines.collect()))
         })
         .collect())
@@ -147,7 +181,10 @@ pub fn signpost_key(dimension: &str, pos: [i32; 3]) -> String {
 /// the lines joined with grey dashes.
 pub fn signpost_text(lines: &[String]) -> Text {
     if lines.iter().all(|l| l.trim().is_empty()) {
-        return colored(Text::translate("block.dndclasses.adventurers_signpost.blank", vec![]), "gray");
+        return colored(
+            Text::translate("block.dndclasses.adventurers_signpost.blank", vec![]),
+            "gray",
+        );
     }
     let mut text = Text::literal("");
     for (i, line) in lines.iter().filter(|l| !l.trim().is_empty()).enumerate() {
@@ -164,7 +201,11 @@ struct Signpost;
 #[mod_api::horizon_part]
 impl mod_api::BlockPart for Signpost {
     /// Faces the way the player looks (Java `getPlacementState`).
-    fn state_for_placement(&self, level: &dyn LevelHost, event: &mut StateForPlacementEvent<'_>) -> Option<Option<mod_api::BlockState>> {
+    fn state_for_placement(
+        &self,
+        level: &dyn LevelHost,
+        event: &mut StateForPlacementEvent<'_>,
+    ) -> Option<Option<mod_api::BlockState>> {
         let facing = horizontal_facing(event.context.yaw);
         with(level, event.state, "facing", dir_name(facing)).map(Some)
     }
@@ -172,15 +213,30 @@ impl mod_api::BlockPart for Signpost {
     /// Read the sign out on the action bar.
     /// TODO(merge): campaign — refresh from `DungeonRegistry` first (the `Dungeon` id, the dark-red
     /// tier line and the dark-green `block.dndclasses.adventurers_signpost.cleared` line).
-    fn use_without_item(&self, host: &mut dyn ServerHost, event: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
         let key = signpost_key(&super::dim_id(event.click.dimension), event.click.pos);
-        let lines = SIGNPOSTS.get(host, Holder::Level).ok().and_then(|m| m.get(&key).cloned()).unwrap_or_default();
+        let lines = SIGNPOSTS
+            .get(host, Holder::Level)
+            .ok()
+            .and_then(|m| m.get(&key).cloned())
+            .unwrap_or_default();
         action_bar(host, event.click.player, signpost_text(&lines));
         Some(InteractionResult::Success)
     }
 
-    fn on_destroyed_by_player(&self, host: &mut dyn ServerHost, event: &mut OnDestroyedByPlayerEvent<'_>) -> Option<bool> {
-        let dimension = host.player(event.player).and_then(|p| p.dimension(host)).map(|d| d.to_string());
+    fn on_destroyed_by_player(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut OnDestroyedByPlayerEvent<'_>,
+    ) -> Option<bool> {
+        let dimension = host
+            .player(event.player)
+            .and_then(|p| p.dimension(host))
+            .map(|d| d.to_string());
         if let Some(dimension) = dimension {
             set_lines(host, &signpost_key(&dimension, event.pos), Vec::new());
         }
@@ -207,9 +263,18 @@ struct SignpostItem;
 impl ItemPart for SignpostItem {
     fn on_block_placed_by(&self, host: &mut dyn ServerHost, event: &mut OnBlockPlacedByEvent<'_>) {
         let Some(placer) = event.placer else { return };
-        let Some(dimension) = placer.dimension(host).map(|d| d.to_string()) else { return };
-        let name = event.stack.display_name_plain(host).filter(|n| !n.trim().is_empty());
-        set_lines(host, &signpost_key(&dimension, event.pos), name.into_iter().collect());
+        let Some(dimension) = placer.dimension(host).map(|d| d.to_string()) else {
+            return;
+        };
+        let name = event
+            .stack
+            .display_name_plain(host)
+            .filter(|n| !n.trim().is_empty());
+        set_lines(
+            host,
+            &signpost_key(&dimension, event.pos),
+            name.into_iter().collect(),
+        );
     }
 }
 
@@ -219,7 +284,10 @@ mod tests {
 
     #[test]
     fn bedroll_takes_full_fall_damage() {
-        assert_eq!(4.0 * BEDROLL_FALL_MULTIPLIER / BED_FALL_MULTIPLIER * BED_FALL_MULTIPLIER, 4.0);
+        assert_eq!(
+            4.0 * BEDROLL_FALL_MULTIPLIER / BED_FALL_MULTIPLIER * BED_FALL_MULTIPLIER,
+            4.0
+        );
     }
 
     #[test]
@@ -232,8 +300,14 @@ mod tests {
     #[test]
     fn signpost_lines_round_trip() {
         let mut map = BTreeMap::new();
-        map.insert(signpost_key("minecraft:overworld", [1, 64, -3]), vec!["Goblin Warren".to_string()]);
+        map.insert(
+            signpost_key("minecraft:overworld", [1, 64, -3]),
+            vec!["Goblin Warren".to_string()],
+        );
         assert_eq!(decode_lines(&encode_lines(&map).unwrap()).unwrap(), map);
-        assert_eq!(signpost_key("minecraft:overworld", [1, 64, -3]), "minecraft:overworld|1,64,-3");
+        assert_eq!(
+            signpost_key("minecraft:overworld", [1, 64, -3]),
+            "minecraft:overworld|1,64,-3"
+        );
     }
 }

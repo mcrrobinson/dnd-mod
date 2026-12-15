@@ -25,7 +25,11 @@ pub fn colored(mut text: Text, color: &str) -> Text {
 /// A translatable line with an English fallback, for keys the Java hard-coded (they need adding to
 /// the lang file).
 pub fn tr_or(key: &str, fallback: &str) -> Text {
-    Text::new(TextContent::Translatable { key: key.into(), fallback: Some(fallback.into()), arguments: vec![] })
+    Text::new(TextContent::Translatable {
+        key: key.into(),
+        fallback: Some(fallback.into()),
+        arguments: vec![],
+    })
 }
 
 pub fn register(r: &mut dyn mod_api::Registrar) {

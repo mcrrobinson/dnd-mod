@@ -60,7 +60,11 @@ pub struct AttributeBonus {
 impl AttributeBonus {
     /// The modifier id, stable per skill.
     pub fn modifier_id(&self) -> String {
-        format!("dndclasses:skill/{}", self.skill.replace(|c: char| !c.is_ascii_alphanumeric() && c != '_', "_"))
+        format!(
+            "dndclasses:skill/{}",
+            self.skill
+                .replace(|c: char| !c.is_ascii_alphanumeric() && c != '_', "_")
+        )
     }
 }
 
@@ -91,10 +95,21 @@ pub trait ClassSpecial: Send + Sync {
 
     /// The root special: the class's power-up at full mana (Java `PowerUpEffect.play`).
     /// Returns false if nothing happened, so no mana is spent.
-    fn root_special(&self, host: &mut dyn ServerHost, player: PlayerRef, progress: &ClassProgress) -> bool;
+    fn root_special(
+        &self,
+        host: &mut dyn ServerHost,
+        player: PlayerRef,
+        progress: &ClassProgress,
+    ) -> bool;
 
     /// Fires a non-root active skill. False if nothing happened.
-    fn activate(&self, host: &mut dyn ServerHost, player: PlayerRef, progress: &ClassProgress, node: &SkillNode) -> bool {
+    fn activate(
+        &self,
+        host: &mut dyn ServerHost,
+        player: PlayerRef,
+        progress: &ClassProgress,
+        node: &SkillNode,
+    ) -> bool {
         let _ = (host, player, progress, node);
         false
     }
@@ -106,7 +121,13 @@ pub trait ClassSpecial: Send + Sync {
     }
 
     /// After the equipped active (the root included) fired and its mana was spent.
-    fn after_activate(&self, host: &mut dyn ServerHost, player: PlayerRef, progress: &ClassProgress, node: Option<&SkillNode>) {
+    fn after_activate(
+        &self,
+        host: &mut dyn ServerHost,
+        player: PlayerRef,
+        progress: &ClassProgress,
+        node: Option<&SkillNode>,
+    ) {
         let _ = (host, player, progress, node);
     }
 
@@ -118,13 +139,26 @@ pub trait ClassSpecial: Send + Sync {
     }
 
     /// XP on top of the hostile-kill XP every class gets.
-    fn kill_xp(&self, host: &mut dyn ServerHost, player: PlayerRef, killed: EntityRef, damage_type: &str) -> i32 {
+    fn kill_xp(
+        &self,
+        host: &mut dyn ServerHost,
+        player: PlayerRef,
+        killed: EntityRef,
+        damage_type: &str,
+    ) -> i32 {
         let _ = (host, player, killed, damage_type);
         0
     }
 
     /// After the player kills something.
-    fn on_kill(&self, host: &mut dyn ServerHost, player: PlayerRef, progress: &ClassProgress, killed: EntityRef, damage_type: &str) {
+    fn on_kill(
+        &self,
+        host: &mut dyn ServerHost,
+        player: PlayerRef,
+        progress: &ClassProgress,
+        killed: EntityRef,
+        damage_type: &str,
+    ) {
         let _ = (host, player, progress, killed, damage_type);
     }
 
@@ -202,11 +236,20 @@ pub trait ClassSpecial: Send + Sync {
     /// Charges a short rest gives back (the caller caps it at `max`).
     fn short_rest_charges(&self, host: &mut dyn ServerHost, player: PlayerRef, max: i32) -> i32 {
         let _ = (host, player);
-        if self.recharge_group() == RechargeGroup::Short { max } else { 1 }
+        if self.recharge_group() == RechargeGroup::Short {
+            max
+        } else {
+            1
+        }
     }
 
     /// After a short rest's benefits, with everyone resting together (the player included).
-    fn on_short_rest(&self, host: &mut dyn ServerHost, player: PlayerRef, companions: &[PlayerRef]) {
+    fn on_short_rest(
+        &self,
+        host: &mut dyn ServerHost,
+        player: PlayerRef,
+        companions: &[PlayerRef],
+    ) {
         let _ = (host, player, companions);
     }
 
@@ -221,7 +264,12 @@ static SPECIALS: RwLock<Vec<&'static dyn ClassSpecial>> = RwLock::new(Vec::new()
 /// Registers a class's specials (replacing an earlier one for the same class) and indexes its
 /// tree. Call from `Hooks::register`; panics on a tree that doesn't fit the shape.
 pub fn register(special: &'static dyn ClassSpecial) {
-    progression::tree::insert(special.class(), special.nodes(), &special.subclass_ids(), special.ranks());
+    progression::tree::insert(
+        special.class(),
+        special.nodes(),
+        &special.subclass_ids(),
+        special.ranks(),
+    );
     let mut all = SPECIALS.write().unwrap_or_else(|e| e.into_inner());
     all.retain(|s| s.class() != special.class());
     all.push(special);
@@ -229,7 +277,12 @@ pub fn register(special: &'static dyn ClassSpecial) {
 
 /// The class's specials, or `None` for no class or one the classes package hasn't registered.
 pub fn get(class: DndClass) -> Option<&'static dyn ClassSpecial> {
-    SPECIALS.read().unwrap_or_else(|e| e.into_inner()).iter().copied().find(|s| s.class() == class)
+    SPECIALS
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .copied()
+        .find(|s| s.class() == class)
 }
 
 /// Every registered class's specials.
@@ -257,22 +310,37 @@ pub fn add_gate(gate: PowerGate) {
 
 /// Adds a gate that runs after the mana and charge checks (anti-magic: the power fizzles).
 pub fn add_late_gate(gate: PowerGate) {
-    LATE_GATES.write().unwrap_or_else(|e| e.into_inner()).push(gate);
+    LATE_GATES
+        .write()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(gate);
 }
 
-fn gates_pass(gates: &RwLock<Vec<PowerGate>>, host: &mut dyn ServerHost, player: PlayerRef) -> bool {
+fn gates_pass(
+    gates: &RwLock<Vec<PowerGate>>,
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+) -> bool {
     let list = gates.read().unwrap_or_else(|e| e.into_inner()).clone();
     list.into_iter().all(|g| g(host, player))
 }
 
 /// Fires an active: the root is the class's power-up, the rest are the class's (Java
 /// `Abilities.activate`).
-pub fn activate(host: &mut dyn ServerHost, player: PlayerRef, progress: &ClassProgress, node: &SkillNode) -> bool {
+pub fn activate(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    progress: &ClassProgress,
+    node: &SkillNode,
+) -> bool {
     if node.is_root() {
         return root_special(host, player, progress);
     }
-    let Some(skills) = get(progress.class) else { return false };
-    progression::tree::belongs_to(node, progress.class) && skills.activate(host, player, progress, node)
+    let Some(skills) = get(progress.class) else {
+        return false;
+    };
+    progression::tree::belongs_to(node, progress.class)
+        && skills.activate(host, player, progress, node)
 }
 
 /// The class's power-up: the registered [`ClassSpecial`]'s, else the classes package's root special
@@ -281,13 +349,16 @@ fn root_special(host: &mut dyn ServerHost, player: PlayerRef, progress: &ClassPr
     if let Some(skills) = get(progress.class) {
         return skills.root_special(host, player, progress);
     }
-    let Some(special) = crate::classes::special_for(progress.class) else { return false };
+    let Some(special) = crate::classes::special_for(progress.class) else {
+        return false;
+    };
     special(host, player.uuid(), root_rank(progress))
 }
 
 /// The rank of the class's root special, 1 when the class has no tree.
 pub fn root_rank(progress: &ClassProgress) -> u8 {
-    progression::tree::root(progress.class).map_or(1, |r| u8::try_from(progress.rank(&r.id)).unwrap_or(1))
+    progression::tree::root(progress.class)
+        .map_or(1, |r| u8::try_from(progress.rank(&r.id)).unwrap_or(1))
 }
 
 /// What a power-up press did, for the client's effects and for tests.
@@ -310,10 +381,15 @@ pub fn power_up(host: &mut dyn ServerHost, player: PlayerRef) -> PowerUpOutcome 
     }
     // Firing a power gets you up from a short rest.
     super::rest::cancel_session(host, player, "you used a power");
-    let class = core::CHARACTER.get(host, mod_api::Holder::Player(player.uuid())).map(|c| c.class).unwrap_or_default();
+    let class = core::CHARACTER
+        .get(host, mod_api::Holder::Player(player.uuid()))
+        .map(|c| c.class)
+        .unwrap_or_default();
     let progress = progression::get(host, player.uuid(), class);
     let skill = progress.active_node();
-    let cost = skill.as_ref().map_or(core::mana::MANA_ICONS, |s| mana_cost_for(&progress, s));
+    let cost = skill
+        .as_ref()
+        .map_or(core::mana::MANA_ICONS, |s| mana_cost_for(&progress, s));
     // Sneak + power-up picks the Druid's Wild Shape form; free, so before the mana check.
     if let Some(skills) = get(class)
         && skills.power_key_override(host, player)
@@ -326,7 +402,11 @@ pub fn power_up(host: &mut dyn ServerHost, player: PlayerRef) -> PowerUpOutcome 
     }
     // Major actives also cost charges, which only rests restore.
     if !super::rest::charges::can_afford(host, player, skill.as_ref()) {
-        super::util::action_bar(host, player, super::util::colored("No charges left: rest to recover", "red"));
+        super::util::action_bar(
+            host,
+            player,
+            super::util::colored("No charges left: rest to recover", "red"),
+        );
         return PowerUpOutcome::NoCharges;
     }
     if !gates_pass(&LATE_GATES, host, player) {
@@ -355,8 +435,14 @@ mod tests {
 
     #[test]
     fn recharge_defaults() {
-        assert_eq!(RechargeGroup::default_for(DndClass::Fighter), RechargeGroup::Short);
-        assert_eq!(RechargeGroup::default_for(DndClass::Wizard), RechargeGroup::Long);
+        assert_eq!(
+            RechargeGroup::default_for(DndClass::Fighter),
+            RechargeGroup::Short
+        );
+        assert_eq!(
+            RechargeGroup::default_for(DndClass::Wizard),
+            RechargeGroup::Long
+        );
         assert_eq!(RechargeGroup::Short.label(), "short rest");
     }
 

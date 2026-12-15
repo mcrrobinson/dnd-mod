@@ -28,12 +28,18 @@ pub fn register_concealment(f: Concealment) {
 }
 
 /// Whether a player is hidden from `observer` by a concealment.
-pub fn concealed(host: &dyn Host, observer: EntityRef, player: u128, player_entity: EntityRef) -> bool {
+pub fn concealed(
+    host: &dyn Host,
+    observer: EntityRef,
+    player: u128,
+    player_entity: EntityRef,
+) -> bool {
     if observer.id() == player_entity.id() {
         return false;
     }
     let list = CONCEALMENTS.read().map(|v| v.clone()).unwrap_or_default();
-    list.iter().any(|f| f(host, player, player_entity, observer))
+    list.iter()
+        .any(|f| f(host, player, player_entity, observer))
 }
 
 /// The detection-range factor for a passive Stealth score: clamp(1 - 0.04 x (passive - 10), 0.35, 1).
@@ -57,11 +63,15 @@ pub fn wears_heavy_armor(host: &dyn Host, player: PlayerRef) -> bool {
 
 pub(crate) fn register() {
     // Dynamic: armour changes without anyone invalidating the sheet.
-    sheet::register(HEAVY_ARMOR_CONTRIBUTOR, true, |host: &mut dyn ServerHost, player, c| {
-        if wears_heavy_armor(host, player) {
-            c.disadvantage(RollFilter::Check(Skill::Stealth), "Stealth", "Heavy armour");
-        }
-    });
+    sheet::register(
+        HEAVY_ARMOR_CONTRIBUTOR,
+        true,
+        |host: &mut dyn ServerHost, player, c| {
+            if wears_heavy_armor(host, player) {
+                c.disadvantage(RollFilter::Check(Skill::Stealth), "Stealth", "Heavy armour");
+            }
+        },
+    );
 }
 
 #[cfg(test)]

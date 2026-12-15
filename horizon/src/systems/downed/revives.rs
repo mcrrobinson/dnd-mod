@@ -8,7 +8,9 @@
 
 use std::sync::Mutex;
 
-use mod_api::{ActiveEffect, Hand, InteractionResult, ItemStack, PlayerRef, ServerHost, SoundSource, Tag};
+use mod_api::{
+    ActiveEffect, Hand, InteractionResult, ItemStack, PlayerRef, ServerHost, SoundSource, Tag,
+};
 
 use super::{is_downed_now, is_stable, revive, stabilise};
 use crate::systems::party::player_by_entity;
@@ -28,8 +30,15 @@ static REVIVES: Mutex<Vec<(u128, f32)>> = Mutex::new(Vec::new());
 
 /// Runs a skill of `player`'s: anything it heals (other than the healer) counts as an outside
 /// heal and revives a Downed target.
-pub fn as_healer(host: &mut dyn ServerHost, player: PlayerRef, f: impl FnOnce(&mut dyn ServerHost) -> bool) -> bool {
-    HEALERS.lock().unwrap_or_else(|e| e.into_inner()).push(player.uuid());
+pub fn as_healer(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    f: impl FnOnce(&mut dyn ServerHost) -> bool,
+) -> bool {
+    HEALERS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(player.uuid());
     let result = f(host);
     HEALERS.lock().unwrap_or_else(|e| e.into_inner()).pop();
     result
@@ -49,14 +58,24 @@ pub fn heal_from(host: &mut dyn ServerHost, target: mod_api::LivingRef, amount: 
 /// someone else's potion or beacon count as the player's own and are blocked (Java
 /// `DownedHealMixin` redirects those effect heals).
 pub fn on_heal(entity: u32, amount: f32) -> bool {
-    let Some(p) = player_by_entity(entity) else { return false };
+    let Some(p) = player_by_entity(entity) else {
+        return false;
+    };
     if !is_downed_now(p.uuid) {
         return false;
     }
-    let healer = HEALERS.lock().unwrap_or_else(|e| e.into_inner()).last().copied();
-    let outside = *OUTSIDE.lock().unwrap_or_else(|e| e.into_inner()) > 0 || healer.is_some_and(|h| h != p.uuid);
+    let healer = HEALERS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .last()
+        .copied();
+    let outside = *OUTSIDE.lock().unwrap_or_else(|e| e.into_inner()) > 0
+        || healer.is_some_and(|h| h != p.uuid);
     if outside && amount > 0.0 {
-        REVIVES.lock().unwrap_or_else(|e| e.into_inner()).push((p.uuid, amount.max(1.0)));
+        REVIVES
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push((p.uuid, amount.max(1.0)));
     }
     true
 }
@@ -65,7 +84,10 @@ pub fn server_tick(host: &mut dyn ServerHost) {
     let revives = std::mem::take(&mut *REVIVES.lock().unwrap_or_else(|e| e.into_inner()));
     for (uuid, amount) in revives {
         if let Some(player) = host.player(uuid) {
-            log::info!("[Downed] {} revived by a heal of {amount}", util::name(host, player));
+            log::info!(
+                "[Downed] {} revived by a heal of {amount}",
+                util::name(host, player)
+            );
             revive(host, player, amount);
         }
     }
@@ -76,7 +98,11 @@ fn potion_heal(host: &dyn ServerHost, stack: &ItemStack) -> Option<f32> {
     if !util_is(host, stack, "minecraft:potion") {
         return None;
     }
-    let contents = stack.components()?.as_nbt().get(&"minecraft:potion_contents".into())?.clone();
+    let contents = stack
+        .components()?
+        .as_nbt()
+        .get(&"minecraft:potion_contents".into())?
+        .clone();
     let potion = match contents {
         Tag::String(s) => s.to_string_lossy(),
         Tag::Compound(c) => match c.get(&"potion".into()) {
@@ -94,7 +120,10 @@ fn potion_heal(host: &dyn ServerHost, stack: &ItemStack) -> Option<f32> {
 }
 
 fn util_is(host: &dyn ServerHost, stack: &ItemStack, id: &str) -> bool {
-    mod_api::Identifier::parse(id).ok().and_then(|id| host.item_key(&id)) == Some(stack.item())
+    mod_api::Identifier::parse(id)
+        .ok()
+        .and_then(|id| host.item_key(&id))
+        == Some(stack.item())
 }
 
 /// Whether the stack is something you can feed a Downed player.
@@ -106,7 +135,11 @@ pub fn can_feed(host: &dyn ServerHost, stack: &ItemStack, target_stable: bool) -
 }
 
 /// `entity_interact` on the server: the helper uses their held healing item on a Downed player.
-pub fn feed(host: &mut dyn ServerHost, target_entity: i32, hand: Hand) -> Option<InteractionResult> {
+pub fn feed(
+    host: &mut dyn ServerHost,
+    target_entity: i32,
+    hand: Hand,
+) -> Option<InteractionResult> {
     let helper = host.players().acting_player()?;
     let target = player_by_entity(target_entity as u32)?;
     if !is_downed_now(target.uuid) || is_downed_now(helper.uuid()) {
@@ -123,7 +156,15 @@ pub fn feed(host: &mut dyn ServerHost, target_entity: i32, hand: Hand) -> Option
     if let Some(amount) = potion_heal(host, &stack) {
         // TODO(merge): classes — potion-immune classes (Java `PotionImmunity`) shrug it off.
         revive(host, target, amount);
-        used(host, helper, target, hand, stack, Some("minecraft:glass_bottle"), "a Potion of Healing");
+        used(
+            host,
+            helper,
+            target,
+            hand,
+            stack,
+            Some("minecraft:glass_bottle"),
+            "a Potion of Healing",
+        );
         return Some(InteractionResult::Success);
     }
     let golden = util_is(host, &stack, "minecraft:golden_apple");
@@ -131,18 +172,41 @@ pub fn feed(host: &mut dyn ServerHost, target_entity: i32, hand: Hand) -> Option
         revive(host, target, APPLE_HP);
         // The apple's effects (TODO(horizon-api): no hunger API to feed the target).
         let effects: &[(&str, i32, i32)] = if golden {
-            &[("minecraft:regeneration", 100, 1), ("minecraft:absorption", 2400, 0)]
+            &[
+                ("minecraft:regeneration", 100, 1),
+                ("minecraft:absorption", 2400, 0),
+            ]
         } else {
-            &[("minecraft:regeneration", 400, 1), ("minecraft:resistance", 6000, 0), ("minecraft:fire_resistance", 6000, 0), ("minecraft:absorption", 2400, 3)]
+            &[
+                ("minecraft:regeneration", 400, 1),
+                ("minecraft:resistance", 6000, 0),
+                ("minecraft:fire_resistance", 6000, 0),
+                ("minecraft:absorption", 2400, 3),
+            ]
         };
         if let Some(t) = util::living(host, target) {
             for (id, ticks, amp) in effects {
                 if let Some(key) = host.effect_key(id) {
-                    let _ = t.add_effect(host, &ActiveEffect::new(key, *ticks, *amp, false, true, true));
+                    let _ = t.add_effect(
+                        host,
+                        &ActiveEffect::new(key, *ticks, *amp, false, true, true),
+                    );
                 }
             }
         }
-        used(host, helper, target, hand, stack, None, if golden { "a golden apple" } else { "an enchanted golden apple" });
+        used(
+            host,
+            helper,
+            target,
+            hand,
+            stack,
+            None,
+            if golden {
+                "a golden apple"
+            } else {
+                "an enchanted golden apple"
+            },
+        );
         return Some(InteractionResult::Success);
     }
     // A Mug of Ale.
@@ -168,15 +232,31 @@ fn used(
     let (helper_name, target_name) = (util::name(host, helper), util::name(host, target));
     log::info!("[Downed] {helper_name} fed {target_name} {what}");
     if let (Some(level), Some(pos)) = (target.level(host), target.entity().position(host)) {
-        let _ = level.play_sound(host, "minecraft:entity.generic.drink", pos, SoundSource::Players, 0.8, 1.0);
+        let _ = level.play_sound(
+            host,
+            "minecraft:entity.generic.drink",
+            pos,
+            SoundSource::Players,
+            0.8,
+            1.0,
+        );
     }
-    util::action_bar(host, helper, util::colored(format!("You give {target_name} {what}."), "green"));
+    util::action_bar(
+        host,
+        helper,
+        util::colored(format!("You give {target_name} {what}."), "green"),
+    );
     if helper.is_creative(host) == Some(true) {
         return;
     }
-    let Some(living) = util::living(host, helper) else { return };
+    let Some(living) = util::living(host, helper) else {
+        return;
+    };
     let left = stack.count().saturating_sub(1);
-    let leftover = leftover.and_then(|id| mod_api::Identifier::parse(id).ok()).and_then(|id| host.item_key(&id)).map(ItemStack::of);
+    let leftover = leftover
+        .and_then(|id| mod_api::Identifier::parse(id).ok())
+        .and_then(|id| host.item_key(&id))
+        .map(ItemStack::of);
     if left == 0 {
         let _ = living.set_hand_item(host, hand, leftover);
     } else {

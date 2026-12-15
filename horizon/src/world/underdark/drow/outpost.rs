@@ -125,9 +125,15 @@ fn locate(s: &mut dyn Site) -> Option<Start> {
 fn load(kind: &str, f: &PieceData) -> Result<Arc<dyn Piece>, String> {
     Ok(match kind {
         "grounds" => Arc::new(GroundsPiece::load(f)?),
-        "pen" => Arc::new(PenPiece { base: Oriented::load(f)? }),
-        "barracks" => Arc::new(BarracksPiece { base: Oriented::load(f)? }),
-        "shrine" => Arc::new(ShrinePiece { base: Oriented::load(f)? }),
+        "pen" => Arc::new(PenPiece {
+            base: Oriented::load(f)?,
+        }),
+        "barracks" => Arc::new(BarracksPiece {
+            base: Oriented::load(f)?,
+        }),
+        "shrine" => Arc::new(ShrinePiece {
+            base: Oriented::load(f)?,
+        }),
         "tower" => Arc::new(TowerPiece::load(f)?),
         "bridge" => Arc::new(BridgePiece::load(f)?),
         other => return Err(format!("unknown drow outpost piece {other}")),
@@ -144,13 +150,18 @@ pub fn plan(random: &mut JavaRandom, site: &Found) -> Vec<Arc<dyn Piece>> {
     let mut angles = vec![0.0; n];
     let mut spots = vec![[0; 3]; n];
     for i in 0..n {
-        angles[i] = start + i as f64 * PI * 2.0 / f64::from(towers) + (random.next_double() - 0.5) * 0.3;
+        angles[i] =
+            start + i as f64 * PI * 2.0 / f64::from(towers) + (random.next_double() - 0.5) * 0.3;
         let r = TOWER_RING + random.next_int_bound(TOWER_RING_MAX - TOWER_RING + 1);
         spots[i] = ring(center, angles[i], r);
     }
     let lookouts = 1 + random.next_int_bound(2);
     let first_lookout = random.next_int_bound(towers);
-    let mage_tower = if random.next_boolean() { random.next_int_bound(towers) } else { -1 };
+    let mage_tower = if random.next_boolean() {
+        random.next_int_bound(towers)
+    } else {
+        -1
+    };
     let pen_angle = mid(angles[0], angles[1]);
     let barracks_angle = mid(angles[1], angles[2]);
     let pen = ring(center, pen_angle, PEN_RING);
@@ -159,7 +170,10 @@ pub fn plan(random: &mut JavaRandom, site: &Found) -> Vec<Arc<dyn Piece>> {
     let barracks_front = toward(barracks, center);
     let shrine_front = shrine_front(pen_angle, barracks_angle);
     // Where the paths from the shrine lead: just outside each door.
-    let mut entrances = vec![offset(pen, pen_front, pen::DEPTH + 2), offset(barracks, barracks_front, barracks::RADIUS + 2)];
+    let mut entrances = vec![
+        offset(pen, pen_front, pen::DEPTH + 2),
+        offset(barracks, barracks_front, barracks::RADIUS + 2),
+    ];
     let mut doors = vec![Dir::South; n];
     for i in 0..n {
         doors[i] = toward(spots[i], center);
@@ -168,7 +182,11 @@ pub fn plan(random: &mut JavaRandom, site: &Found) -> Vec<Arc<dyn Piece>> {
     let mut pieces: Vec<Arc<dyn Piece>> = vec![
         Arc::new(GroundsPiece::new(center, random.next_long(), &entrances)),
         Arc::new(PenPiece::new(pen, pen_front, random.next_long())),
-        Arc::new(BarracksPiece::new(barracks, barracks_front, random.next_long())),
+        Arc::new(BarracksPiece::new(
+            barracks,
+            barracks_front,
+            random.next_long(),
+        )),
         Arc::new(ShrinePiece::new(center, shrine_front, random.next_long())),
     ];
     for i in 0..n {
@@ -185,7 +203,12 @@ pub fn plan(random: &mut JavaRandom, site: &Found) -> Vec<Arc<dyn Piece>> {
         )));
     }
     for i in 0..n {
-        pieces.push(Arc::new(BridgePiece::new(spots[i], spots[(i + 1) % n], platform, random.next_long())));
+        pieces.push(Arc::new(BridgePiece::new(
+            spots[i],
+            spots[(i + 1) % n],
+            platform,
+            random.next_long(),
+        )));
     }
     pieces
 }
@@ -217,7 +240,14 @@ pub fn apart(a: f64, b: f64) -> f64 {
 
 /// The spot `radius` blocks from `center` at `angle` (radians, 0 = east).
 pub fn ring(center: Pos, angle: f64, radius: i32) -> Pos {
-    add(center, [round(angle.cos() * f64::from(radius)), 0, round(angle.sin() * f64::from(radius))])
+    add(
+        center,
+        [
+            round(angle.cos() * f64::from(radius)),
+            0,
+            round(angle.sin() * f64::from(radius)),
+        ],
+    )
 }
 
 /// The angle halfway from `a` to `b` going the short way round.
@@ -274,12 +304,24 @@ pub(crate) mod tests {
         testing::assert_round_trip(&DROW_OUTPOST, &start);
         let towers = start.pieces.iter().filter(|p| p.kind() == "tower").count();
         assert!((3..=5).contains(&towers));
-        assert_eq!(start.pieces.iter().filter(|p| p.kind() == "bridge").count(), towers);
-        assert!(rec.block_entities.values().any(|n| n.get("LootTable") == Some(&Nbt::str(super::super::SHRINE_LOOT))));
+        assert_eq!(
+            start.pieces.iter().filter(|p| p.kind() == "bridge").count(),
+            towers
+        );
+        assert!(
+            rec.block_entities
+                .values()
+                .any(|n| n.get("LootTable") == Some(&Nbt::str(super::super::SHRINE_LOOT)))
+        );
         assert!(rec.names().contains(DREAD_WARD));
         let ids: Vec<_> = rec.entities.iter().filter_map(|e| e.get("id")).collect();
         assert!(ids.contains(&&Nbt::str(super::super::DROW_PRIESTESS)));
-        assert!(ids.iter().filter(|i| ***i == Nbt::str(super::super::DROW_WARRIOR)).count() >= towers);
+        assert!(
+            ids.iter()
+                .filter(|i| ***i == Nbt::str(super::super::DROW_WARRIOR))
+                .count()
+                >= towers
+        );
     }
 
     #[test]
@@ -309,8 +351,16 @@ pub(crate) mod tests {
         for cx in area.min[0].div_euclid(16)..=area.max[0].div_euclid(16) {
             for cz in area.min[2].div_euclid(16)..=area.max[2].div_euclid(16) {
                 let chunk = BBox::new(
-                    [(cx * 16).max(area.min[0]), area.min[1], (cz * 16).max(area.min[2])],
-                    [(cx * 16 + 15).min(area.max[0]), area.max[1], (cz * 16 + 15).min(area.max[2])],
+                    [
+                        (cx * 16).max(area.min[0]),
+                        area.min[1],
+                        (cz * 16).max(area.min[2]),
+                    ],
+                    [
+                        (cx * 16 + 15).min(area.max[0]),
+                        area.max[1],
+                        (cz * 16 + 15).min(area.max[2]),
+                    ],
                 );
                 let mut rec = Recorder::new(chunk, start.pos[1]);
                 for p in &start.pieces {

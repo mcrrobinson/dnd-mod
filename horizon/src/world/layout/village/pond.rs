@@ -28,8 +28,21 @@ pub fn build(_p: &HobbitPiece, b: &mut Builder) {
             let e = shape(x, z);
             if e <= 1.0 {
                 b.set(x, 0, z, id("minecraft:water"));
-                b.set(x, -1, z, id(if e < 0.55 { "minecraft:water" } else { "minecraft:clay" }));
-                let bed = if b.chance(0.5) { "minecraft:clay" } else { "minecraft:sand" };
+                b.set(
+                    x,
+                    -1,
+                    z,
+                    id(if e < 0.55 {
+                        "minecraft:water"
+                    } else {
+                        "minecraft:clay"
+                    }),
+                );
+                let bed = if b.chance(0.5) {
+                    "minecraft:clay"
+                } else {
+                    "minecraft:sand"
+                };
                 b.set(x, -2, z, id(bed));
                 if e < 0.8 && b.chance(0.14) {
                     b.set(x, 1, z, id("minecraft:lily_pad"));

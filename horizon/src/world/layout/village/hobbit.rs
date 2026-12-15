@@ -2,13 +2,15 @@
 //! y = 0) sits one below its box, plus the builder helpers every village piece uses.
 
 use super::{garden, green, inn, market, orchard, pond, smial};
+use crate::world::layout::block::Family;
 use crate::world::layout::block::{AIR, BlockSpec, door, lantern, stairs};
 use crate::world::layout::builder::{Builder, Frame, item_stack};
 use crate::world::layout::canvas::{BBox, Canvas, Nbt, Pos};
 use crate::world::layout::desolation::NoEntities;
 use crate::world::layout::dir::{Axis, Dir};
-use crate::world::layout::families::{MOSSY_THATCH, ROUND_DOOR_FRAME_STONE, ROUND_DOOR_KEYSTONE, THATCH};
-use crate::world::layout::block::Family;
+use crate::world::layout::families::{
+    MOSSY_THATCH, ROUND_DOOR_FRAME_STONE, ROUND_DOOR_KEYSTONE, THATCH,
+};
 use crate::world::layout::place;
 use crate::world::layout::{Piece, PieceData};
 
@@ -137,7 +139,11 @@ impl HobbitPiece {
     /// and the seed.
     pub fn thatch(&self, x: i32, y: i32, z: i32) -> Family {
         let h = (mc_hash(x, y, z) ^ self.seed).wrapping_mul(0x9E37_79B9_7F4A_7C15_u64 as i64);
-        if ((h as u64) >> 33).rem_euclid(5) == 0 { MOSSY_THATCH } else { THATCH }
+        if ((h as u64) >> 33).rem_euclid(5) == 0 {
+            MOSSY_THATCH
+        } else {
+            THATCH
+        }
     }
 
     pub fn translate_y(&mut self, dy: i32) {
@@ -207,8 +213,13 @@ pub fn load(kind: Kind, f: &PieceData) -> Result<HobbitPiece, String> {
 
 /// `MathHelper.hashCode(x, y, z)` (1.19.4).
 pub fn mc_hash(x: i32, y: i32, z: i32) -> i64 {
-    let mut l = i64::from(x.wrapping_mul(3_129_871)) ^ i64::from(z).wrapping_mul(116_129_781) ^ i64::from(y);
-    l = l.wrapping_mul(l).wrapping_mul(42_317_861).wrapping_add(l.wrapping_mul(11));
+    let mut l = i64::from(x.wrapping_mul(3_129_871))
+        ^ i64::from(z).wrapping_mul(116_129_781)
+        ^ i64::from(y);
+    l = l
+        .wrapping_mul(l)
+        .wrapping_mul(42_317_861)
+        .wrapping_add(l.wrapping_mul(11));
     l >> 16
 }
 
@@ -218,13 +229,24 @@ pub fn jround(x: f64) -> i32 {
 }
 
 /// A box of the given local size (width across the front, depth front to back), centred on x/z.
-pub fn centered_box(x: i32, y: i32, z: i32, facing: Dir, width: i32, height: i32, depth: i32) -> BBox {
+pub fn centered_box(
+    x: i32,
+    y: i32,
+    z: i32,
+    facing: Dir,
+    width: i32,
+    height: i32,
+    depth: i32,
+) -> BBox {
     let along_z = matches!(facing, Dir::North | Dir::South);
     let size_x = if along_z { width } else { depth };
     let size_z = if along_z { depth } else { width };
     let min_x = x - size_x / 2;
     let min_z = z - size_z / 2;
-    BBox::new([min_x, y, min_z], [min_x + size_x - 1, y + height - 1, min_z + size_z - 1])
+    BBox::new(
+        [min_x, y, min_z],
+        [min_x + size_x - 1, y + height - 1, min_z + size_z - 1],
+    )
 }
 
 /// A crop at its last age.
@@ -345,7 +367,12 @@ pub fn pot(b: &mut Builder, x: i32, y: i32, z: i32) {
 pub fn candles(b: &mut Builder, x: i32, y: i32, z: i32) {
     let c = b.pick(CANDLES);
     let n = 1 + b.next_int(3);
-    b.set(x, y, z, BlockSpec::new(c).int("candles", n).flag("lit", true));
+    b.set(
+        x,
+        y,
+        z,
+        BlockSpec::new(c).int("candles", n).flag("lit", true),
+    );
 }
 
 /// A round window centred on x/y/z: a plus of glass with its corners rounded off by stairs. `along_x` for a
@@ -360,14 +387,41 @@ pub fn round_window(b: &mut Builder, x: i32, y: i32, z: i32, along_x: bool) {
     b.set(x + dx, y, z + dz, pane);
     b.set(x, y - 1, z, pane);
     b.set(x, y + 1, z, pane);
-    b.set(x - dx, y + 1, z - dz, stairs("minecraft:spruce_stairs", low, true));
-    b.set(x + dx, y + 1, z + dz, stairs("minecraft:spruce_stairs", high, true));
-    b.set(x - dx, y - 1, z - dz, stairs("minecraft:spruce_stairs", low, false));
-    b.set(x + dx, y - 1, z + dz, stairs("minecraft:spruce_stairs", high, false));
+    b.set(
+        x - dx,
+        y + 1,
+        z - dz,
+        stairs("minecraft:spruce_stairs", low, true),
+    );
+    b.set(
+        x + dx,
+        y + 1,
+        z + dz,
+        stairs("minecraft:spruce_stairs", high, true),
+    );
+    b.set(
+        x - dx,
+        y - 1,
+        z - dz,
+        stairs("minecraft:spruce_stairs", low, false),
+    );
+    b.set(
+        x + dx,
+        y - 1,
+        z + dz,
+        stairs("minecraft:spruce_stairs", high, false),
+    );
 }
 
 /// A round door in the pale stone arch.
-pub fn round_door(b: &mut Builder, x: i32, y: i32, z: i32, door_id: &'static str, planks: &'static str) {
+pub fn round_door(
+    b: &mut Builder,
+    x: i32,
+    y: i32,
+    z: i32,
+    door_id: &'static str,
+    planks: &'static str,
+) {
     let frame = ROUND_DOOR_FRAME_STONE;
     round_door_with(
         b,
@@ -419,18 +473,33 @@ pub fn round_door_with(
 
 /// A Larder Shelf facing `facing`, filled from `table` when first opened.
 pub fn larder(b: &mut Builder, x: i32, y: i32, z: i32, facing: Dir, table: &str) {
-    b.container(x, y, z, BlockSpec::new("dndclasses:larder_shelf").facing(facing), table);
+    b.container(
+        x,
+        y,
+        z,
+        BlockSpec::new("dndclasses:larder_shelf").facing(facing),
+        table,
+    );
 }
 
 /// Hanging herbs or an onion string under the ceiling.
 pub fn herbs(b: &mut Builder, x: i32, y: i32, z: i32, onions: bool) {
-    let id = if onions { "dndclasses:onion_string" } else { "dndclasses:hanging_herbs" };
+    let id = if onions {
+        "dndclasses:onion_string"
+    } else {
+        "dndclasses:hanging_herbs"
+    };
     b.set(x, y, z, BlockSpec::new(id));
 }
 
 pub fn hobbit_door(b: &mut Builder, x: i32, y: i32, z: i32, door_id: &'static str, facing: Dir) {
     b.set(x, y, z, door(door_id, facing, false).with("hinge", "left"));
-    b.set(x, y + 1, z, door(door_id, facing, true).with("hinge", "left"));
+    b.set(
+        x,
+        y + 1,
+        z,
+        door(door_id, facing, true).with("hinge", "left"),
+    );
 }
 
 pub fn gate(b: &mut Builder, x: i32, y: i32, z: i32, gate_id: &'static str, facing: Dir) {
@@ -470,11 +539,22 @@ pub fn hobbit(b: &mut Builder, x: i32, y: i32, z: i32) {
 }
 
 /// Places a hobbit (or another settlement NPC) living at x/y/z; `setup` edits it before it's queued.
-pub fn hobbit_with(b: &mut Builder, x: i32, y: i32, z: i32, id: &str, setup: impl FnOnce(&mut Nbt)) {
+pub fn hobbit_with(
+    b: &mut Builder,
+    x: i32,
+    y: i32,
+    z: i32,
+    id: &str,
+    setup: impl FnOnce(&mut Nbt),
+) {
     let home = b.pos(x, y, z);
     b.npc(x, y, z, id, |nbt| {
         // TODO(merge): entities — SettlementNpcEntity.setHome reads this attachment.
-        place::attach(nbt, "settlement_home", Nbt::compound().with("pos", Nbt::pos(home)));
+        place::attach(
+            nbt,
+            "settlement_home",
+            Nbt::compound().with("pos", Nbt::pos(home)),
+        );
         setup(nbt);
     });
 }

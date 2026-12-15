@@ -42,7 +42,10 @@ pub fn label(id: &str) -> String {
 pub fn register(r: &mut dyn Registrar) {
     for (id, key) in KEYS {
         r.register_key_mapping(
-            KeyRegistration::new(id, key).label(&label(id)).category(CATEGORY).context(KeyConflictContext::InGame),
+            KeyRegistration::new(id, key)
+                .label(&label(id))
+                .category(CATEGORY)
+                .context(KeyConflictContext::InGame),
         );
     }
 }
@@ -53,7 +56,10 @@ static HANDLERS: RwLock<Vec<(&'static str, PressHandler)>> = RwLock::new(Vec::ne
 
 /// Calls `handler` once per press of mapping `id` (one of the consts above).
 pub fn on_press(id: &'static str, handler: PressHandler) {
-    HANDLERS.write().unwrap_or_else(|e| e.into_inner()).push((id, handler));
+    HANDLERS
+        .write()
+        .unwrap_or_else(|e| e.into_inner())
+        .push((id, handler));
 }
 
 /// Whether mapping `id` is held.

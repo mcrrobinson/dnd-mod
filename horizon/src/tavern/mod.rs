@@ -12,7 +12,10 @@ pub mod notice;
 pub mod quest_lead;
 pub mod rooms;
 
-use mod_api::{AttachmentCodec, AttachmentType, Compound, Hand, Holder, ItemStack, PlayerRef, Registrar, ServerHost, Tag};
+use mod_api::{
+    AttachmentCodec, AttachmentType, Compound, Hand, Holder, ItemStack, PlayerRef, Registrar,
+    ServerHost, Tag,
+};
 
 use crate::quest::util::PlayerId;
 
@@ -40,7 +43,12 @@ pub fn server_tick(host: &mut dyn ServerHost, tick: u64) {
 }
 
 /// A kill credited to `player`: hunt notices.
-pub fn on_kill(host: &mut dyn ServerHost, player: PlayerId, killed: mod_api::EntityRef, kind: &str) {
+pub fn on_kill(
+    host: &mut dyn ServerHost,
+    player: PlayerId,
+    killed: mod_api::EntityRef,
+    kind: &str,
+) {
     notice::on_kill(host, player, killed, kind);
 }
 
@@ -125,7 +133,9 @@ pub static PLAYER_DATA: AttachmentType<Compound> = AttachmentType {
 };
 
 pub fn player_data(host: &mut dyn ServerHost, player: PlayerId) -> Compound {
-    PLAYER_DATA.get(host, Holder::Player(player)).unwrap_or_default()
+    PLAYER_DATA
+        .get(host, Holder::Player(player))
+        .unwrap_or_default()
 }
 
 pub fn set_player_data(host: &mut dyn ServerHost, player: PlayerId, data: Compound) {

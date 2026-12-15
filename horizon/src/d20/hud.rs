@@ -5,8 +5,8 @@
 use std::sync::{Mutex, OnceLock};
 
 use mod_api::{
-    ClientHost, GuiLayer, GuiLayerPlacement, PayloadCodec, PayloadId, PlayerRef, Registrar, ServerHost, SoundPlay, Text,
-    ToClient,
+    ClientHost, GuiLayer, GuiLayerPlacement, PayloadCodec, PayloadId, PlayerRef, Registrar,
+    ServerHost, SoundPlay, Text, ToClient,
 };
 
 use crate::core::Ability;
@@ -59,7 +59,14 @@ impl RollPacket {
             mode: roll.mode.ordinal(),
             rerolled: roll.rerolled,
             modifier: roll.modifier,
-            bonuses: roll.bonuses.iter().map(|b| BonusPacket { label: b.label.to_wire(), amount: b.amount }).collect(),
+            bonuses: roll
+                .bonuses
+                .iter()
+                .map(|b| BonusPacket {
+                    label: b.label.to_wire(),
+                    amount: b.amount,
+                })
+                .collect(),
             dc: roll.dc,
             outcome: roll.outcome.ordinal(),
             display: roll.display.ordinal(),
@@ -72,14 +79,23 @@ impl RollPacket {
     pub fn to_roll(&self) -> (Roll, Label, i32) {
         let roll = Roll {
             label: Label::from_wire(&self.label),
-            ability: usize::try_from(self.ability).ok().and_then(|i| Ability::ALL.get(i).copied()),
+            ability: usize::try_from(self.ability)
+                .ok()
+                .and_then(|i| Ability::ALL.get(i).copied()),
             kind: RollKind::from_ordinal(self.kind),
             natural: self.natural,
             natural2: self.natural2,
             mode: Advantage::from_ordinal(self.mode),
             rerolled: self.rerolled,
             modifier: self.modifier,
-            bonuses: self.bonuses.iter().map(|b| Bonus { label: Label::from_wire(&b.label), amount: b.amount }).collect(),
+            bonuses: self
+                .bonuses
+                .iter()
+                .map(|b| Bonus {
+                    label: Label::from_wire(&b.label),
+                    amount: b.amount,
+                })
+                .collect(),
             dc: self.dc,
             outcome: Outcome::from_ordinal(self.outcome),
             display: Display::from_ordinal(self.display),
@@ -97,16 +113,25 @@ static INBOX: Mutex<Vec<RollPacket>> = Mutex::new(Vec::new());
 pub(crate) fn register(r: &mut dyn Registrar) {
     let mut payloads = r.payload_handlers();
     let view = payloads.registrar("1");
-    let token = view.optional().play_to_client_typed::<RollPacket>(PayloadId(ROLL_PAYLOAD.into()), |value, _| {
-        INBOX.lock().map_err(|e| e.to_string())?.push(value);
-        Ok(())
-    });
+    let token = view.optional().play_to_client_typed::<RollPacket>(
+        PayloadId(ROLL_PAYLOAD.into()),
+        |value, _| {
+            INBOX.lock().map_err(|e| e.to_string())?.push(value);
+            Ok(())
+        },
+    );
     let _ = ROLL_TOKEN.set(token);
 }
 
 pub(crate) fn register_layers(layers: &mut Vec<GuiLayer>) {
-    layers.push(GuiLayer { id: MAIN_LAYER.into(), placement: GuiLayerPlacement::Above("minecraft:crosshair".into()) });
-    layers.push(GuiLayer { id: LANE_LAYER.into(), placement: GuiLayerPlacement::Above(MAIN_LAYER.into()) });
+    layers.push(GuiLayer {
+        id: MAIN_LAYER.into(),
+        placement: GuiLayerPlacement::Above("minecraft:crosshair".into()),
+    });
+    layers.push(GuiLayer {
+        id: LANE_LAYER.into(),
+        placement: GuiLayerPlacement::Above(MAIN_LAYER.into()),
+    });
 }
 
 /// Shows the roll on the player's HUD with a line saying what came of it. Silent rolls aren't sent; save-lane
@@ -120,9 +145,20 @@ pub fn show(host: &mut dyn ServerHost, player: PlayerRef, roll: &Roll, detail: L
 }
 
 /// Sends one roll packet as is.
-pub(crate) fn send(host: &mut dyn ServerHost, player: PlayerRef, roll: &Roll, detail: &Label, count: i32) {
+pub(crate) fn send(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    roll: &Roll,
+    detail: &Label,
+    count: i32,
+) {
     if roll.display == Display::SaveLane {
-        super::log(format!("[D20] save lane -> {:032x}: {} {:?} x{count}", player.uuid(), roll.label.key_or_text(), roll.outcome));
+        super::log(format!(
+            "[D20] save lane -> {:032x}: {} {:?} x{count}",
+            player.uuid(),
+            roll.label.key_or_text(),
+            roll.outcome
+        ));
     }
     if let Some(token) = ROLL_TOKEN.get() {
         let _ = token.send(host, player, &RollPacket::from_roll(roll, detail, count));
@@ -154,7 +190,9 @@ struct Row {
 
 impl Row {
     fn matches(&self, roll: &Roll) -> bool {
-        self.roll.label == roll.label && self.roll.ability == roll.ability && self.roll.outcome == roll.outcome
+        self.roll.label == roll.label
+            && self.roll.ability == roll.ability
+            && self.roll.outcome == roll.outcome
     }
 }
 
@@ -184,7 +222,10 @@ fn is_natural(roll: &Roll) -> bool {
 
 /// Client tick: take received rolls, age rows, play the landing sounds.
 pub(crate) fn client_tick(host: &mut dyn ClientHost) {
-    let incoming: Vec<RollPacket> = INBOX.lock().map(|mut v| std::mem::take(&mut *v)).unwrap_or_default();
+    let incoming: Vec<RollPacket> = INBOX
+        .lock()
+        .map(|mut v| std::mem::take(&mut *v))
+        .unwrap_or_default();
     let mut sounds: Vec<(Outcome, f32)> = Vec::new();
     with_client(|s| {
         s.ticks += 1;
@@ -198,7 +239,8 @@ pub(crate) fn client_tick(host: &mut dyn ClientHost) {
                         row.count += count;
                         row.age = SPIN_TICKS;
                         if !roll.secret() {
-                            sounds.push((roll.outcome, if is_natural(&roll) { 1.0 } else { QUIET }));
+                            sounds
+                                .push((roll.outcome, if is_natural(&roll) { 1.0 } else { QUIET }));
                         }
                         row.roll = roll;
                         row.detail = detail;
@@ -207,18 +249,34 @@ pub(crate) fn client_tick(host: &mut dyn ClientHost) {
                     if s.rows.len() >= MAX_ROWS {
                         s.rows.remove(0);
                     }
-                    s.rows.push(Row { roll, detail, count, age: 0 });
+                    s.rows.push(Row {
+                        roll,
+                        detail,
+                        count,
+                        age: 0,
+                    });
                 }
-                _ => s.main = Some(Row { roll, detail, count, age: 0 }),
+                _ => {
+                    s.main = Some(Row {
+                        roll,
+                        detail,
+                        count,
+                        age: 0,
+                    })
+                }
             }
         }
         for row in &mut s.rows {
             row.age += 1;
             if row.age == SPIN_TICKS && !row.roll.secret() {
-                sounds.push((row.roll.outcome, if is_natural(&row.roll) { 1.0 } else { QUIET }));
+                sounds.push((
+                    row.roll.outcome,
+                    if is_natural(&row.roll) { 1.0 } else { QUIET },
+                ));
             }
         }
-        s.rows.retain(|r| r.age <= SPIN_TICKS + HOLD_TICKS + FADE_TICKS);
+        s.rows
+            .retain(|r| r.age <= SPIN_TICKS + HOLD_TICKS + FADE_TICKS);
         if let Some(m) = &mut s.main {
             m.age += 1;
             if m.age == ROLL_TICKS && !m.roll.secret() {
@@ -235,7 +293,8 @@ pub(crate) fn client_tick(host: &mut dyn ClientHost) {
 }
 
 fn tr(host: &dyn ClientHost, label: &Label) -> String {
-    host.text_string(&label.to_text()).unwrap_or_else(|_| label.text.clone())
+    host.text_string(&label.to_text())
+        .unwrap_or_else(|_| label.text.clone())
 }
 
 fn tr_text(host: &dyn ClientHost, text: Text) -> String {
@@ -244,10 +303,18 @@ fn tr_text(host: &dyn ClientHost, text: Text) -> String {
 
 /// "DEX save" for a plain save, "Fire breath (DEX)" for a named one.
 fn lane_label(host: &dyn ClientHost, roll: &Roll, with_ability: bool) -> String {
-    let Some(a) = roll.ability else { return tr(host, &roll.label) };
+    let Some(a) = roll.ability else {
+        return tr(host, &roll.label);
+    };
     let short = Label::tr(short_translation_key(a));
-    if roll.kind == RollKind::Save && roll.label.translate && roll.label.text == save_translation_key(a) {
-        return tr(host, &Label::tr_args("save.dndclasses.lane.save", vec![short]));
+    if roll.kind == RollKind::Save
+        && roll.label.translate
+        && roll.label.text == save_translation_key(a)
+    {
+        return tr(
+            host,
+            &Label::tr_args("save.dndclasses.lane.save", vec![short]),
+        );
     }
     if !with_ability {
         return tr(host, &roll.label);
@@ -256,7 +323,12 @@ fn lane_label(host: &dyn ClientHost, roll: &Roll, with_ability: bool) -> String 
 }
 
 /// Coloured segments of one lane line, most detailed first; `compact` 0..=4 drops parts as in Java.
-fn lane_segments(host: &dyn ClientHost, row: &Row, landed: bool, compact: u8) -> Vec<(String, u32)> {
+fn lane_segments(
+    host: &dyn ClientHost,
+    row: &Row,
+    landed: bool,
+    compact: u8,
+) -> Vec<(String, u32)> {
     let roll = &row.roll;
     let mut out = vec![(lane_label(host, roll, compact < 2), 0xFFFFFF)];
     if !landed {
@@ -267,7 +339,16 @@ fn lane_segments(host: &dyn ClientHost, row: &Row, landed: bool, compact: u8) ->
     let detail = tr(host, &row.detail);
     if roll.natural <= 0 {
         if roll.dc > 0 && !roll.secret() && compact < 3 {
-            out.push((tr_text(host, Text::translate("save.dndclasses.lane.vs", vec![Text::literal(roll.dc.to_string())])), 0xD0D0D0));
+            out.push((
+                tr_text(
+                    host,
+                    Text::translate(
+                        "save.dndclasses.lane.vs",
+                        vec![Text::literal(roll.dc.to_string())],
+                    ),
+                ),
+                0xD0D0D0,
+            ));
         }
         let mut tail = " \u{2718}".to_string();
         if compact < 1 && !detail.is_empty() {
@@ -278,22 +359,45 @@ fn lane_segments(host: &dyn ClientHost, row: &Row, landed: bool, compact: u8) ->
     } else {
         out.push((format!(" {}", roll.natural), 0xD0D0D0));
         if roll.natural2 > 0 && compact < 3 {
-            let word = if roll.mode == Advantage::Advantage { "adv" } else { "dis" };
+            let word = if roll.mode == Advantage::Advantage {
+                "adv"
+            } else {
+                "dis"
+            };
             out.push((format!("({} {word})", roll.natural2), 0x555555));
         }
-        let mut sum = format!("{}{}={}", if roll.modifier < 0 { "-" } else { "+" }, roll.modifier.abs(), roll.total());
+        let mut sum = format!(
+            "{}{}={}",
+            if roll.modifier < 0 { "-" } else { "+" },
+            roll.modifier.abs(),
+            roll.total()
+        );
         if roll.dc > 0 && !roll.secret() && compact < 3 {
-            sum.push_str(&tr_text(host, Text::translate("save.dndclasses.lane.vs", vec![Text::literal(roll.dc.to_string())])));
+            sum.push_str(&tr_text(
+                host,
+                Text::translate(
+                    "save.dndclasses.lane.vs",
+                    vec![Text::literal(roll.dc.to_string())],
+                ),
+            ));
         }
         out.push((sum, 0xD0D0D0));
         if roll.rerolled > 0 {
             out.push((" \u{2618}".into(), 0x55FF55));
         }
         if !roll.secret() {
-            let mut tail = if roll.succeeded() { " \u{2714}" } else { " \u{2718}" }.to_string();
+            let mut tail = if roll.succeeded() {
+                " \u{2714}"
+            } else {
+                " \u{2718}"
+            }
+            .to_string();
             if matches!(roll.outcome, Outcome::Critical | Outcome::Fumble) && compact < 4 {
                 tail.push(' ');
-                tail.push_str(&tr(host, &Label::tr(format!("save.dndclasses.lane.{}", roll.outcome.id()))));
+                tail.push_str(&tr(
+                    host,
+                    &Label::tr(format!("save.dndclasses.lane.{}", roll.outcome.id())),
+                ));
             }
             if compact < 1 && !detail.is_empty() {
                 tail.push(' ');
@@ -322,7 +426,8 @@ pub(crate) fn draw(host: &dyn ClientHost, layer: &str, draw: &mut dyn mod_api::D
         let top = h / 2.0 - 8.0;
         for (i, row) in rows.iter().enumerate() {
             let spinning = row.age < SPIN_TICKS;
-            let fade = (SPIN_TICKS + HOLD_TICKS + FADE_TICKS).saturating_sub(row.age) as f32 / FADE_TICKS as f32;
+            let fade = (SPIN_TICKS + HOLD_TICKS + FADE_TICKS).saturating_sub(row.age) as f32
+                / FADE_TICKS as f32;
             let a = alpha(fade);
             let y = top + i as f32 * ROW_HEIGHT;
             let mut segs = lane_segments(host, row, !spinning, 0);
@@ -334,8 +439,16 @@ pub(crate) fn draw(host: &dyn ClientHost, layer: &str, draw: &mut dyn mod_api::D
             }
             let width = LANE_DIE + 4.0 + segs.iter().map(|(t, _)| draw.text_width(t)).sum::<f32>();
             let x = min_x.max((w / 2.0 + 22.0).min(max_right - width));
-            draw.fill([x - 2.0, y - 1.0, width + 5.0, LANE_DIE + 2.0], (((fade.clamp(0.0, 1.0)) * 128.0) as u32) << 24);
-            draw.sprite(D20_SPRITE, [0.0, 0.0, 64.0, 64.0], [x, y, LANE_DIE, LANE_DIE], Some(a | 0xFFFFFF));
+            draw.fill(
+                [x - 2.0, y - 1.0, width + 5.0, LANE_DIE + 2.0],
+                (((fade.clamp(0.0, 1.0)) * 128.0) as u32) << 24,
+            );
+            draw.sprite(
+                D20_SPRITE,
+                [0.0, 0.0, 64.0, 64.0],
+                [x, y, LANE_DIE, LANE_DIE],
+                Some(a | 0xFFFFFF),
+            );
             let face = if spinning {
                 (1 + (ticks as i32 * 7 + i as i32 * 3) % 20).to_string()
             } else if row.roll.natural <= 0 {
@@ -348,7 +461,12 @@ pub(crate) fn draw(host: &dyn ClientHost, layer: &str, draw: &mut dyn mod_api::D
                 1 if !spinning => 0x202020,
                 _ => 0xFFFFFF,
             };
-            draw.text(&face, [x + LANE_DIE / 2.0 - draw.text_width(&face) / 2.0, y + 4.0], face_color | a, true);
+            draw.text(
+                &face,
+                [x + LANE_DIE / 2.0 - draw.text_width(&face) / 2.0, y + 4.0],
+                face_color | a,
+                true,
+            );
             let mut tx = x + LANE_DIE + 4.0;
             for (t, c) in segs {
                 draw.text(&t, [tx, y + 4.0], c | a, true);
@@ -359,32 +477,73 @@ pub(crate) fn draw(host: &dyn ClientHost, layer: &str, draw: &mut dyn mod_api::D
         && let Some(m) = main
     {
         let landed = m.age >= ROLL_TICKS;
-        let fade = (ROLL_TICKS + SHOW_TICKS + MAIN_FADE_TICKS).saturating_sub(m.age) as f32 / MAIN_FADE_TICKS as f32;
+        let fade = (ROLL_TICKS + SHOW_TICKS + MAIN_FADE_TICKS).saturating_sub(m.age) as f32
+            / MAIN_FADE_TICKS as f32;
         let a = alpha(fade);
         let cx = w / 2.0;
         let y = h / 2.0 + 16.0;
         let title = tr(host, &m.roll.label);
-        draw.text(&title, [cx - draw.text_width(&title) / 2.0, y], 0xFFFFFF | a, true);
+        draw.text(
+            &title,
+            [cx - draw.text_width(&title) / 2.0, y],
+            0xFFFFFF | a,
+            true,
+        );
         let die_y = y + 11.0;
-        draw.sprite(D20_SPRITE, [0.0, 0.0, 64.0, 64.0], [cx - MAIN_DIE / 2.0, die_y, MAIN_DIE, MAIN_DIE], Some(a | 0xFFFFFF));
-        let face = if landed { m.roll.natural.max(0).to_string() } else { (1 + (ticks as i32 * 7) % 20).to_string() };
-        draw.text(&face, [cx - draw.text_width(&face) / 2.0, die_y + 12.0], 0xFFFFFF | a, true);
+        draw.sprite(
+            D20_SPRITE,
+            [0.0, 0.0, 64.0, 64.0],
+            [cx - MAIN_DIE / 2.0, die_y, MAIN_DIE, MAIN_DIE],
+            Some(a | 0xFFFFFF),
+        );
+        let face = if landed {
+            m.roll.natural.max(0).to_string()
+        } else {
+            (1 + (ticks as i32 * 7) % 20).to_string()
+        };
+        draw.text(
+            &face,
+            [cx - draw.text_width(&face) / 2.0, die_y + 12.0],
+            0xFFFFFF | a,
+            true,
+        );
         if landed {
-            let mut sum = format!("{} {} {} = {}", m.roll.natural, if m.roll.modifier < 0 { "-" } else { "+" }, m.roll.modifier.abs(), m.roll.total());
+            let mut sum = format!(
+                "{} {} {} = {}",
+                m.roll.natural,
+                if m.roll.modifier < 0 { "-" } else { "+" },
+                m.roll.modifier.abs(),
+                m.roll.total()
+            );
             if m.roll.dc > 0 && !m.roll.secret() {
                 sum.push_str(&format!("  DC {}", m.roll.dc));
             }
             let line_y = die_y + MAIN_DIE + 3.0;
-            draw.text(&sum, [cx - draw.text_width(&sum) / 2.0, line_y], 0xD0D0D0 | a, true);
+            draw.text(
+                &sum,
+                [cx - draw.text_width(&sum) / 2.0, line_y],
+                0xD0D0D0 | a,
+                true,
+            );
             let mut line_y = line_y + 10.0;
             if !m.roll.secret() {
                 let outcome = tr(host, &Label::tr(m.roll.outcome.translation_key()));
-                draw.text(&outcome, [cx - draw.text_width(&outcome) / 2.0, line_y], m.roll.outcome.color() | a, true);
+                draw.text(
+                    &outcome,
+                    [cx - draw.text_width(&outcome) / 2.0, line_y],
+                    m.roll.outcome.color() | a,
+                    true,
+                );
                 line_y += 10.0;
             }
             let detail = tr(host, &m.detail);
             if !detail.is_empty() {
-                draw.text(&detail, [cx - draw.text_width(&detail) / 2.0, line_y], 0xAAAAAA | a, true);
+                draw.text(
+                    &detail,
+                    [cx - draw.text_width(&detail) / 2.0, line_y],
+                    0xAAAAAA | a,
+                    true,
+                );
             }
         }
     }
@@ -405,7 +564,10 @@ mod tests {
             mode: Advantage::Advantage,
             rerolled: 1,
             modifier: 4,
-            bonuses: vec![Bonus { label: Label::tr("aura"), amount: 2 }],
+            bonuses: vec![Bonus {
+                label: Label::tr("aura"),
+                amount: 2,
+            }],
             dc: 12,
             outcome: Outcome::Success,
             display: Display::SaveLane,

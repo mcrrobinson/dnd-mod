@@ -15,7 +15,11 @@ pub const DEPTH: i32 = 2;
 /// Each cell's left (low a) column.
 pub const CELLS: [i32; 3] = [-4, -1, 2];
 /// Who the drow keep captive: a hobbit, a mountain dwarf or a wood elf.
-pub const CAPTIVES: [&str; 3] = ["dndclasses:hobbit", "dndclasses:mountain_dwarf", "dndclasses:wood_elf"];
+pub const CAPTIVES: [&str; 3] = [
+    "dndclasses:hobbit",
+    "dndclasses:mountain_dwarf",
+    "dndclasses:wood_elf",
+];
 /// `#dndclasses:underdark/pen_beasts`, in the tag's order.
 // TODO(merge): data — the Java read the entity tag at build time; keep this in step with the tag's JSON.
 pub const PEN_BEASTS: [&str; 2] = ["minecraft:spider", "dndclasses:troll"];
@@ -27,7 +31,9 @@ pub struct PenPiece {
 
 impl PenPiece {
     pub fn new(center: Pos, front: Dir, seed: i64) -> Self {
-        Self { base: Oriented::new(center, front, seed) }
+        Self {
+            base: Oriented::new(center, front, seed),
+        }
     }
 
     /// The cage door of cell `i`.
@@ -57,7 +63,9 @@ impl Piece for PenPiece {
         let mut b = self.base.builder(c);
         let bricks = DROWSTONE_BRICKS.base();
         let bars = BlockSpec::new("minecraft:iron_bars");
-        let gate = BlockSpec::new(CHAIN_CAGE).facing(Dir::South).flag("locked", true);
+        let gate = BlockSpec::new(CHAIN_CAGE)
+            .facing(Dir::South)
+            .flag("locked", true);
         for a in -5..=4 {
             for c in -DEPTH..=DEPTH {
                 for y in -1..=3 {

@@ -24,8 +24,21 @@ pub struct MagicItemDef {
     pub type_name: &'static str,
 }
 
-const fn def(item: &'static str, tier: MagicTier, kind: MagicKind, type_name: &'static str) -> MagicItemDef {
-    MagicItemDef { item, tier, kind, attunement: false, classes: &[], fixed_curse: None, type_name }
+const fn def(
+    item: &'static str,
+    tier: MagicTier,
+    kind: MagicKind,
+    type_name: &'static str,
+) -> MagicItemDef {
+    MagicItemDef {
+        item,
+        tier,
+        kind,
+        attunement: false,
+        classes: &[],
+        fixed_curse: None,
+        type_name,
+    }
 }
 
 impl MagicItemDef {
@@ -57,56 +70,201 @@ pub static DEFS: &[MagicItemDef] = &[
     def("dndclasses:lute", T::Common, K::Wondrous, "instrument"),
     def("dndclasses:drum", T::Common, K::Wondrous, "instrument"),
     def("dndclasses:flute", T::Common, K::Wondrous, "instrument"),
-    def("dndclasses:cloak_of_protection", T::Uncommon, K::Wondrous, "cloak").attuned(),
-    def("dndclasses:scroll_of_identify", T::Common, K::Scroll, "scroll"),
-    def("dndclasses:scroll_of_remove_curse", T::Rare, K::Scroll, "scroll"),
+    def(
+        "dndclasses:cloak_of_protection",
+        T::Uncommon,
+        K::Wondrous,
+        "cloak",
+    )
+    .attuned(),
+    def(
+        "dndclasses:scroll_of_identify",
+        T::Common,
+        K::Scroll,
+        "scroll",
+    ),
+    def(
+        "dndclasses:scroll_of_remove_curse",
+        T::Rare,
+        K::Scroll,
+        "scroll",
+    ),
     def("dndclasses:ale", T::Common, K::Consumable, "drink"),
     def("dndclasses:elven_longbow", T::Uncommon, K::Weapon, "bow"),
     def("dndclasses:dwarven_waraxe", T::Uncommon, K::Weapon, "axe"),
     def("dndclasses:orcish_greataxe", T::Uncommon, K::Weapon, "axe"),
     def("dndclasses:halfling_sling", T::Common, K::Weapon, "sling"),
     def("dndclasses:kobold_sling", T::Common, K::Weapon, "sling"),
-    def("dndclasses:gnomish_repeater", T::Uncommon, K::Weapon, "crossbow"),
-    def("dndclasses:draconic_scale_helmet", T::Rare, K::Armor, "helmet"),
-    def("dndclasses:draconic_scale_chestplate", T::Rare, K::Armor, "chestplate"),
-    def("dndclasses:draconic_scale_leggings", T::Rare, K::Armor, "leggings"),
-    def("dndclasses:draconic_scale_boots", T::Rare, K::Armor, "boots"),
-    def("dndclasses:infernal_regalia_helmet", T::Rare, K::Armor, "helmet"),
-    def("dndclasses:infernal_regalia_chestplate", T::Rare, K::Armor, "chestplate"),
-    def("dndclasses:infernal_regalia_leggings", T::Rare, K::Armor, "leggings"),
-    def("dndclasses:infernal_regalia_boots", T::Rare, K::Armor, "boots"),
+    def(
+        "dndclasses:gnomish_repeater",
+        T::Uncommon,
+        K::Weapon,
+        "crossbow",
+    ),
+    def(
+        "dndclasses:draconic_scale_helmet",
+        T::Rare,
+        K::Armor,
+        "helmet",
+    ),
+    def(
+        "dndclasses:draconic_scale_chestplate",
+        T::Rare,
+        K::Armor,
+        "chestplate",
+    ),
+    def(
+        "dndclasses:draconic_scale_leggings",
+        T::Rare,
+        K::Armor,
+        "leggings",
+    ),
+    def(
+        "dndclasses:draconic_scale_boots",
+        T::Rare,
+        K::Armor,
+        "boots",
+    ),
+    def(
+        "dndclasses:infernal_regalia_helmet",
+        T::Rare,
+        K::Armor,
+        "helmet",
+    ),
+    def(
+        "dndclasses:infernal_regalia_chestplate",
+        T::Rare,
+        K::Armor,
+        "chestplate",
+    ),
+    def(
+        "dndclasses:infernal_regalia_leggings",
+        T::Rare,
+        K::Armor,
+        "leggings",
+    ),
+    def(
+        "dndclasses:infernal_regalia_boots",
+        T::Rare,
+        K::Armor,
+        "boots",
+    ),
     // PlanarItems, DrowItems, SendingStones, RedDragonScaleMailItem, VorpalSwordItem
     def("dndclasses:portable_hole", T::Rare, K::Wondrous, "cloth"),
-    def("dndclasses:deck_of_many_things", T::Legendary, K::Wondrous, "deck"),
+    def(
+        "dndclasses:deck_of_many_things",
+        T::Legendary,
+        K::Wondrous,
+        "deck",
+    ),
     def("dndclasses:matrons_scourge", T::VeryRare, K::Weapon, "whip").attuned(),
     def("dndclasses:piwafwi", T::Rare, K::Armor, "cloak").attuned(),
-    def("dndclasses:sending_stone", T::Uncommon, K::Wondrous, "stone"),
-    def("dndclasses:red_dragon_scale_mail", T::VeryRare, K::Armor, "chestplate").attuned(),
+    def(
+        "dndclasses:sending_stone",
+        T::Uncommon,
+        K::Wondrous,
+        "stone",
+    ),
+    def(
+        "dndclasses:red_dragon_scale_mail",
+        T::VeryRare,
+        K::Armor,
+        "chestplate",
+    )
+    .attuned(),
     def("dndclasses:vorpal_sword", T::Legendary, K::Weapon, "sword").attuned(),
     // WondrousItems
-    def("dndclasses:wand_of_magic_missiles", T::Uncommon, K::Wand, "wand"),
+    def(
+        "dndclasses:wand_of_magic_missiles",
+        T::Uncommon,
+        K::Wand,
+        "wand",
+    ),
     def("dndclasses:bag_of_holding", T::Uncommon, K::Wondrous, "bag"),
-    def("dndclasses:decanter_of_endless_water", T::Uncommon, K::Wondrous, "wondrous_item"),
+    def(
+        "dndclasses:decanter_of_endless_water",
+        T::Uncommon,
+        K::Wondrous,
+        "wondrous_item",
+    ),
     def("dndclasses:immovable_rod", T::Uncommon, K::Wondrous, "rod"),
-    def("dndclasses:periapt_of_wound_closure", T::Uncommon, K::Wondrous, "amulet").attuned(),
+    def(
+        "dndclasses:periapt_of_wound_closure",
+        T::Uncommon,
+        K::Wondrous,
+        "amulet",
+    )
+    .attuned(),
     def("dndclasses:ring_of_protection", T::Rare, K::Ring, "ring").attuned(),
-    def("dndclasses:amulet_of_health", T::Rare, K::Wondrous, "amulet").attuned(),
-    def("dndclasses:doss_lute", T::Rare, K::Wondrous, "instrument").attuned().only_for(&[C::Bard]),
-    def("dndclasses:tome_of_clear_thought", T::VeryRare, K::Consumable, "book"),
+    def(
+        "dndclasses:amulet_of_health",
+        T::Rare,
+        K::Wondrous,
+        "amulet",
+    )
+    .attuned(),
+    def("dndclasses:doss_lute", T::Rare, K::Wondrous, "instrument")
+        .attuned()
+        .only_for(&[C::Bard]),
+    def(
+        "dndclasses:tome_of_clear_thought",
+        T::VeryRare,
+        K::Consumable,
+        "book",
+    ),
     // BossItems
     def("dndclasses:warlords_warhorn", T::Rare, K::Wondrous, "horn"),
-    def("dndclasses:heart_of_the_furnace", T::Rare, K::Wondrous, "amulet").attuned(),
+    def(
+        "dndclasses:heart_of_the_furnace",
+        T::Rare,
+        K::Wondrous,
+        "amulet",
+    )
+    .attuned(),
     def("dndclasses:storm_chaser_boots", T::Rare, K::Armor, "boots").attuned(),
-    def("dndclasses:wyvern_scale_cloak", T::Rare, K::Wondrous, "cloak").attuned(),
-    def("dndclasses:belt_of_owlbear_might", T::Rare, K::Wondrous, "belt").attuned(),
-    def("dndclasses:mace_of_disruption", T::Rare, K::Weapon, "mace").attuned().only_for(&[C::Cleric, C::Paladin]),
-    def("dndclasses:frostbrand", T::VeryRare, K::Weapon, "sword").attuned(),
-    def("dndclasses:phylactery_locket", T::VeryRare, K::Wondrous, "amulet")
+    def(
+        "dndclasses:wyvern_scale_cloak",
+        T::Rare,
+        K::Wondrous,
+        "cloak",
+    )
+    .attuned(),
+    def(
+        "dndclasses:belt_of_owlbear_might",
+        T::Rare,
+        K::Wondrous,
+        "belt",
+    )
+    .attuned(),
+    def("dndclasses:mace_of_disruption", T::Rare, K::Weapon, "mace")
         .attuned()
-        .only_for(&[C::Wizard, C::Necromancer, C::Warlock]),
-    def("dndclasses:burglars_ring", T::VeryRare, K::Ring, "ring").attuned().cursed("rings_call"),
-    def("dndclasses:eye_of_the_tyrant", T::Legendary, K::Wondrous, "wondrous_item").attuned(),
-    def("dndclasses:gorgons_gaze", T::Rare, K::Wondrous, "wondrous_item").attuned(),
+        .only_for(&[C::Cleric, C::Paladin]),
+    def("dndclasses:frostbrand", T::VeryRare, K::Weapon, "sword").attuned(),
+    def(
+        "dndclasses:phylactery_locket",
+        T::VeryRare,
+        K::Wondrous,
+        "amulet",
+    )
+    .attuned()
+    .only_for(&[C::Wizard, C::Necromancer, C::Warlock]),
+    def("dndclasses:burglars_ring", T::VeryRare, K::Ring, "ring")
+        .attuned()
+        .cursed("rings_call"),
+    def(
+        "dndclasses:eye_of_the_tyrant",
+        T::Legendary,
+        K::Wondrous,
+        "wondrous_item",
+    )
+    .attuned(),
+    def(
+        "dndclasses:gorgons_gaze",
+        T::Rare,
+        K::Wondrous,
+        "wondrous_item",
+    )
+    .attuned(),
 ];
 
 /// The def of `item_id`: a row of [`DEFS`], or Uncommon armor for any other piece of the mod's
@@ -144,9 +302,12 @@ pub fn gear_of(item_id: &str) -> Gear {
 pub fn type_of(item_id: &str) -> &'static str {
     let path = item_id.rsplit(':').next().unwrap_or(item_id);
     if armor::set_of(item_id).is_some() || path == "turtle_helmet" {
-        for (suffix, kind) in
-            [("helmet", "helmet"), ("chestplate", "chestplate"), ("leggings", "leggings"), ("boots", "boots")]
-        {
+        for (suffix, kind) in [
+            ("helmet", "helmet"),
+            ("chestplate", "chestplate"),
+            ("leggings", "leggings"),
+            ("boots", "boots"),
+        ] {
             if path.ends_with(suffix) {
                 return kind;
             }
@@ -201,7 +362,13 @@ pub fn potion_tier(potion: &str) -> Option<MagicTier> {
     if matches!(path, "water" | "awkward" | "mundane" | "thick") {
         return None;
     }
-    Some(if path.starts_with("strong_") || path.starts_with("long_") { T::Uncommon } else { T::Common })
+    Some(
+        if path.starts_with("strong_") || path.starts_with("long_") {
+            T::Uncommon
+        } else {
+            T::Common
+        },
+    )
 }
 
 /// Everything known about a stack's magic (Java `MagicItems.Info`).
@@ -228,11 +395,20 @@ pub fn info_of(item_id: &str, stack: &ItemStack) -> Option<Info> {
             def: Some(d),
         });
     }
-    let potion = matches!(type_of(item_id), "potion").then(|| potion_id(stack)).flatten();
+    let potion = matches!(type_of(item_id), "potion")
+        .then(|| potion_id(stack))
+        .flatten();
     let tier = stored
         .or_else(|| potion.as_deref().and_then(potion_tier))
         .or_else(|| data::is_forge_blessed(stack).then_some(T::Uncommon))?;
-    Some(Info { tier, kind: kind_of(item_id), attunement: false, classes: &[], type_name: type_of(item_id), def: None })
+    Some(Info {
+        tier,
+        kind: kind_of(item_id),
+        attunement: false,
+        classes: &[],
+        type_name: type_of(item_id),
+        def: None,
+    })
 }
 
 /// [`info_of`] reading the item id through the host.
@@ -270,11 +446,26 @@ mod tests {
     #[test]
     fn defs_are_unique_and_mod_armor_is_uncommon() {
         for (i, d) in DEFS.iter().enumerate() {
-            assert!(DEFS[i + 1..].iter().all(|o| o.item != d.item), "{} twice", d.item);
+            assert!(
+                DEFS[i + 1..].iter().all(|o| o.item != d.item),
+                "{} twice",
+                d.item
+            );
         }
         let rogue = def_for("dndclasses:rogue_helmet").expect("rogue armor is magic");
-        assert_eq!((rogue.tier, rogue.kind, rogue.type_name), (T::Uncommon, K::Armor, "helmet"));
-        assert_eq!(def_for("dndclasses:draconic_scale_boots").unwrap().tier, T::Rare);
-        assert!(def_for("dndclasses:burglars_ring").unwrap().fixed_curse.is_some());
+        assert_eq!(
+            (rogue.tier, rogue.kind, rogue.type_name),
+            (T::Uncommon, K::Armor, "helmet")
+        );
+        assert_eq!(
+            def_for("dndclasses:draconic_scale_boots").unwrap().tier,
+            T::Rare
+        );
+        assert!(
+            def_for("dndclasses:burglars_ring")
+                .unwrap()
+                .fixed_curse
+                .is_some()
+        );
     }
 }

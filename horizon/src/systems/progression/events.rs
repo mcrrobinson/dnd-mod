@@ -30,19 +30,33 @@ static DYING: Mutex<Option<HashMap<u32, String>>> = Mutex::new(None);
 
 /// From `living_death`: remember the dying entity's type for [`on_kill`].
 pub fn remember_kind(entity: u32, kind: &str) {
-    DYING.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(HashMap::new).insert(entity, kind.to_owned());
+    DYING
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_or_insert_with(HashMap::new)
+        .insert(entity, kind.to_owned());
 }
 
 fn take_kind(entity: u32) -> Option<String> {
-    DYING.lock().unwrap_or_else(|e| e.into_inner()).as_mut().and_then(|m| m.remove(&entity))
+    DYING
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_mut()
+        .and_then(|m| m.remove(&entity))
 }
 
 pub fn add_kill_listener(f: KillListener) {
-    KILL_LISTENERS.write().unwrap_or_else(|e| e.into_inner()).push(f);
+    KILL_LISTENERS
+        .write()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(f);
 }
 
 pub fn add_second_listener(f: SecondListener) {
-    SECOND_LISTENERS.write().unwrap_or_else(|e| e.into_inner()).push(f);
+    SECOND_LISTENERS
+        .write()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(f);
 }
 
 /// Boss minions (entities package) give nothing.
@@ -56,20 +70,37 @@ pub fn on_kill(host: &mut dyn ServerHost, event: &LivingDeathPostEvent<'_>) {
     if event.attacker == 0 || event.attacker == event.entity {
         return;
     }
-    let Some(info) = party::player_by_entity(event.attacker) else { return };
-    let Some(player) = host.player(info.uuid) else { return };
-    let Some(killed) = host.entity(event.entity) else { return };
+    let Some(info) = party::player_by_entity(event.attacker) else {
+        return;
+    };
+    let Some(player) = host.player(info.uuid) else {
+        return;
+    };
+    let Some(killed) = host.entity(event.entity) else {
+        return;
+    };
     let damage_type = event.damage_type;
     let class = super::class_of(host, player.uuid());
     let special = specials::get(class);
-    let mut xp = if killed.classification(host) == Some(MobCategory::Monster) { HOSTILE_KILL_XP } else { 0 };
+    let mut xp = if killed.classification(host) == Some(MobCategory::Monster) {
+        HOSTILE_KILL_XP
+    } else {
+        0
+    };
     if let Some(s) = special {
         xp += s.kill_xp(host, player, killed, damage_type);
     }
-    let gives_nothing = NO_XP.read().unwrap_or_else(|e| e.into_inner()).clone().into_iter().any(|f| f(host, killed));
+    let gives_nothing = NO_XP
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+        .into_iter()
+        .any(|f| f(host, killed));
     if !gives_nothing {
         // Split with party members nearby, like vanilla XP; each gets it in their own class.
-        party::events::share_xp(host, player, xp, XP_PROGRESSION, &mut |h, p, n| add_xp(h, p, n));
+        party::events::share_xp(host, player, xp, XP_PROGRESSION, &mut |h, p, n| {
+            add_xp(h, p, n)
+        });
     }
     if let Some(s) = special
         && s.uses_bestiary()
@@ -82,7 +113,11 @@ pub fn on_kill(host: &mut dyn ServerHost, event: &LivingDeathPostEvent<'_>) {
         let progress = current(host, player.uuid());
         s.on_kill(host, player, &progress, killed, damage_type);
     }
-    for f in KILL_LISTENERS.read().unwrap_or_else(|e| e.into_inner()).clone() {
+    for f in KILL_LISTENERS
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+    {
         f(host, player, killed, damage_type);
     }
 }
@@ -97,7 +132,11 @@ pub fn second_tick(host: &mut dyn ServerHost) {
         if let Some(s) = specials::get(progress.class) {
             s.second_tick(host, player, &progress);
         }
-        for f in SECOND_LISTENERS.read().unwrap_or_else(|e| e.into_inner()).clone() {
+        for f in SECOND_LISTENERS
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+        {
             f(host, player);
         }
     }

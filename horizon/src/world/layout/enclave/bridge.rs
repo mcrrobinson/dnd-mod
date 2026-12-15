@@ -76,7 +76,10 @@ impl Bridge {
                 max_z = max_z.max(c[1]);
             }
         }
-        BBox::new([min_x - 1, deck - 2, min_z - 1], [max_x + 1, deck + 4, max_z + 1])
+        BBox::new(
+            [min_x - 1, deck - 2, min_z - 1],
+            [max_x + 1, deck + 4, max_z + 1],
+        )
     }
 
     fn count(&self) -> usize {
@@ -93,7 +96,11 @@ impl Bridge {
     /// The way the walkway runs at cell `i`: towards the next cell (the last cell, from the one before).
     fn axis(&self, i: usize) -> Axis {
         let count = self.count();
-        let j = if i + 1 < count { Some(i + 1) } else { i.checked_sub(1) };
+        let j = if i + 1 < count {
+            Some(i + 1)
+        } else {
+            i.checked_sub(1)
+        };
         let along_x = j.is_some_and(|j| self.cells[2 * j] != self.cells[2 * i]);
         if along_x { Axis::X } else { Axis::Z }
     }
@@ -116,7 +123,8 @@ impl Piece for Bridge {
     }
     fn save(&self, out: &mut PieceData) {
         out.int("Deck", self.deck).long("Seed", self.seed);
-        out.str("Cells", &join(&self.cells)).str("Landings", &join(&self.landings));
+        out.str("Cells", &join(&self.cells))
+            .str("Landings", &join(&self.landings));
     }
     fn build(&self, c: &mut dyn Canvas) {
         // Cells are world x/z: the origin is (0, deck, 0).
@@ -144,7 +152,14 @@ impl Piece for Bridge {
                     continue;
                 }
                 if rails.get(key).is_none_or(|r| r.y < rail_y) {
-                    rails.put(key, Rail { y: rail_y, index: i, axis: self.axis(i) });
+                    rails.put(
+                        key,
+                        Rail {
+                            y: rail_y,
+                            index: i,
+                            axis: self.axis(i),
+                        },
+                    );
                 }
             }
         }
@@ -169,7 +184,11 @@ impl Piece for Bridge {
                         && !landing.contains(&free)
                         && rails.get(free).is_none()
                     {
-                        let new = Rail { y: rail.y.max(other.y), index: rail.index, axis: Axis::Y };
+                        let new = Rail {
+                            y: rail.y.max(other.y),
+                            index: rail.index,
+                            axis: Axis::Y,
+                        };
                         match corners.iter_mut().find(|(k, _)| *k == free) {
                             Some((_, old)) => {
                                 if new.y > old.y {
@@ -198,7 +217,11 @@ impl Piece for Bridge {
             }
         }
         for ((x, z), rail) in rails.iter() {
-            let top = if fences.contains(&[x, rail.y + 1, z]) { rail.y + 1 } else { rail.y };
+            let top = if fences.contains(&[x, rail.y + 1, z]) {
+                rail.y + 1
+            } else {
+                rail.y
+            };
             b.set(x, rail.y - 1, z, pillar(STRINGER, rail.axis));
             b.air(x, rail.y, z, x, top + 2, z);
             for y in rail.y..=top {
@@ -225,7 +248,9 @@ pub fn split(s: &str) -> Result<Vec<i32>, String> {
     if s.is_empty() {
         return Ok(Vec::new());
     }
-    s.split(',').map(|n| n.parse().map_err(|e| format!("bad bridge cell {n}: {e}"))).collect()
+    s.split(',')
+        .map(|n| n.parse().map_err(|e| format!("bad bridge cell {n}: {e}")))
+        .collect()
 }
 
 #[cfg(test)]

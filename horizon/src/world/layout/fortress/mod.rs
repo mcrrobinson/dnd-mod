@@ -14,7 +14,9 @@ use super::builder::{Builder, Frame, box_from, item_stack};
 use super::canvas::{BBox, Canvas, Nbt, Pos, up};
 use super::desolation::NoEntities;
 use super::dir::{Axis, Dir};
-use super::families::{CHISELED_RUNIC_DEEPSLATE_BRICKS, GOLD_VEINED_PILLAR, RUNIC_DEEPSLATE_BRICKS};
+use super::families::{
+    CHISELED_RUNIC_DEEPSLATE_BRICKS, GOLD_VEINED_PILLAR, RUNIC_DEEPSLATE_BRICKS,
+};
 use super::place;
 use super::site::{Columns, Site};
 use super::{Piece, PieceData, Start, StructureDef};
@@ -58,6 +60,9 @@ const TAVERN_BENCH: &str = "dndclasses:dark_oak_tavern_bench";
 
 /// Every block a fortress places.
 const BLOCKS: &[&str] = &[
+    "dndclasses:clockwork_door",
+    "dndclasses:alchemical_seal",
+    "dndclasses:collapsed_passage",
     "minecraft:air",
     "minecraft:polished_deepslate",
     "minecraft:cobbled_deepslate",
@@ -226,7 +231,14 @@ pub struct FortressPiece {
 
 impl FortressPiece {
     /// `Room.create(random, front, facing)`: a box of the room's size with its front edge centred on `front`.
-    fn create(site: &mut dyn Site, room: Room, front: Pos, facing: Dir, depth: i32, desolate: bool) -> Self {
+    fn create(
+        site: &mut dyn Site,
+        room: Room,
+        front: Pos,
+        facing: Dir,
+        depth: i32,
+        desolate: bool,
+    ) -> Self {
         let (w, h, d) = room.size();
         let d = if room == Room::Hall { depth } else { d };
         FortressPiece {
@@ -338,10 +350,23 @@ impl Fb<'_> {
             for z in 0..depth {
                 self.foundation(x, z);
                 let edge = x == 0 || z == 0 || x == width - 1 || z == depth - 1;
-                self.set(x, 0, z, if edge { bs("minecraft:polished_deepslate") } else { floor });
+                self.set(
+                    x,
+                    0,
+                    z,
+                    if edge {
+                        bs("minecraft:polished_deepslate")
+                    } else {
+                        floor
+                    },
+                );
                 for y in 1..height {
                     if edge || y == height - 1 {
-                        let s = if y == 1 && edge { RUNIC.base() } else { masonry(&mut self.b) };
+                        let s = if y == 1 && edge {
+                            RUNIC.base()
+                        } else {
+                            masonry(&mut self.b)
+                        };
                         self.set(x, y, z, s);
                     } else {
                         self.set(x, y, z, super::block::AIR);
@@ -353,7 +378,14 @@ impl Fb<'_> {
 
     /// Props the floor up with cobbled deepslate wherever there's air or liquid under it.
     fn foundation(&mut self, x: i32, z: i32) {
-        self.prop_up(x, 0, z, bs("minecraft:cobbled_deepslate"), MAX_FOUNDATION, false);
+        self.prop_up(
+            x,
+            0,
+            z,
+            bs("minecraft:cobbled_deepslate"),
+            MAX_FOUNDATION,
+            false,
+        );
     }
 
     /// A doorway through a wall at z, centred on x, framed in chiseled runic brick.
@@ -363,7 +395,15 @@ impl Fb<'_> {
         self.air(x1, 1, z, x2, height, z);
         self.fill(x1 - 1, 1, z, x1 - 1, height, z, chiseled_runic());
         self.fill(x2 + 1, 1, z, x2 + 1, height, z, chiseled_runic());
-        self.fill(x1 - 1, height + 1, z, x2 + 1, height + 1, z, chiseled_runic());
+        self.fill(
+            x1 - 1,
+            height + 1,
+            z,
+            x2 + 1,
+            height + 1,
+            z,
+            chiseled_runic(),
+        );
         self.arch_top(x1, x2, height, z);
     }
 
@@ -385,8 +425,35 @@ impl Fb<'_> {
     /// Fills a local box with one sealed obstacle group. The group seed is drawn either way.
     fn obstacle(&mut self, x1: i32, y1: i32, z1: i32, x2: i32, y2: i32, z2: i32, kind: Obstacle) {
         let group_seed = self.next_long();
-        // TODO(merge): d20 — ObstaclePlacer.place(type, tier, critical, group_seed) at every block of the box.
-        let _ = (x1, y1, z1, x2, y2, z2, kind, group_seed);
+        let (id, tier) = match kind {
+            Obstacle::ClockworkDoor => (
+                crate::obstacles::craft::CLOCKWORK_DOOR_ID,
+                crate::obstacles::Tier::Hard,
+            ),
+            Obstacle::AlchemicalSeal => (
+                crate::obstacles::craft::ALCHEMICAL_SEAL_ID,
+                crate::obstacles::Tier::Medium,
+            ),
+            Obstacle::CollapsedPassage => (
+                crate::obstacles::physical::COLLAPSED_PASSAGE_ID,
+                crate::obstacles::Tier::Medium,
+            ),
+        };
+        for y in y1.min(y2)..=y1.max(y2) {
+            for x in x1.min(x2)..=x1.max(x2) {
+                for z in z1.min(z2)..=z1.max(z2) {
+                    let pos = self.pos(x, y, z);
+                    crate::obstacles::placer::place(
+                        self.b.canvas,
+                        pos,
+                        id,
+                        tier,
+                        false,
+                        group_seed,
+                    );
+                }
+            }
+        }
     }
 
     /// A gold-veined pillar on a chiseled runic base, with a gold capital under a chiseled runic cap, and
@@ -458,7 +525,9 @@ impl Fb<'_> {
 
     fn candle(&mut self) -> BlockSpec {
         let n = 1 + self.next_int(3);
-        bs("minecraft:yellow_candle").int("candles", n).flag("lit", true)
+        bs("minecraft:yellow_candle")
+            .int("candles", n)
+            .flag("lit", true)
     }
 
     /// A brazier: a lit campfire on a gilded plinth.
@@ -478,7 +547,8 @@ impl Fb<'_> {
             }
             return;
         }
-        self.b.container(x, y, z, bs("minecraft:chest").facing(facing), table);
+        self.b
+            .container(x, y, z, bs("minecraft:chest").facing(facing), table);
     }
 
     /// A chest minecart on the rail at x/y/z, filled from a loot table.
@@ -512,7 +582,11 @@ impl Fb<'_> {
         let home = self.pos(x, y, z);
         self.npc(x, y, z, "dndclasses:mountain_dwarf", |nbt| {
             // TODO(merge): entities — MountainDwarfEntity.setHome reads this attachment.
-            place::attach(nbt, "dwarf_home", Nbt::compound().with("pos", Nbt::pos(home)));
+            place::attach(
+                nbt,
+                "dwarf_home",
+                Nbt::compound().with("pos", Nbt::pos(home)),
+            );
             setup(nbt);
         });
     }
@@ -684,7 +758,9 @@ fn score(t: &mut Columns, x: i32, y: i32, z: i32, d: Dir) -> i32 {
         score += rise.min(COVER + 10);
     }
     // The first sample has to clear the hall; one of the deeper ones may dip.
-    if buried < DEPTHS.len() as i32 - 1 || t.ground(x + ox * DEPTHS[0], z + oz * DEPTHS[0]) - y < COVER / 2 {
+    if buried < DEPTHS.len() as i32 - 1
+        || t.ground(x + ox * DEPTHS[0], z + oz * DEPTHS[0]) - y < COVER / 2
+    {
         return 0;
     }
     score
@@ -696,8 +772,22 @@ fn plan(site: &mut dyn Site, pos: Pos, facing: Dir, desolate: bool) -> Vec<Arc<d
     let gate = FortressPiece::create(site, Room::Gate, pos, facing, 0, desolate);
     let pairs = if site.next_boolean() { 2 } else { 3 };
     let length = 3 + 2 * rooms::BAY * pairs;
-    let hall = FortressPiece::create(site, Room::Hall, gate.back_center(), facing, length, desolate);
-    let throne = FortressPiece::create(site, Room::ThroneRoom, hall.back_center(), facing, 0, desolate);
+    let hall = FortressPiece::create(
+        site,
+        Room::Hall,
+        gate.back_center(),
+        facing,
+        length,
+        desolate,
+    );
+    let throne = FortressPiece::create(
+        site,
+        Room::ThroneRoom,
+        hall.back_center(),
+        facing,
+        0,
+        desolate,
+    );
     // The treasury door is up on the throne dais, so its floor sits that much higher.
     let treasury = FortressPiece::create(
         site,
@@ -715,13 +805,23 @@ fn plan(site: &mut dyn Site, pos: Pos, facing: Dir, desolate: bool) -> Vec<Arc<d
         let corridor = FortressPiece::create(site, Room::Corridor, front, dir, 0, desolate);
         let back = corridor.back_center();
         pieces.push(corridor);
-        pieces.push(FortressPiece::create(site, side_rooms[i], back, dir, 0, desolate));
+        pieces.push(FortressPiece::create(
+            site,
+            side_rooms[i],
+            back,
+            dir,
+            0,
+            desolate,
+        ));
     }
 
     // The gate is only banked up to its battlements, and nothing goes in front of its face.
     let mut covered: Vec<BBox> = pieces.iter().map(|p| p.bbox).collect();
     let g = gate.bbox;
-    covered.push(BBox::new(g.min, [g.max[0], g.max[1] - cladding::COVER, g.max[2]]));
+    covered.push(BBox::new(
+        g.min,
+        [g.max[0], g.max[1] - cladding::COVER, g.max[2]],
+    ));
     let clad = CladdingPiece::new(&covered, pos, facing, rooms::FACADE + 1);
 
     let mut out: Vec<Arc<dyn Piece>> = vec![Arc::new(gate)];
@@ -746,8 +846,13 @@ fn room_list(site: &mut dyn Site, count: usize) -> Vec<Room> {
 
 /// Minecraft's `MathHelper.hashCode(x, y, z)`.
 pub(crate) fn mc_hash(x: i32, y: i32, z: i32) -> i64 {
-    let mut l = i64::from(x.wrapping_mul(3_129_871)) ^ i64::from(z).wrapping_mul(116_129_781) ^ i64::from(y);
-    l = l.wrapping_mul(l).wrapping_mul(42_317_861).wrapping_add(l.wrapping_mul(11));
+    let mut l = i64::from(x.wrapping_mul(3_129_871))
+        ^ i64::from(z).wrapping_mul(116_129_781)
+        ^ i64::from(y);
+    l = l
+        .wrapping_mul(l)
+        .wrapping_mul(42_317_861)
+        .wrapping_add(l.wrapping_mul(11));
     l >> 16
 }
 

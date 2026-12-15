@@ -3,7 +3,9 @@
 //! five biomes and their features, converted by the assets package. A data pack's own dimension or dimension
 //! type JSON for `dndclasses:underdark` replaces the matching half of this registration.
 
-use super::{BOTTOM_Y, DARKLAKE, FAERZRESS_HOLLOWS, FUNGAL_FOREST, GREY_REACHES, MYCELIAL_CAVERNS, TOP_Y};
+use super::{
+    BOTTOM_Y, DARKLAKE, FAERZRESS_HOLLOWS, FUNGAL_FOREST, GREY_REACHES, MYCELIAL_CAVERNS, TOP_Y,
+};
 use mod_api::{BiomePoint, BiomeSourceKind, DimensionSettings, Registrar};
 
 /// One biome's climate ranges in the Underdark's multi-noise source (continentalness, erosion, weirdness and

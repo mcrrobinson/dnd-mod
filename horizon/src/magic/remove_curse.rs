@@ -39,12 +39,20 @@ fn retry_at<R>(f: impl FnOnce(&mut HashMap<u128, i64>) -> R) -> R {
 }
 
 fn now(host: &mut dyn ServerHost) -> i64 {
-    host.level("minecraft:overworld").and_then(|l| l.game_time(host)).unwrap_or(0)
+    host.level("minecraft:overworld")
+        .and_then(|l| l.game_time(host))
+        .unwrap_or(0)
 }
 
 /// A Wisdom check: d20 + `bonus` against `dc`, shown on the roll HUD (Java
 /// `D20.roll(player).label(REMOVE_CURSE).ability(WIS).kind(CHECK).modifier(bonus).dc(dc)` + `D20.show`).
-fn wisdom_check(host: &mut dyn ServerHost, player: PlayerRef, bonus: i32, dc: i32, bond: &Bond) -> bool {
+fn wisdom_check(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    bonus: i32,
+    dc: i32,
+    bond: &Bond,
+) -> bool {
     use crate::d20::{Label, RollBuilder, RollKind};
     let roll = RollBuilder::new(crate::d20::Creature::player(player))
         .label(crate::d20::dice::REMOVE_CURSE)
@@ -81,18 +89,35 @@ pub fn register_lifter(f: Lifter) {
 
 fn lift_others(host: &mut dyn ServerHost, caster: PlayerRef, target: PlayerRef) -> bool {
     let lifters = LIFTERS.lock().map(|l| l.clone()).unwrap_or_default();
-    lifters.into_iter().fold(false, |lifted, f| f(host, caster, target) | lifted)
+    lifters
+        .into_iter()
+        .fold(false, |lifted, f| f(host, caster, target) | lifted)
 }
 
 fn free(host: &mut dyn ServerHost, target: PlayerRef, bond: &Bond) {
     attunement::break_curse(host, target, bond.uuid);
-    let line = Text::translate("magic.dndclasses.remove_curse.freed", vec![attunement::bond_name(bond)]);
+    let line = Text::translate(
+        "magic.dndclasses.remove_curse.freed",
+        vec![attunement::bond_name(bond)],
+    );
     let _ = target.tell(host, colored(line, "aqua"));
     attunement::play(host, target, "minecraft:block.beacon.deactivate", 1.0, 1.2);
     let entity = target.entity();
-    if let (Some(level), Some(pos), Some(key)) = (entity.level(host), entity.position(host), super::END_ROD.get()) {
+    if let (Some(level), Some(pos), Some(key)) = (
+        entity.level(host),
+        entity.position(host),
+        super::END_ROD.get(),
+    ) {
         let at = [pos[0], pos[1] + 1.0, pos[2]];
-        level.send_particles(host, &mod_api::ParticleOptions::simple(*key), None, at, [0.4, 0.6, 0.4], 0.05, 20);
+        level.send_particles(
+            host,
+            &mod_api::ParticleOptions::simple(*key),
+            None,
+            at,
+            [0.4, 0.6, 0.4],
+            0.05,
+            20,
+        );
     }
 }
 
@@ -104,7 +129,10 @@ fn player_name(host: &mut dyn ServerHost, player: PlayerRef) -> Text {
 /// the caster is a Cleric (and the interaction was handled). For the `classes` package's Cleric
 /// key/interaction. Registered lifters ([`register_lifter`]) run first.
 pub fn cleric(host: &mut dyn ServerHost, caster: PlayerRef, target: PlayerRef) -> bool {
-    let class = CHARACTER.get(host, mod_api::Holder::Player(caster.uuid())).map(|c| c.class).unwrap_or_default();
+    let class = CHARACTER
+        .get(host, mod_api::Holder::Player(caster.uuid()))
+        .map(|c| c.class)
+        .unwrap_or_default();
     if class != DndClass::Cleric {
         return false;
     }
@@ -117,7 +145,10 @@ pub fn cleric(host: &mut dyn ServerHost, caster: PlayerRef, target: PlayerRef) -
         let line = if same {
             Text::translate("magic.dndclasses.remove_curse.none_self", vec![])
         } else {
-            Text::translate("magic.dndclasses.remove_curse.none", vec![player_name(host, target)])
+            Text::translate(
+                "magic.dndclasses.remove_curse.none",
+                vec![player_name(host, target)],
+            )
         };
         let _ = caster.action_bar(host, colored(line, "gray"));
         return true;
@@ -127,13 +158,19 @@ pub fn cleric(host: &mut dyn ServerHost, caster: PlayerRef, target: PlayerRef) -
         && now < at
     {
         let secs = (at - now + 19) / 20;
-        let line = Text::translate("magic.dndclasses.remove_curse.retry", vec![Text::literal(secs.to_string())]);
+        let line = Text::translate(
+            "magic.dndclasses.remove_curse.retry",
+            vec![Text::literal(secs.to_string())],
+        );
         let _ = caster.action_bar(host, colored(line, "red"));
         return true;
     }
     let creative = caster.is_creative(host).unwrap_or(false);
     if !creative && !mana::try_spend(host, caster.uuid(), MANA_COST) {
-        let line = Text::translate("magic.dndclasses.remove_curse.mana", vec![Text::literal(MANA_COST.to_string())]);
+        let line = Text::translate(
+            "magic.dndclasses.remove_curse.mana",
+            vec![Text::literal(MANA_COST.to_string())],
+        );
         let _ = caster.action_bar(host, colored(line, "red"));
         return true;
     }
@@ -150,8 +187,10 @@ pub fn cleric(host: &mut dyn ServerHost, caster: PlayerRef, target: PlayerRef) -
         }
     } else {
         retry_at(|r| r.insert(caster.uuid(), now + RETRY_SECONDS * 20));
-        let line =
-            Text::translate("magic.dndclasses.remove_curse.failed", vec![Text::literal(RETRY_SECONDS.to_string())]);
+        let line = Text::translate(
+            "magic.dndclasses.remove_curse.failed",
+            vec![Text::literal(RETRY_SECONDS.to_string())],
+        );
         let _ = caster.tell(host, colored(line, "red"));
     }
     true
@@ -169,7 +208,8 @@ pub fn scroll(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
         return false;
     };
     let tier = tier_of(&bond);
-    let success = tier <= MagicTier::Rare || wisdom_check(host, player, SCROLL_BONUS, dc(tier), &bond);
+    let success =
+        tier <= MagicTier::Rare || wisdom_check(host, player, SCROLL_BONUS, dc(tier), &bond);
     if success {
         free(host, player, &bond);
     } else {
@@ -184,7 +224,10 @@ pub fn scroll_on(host: &mut dyn ServerHost, reader: PlayerRef, target: PlayerRef
     if lift_others(host, reader, target) {
         return true;
     }
-    let line = Text::translate("magic.dndclasses.remove_curse.none", vec![player_name(host, target)]);
+    let line = Text::translate(
+        "magic.dndclasses.remove_curse.none",
+        vec![player_name(host, target)],
+    );
     let _ = reader.action_bar(host, colored(line, "gray"));
     false
 }

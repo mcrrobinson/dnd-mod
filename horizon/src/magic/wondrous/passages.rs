@@ -7,12 +7,15 @@
 use std::sync::Mutex;
 
 use mod_api::{
-    AttachmentCodec, AttachmentError, BlockKey, BlockPart, BlockShapeKind, Compound, Holder, HostBlockStates,
-    InteractionResult, PlayerRef, ServerHost, SoundSource, Tag, Text, UseWithoutItemEvent,
+    AttachmentCodec, AttachmentError, BlockKey, BlockPart, BlockShapeKind, Compound, Holder,
+    HostBlockStates, InteractionResult, PlayerRef, ServerHost, SoundSource, Tag, Text,
+    UseWithoutItemEvent,
 };
 
 use super::say;
-use crate::items::stack::{get_int, get_long, get_string, get_uuid, put_int, put_long, put_string, put_uuid};
+use crate::items::stack::{
+    get_int, get_long, get_string, get_uuid, put_int, put_long, put_string, put_uuid,
+};
 use crate::items::staffs;
 
 pub const PASSAGE: &str = "dndclasses:portable_hole_passage";
@@ -47,27 +50,43 @@ fn with<R>(host: &mut dyn ServerHost, f: impl FnOnce(&mut Vec<Passage>) -> R) ->
 }
 
 fn game_time(host: &dyn mod_api::Host) -> i64 {
-    host.level("minecraft:overworld").and_then(|l| l.game_time(host)).unwrap_or(0)
+    host.level("minecraft:overworld")
+        .and_then(|l| l.game_time(host))
+        .unwrap_or(0)
 }
 
 /// A block the passage replaces: anything solid. Air, plants, torches and liquids stay.
-fn is_solid(host: &dyn mod_api::Host, level: mod_api::LevelRef, pos: [i32; 3]) -> Option<mod_api::BlockState> {
+fn is_solid(
+    host: &dyn mod_api::Host,
+    level: mod_api::LevelRef,
+    pos: [i32; 3],
+) -> Option<mod_api::BlockState> {
     let state = level.block_state(host, pos)?;
     if host.block_states().replaceable(state) == Some(true) {
         return None;
     }
-    let shape = level.block_shape(host, state, pos, BlockShapeKind::Collision).unwrap_or_default();
+    let shape = level
+        .block_shape(host, state, pos, BlockShapeKind::Collision)
+        .unwrap_or_default();
     (!shape.is_empty()).then_some(state)
 }
 
 /// A solid block the passage can't take: unbreakable, a block entity, a passage, out of the world,
 /// or not the player's to change. TODO(merge): campaign — Java also spares
 /// `ObstacleInteractions.isProtected` blocks.
-fn is_blocked(host: &mut dyn ServerHost, player: PlayerRef, level: mod_api::LevelRef, pos: [i32; 3], state: mod_api::BlockState) -> bool {
+fn is_blocked(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    level: mod_api::LevelRef,
+    pos: [i32; 3],
+    state: mod_api::BlockState,
+) -> bool {
     let states = host.block_states();
     let unbreakable = states.destroy_speed(state).is_some_and(|s| s < 0.0);
     let entity = states.has_block_entity(state) == Some(true);
-    let passage = host.block_state_string(state).is_some_and(|s| s.starts_with(PASSAGE));
+    let passage = host
+        .block_state_string(state)
+        .is_some_and(|s| s.starts_with(PASSAGE));
     let inside = level.in_world_bounds(host, pos).unwrap_or(false);
     unbreakable || entity || passage || !inside || !player.may_interact(host, pos).unwrap_or(false)
 }
@@ -77,9 +96,17 @@ fn add(a: [i32; 3], b: [i32; 3], k: i32) -> [i32; 3] {
 }
 
 /// Lays the hole on the clicked face (Java `PortableHoleItem.useOnBlock` + `open`).
-pub fn lay(host: &mut dyn ServerHost, player: PlayerRef, hole: u128, hit: [i32; 3], face: [i32; 3]) -> InteractionResult {
+pub fn lay(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    hole: u128,
+    hit: [i32; 3],
+    face: [i32; 3],
+) -> InteractionResult {
     let e = player.entity();
-    let Some(level) = e.level(host) else { return InteractionResult::Fail };
+    let Some(level) = e.level(host) else {
+        return InteractionResult::Fail;
+    };
     let vertical = face[1] != 0;
     let inward = [-face[0], -face[1], -face[2]];
     let base = if vertical {
@@ -91,7 +118,13 @@ pub fn lay(host: &mut dyn ServerHost, player: PlayerRef, hole: u128, hit: [i32; 
     };
     let name = player.name(host).unwrap_or_default();
     let refuse = |host: &mut dyn ServerHost, why: &str| {
-        say(host, player, "item.dndclasses.portable_hole.refuse", vec![], "gray");
+        say(
+            host,
+            player,
+            "item.dndclasses.portable_hole.refuse",
+            vec![],
+            "gray",
+        );
         log::info!("[Magic] {name} couldn't lay a Portable Hole at {base:?} ({why})");
         InteractionResult::Fail
     };
@@ -106,10 +139,18 @@ pub fn lay(host: &mut dyn ServerHost, player: PlayerRef, hole: u128, hit: [i32; 
     };
     for d in 0..MAX_DEPTH {
         let lower = add(base, inward, d);
-        let slice: Vec<[i32; 3]> = if vertical { vec![lower] } else { vec![lower, add(lower, [0, 1, 0], 1)] };
-        let solid: Vec<([i32; 3], mod_api::BlockState)> =
-            slice.iter().filter_map(|p| is_solid(host, level, *p).map(|s| (*p, s))).collect();
-        let blocked = solid.iter().any(|(p, s)| is_blocked(host, player, level, *p, *s));
+        let slice: Vec<[i32; 3]> = if vertical {
+            vec![lower]
+        } else {
+            vec![lower, add(lower, [0, 1, 0], 1)]
+        };
+        let solid: Vec<([i32; 3], mod_api::BlockState)> = slice
+            .iter()
+            .filter_map(|p| is_solid(host, level, *p).map(|s| (*p, s)))
+            .collect();
+        let blocked = solid
+            .iter()
+            .any(|(p, s)| is_blocked(host, player, level, *p, *s));
         if d == 0 && (solid.is_empty() || blocked) {
             return refuse(host, if blocked { "blocked" } else { "nothing" });
         }
@@ -127,17 +168,27 @@ pub fn lay(host: &mut dyn ServerHost, player: PlayerRef, hole: u128, hit: [i32; 
         }
         passage.depth = d + 1;
     }
-    let bottom = [f64::from(base[0]) + 0.5, f64::from(base[1]), f64::from(base[2]) + 0.5];
+    let bottom = [
+        f64::from(base[0]) + 0.5,
+        f64::from(base[1]),
+        f64::from(base[2]) + 0.5,
+    ];
     let inv = inward.map(f64::from);
     let depth = f64::from(passage.depth);
     passage.front = [bottom[0] - inv[0], bottom[1] - inv[1], bottom[2] - inv[2]];
-    passage.back = [bottom[0] + inv[0] * depth, bottom[1] + inv[1] * depth, bottom[2] + inv[2] * depth];
+    passage.back = [
+        bottom[0] + inv[0] * depth,
+        bottom[1] + inv[1] * depth,
+        bottom[2] + inv[2] * depth,
+    ];
     if vertical && inward[1] < 0 {
         passage.front = [bottom[0], bottom[1] + 1.0, bottom[2]];
         passage.back = [bottom[0], bottom[1] - depth, bottom[2]];
     }
     passage.closes_at = game_time(host) + PASSAGE_TICKS;
-    let Some(hollow) = host.block_state_id(PASSAGE) else { return refuse(host, "no passage block") };
+    let Some(hollow) = host.block_state_id(PASSAGE) else {
+        return refuse(host, "no passage block");
+    };
     let positions: Vec<[i32; 3]> = passage.blocks.iter().map(|b| b.0).collect();
     let (count, deep, through) = (positions.len(), passage.depth, passage.through);
     // Saved before the blocks change, so a crash can't lose the originals.
@@ -146,20 +197,47 @@ pub fn lay(host: &mut dyn ServerHost, player: PlayerRef, hole: u128, hit: [i32; 
         let _ = level.set_block(host, pos, hollow, staffs::flags());
     }
     let at = base.map(|c| f64::from(c) + 0.5);
-    level.play_sound(host, "minecraft:item.armor.equip_leather", at, SoundSource::Blocks, 1.0, 0.5);
-    level.play_sound(host, "minecraft:block.portal.trigger", at, SoundSource::Blocks, 0.15, 2.0);
-    say(host, player, "item.dndclasses.portable_hole.laid", vec![Text::literal(deep.to_string())], "dark_aqua");
-    log::info!("[Magic] {name} laid a Portable Hole at {base:?} facing {face:?}: {count} blocks, {deep} deep{}", if through { ", through" } else { "" });
+    level.play_sound(
+        host,
+        "minecraft:item.armor.equip_leather",
+        at,
+        SoundSource::Blocks,
+        1.0,
+        0.5,
+    );
+    level.play_sound(
+        host,
+        "minecraft:block.portal.trigger",
+        at,
+        SoundSource::Blocks,
+        0.15,
+        2.0,
+    );
+    say(
+        host,
+        player,
+        "item.dndclasses.portable_hole.laid",
+        vec![Text::literal(deep.to_string())],
+        "dark_aqua",
+    );
+    log::info!(
+        "[Magic] {name} laid a Portable Hole at {base:?} facing {face:?}: {count} blocks, {deep} deep{}",
+        if through { ", through" } else { "" }
+    );
     InteractionResult::Success
 }
 
 /// Puts the blocks back and pushes out anyone inside.
 fn close(host: &mut dyn ServerHost, passage: &Passage, why: &str) {
-    let Some(level) = host.level(&passage.dimension) else { return };
+    let Some(level) = host.level(&passage.dimension) else {
+        return;
+    };
     push_out(host, level, passage);
     let mut restored = 0;
     for (pos, state, _) in &passage.blocks {
-        let current = level.block_state(host, *pos).and_then(|s| host.block_state_string(s));
+        let current = level
+            .block_state(host, *pos)
+            .and_then(|s| host.block_state_string(s));
         if current.as_deref().is_some_and(|c| c.starts_with(PASSAGE))
             && let Some(id) = host.block_state_id(state)
         {
@@ -171,7 +249,9 @@ fn close(host: &mut dyn ServerHost, passage: &Passage, why: &str) {
 }
 
 fn push_out(host: &mut dyn ServerHost, level: mod_api::LevelRef, passage: &Passage) {
-    let Some(first) = passage.blocks.first() else { return };
+    let Some(first) = passage.blocks.first() else {
+        return;
+    };
     let mut min = first.0.map(f64::from);
     let mut max = min;
     for (p, _, _) in &passage.blocks {
@@ -181,11 +261,16 @@ fn push_out(host: &mut dyn ServerHost, level: mod_api::LevelRef, passage: &Passa
         }
     }
     let shrink = |v: [f64; 3], k: f64| v.map(|c| c + k);
-    for entity in level.entities_in(host, shrink(min, 0.05), shrink(max, -0.05)).unwrap_or_default() {
+    for entity in level
+        .entities_in(host, shrink(min, 0.05), shrink(max, -0.05))
+        .unwrap_or_default()
+    {
         if host.living(entity).and_then(|l| l.alive(host)) != Some(true) {
             continue;
         }
-        let Some(at) = entity.position(host) else { continue };
+        let Some(at) = entity.position(host) else {
+            continue;
+        };
         let nearest = passage
             .blocks
             .iter()
@@ -195,18 +280,26 @@ fn push_out(host: &mut dyn ServerHost, level: mod_api::LevelRef, passage: &Passa
         let to = if back { passage.back } else { passage.front };
         let _ = entity.stop_riding(host);
         let _ = entity.teleport_to(host, to, None);
-        log::info!("[Magic] Portable Hole closing pushes {} out the {}", entity.name(host).unwrap_or_default(), if back { "back" } else { "front" });
+        log::info!(
+            "[Magic] Portable Hole closing pushes {} out the {}",
+            entity.name(host).unwrap_or_default(),
+            if back { "back" } else { "front" }
+        );
     }
 }
 
 fn dist2(block: [i32; 3], at: [f64; 3]) -> f64 {
-    (0..3).map(|i| (f64::from(block[i]) + 0.5 - at[i]).powi(2)).sum()
+    (0..3)
+        .map(|i| (f64::from(block[i]) + 0.5 - at[i]).powi(2))
+        .sum()
 }
 
 /// Folds every passage of `hole` (the cloth used again, an Astral rift). True if one was open.
 pub fn close_hole(host: &mut dyn ServerHost, hole: u128, why: &str) -> bool {
     let closing: Vec<Passage> = with(host, |list| {
-        let (gone, kept): (Vec<_>, Vec<_>) = std::mem::take(list).into_iter().partition(|p| p.hole == hole);
+        let (gone, kept): (Vec<_>, Vec<_>) = std::mem::take(list)
+            .into_iter()
+            .partition(|p| p.hole == hole);
         *list = kept;
         gone
     });
@@ -219,8 +312,9 @@ pub fn close_hole(host: &mut dyn ServerHost, hole: u128, why: &str) -> bool {
 /// The passage holding `pos`, folded (right-click on it).
 pub fn close_at(host: &mut dyn ServerHost, dimension: &str, pos: [i32; 3], why: &str) -> bool {
     let closing: Vec<Passage> = with(host, |list| {
-        let (gone, kept): (Vec<_>, Vec<_>) =
-            std::mem::take(list).into_iter().partition(|p| p.dimension == dimension && p.blocks.iter().any(|b| b.0 == pos));
+        let (gone, kept): (Vec<_>, Vec<_>) = std::mem::take(list)
+            .into_iter()
+            .partition(|p| p.dimension == dimension && p.blocks.iter().any(|b| b.0 == pos));
         *list = kept;
         gone
     });
@@ -242,7 +336,9 @@ pub fn server_tick_end(host: &mut dyn ServerHost) {
         if list.iter().all(|p| p.closes_at > now) {
             return Vec::new();
         }
-        let (gone, kept): (Vec<_>, Vec<_>) = std::mem::take(list).into_iter().partition(|p| p.closes_at <= now);
+        let (gone, kept): (Vec<_>, Vec<_>) = std::mem::take(list)
+            .into_iter()
+            .partition(|p| p.closes_at <= now);
         *list = kept;
         gone
     });
@@ -256,10 +352,22 @@ pub struct PassageBlock;
 
 #[mod_api::horizon_part]
 impl BlockPart for PassageBlock {
-    fn use_without_item(&self, host: &mut dyn ServerHost, event: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
         let dimension = event.click.dimension.key().to_string();
-        let name = host.player(event.click.player).and_then(|p| p.name(host)).unwrap_or_default();
-        close_at(host, &dimension, event.click.pos, &format!("{name} (right-click)"));
+        let name = host
+            .player(event.click.player)
+            .and_then(|p| p.name(host))
+            .unwrap_or_default();
+        close_at(
+            host,
+            &dimension,
+            event.click.pos,
+            &format!("{name} (right-click)"),
+        );
         Some(InteractionResult::Success)
     }
 }
@@ -320,7 +428,9 @@ fn encode(list: &Vec<Passage>) -> Result<Compound, AttachmentError> {
 }
 
 fn decode(root: &Compound) -> Result<Vec<Passage>, AttachmentError> {
-    let Some(Tag::List(list)) = root.get(&"Passages".into()) else { return Ok(Vec::new()) };
+    let Some(Tag::List(list)) = root.get(&"Passages".into()) else {
+        return Ok(Vec::new());
+    };
     Ok(list
         .iter()
         .filter_map(|t| {
@@ -330,8 +440,16 @@ fn decode(root: &Compound) -> Result<Vec<Passage>, AttachmentError> {
                     .iter()
                     .filter_map(|b| {
                         let Tag::Compound(b) = b else { return None };
-                        let Some(Tag::IntArray(p)) = b.get(&"Pos".into()) else { return None };
-                        (p.len() == 3).then(|| ([p[0], p[1], p[2]], get_string(b, "State").unwrap_or_default(), get_int(b, "D").unwrap_or(0)))
+                        let Some(Tag::IntArray(p)) = b.get(&"Pos".into()) else {
+                            return None;
+                        };
+                        (p.len() == 3).then(|| {
+                            (
+                                [p[0], p[1], p[2]],
+                                get_string(b, "State").unwrap_or_default(),
+                                get_int(b, "D").unwrap_or(0),
+                            )
+                        })
                     })
                     .collect(),
                 _ => Vec::new(),

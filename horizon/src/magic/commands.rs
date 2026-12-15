@@ -47,7 +47,9 @@ pub fn run(host: &mut dyn ServerHost, cmd: &CommandInvocation) -> bool {
     if cmd.literals.first().map(|l| l.trim_start_matches('/')) != Some("dndmagic") {
         return false;
     }
-    let Some(CommandArgumentValue::Player(player)) = cmd.argument("player").cloned() else { return true };
+    let Some(CommandArgumentValue::Player(player)) = cmd.argument("player").cloned() else {
+        return true;
+    };
     let sub = cmd.literals.get(1).map(String::as_str).unwrap_or("");
     match sub {
         "give" => give(host, cmd, player),
@@ -60,7 +62,9 @@ pub fn run(host: &mut dyn ServerHost, cmd: &CommandInvocation) -> bool {
 }
 
 fn give(host: &mut dyn ServerHost, cmd: &CommandInvocation, player: PlayerRef) {
-    let Some(CommandArgumentValue::Item(mut stack)) = cmd.argument("item").cloned() else { return };
+    let Some(CommandArgumentValue::Item(mut stack)) = cmd.argument("item").cloned() else {
+        return;
+    };
     let mut tier = None;
     if let Some(t) = word(cmd, "tier") {
         match MagicTier::by_id(t) {
@@ -75,7 +79,9 @@ fn give(host: &mut dyn ServerHost, cmd: &CommandInvocation, player: PlayerRef) {
     let unidentified = word(cmd, "flag") == Some("unidentified");
     let id = crate::items::stack::item_id(host, &stack);
     let info = registry::info_of(&id, &stack);
-    let tier = tier.or(info.map(|i| i.tier)).or_else(|| (plus > 0).then_some(MagicTier::Uncommon));
+    let tier = tier
+        .or(info.map(|i| i.tier))
+        .or_else(|| (plus > 0).then_some(MagicTier::Uncommon));
     if let Some(t) = tier
         && (info.is_none_or(|i| i.def.is_none()) || word(cmd, "tier").is_some())
     {
@@ -100,20 +106,29 @@ fn deck(host: &mut dyn ServerHost, cmd: &CommandInvocation, player: PlayerRef) {
         deck::clear(host, player);
         return say(host, Text::literal("Deck curses lifted."));
     }
-    let Some(card) = word(cmd, "card").and_then(Card::by_id) else { return fail(host, "Unknown card.") };
+    let Some(card) = word(cmd, "card").and_then(Card::by_id) else {
+        return fail(host, "Unknown card.");
+    };
     let slot = inv::selected(host, player);
-    let Some(mut stack) = inv::get(host, player, slot).filter(|s| crate::items::stack::is(host, s, deck::DECK)) else {
+    let Some(mut stack) =
+        inv::get(host, player, slot).filter(|s| crate::items::stack::is(host, s, deck::DECK))
+    else {
         return fail(host, "The player isn't holding a Deck of Many Things.");
     };
     deck::rig(&mut stack, card);
     inv::write(host, player, slot, stack);
-    say(host, Text::literal(format!("The next card is {}.", card.id())));
+    say(
+        host,
+        Text::literal(format!("The next card is {}.", card.id())),
+    );
 }
 
 /// The subcommands acting on the main-hand item.
 fn held(host: &mut dyn ServerHost, cmd: &CommandInvocation, sub: &str, player: PlayerRef) {
     let slot = inv::selected(host, player);
-    let Some(mut stack) = inv::get(host, player, slot) else { return fail(host, "The player's main hand is empty.") };
+    let Some(mut stack) = inv::get(host, player, slot) else {
+        return fail(host, "The player's main hand is empty.");
+    };
     match sub {
         "identify" => {
             identify::reveal(host, player, slot, stack, "scroll");
@@ -128,7 +143,10 @@ fn held(host: &mut dyn ServerHost, cmd: &CommandInvocation, sub: &str, player: P
             data::set_curse(&mut stack, curse.id());
             data::set_curse_known(&mut stack, word(cmd, "known") == Some("known"));
             inv::write(host, player, slot, stack);
-            say(host, Text::literal(format!("Cursed the item with {}.", curse.id())));
+            say(
+                host,
+                Text::literal(format!("Cursed the item with {}.", curse.id())),
+            );
         }
         "uncurse" => {
             if attunement::bond(host, player.uuid(), data::uuid(&stack).unwrap_or(0)).is_some() {
@@ -144,7 +162,9 @@ fn held(host: &mut dyn ServerHost, cmd: &CommandInvocation, sub: &str, player: P
         "info" => {
             let info = registry::info(host, &stack);
             let active = attunement::is_active(host, player.uuid(), &stack);
-            let raw = data::get(&stack).map(|c| format!("{c:?}")).unwrap_or_else(|| "{}".into());
+            let raw = data::get(&stack)
+                .map(|c| format!("{c:?}"))
+                .unwrap_or_else(|| "{}".into());
             let tier = info.map_or("none", |i| i.tier.id());
             say(
                 host,
@@ -171,7 +191,11 @@ fn release(host: &mut dyn ServerHost, player: PlayerRef, which: Option<&str>) {
     let bonds = attunement::bonds(host, player.uuid());
     let targets: Vec<u128> = match which {
         Some("all") => bonds.iter().map(|b| b.uuid).collect(),
-        Some(n) => match n.parse::<usize>().ok().and_then(|i| bonds.get(i.wrapping_sub(1))) {
+        Some(n) => match n
+            .parse::<usize>()
+            .ok()
+            .and_then(|i| bonds.get(i.wrapping_sub(1)))
+        {
             Some(b) => vec![b.uuid],
             None => return fail(host, "No such bond."),
         },
@@ -183,18 +207,35 @@ fn release(host: &mut dyn ServerHost, player: PlayerRef, which: Option<&str>) {
             }
         }
     };
-    let released = targets.into_iter().filter(|u| attunement::release(host, player, *u, true)).count();
+    let released = targets
+        .into_iter()
+        .filter(|u| attunement::release(host, player, *u, true))
+        .count();
     say(host, Text::literal(format!("Released {released} bond(s).")));
 }
 
 fn bonds(host: &mut dyn ServerHost, player: PlayerRef) {
     let list = attunement::bonds(host, player.uuid());
     let slots = attunement::slots(host, player.uuid());
-    say(host, Text::literal(format!("Bonds {}/{slots}:", list.len())));
-    let carried: Vec<u128> = inv::slots(host, player).iter().filter_map(|(_, s)| data::uuid(s)).collect();
+    say(
+        host,
+        Text::literal(format!("Bonds {}/{slots}:", list.len())),
+    );
+    let carried: Vec<u128> = inv::slots(host, player)
+        .iter()
+        .filter_map(|(_, s)| data::uuid(s))
+        .collect();
     for (i, bond) in list.iter().enumerate() {
-        let state = if carried.contains(&bond.uuid) { "carried" } else { "missing" };
-        let cursed = if bond.cursed { format!(", cursed ({})", bond.curse) } else { String::new() };
+        let state = if carried.contains(&bond.uuid) {
+            "carried"
+        } else {
+            "missing"
+        };
+        let cursed = if bond.cursed {
+            format!(", cursed ({})", bond.curse)
+        } else {
+            String::new()
+        };
         let line = Text::literal(format!("{}. ", i + 1))
             .append(attunement::bond_name(bond))
             .append(Text::literal(format!(" ({state}{cursed})")));

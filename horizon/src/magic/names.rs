@@ -6,12 +6,12 @@
 //! rewrites its name line for unidentified and +N stacks ([`item_tooltip`]). Hotbar and chat names
 //! of those stacks keep the plain name (see GAPS.md).
 
-use mod_api::{ItemStack, Text};
 use mod_api::serde_json::{self, Map, Value};
+use mod_api::{ItemStack, Text};
 
 use super::curse::Curse;
-use super::registry::{self, Info};
 use super::data;
+use super::registry::{self, Info};
 use crate::core::DndClass;
 use crate::items::colored;
 
@@ -22,7 +22,10 @@ pub fn class_name(c: DndClass) -> String {
     }
     let id = c.id();
     let mut chars = id.chars();
-    chars.next().map(|f| f.to_ascii_uppercase().to_string() + chars.as_str()).unwrap_or_default()
+    chars
+        .next()
+        .map(|f| f.to_ascii_uppercase().to_string() + chars.as_str())
+        .unwrap_or_default()
 }
 
 /// "Wizard", "Cleric or Paladin", "Wizard, Necromancer or Warlock".
@@ -50,14 +53,27 @@ fn tinted(mut text: Text, info: &Info) -> Text {
 }
 
 /// The decorated name (Java `MagicNames.decorateName`), or None to keep the stack's own.
-pub fn decorate_name(info: &Info, stack: &ItemStack, original: Text, custom: bool, potion_rename: Option<Text>) -> Text {
+pub fn decorate_name(
+    info: &Info,
+    stack: &ItemStack,
+    original: Text,
+    custom: bool,
+    potion_rename: Option<Text>,
+) -> Text {
     let name = if !data::is_identified(stack) {
-        Text::translate("magic.dndclasses.unidentified", vec![type_name(info.type_name)])
+        Text::translate(
+            "magic.dndclasses.unidentified",
+            vec![type_name(info.type_name)],
+        )
     } else if custom {
         Text::literal("").append(original)
     } else {
         let plus = data::display_plus(stack);
-        let base = Text::literal(if plus > 0 { format!("+{plus} ") } else { String::new() });
+        let base = Text::literal(if plus > 0 {
+            format!("+{plus} ")
+        } else {
+            String::new()
+        });
         base.append(potion_rename.unwrap_or(original))
     };
     tinted(name, info)
@@ -87,16 +103,28 @@ fn gray_italic(text: Text) -> Text {
 /// wondrous item (requires attunement by a Cleric or Paladin)", or "Unidentified. Its magic sleeps."
 pub fn tooltip_line(info: &Info, stack: &ItemStack) -> Text {
     if !data::is_identified(stack) {
-        return gray_italic(Text::translate("magic.dndclasses.tooltip.unidentified", vec![]));
+        return gray_italic(Text::translate(
+            "magic.dndclasses.tooltip.unidentified",
+            vec![],
+        ));
     }
-    let mut line = Text::translate("magic.dndclasses.tooltip.line", vec![info.tier.display_name(), info.kind.display_name()]);
+    let mut line = Text::translate(
+        "magic.dndclasses.tooltip.line",
+        vec![info.tier.display_name(), info.kind.display_name()],
+    );
     let suffix = if info.attunement && !info.classes.is_empty() {
         let by = with_article(&class_list(info.classes));
-        Some(Text::translate("magic.dndclasses.tooltip.attune_by", vec![Text::literal(by)]))
+        Some(Text::translate(
+            "magic.dndclasses.tooltip.attune_by",
+            vec![Text::literal(by)],
+        ))
     } else if info.attunement {
         Some(Text::translate("magic.dndclasses.tooltip.attune", vec![]))
     } else if !info.classes.is_empty() {
-        Some(Text::translate("magic.dndclasses.tooltip.only", vec![Text::literal(class_list(info.classes))]))
+        Some(Text::translate(
+            "magic.dndclasses.tooltip.only",
+            vec![Text::literal(class_list(info.classes))],
+        ))
     } else {
         None
     };
@@ -112,47 +140,85 @@ pub fn tooltip_extras(stack: &ItemStack, viewer: u128) -> Vec<Text> {
     let mut lines = Vec::new();
     if let Some(owner) = data::attuned_to(stack) {
         if owner == viewer {
-            lines.push(colored(Text::translate("magic.dndclasses.tooltip.attuned", vec![]), "aqua"));
+            lines.push(colored(
+                Text::translate("magic.dndclasses.tooltip.attuned", vec![]),
+                "aqua",
+            ));
         } else {
             let name = data::attuned_name(stack);
-            let name = if name.is_empty() { "?".to_owned() } else { name };
-            lines.push(colored(Text::translate("magic.dndclasses.tooltip.attuned_to", vec![Text::literal(name)]), "gray"));
+            let name = if name.is_empty() {
+                "?".to_owned()
+            } else {
+                name
+            };
+            lines.push(colored(
+                Text::translate(
+                    "magic.dndclasses.tooltip.attuned_to",
+                    vec![Text::literal(name)],
+                ),
+                "gray",
+            ));
         }
     }
     if let Some(curse) = Curse::by_id(&data::curse(stack))
         && data::is_curse_known(stack)
         && data::is_identified(stack)
     {
-        lines.push(colored(Text::translate("magic.dndclasses.tooltip.cursed", vec![curse.display_name()]), "dark_red"));
+        lines.push(colored(
+            Text::translate(
+                "magic.dndclasses.tooltip.cursed",
+                vec![curse.display_name()],
+            ),
+            "dark_red",
+        ));
         lines.push(gray_italic(Text::literal("  ").append(curse.description())));
     }
     if data::is_forge_blessed(stack) {
-        lines.push(colored(Text::translate("magic.dndclasses.tooltip.forge_blessing", vec![]), "gold"));
+        lines.push(colored(
+            Text::translate("magic.dndclasses.tooltip.forge_blessing", vec![]),
+            "gold",
+        ));
     }
     lines
 }
 
 /// `item_tooltip`: rewrites the name line and inserts the magic lines below it.
-pub fn item_tooltip(host: &dyn mod_api::ClientHost, viewer: u128, stack: &ItemStack, lines: &mut Vec<(Text, u32)>) {
+pub fn item_tooltip(
+    host: &dyn mod_api::ClientHost,
+    viewer: u128,
+    stack: &ItemStack,
+    lines: &mut Vec<(Text, u32)>,
+) {
     let item_id = crate::items::stack::item_id(host, stack);
-    let Some(info) = registry::info_of(&item_id, stack) else { return };
+    let Some(info) = registry::info_of(&item_id, stack) else {
+        return;
+    };
     let custom = stack.display_name(host).is_some();
     let rename = potion_rename(&item_id, stack);
-    let needs_name = !data::is_identified(stack) || data::display_plus(stack) > 0 || rename.is_some() || info.def.is_none();
+    let needs_name = !data::is_identified(stack)
+        || data::display_plus(stack) > 0
+        || rename.is_some()
+        || info.def.is_none();
     if needs_name && let Some(first) = lines.first_mut() {
         let original = first.0.clone();
         first.0 = decorate_name(&info, stack, original, custom, rename);
         first.1 = u32::MAX;
     }
     let mut extra = vec![(tooltip_line(&info, stack), u32::MAX)];
-    extra.extend(tooltip_extras(stack, viewer).into_iter().map(|l| (l, u32::MAX)));
+    extra.extend(
+        tooltip_extras(stack, viewer)
+            .into_iter()
+            .map(|l| (l, u32::MAX)),
+    );
     let at = 1.min(lines.len());
     lines.splice(at..at, extra);
 }
 
 /// `modify_default_components`: tints a registered item's default name with its tier colour.
 pub fn modify_default_components(item: &str, components: &mut Map<String, Value>) {
-    let Some(def) = registry::def_for(item) else { return };
+    let Some(def) = registry::def_for(item) else {
+        return;
+    };
     let color = Value::String(def.tier.color_hex());
     match components.get_mut("minecraft:item_name") {
         Some(Value::Object(name)) => {
@@ -181,7 +247,10 @@ mod tests {
         assert_eq!(class_name(DndClass::BloodHunter), "Blood Hunter");
         assert_eq!(class_name(DndClass::Wizard), "Wizard");
         assert_eq!(with_article("Artificer"), "an Artificer");
-        assert_eq!(class_list(&[DndClass::Cleric, DndClass::Paladin]), "Cleric or Paladin");
+        assert_eq!(
+            class_list(&[DndClass::Cleric, DndClass::Paladin]),
+            "Cleric or Paladin"
+        );
     }
 
     #[test]

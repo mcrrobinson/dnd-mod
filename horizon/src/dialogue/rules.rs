@@ -66,7 +66,11 @@ pub fn visible(option: &DialogueOption, facts: &mut dyn Facts) -> bool {
 }
 
 /// Whether a check was tried: on the quest instance if the option belongs to one, else per player.
-pub fn tried(option: &DialogueOption, instance: Option<&InstanceFacts>, facts: &mut dyn Facts) -> bool {
+pub fn tried(
+    option: &DialogueOption,
+    instance: Option<&InstanceFacts>,
+    facts: &mut dyn Facts,
+) -> bool {
     match instance {
         Some(i) => i.flags.contains(&tried_flag(&option.key)),
         None => facts.tried_outside(&option.key),
@@ -136,24 +140,43 @@ mod tests {
     }
 
     fn quest(state: QuestState) -> Requires {
-        Requires { quest: Some("q".into()), state, ..Requires::default() }
+        Requires {
+            quest: Some("q".into()),
+            state,
+            ..Requires::default()
+        }
     }
 
     #[test]
     fn no_requirements_always_shows() {
-        assert!(visible(&option(Requires::default(), false), &mut Fake::default()));
+        assert!(visible(
+            &option(Requires::default(), false),
+            &mut Fake::default()
+        ));
     }
 
     #[test]
     fn rep_and_class() {
-        let mut f = Fake { class: "rogue".into(), ..Fake::default() };
-        let rep = Requires { rep: vec![("h".into(), ReputationTier::Friendly)], ..Requires::default() };
-        assert!(!visible(&option(rep.clone(), false), &mut f), "unloaded faction hides");
+        let mut f = Fake {
+            class: "rogue".into(),
+            ..Fake::default()
+        };
+        let rep = Requires {
+            rep: vec![("h".into(), ReputationTier::Friendly)],
+            ..Requires::default()
+        };
+        assert!(
+            !visible(&option(rep.clone(), false), &mut f),
+            "unloaded faction hides"
+        );
         f.tiers.insert("h".into(), ReputationTier::Neutral);
         assert!(!visible(&option(rep.clone(), false), &mut f));
         f.tiers.insert("h".into(), ReputationTier::Honored);
         assert!(visible(&option(rep, false), &mut f));
-        let class = Requires { class: Some("rogue".into()), ..Requires::default() };
+        let class = Requires {
+            class: Some("rogue".into()),
+            ..Requires::default()
+        };
         assert!(visible(&option(class.clone(), false), &mut f));
         f.class = "bard".into();
         assert!(!visible(&option(class, false), &mut f));
@@ -163,31 +186,59 @@ mod tests {
     fn quest_states() {
         let mut f = Fake::default();
         assert!(!visible(&option(quest(QuestState::Active), false), &mut f));
-        assert!(visible(&option(quest(QuestState::NotStarted), false), &mut f));
-        assert!(!visible(&option(quest(QuestState::Finished), false), &mut f));
-        assert!(!visible(&option(quest(QuestState::Available), false), &mut f));
+        assert!(visible(
+            &option(quest(QuestState::NotStarted), false),
+            &mut f
+        ));
+        assert!(!visible(
+            &option(quest(QuestState::Finished), false),
+            &mut f
+        ));
+        assert!(!visible(
+            &option(quest(QuestState::Available), false),
+            &mut f
+        ));
         f.startable.insert("q".into());
-        assert!(visible(&option(quest(QuestState::Available), false), &mut f));
+        assert!(visible(
+            &option(quest(QuestState::Available), false),
+            &mut f
+        ));
         f.finished.insert("q".into());
         assert!(visible(&option(quest(QuestState::Finished), false), &mut f));
-        assert!(!visible(&option(quest(QuestState::NotStarted), false), &mut f));
+        assert!(!visible(
+            &option(quest(QuestState::NotStarted), false),
+            &mut f
+        ));
         f.finished.clear();
         f.instances.insert("q".into(), InstanceFacts::default());
         assert!(visible(&option(quest(QuestState::Active), false), &mut f));
-        assert!(!visible(&option(quest(QuestState::NotStarted), false), &mut f));
+        assert!(!visible(
+            &option(quest(QuestState::NotStarted), false),
+            &mut f
+        ));
     }
 
     #[test]
     fn stage_and_flags() {
         let mut f = Fake::default();
-        f.instances.insert("q".into(), InstanceFacts { id: 1, stage: 2, flags: ["a".to_owned()].into() });
+        f.instances.insert(
+            "q".into(),
+            InstanceFacts {
+                id: 1,
+                stage: 2,
+                flags: ["a".to_owned()].into(),
+            },
+        );
         let at = |stage, flags: &[&str], not: &[&str]| Requires {
             stage,
             flags: flags.iter().map(|s| s.to_string()).collect(),
             not_flags: not.iter().map(|s| s.to_string()).collect(),
             ..quest(QuestState::Active)
         };
-        assert!(visible(&option(at(3, &[], &[]), false), &mut f), "stage is 1-based");
+        assert!(
+            visible(&option(at(3, &[], &[]), false), &mut f),
+            "stage is 1-based"
+        );
         assert!(!visible(&option(at(2, &[], &[]), false), &mut f));
         assert!(visible(&option(at(0, &["a"], &[]), false), &mut f));
         assert!(!visible(&option(at(0, &["a", "b"], &[]), false), &mut f));
@@ -201,11 +252,18 @@ mod tests {
         assert!(visible(&option(Requires::default(), true), &mut f));
         f.tried.insert("k".into());
         assert!(!visible(&option(Requires::default(), true), &mut f));
-        assert!(visible(&option(Requires::default(), false), &mut f), "only checks are one-try");
+        assert!(
+            visible(&option(Requires::default(), false), &mut f),
+            "only checks are one-try"
+        );
         // Within a quest the instance flag counts, not the player's list.
         f.instances.insert("q".into(), InstanceFacts::default());
         assert!(visible(&option(quest(QuestState::Active), true), &mut f));
-        f.instances.get_mut("q").unwrap().flags.insert(tried_flag("k"));
+        f.instances
+            .get_mut("q")
+            .unwrap()
+            .flags
+            .insert(tried_flag("k"));
         assert!(!visible(&option(quest(QuestState::Active), true), &mut f));
     }
 }

@@ -13,8 +13,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
 use mod_api::{
-    ClientHost, CrosshairTarget, EntityRef, LevelRef, PayloadCodec, PayloadId, PlayerRef, Registrar, ServerHost,
-    ToClient, ToServer, VarInt,
+    ClientHost, CrosshairTarget, EntityRef, LevelRef, PayloadCodec, PayloadId, PlayerRef,
+    Registrar, ServerHost, ToClient, ToServer, VarInt,
 };
 
 use crate::core::{DndClass, MOD_ID};
@@ -104,12 +104,18 @@ pub fn set_trap_sense(f: Option<TrapSense>) {
 
 /// The default: Rogues and Rangers always spot traps; anyone else when passive Perception meets the DC.
 pub fn default_trap_sense(host: &mut dyn ServerHost, player: PlayerRef, dc: i32) -> bool {
-    matches!(sheet::class_of(host, player.uuid()), DndClass::Rogue | DndClass::Ranger)
-        || notices_passively(host, player, Skill::Perception, dc)
+    matches!(
+        sheet::class_of(host, player.uuid()),
+        DndClass::Rogue | DndClass::Ranger
+    ) || notices_passively(host, player, Skill::Perception, dc)
 }
 
 pub fn spots_trap(host: &mut dyn ServerHost, player: PlayerRef, dc: i32) -> bool {
-    let f = TRAP_SENSE.read().ok().and_then(|t| *t).unwrap_or(default_trap_sense);
+    let f = TRAP_SENSE
+        .read()
+        .ok()
+        .and_then(|t| *t)
+        .unwrap_or(default_trap_sense);
     f(host, player, dc)
 }
 
@@ -127,7 +133,12 @@ pub fn passive(host: &mut dyn ServerHost, player: PlayerRef, skill: Skill) -> i3
     }
 }
 
-pub fn notices_passively(host: &mut dyn ServerHost, player: PlayerRef, skill: Skill, dc: i32) -> bool {
+pub fn notices_passively(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    skill: Skill,
+    dc: i32,
+) -> bool {
     passive(host, player, skill) >= dc
 }
 
@@ -148,20 +159,28 @@ fn dist_sqr(a: [f64; 3], b: [f64; 3]) -> f64 {
 
 /// Passive check of one perceivable against the players in range. Returns how many noticed it.
 pub fn passive_check(host: &mut dyn ServerHost, thing: &dyn Perceivable, range: f64) -> usize {
-    let Some(at) = thing.perception_pos(host) else { return 0 };
+    let Some(at) = thing.perception_pos(host) else {
+        return 0;
+    };
     let mut noticed = 0;
     for p in host.players().server_players() {
         if p.is_spectator(host).unwrap_or(false) || !Creature::player(p).alive(host) {
             continue;
         }
-        let Some(pos) = p.entity().position(host) else { continue };
+        let Some(pos) = p.entity().position(host) else {
+            continue;
+        };
         if dist_sqr(pos, at) > range * range || !thing.hidden_from(host, p) {
             continue;
         }
         let (skill, dc) = (thing.perception_skill(), thing.perception_dc());
         let score = passive(host, p, skill);
         if score >= dc {
-            log(format!("[Perception] {} notices {} (passive {score} vs DC {dc})", Creature::player(p).name(host), thing.describe()));
+            log(format!(
+                "[Perception] {} notices {} (passive {score} vs DC {dc})",
+                Creature::player(p).name(host),
+                thing.describe()
+            ));
             thing.perceive(host, p, false);
             noticed += 1;
         }
@@ -205,7 +224,8 @@ impl Hidden {
     }
 
     fn gone(&self, host: &mut dyn ServerHost) -> bool {
-        self.removed.load(Ordering::Relaxed) || self.entity.is_some_and(|e| e.position(host).is_none())
+        self.removed.load(Ordering::Relaxed)
+            || self.entity.is_some_and(|e| e.position(host).is_none())
     }
 }
 
@@ -221,7 +241,11 @@ impl Perceivable for Hidden {
     fn perception_pos(&self, host: &mut dyn ServerHost) -> Option<[f64; 3]> {
         match (self.entity, self.pos) {
             (Some(e), _) => e.position(host),
-            (None, Some(p)) => Some([f64::from(p[0]) + 0.5, f64::from(p[1]) + 0.5, f64::from(p[2]) + 0.5]),
+            (None, Some(p)) => Some([
+                f64::from(p[0]) + 0.5,
+                f64::from(p[1]) + 0.5,
+                f64::from(p[2]) + 0.5,
+            ]),
             _ => None,
         }
     }
@@ -232,14 +256,20 @@ impl Perceivable for Hidden {
     }
 
     fn perceive(&self, host: &mut dyn ServerHost, player: PlayerRef, searched: bool) {
-        let fresh = self.noticed_by.lock().is_ok_and(|mut s| s.insert(player.uuid()));
+        let fresh = self
+            .noticed_by
+            .lock()
+            .is_ok_and(|mut s| s.insert(player.uuid()));
         if fresh {
             (self.on_noticed)(host, player, searched);
         }
     }
 
     fn describe(&self) -> String {
-        let at = self.pos.map_or_else(|| format!("entity {}", self.entity.map_or(0, |e| e.id())), |p| format!("{}, {}, {}", p[0], p[1], p[2]));
+        let at = self.pos.map_or_else(
+            || format!("entity {}", self.entity.map_or(0, |e| e.id())),
+            |p| format!("{}, {}, {}", p[0], p[1], p[2]),
+        );
         format!("hidden {} DC {} at {at}", self.skill.id(), self.dc)
     }
 }
@@ -248,14 +278,44 @@ static HIDDEN: Mutex<Vec<Arc<Hidden>>> = Mutex::new(Vec::new());
 
 /// Hides a block position in a level: noticed passively within `PASSIVE_RANGE`, or by
 /// a Search.
-pub fn hide_block(level: LevelRef, pos: [i32; 3], dc: i32, skill: Skill, on_noticed: NoticeListener) -> Arc<Hidden> {
-    add(Hidden { level, pos: Some(pos), entity: None, dc, skill, on_noticed, noticed_by: Mutex::default(), removed: AtomicBool::new(false) })
+pub fn hide_block(
+    level: LevelRef,
+    pos: [i32; 3],
+    dc: i32,
+    skill: Skill,
+    on_noticed: NoticeListener,
+) -> Arc<Hidden> {
+    add(Hidden {
+        level,
+        pos: Some(pos),
+        entity: None,
+        dc,
+        skill,
+        on_noticed,
+        noticed_by: Mutex::default(),
+        removed: AtomicBool::new(false),
+    })
 }
 
 /// Hides an entity (dropped once it's gone).
-pub fn hide_entity(host: &mut dyn ServerHost, entity: EntityRef, dc: i32, skill: Skill, on_noticed: NoticeListener) -> Option<Arc<Hidden>> {
+pub fn hide_entity(
+    host: &mut dyn ServerHost,
+    entity: EntityRef,
+    dc: i32,
+    skill: Skill,
+    on_noticed: NoticeListener,
+) -> Option<Arc<Hidden>> {
     let level = entity.level(host)?;
-    Some(add(Hidden { level, pos: None, entity: Some(entity), dc, skill, on_noticed, noticed_by: Mutex::default(), removed: AtomicBool::new(false) }))
+    Some(add(Hidden {
+        level,
+        pos: None,
+        entity: Some(entity),
+        dc,
+        skill,
+        on_noticed,
+        noticed_by: Mutex::default(),
+        removed: AtomicBool::new(false),
+    }))
 }
 
 fn add(h: Hidden) -> Arc<Hidden> {
@@ -270,7 +330,10 @@ fn registered(host: &mut dyn ServerHost) -> Vec<Arc<Hidden>> {
     let list: Vec<Arc<Hidden>> = HIDDEN.lock().map(|v| v.clone()).unwrap_or_default();
     let live: Vec<Arc<Hidden>> = list.into_iter().filter(|h| !h.gone(host)).collect();
     if let Ok(mut v) = HIDDEN.lock() {
-        v.retain(|h| live.iter().any(|l| Arc::ptr_eq(l, h)) || !h.removed.load(Ordering::Relaxed) && h.entity.is_none());
+        v.retain(|h| {
+            live.iter().any(|l| Arc::ptr_eq(l, h))
+                || !h.removed.load(Ordering::Relaxed) && h.entity.is_none()
+        });
     }
     live
 }
@@ -279,7 +342,9 @@ fn registered(host: &mut dyn ServerHost) -> Vec<Arc<Hidden>> {
 pub fn near(host: &mut dyn ServerHost, centre: [f64; 3], range: f64) -> Vec<Arc<dyn Perceivable>> {
     let mut found: Vec<Arc<dyn Perceivable>> = Vec::new();
     for h in registered(host) {
-        if h.perception_pos(host).is_some_and(|p| dist_sqr(p, centre) <= range * range) {
+        if h.perception_pos(host)
+            .is_some_and(|p| dist_sqr(p, centre) <= range * range)
+        {
             found.push(h);
         }
     }
@@ -331,19 +396,25 @@ static LAST_SEARCH: Mutex<Option<HashMap<u128, u64>>> = Mutex::new(None);
 pub(crate) fn register(r: &mut dyn Registrar) {
     let mut payloads = r.payload_handlers();
     let view = payloads.registrar("1");
-    let study = view.optional().play_to_server_typed::<StudyPacket>(PayloadId(STUDY_PAYLOAD.into()), |value, cx| {
-        let player = cx.player().map_err(|e| format!("{e:?}"))?;
-        let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
-        on_key(host, player, value.target.0);
-        Ok(())
-    });
+    let study = view.optional().play_to_server_typed::<StudyPacket>(
+        PayloadId(STUDY_PAYLOAD.into()),
+        |value, cx| {
+            let player = cx.player().map_err(|e| format!("{e:?}"))?;
+            let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
+            on_key(host, player, value.target.0);
+            Ok(())
+        },
+    );
     let _ = STUDY_TOKEN.set(study);
-    let perceived = view.optional().play_to_client_typed::<PerceivedPacket>(PayloadId(PERCEIVED_PAYLOAD.into()), |value, _| {
-        if let Ok(mut m) = MARKS.lock() {
-            m.push(value);
-        }
-        Ok(())
-    });
+    let perceived = view.optional().play_to_client_typed::<PerceivedPacket>(
+        PayloadId(PERCEIVED_PAYLOAD.into()),
+        |value, _| {
+            if let Ok(mut m) = MARKS.lock() {
+                m.push(value);
+            }
+            Ok(())
+        },
+    );
     let _ = PERCEIVED_TOKEN.set(perceived);
 }
 
@@ -357,7 +428,12 @@ pub(crate) fn client_tick(host: &mut dyn ClientHost) {
         _ => -1,
     };
     if let Some(t) = STUDY_TOKEN.get() {
-        let _ = t.send(host, &StudyPacket { target: VarInt(target) });
+        let _ = t.send(
+            host,
+            &StudyPacket {
+                target: VarInt(target),
+            },
+        );
     }
 }
 
@@ -379,7 +455,10 @@ fn on_key(host: &mut dyn ServerHost, player: PlayerRef, target_id: i32) {
     }
     let target = valid_target(host, player, target_id).or_else(|| pick(host, player));
     if let Some(t) = target {
-        let handlers = TARGET_HANDLERS.read().map(|v| v.clone()).unwrap_or_default();
+        let handlers = TARGET_HANDLERS
+            .read()
+            .map(|v| v.clone())
+            .unwrap_or_default();
         for h in handlers {
             if h(host, player, t) {
                 return;
@@ -393,12 +472,18 @@ fn usable_target(host: &mut dyn ServerHost, player: PlayerRef, e: EntityRef) -> 
     if e.id() == player.entity().id() || host.living(e).and_then(|l| l.alive(host)) != Some(true) {
         return false;
     }
-    let Some(pos) = player.entity().position(host) else { return false };
+    let Some(pos) = player.entity().position(host) else {
+        return false;
+    };
     let reach = STUDY_RANGE + 2.0;
-    if e.distance_to_sqr(host, pos).is_none_or(|d| d > reach * reach) {
+    if e.distance_to_sqr(host, pos)
+        .is_none_or(|d| d > reach * reach)
+    {
         return false;
     }
-    host.living(player.entity()).and_then(|l| l.has_line_of_sight(host, e)) == Some(true)
+    host.living(player.entity())
+        .and_then(|l| l.has_line_of_sight(host, e))
+        == Some(true)
     // TODO(merge): entities — a creature still in disguise (a dormant mimic) should be Searched instead: the mimic
     // registers a provider whose `hidden_from` is checked here once it exists.
 }
@@ -431,17 +516,38 @@ pub fn ray_box(from: [f64; 3], dir: [f64; 3], b: [[f64; 3]; 2], max: f64) -> Opt
 /// The vanilla crosshair only reaches a few blocks; the server picks the creature in view up to `STUDY_RANGE`.
 fn pick(host: &mut dyn ServerHost, player: PlayerRef) -> Option<EntityRef> {
     let me = player.entity();
-    let (eye, dir, level) = (me.eye_position(host)?, me.view_vector(host)?, me.level(host)?);
-    let end = [eye[0] + dir[0] * STUDY_RANGE, eye[1] + dir[1] * STUDY_RANGE, eye[2] + dir[2] * STUDY_RANGE];
-    let min = [eye[0].min(end[0]) - 1.0, eye[1].min(end[1]) - 1.0, eye[2].min(end[2]) - 1.0];
-    let max = [eye[0].max(end[0]) + 1.0, eye[1].max(end[1]) + 1.0, eye[2].max(end[2]) + 1.0];
+    let (eye, dir, level) = (
+        me.eye_position(host)?,
+        me.view_vector(host)?,
+        me.level(host)?,
+    );
+    let end = [
+        eye[0] + dir[0] * STUDY_RANGE,
+        eye[1] + dir[1] * STUDY_RANGE,
+        eye[2] + dir[2] * STUDY_RANGE,
+    ];
+    let min = [
+        eye[0].min(end[0]) - 1.0,
+        eye[1].min(end[1]) - 1.0,
+        eye[2].min(end[2]) - 1.0,
+    ];
+    let max = [
+        eye[0].max(end[0]) + 1.0,
+        eye[1].max(end[1]) + 1.0,
+        eye[2].max(end[2]) + 1.0,
+    ];
     let mut best: Option<(f64, EntityRef)> = None;
     for e in level.entities_in(host, min, max)? {
         if e.id() == me.id() || host.living(e).is_none() {
             continue;
         }
-        let Some(b) = e.bounding_box(host) else { continue };
-        let grown = [[b[0][0] - 0.3, b[0][1] - 0.3, b[0][2] - 0.3], [b[1][0] + 0.3, b[1][1] + 0.3, b[1][2] + 0.3]];
+        let Some(b) = e.bounding_box(host) else {
+            continue;
+        };
+        let grown = [
+            [b[0][0] - 0.3, b[0][1] - 0.3, b[0][2] - 0.3],
+            [b[1][0] + 0.3, b[1][1] + 0.3, b[1][2] + 0.3],
+        ];
         if let Some(t) = ray_box(eye, dir, grown, STUDY_RANGE)
             && best.is_none_or(|(bt, _)| t < bt)
         {
@@ -455,7 +561,10 @@ fn pick(host: &mut dyn ServerHost, player: PlayerRef) -> Option<EntityRef> {
 /// Ticks until the player can Search again (0: now).
 pub fn cooldown(player: u128) -> u64 {
     let now = sheet::now_ticks();
-    let last = LAST_SEARCH.lock().ok().and_then(|m| m.as_ref().and_then(|m| m.get(&player).copied()));
+    let last = LAST_SEARCH
+        .lock()
+        .ok()
+        .and_then(|m| m.as_ref().and_then(|m| m.get(&player).copied()));
     match last {
         Some(l) if now >= l => SEARCH_COOLDOWN.saturating_sub(now - l),
         _ => 0,
@@ -467,15 +576,23 @@ pub fn search(host: &mut dyn ServerHost, player: PlayerRef) -> Option<super::dic
     let wait = cooldown(player.uuid());
     if wait > 0 {
         let secs = Label::literal(wait.div_ceil(20).to_string());
-        let _ = player.action_bar(host, Label::tr_args("search.dndclasses.cooldown", vec![secs]).to_text());
+        let _ = player.action_bar(
+            host,
+            Label::tr_args("search.dndclasses.cooldown", vec![secs]).to_text(),
+        );
         return None;
     }
     if let Ok(mut m) = LAST_SEARCH.lock() {
-        m.get_or_insert_with(HashMap::new).insert(player.uuid(), sheet::now_ticks());
+        m.get_or_insert_with(HashMap::new)
+            .insert(player.uuid(), sheet::now_ticks());
     }
-    let roll = checks::skill(host, player, Skill::Perception, 0, &["search"]).label(SEARCH_LABEL).roll(host);
+    let roll = checks::skill(host, player, Skill::Perception, 0, &["search"])
+        .label(SEARCH_LABEL)
+        .roll(host);
     let extra = roll.modifier - sheet::check_bonus(host, player, Skill::Perception);
-    let Some(at) = player.entity().position(host) else { return Some(roll) };
+    let Some(at) = player.entity().position(host) else {
+        return Some(roll);
+    };
     let mut found = 0;
     for thing in near(host, at, SEARCH_RANGE) {
         if !thing.hidden_from(host, player) {
@@ -498,7 +615,10 @@ pub fn search(host: &mut dyn ServerHost, player: PlayerRef) -> Option<super::dic
     let detail = match found {
         0 => Label::tr("search.dndclasses.nothing"),
         1 => Label::tr("search.dndclasses.found_one"),
-        n => Label::tr_args("search.dndclasses.found", vec![Label::literal(n.to_string())]),
+        n => Label::tr_args(
+            "search.dndclasses.found",
+            vec![Label::literal(n.to_string())],
+        ),
     };
     hud::show(host, player, &roll, detail);
     Some(roll)
@@ -510,13 +630,43 @@ pub fn spotted(outcome: Outcome, total: i32, dc: i32) -> bool {
 }
 
 /// Marks an entity on one player's client for `ticks`.
-pub fn mark_entity(host: &mut dyn ServerHost, player: PlayerRef, entity: EntityRef, mark: Mark, ticks: i32) {
-    send_mark(host, player, PerceivedPacket { mark: mark as i32, entity: entity.id() as i32, pos: vec![], ticks: VarInt(ticks) });
+pub fn mark_entity(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    entity: EntityRef,
+    mark: Mark,
+    ticks: i32,
+) {
+    send_mark(
+        host,
+        player,
+        PerceivedPacket {
+            mark: mark as i32,
+            entity: entity.id() as i32,
+            pos: vec![],
+            ticks: VarInt(ticks),
+        },
+    );
 }
 
 /// Marks a block on one player's client for `ticks`.
-pub fn mark_block(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 3], mark: Mark, ticks: i32) {
-    send_mark(host, player, PerceivedPacket { mark: mark as i32, entity: -1, pos: pos.to_vec(), ticks: VarInt(ticks) });
+pub fn mark_block(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    pos: [i32; 3],
+    mark: Mark,
+    ticks: i32,
+) {
+    send_mark(
+        host,
+        player,
+        PerceivedPacket {
+            mark: mark as i32,
+            entity: -1,
+            pos: pos.to_vec(),
+            ticks: VarInt(ticks),
+        },
+    );
 }
 
 fn send_mark(host: &mut dyn ServerHost, player: PlayerRef, packet: PerceivedPacket) {

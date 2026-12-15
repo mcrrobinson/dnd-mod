@@ -11,7 +11,9 @@ type Job = Box<dyn FnOnce(&mut dyn ClientHost) + Send>;
 static JOBS: Mutex<Vec<Job>> = Mutex::new(Vec::new());
 
 pub fn queue(job: impl FnOnce(&mut dyn ClientHost) + Send + 'static) {
-    JOBS.lock().unwrap_or_else(|e| e.into_inner()).push(Box::new(job));
+    JOBS.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(Box::new(job));
 }
 
 pub fn client_tick(host: &mut dyn ClientHost) {

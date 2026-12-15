@@ -4,8 +4,8 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use mod_api::{
-    AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, LivingIncomingDamageEvent, PickupXpEvent,
-    PlayerRef, ServerHost, Tag,
+    AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, LivingIncomingDamageEvent,
+    PickupXpEvent, PlayerRef, ServerHost, Tag,
 };
 
 use super::synergies::{self, RoleHolder};
@@ -37,7 +37,9 @@ pub fn incoming_damage(event: &mut LivingIncomingDamageEvent<'_>) -> bool {
     if let (Some(v), Some(a)) = (player_by_entity(victim), player_by_entity(causing)) {
         // TODO(horizon-api): pets — the damage hook gets no host to read a tamed mob's owner, so a
         // party member's wolf can still hurt another member (Java `responsiblePlayer`).
-        let same = v.uuid != a.uuid && with_loaded(|m| m.party(v.uuid).is_some_and(|p| p.contains(a.uuid))).unwrap_or(false);
+        let same = v.uuid != a.uuid
+            && with_loaded(|m| m.party(v.uuid).is_some_and(|p| p.contains(a.uuid)))
+                .unwrap_or(false);
         if same {
             return true;
         }
@@ -59,7 +61,10 @@ pub fn damage_post(victim: i32, causing: i32) {
         && player_by_entity(causing as u32).is_none()
     {
         // The entity handle is resolved on the server tick.
-        PENDING_HITS.lock().unwrap_or_else(|e| e.into_inner()).push((v.uuid, causing as u32));
+        PENDING_HITS
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push((v.uuid, causing as u32));
     }
 }
 
@@ -95,7 +100,10 @@ pub fn share_xp(
         let roles = synergies::distinct_roles(host, &nearby, &hirelings);
         let multiplier = synergies::balanced_multiplier(roles);
         pool = f64::from(amount) * multiplier;
-        log::info!("[Party] Balanced party: {amount} class XP shared by {} with {roles} role(s): x{multiplier} = {pool}", nearby.len());
+        log::info!(
+            "[Party] Balanced party: {amount} class XP shared by {} with {roles} role(s): x{multiplier} = {pool}",
+            nearby.len()
+        );
     }
     let share = pool / nearby.len() as f64;
     let wholes: Vec<(PlayerRef, i32)> = {
@@ -130,16 +138,24 @@ fn split(total: f64) -> (i32, f64) {
 /// this hook fires before Mending and can't make the collector's part 0, so the collector keeps at
 /// least 1 XP of each orb and Mending only sees the collector's share.
 pub fn pickup_xp(host: &mut dyn ServerHost, event: &mut PickupXpEvent<'_>) {
-    let Some(collector) = host.player(event.player) else { return };
+    let Some(collector) = host.player(event.player) else {
+        return;
+    };
     let amount = event.value.saturating_mul(event.count.max(1) as i32);
     let mut own = 0;
-    share_xp(host, collector, amount, XP_VANILLA, &mut |host, member, xp| {
-        if member.uuid() == collector.uuid() {
-            own += xp;
-        } else {
-            let _ = member.give_experience_points(host, xp.max(0) as u32);
-        }
-    });
+    share_xp(
+        host,
+        collector,
+        amount,
+        XP_VANILLA,
+        &mut |host, member, xp| {
+            if member.uuid() == collector.uuid() {
+                own += xp;
+            } else {
+                let _ = member.give_experience_points(host, xp.max(0) as u32);
+            }
+        },
+    );
     if own != amount {
         event.count = 1;
         event.value = own.max(1);
@@ -185,7 +201,15 @@ fn encode(view: &Vec<MemberView>) -> Result<Compound, AttachmentError> {
         .map(|m| {
             let mut d = Compound::new();
             nbt::put_string(&mut d, "name", &m.name);
-            nbt::put_int(&mut d, "flags", i32::from(m.leader) | i32::from(m.online) << 1 | i32::from(m.nearby) << 2 | i32::from(m.downed) << 3 | i32::from(m.stable) << 4);
+            nbt::put_int(
+                &mut d,
+                "flags",
+                i32::from(m.leader)
+                    | i32::from(m.online) << 1
+                    | i32::from(m.nearby) << 2
+                    | i32::from(m.downed) << 3
+                    | i32::from(m.stable) << 4,
+            );
             put_float(&mut d, "health", m.health);
             put_float(&mut d, "max", m.max_health);
             put_float(&mut d, "absorption", m.absorption);
@@ -202,7 +226,9 @@ fn encode(view: &Vec<MemberView>) -> Result<Compound, AttachmentError> {
 }
 
 fn decode(data: &Compound) -> Result<Vec<MemberView>, AttachmentError> {
-    let Some(Tag::List(list)) = data.get(&"members".into()) else { return Ok(Vec::new()) };
+    let Some(Tag::List(list)) = data.get(&"members".into()) else {
+        return Ok(Vec::new());
+    };
     Ok(list
         .iter()
         .filter_map(|t| match t {
@@ -219,7 +245,9 @@ fn decode(data: &Compound) -> Result<Vec<MemberView>, AttachmentError> {
                     max_health: float(d, "max"),
                     absorption: float(d, "absorption"),
                     class: nbt::int_or(d, "class", 0),
-                    uuid: nbt::string(d, "uuid").and_then(|s| u128::from_str_radix(&s, 16).ok()).unwrap_or(0),
+                    uuid: nbt::string(d, "uuid")
+                        .and_then(|s| u128::from_str_radix(&s, 16).ok())
+                        .unwrap_or(0),
                     passes: nbt::int_or(d, "passes", 0),
                     fails: nbt::int_or(d, "fails", 0),
                 })
@@ -244,7 +272,10 @@ pub static PARTY_VIEW: AttachmentType<Vec<MemberView>> = AttachmentType {
 pub fn sync_hud(host: &mut dyn ServerHost) {
     for player in util::players(host) {
         let (members, names) = with(host, |m| {
-            let members = m.party(player.uuid()).map(|p| p.members().to_vec()).unwrap_or_default();
+            let members = m
+                .party(player.uuid())
+                .map(|p| p.members().to_vec())
+                .unwrap_or_default();
             let names: Vec<String> = members.iter().map(|u| m.name(*u)).collect();
             (members, names)
         });
@@ -256,7 +287,11 @@ pub fn sync_hud(host: &mut dyn ServerHost) {
             let member = host.player(*uuid);
             let living = member.and_then(|m| util::living(host, m));
             let downed_now = member.is_some() && downed::is_downed(host, *uuid);
-            let (passes, fails) = if downed_now { downed::saves(host, *uuid) } else { (0, 0) };
+            let (passes, fails) = if downed_now {
+                downed::saves(host, *uuid)
+            } else {
+                (0, 0)
+            };
             view.push(MemberView {
                 name: names[i].clone(),
                 leader: i == 0,
@@ -264,8 +299,18 @@ pub fn sync_hud(host: &mut dyn ServerHost) {
                 health: living.and_then(|l| l.health(host)).unwrap_or(0.0),
                 max_health: living.and_then(|l| l.max_health(host)).unwrap_or(20.0),
                 absorption: living.and_then(|l| l.absorption(host)).unwrap_or(0.0),
-                nearby: member.and_then(|m| distance_sq(host, m, player)).is_some_and(|d| d <= SHARE_RADIUS * SHARE_RADIUS),
-                class: member.map(|_| CHARACTER.get(host, Holder::Player(*uuid)).unwrap_or_default().class.value()).unwrap_or(0),
+                nearby: member
+                    .and_then(|m| distance_sq(host, m, player))
+                    .is_some_and(|d| d <= SHARE_RADIUS * SHARE_RADIUS),
+                class: member
+                    .map(|_| {
+                        CHARACTER
+                            .get(host, Holder::Player(*uuid))
+                            .unwrap_or_default()
+                            .class
+                            .value()
+                    })
+                    .unwrap_or(0),
                 uuid: *uuid,
                 downed: downed_now,
                 stable: downed_now && downed::is_stable(host, *uuid),
@@ -273,7 +318,9 @@ pub fn sync_hud(host: &mut dyn ServerHost) {
                 fails,
             });
         }
-        let last = PARTY_VIEW.get(host, Holder::Player(player.uuid())).unwrap_or_default();
+        let last = PARTY_VIEW
+            .get(host, Holder::Player(player.uuid()))
+            .unwrap_or_default();
         if last != view {
             let _ = PARTY_VIEW.set(host, Holder::Player(player.uuid()), view);
         }
@@ -298,14 +345,21 @@ pub fn server_tick(host: &mut dyn ServerHost, tick: u64) {
 
 /// Disconnect: drop the player's XP remainders.
 pub fn forget(player: u128) {
-    if let Some(rem) = XP_REMAINDER.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+    if let Some(rem) = XP_REMAINDER
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_mut()
+    {
         rem.retain(|(_, p), _| *p != player);
     }
 }
 
 pub fn reset() {
     *XP_REMAINDER.lock().unwrap_or_else(|e| e.into_inner()) = None;
-    PENDING_HITS.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    PENDING_HITS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clear();
     synergies::reset();
 }
 

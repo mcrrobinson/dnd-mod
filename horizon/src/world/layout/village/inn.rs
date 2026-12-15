@@ -30,7 +30,11 @@ pub fn create(site: &mut dyn Site, x: i32, y: i32, z: i32, facing: Dir) -> Hobbi
 }
 
 fn fieldstone(b: &mut Builder) -> BlockSpec {
-    id(if b.chance(0.4) { "minecraft:mossy_cobblestone" } else { "minecraft:cobblestone" })
+    id(if b.chance(0.4) {
+        "minecraft:mossy_cobblestone"
+    } else {
+        "minecraft:cobblestone"
+    })
 }
 
 fn bench(axis: Axis) -> BlockSpec {
@@ -72,7 +76,14 @@ pub fn build(p: &HobbitPiece, b: &mut Builder) {
     candles(b, 2, 4, 6);
 
     // Round door and windows.
-    round_door(b, 7, 1, 1, "minecraft:warped_door", "minecraft:warped_planks");
+    round_door(
+        b,
+        7,
+        1,
+        1,
+        "minecraft:warped_door",
+        "minecraft:warped_planks",
+    );
     round_window(b, 3, 3, 1, true);
     round_window(b, 11, 3, 1, true);
     round_window(b, 4, 3, 9, true);
@@ -173,8 +184,18 @@ fn furnish(p: &HobbitPiece, b: &mut Builder) {
     b.set(12, 2, 7, id(BOUNTY_BOARD).facing(Dir::West));
     b.set(12, 2, 8, id(BOUNTY_BOARD).facing(Dir::West));
     // Wanted Posters: one over the bounty board, one on the front wall by the door.
-    b.set(12, 3, 7, id(WANTED_POSTER).facing(Dir::West).int("sketch", 0));
-    b.set(5, 3, 2, id(WANTED_POSTER).facing(Dir::North).int("sketch", 2));
+    b.set(
+        12,
+        3,
+        7,
+        id(WANTED_POSTER).facing(Dir::West).int("sketch", 0),
+    );
+    b.set(
+        5,
+        3,
+        2,
+        id(WANTED_POSTER).facing(Dir::North).int("sketch", 2),
+    );
 }
 
 /// The guest loft on the ceiling boards (y 5), under the thatch. Uses no random draws.
@@ -191,7 +212,12 @@ fn loft(b: &mut Builder) {
     // Nightstands with a candle, between the beds.
     for z in [3, 7] {
         b.set(6, 6, z, id("minecraft:barrel").facing(Dir::Up));
-        b.set(6, 7, z, id("minecraft:candle").int("candles", 2).flag("lit", true));
+        b.set(
+            6,
+            7,
+            z,
+            id("minecraft:candle").int("candles", 2).flag("lit", true),
+        );
     }
 }
 
@@ -204,7 +230,14 @@ fn frontage(b: &mut Builder) {
     ground_id(b, 7, 0, "minecraft:dirt_path");
 
     // The inn's banner beside the door: the Green Dragon, green on yellow.
-    b.banner(5, 4, 0, OUT, "yellow", &[Layer(place::racial("green_dragon"), "green")]);
+    b.banner(
+        5,
+        4,
+        0,
+        OUT,
+        "yellow",
+        &[Layer(place::racial("green_dragon"), "green")],
+    );
     b.set(4, 1, 0, id("minecraft:oak_sign").int("rotation", 0));
     b.set(4, 2, 0, air());
     let sign = b.pos(4, 1, 0);
@@ -213,9 +246,10 @@ fn frontage(b: &mut Builder) {
         let messages = lines.iter().map(|l| Nbt::str(l)).collect();
         b.canvas.block_entity(
             sign,
-            Nbt::compound()
-                .with("id", Nbt::str("minecraft:sign"))
-                .with("front_text", Nbt::compound().with("messages", Nbt::List(messages))),
+            Nbt::compound().with("id", Nbt::str("minecraft:sign")).with(
+                "front_text",
+                Nbt::compound().with("messages", Nbt::List(messages)),
+            ),
         );
     }
 }

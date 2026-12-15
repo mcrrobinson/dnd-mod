@@ -48,14 +48,18 @@ pub fn register() {
 
     // Rests: Hit Dice and the camp watch read the sheet.
     rest::hit_dice::set_con_modifier(|host, player| sheet::modifier(host, player, Ability::Con));
-    rest::camp::set_perception(|host, player, _tags| sheet::check_bonus(host, player, Skill::Perception));
+    rest::camp::set_perception(|host, player, _tags| {
+        sheet::check_bonus(host, player, Skill::Perception)
+    });
 
     // Obstacles: Inspire and Assist.
     crate::obstacles::interactions::set_party(obstacle_roll, obstacle_assisters);
 
     // Entities: boss fights stop rests; minions give no class XP.
     rest::add_danger(boss_danger);
-    progression::events::add_no_xp(|host, entity| crate::entities::boss::minions::gives_nothing(&*host, entity));
+    progression::events::add_no_xp(|host, entity| {
+        crate::entities::boss::minions::gives_nothing(&*host, entity)
+    });
 }
 
 /// The class level for the sheet's proficiency bonus.
@@ -89,7 +93,9 @@ fn choose_feat(host: &mut dyn ServerHost, player: PlayerRef, feat: Feat, ability
 /// The `dnd_rests` rule, read from the first player's level (the rule is per world); on with nobody
 /// online, its default.
 fn rests_on(host: &mut dyn ServerHost) -> bool {
-    util::players(host).first().is_none_or(|p| rest::rules::rests(host, *p))
+    util::players(host)
+        .first()
+        .is_none_or(|p| rest::rules::rests(host, *p))
 }
 
 fn after_rest(host: &mut dyn ServerHost, player: PlayerRef, kind: RestKind, _source: RestSource) {
@@ -114,7 +120,8 @@ fn is_boss(_host: &mut dyn ServerHost, creature: Creature) -> bool {
 }
 
 fn boss_danger(host: &mut dyn ServerHost, player: PlayerRef) -> Option<Text> {
-    crate::entities::boss::in_any_fight(host, player).then(|| Text::literal("you're in a boss fight"))
+    crate::entities::boss::in_any_fight(host, player)
+        .then(|| Text::literal("you're in a boss fight"))
 }
 
 /// Whether a class can attempt the obstacle well enough to assist (primary or secondary solver).
@@ -122,12 +129,21 @@ fn assists(eligibility: Eligibility) -> bool {
     matches!(eligibility, Eligibility::Primary | Eligibility::Secondary)
 }
 
-fn assisters(host: &mut dyn ServerHost, player: PlayerRef, kind: &dyn ObstacleType) -> Vec<PlayerRef> {
+fn assisters(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    kind: &dyn ObstacleType,
+) -> Vec<PlayerRef> {
     synergies::assisters(host, player, |class| assists(kind.eligibility(class)))
 }
 
 /// Inspire's advantage and the assist bonus on an obstacle roll (Java `PartySynergies.obstacleRoll`).
-fn obstacle_roll(host: &mut dyn ServerHost, mut roll: RollBuilder, player: PlayerRef, kind: &dyn ObstacleType) -> RollBuilder {
+fn obstacle_roll(
+    host: &mut dyn ServerHost,
+    mut roll: RollBuilder,
+    player: PlayerRef,
+    kind: &dyn ObstacleType,
+) -> RollBuilder {
     if let Some(inspirer) = synergies::inspirer(host, player) {
         roll = roll.advantage();
         log::info!(
@@ -142,13 +158,24 @@ fn obstacle_roll(host: &mut dyn ServerHost, mut roll: RollBuilder, player: Playe
         let bonus = synergies::assist_bonus(helpers.len());
         roll = roll.bonus(Label::tr(synergies::ASSIST_LABEL), bonus);
         let names: Vec<String> = helpers.iter().map(|h| util::name(host, *h)).collect();
-        log::info!("[Party] Assist: {} gets +{bonus} on {} from {names:?}", util::name(host, player), kind.id());
+        log::info!(
+            "[Party] Assist: {} gets +{bonus} on {} from {names:?}",
+            util::name(host, player),
+            kind.id()
+        );
     }
     roll
 }
 
-fn obstacle_assisters(host: &mut dyn ServerHost, player: PlayerRef, kind: &dyn ObstacleType) -> Vec<u128> {
-    assisters(host, player, kind).into_iter().map(|p| p.uuid()).collect()
+fn obstacle_assisters(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    kind: &dyn ObstacleType,
+) -> Vec<u128> {
+    assisters(host, player, kind)
+        .into_iter()
+        .map(|p| p.uuid())
+        .collect()
 }
 
 #[cfg(test)]

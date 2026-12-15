@@ -13,15 +13,27 @@ pub struct Label {
 
 impl Label {
     pub fn tr(key: impl Into<String>) -> Label {
-        Label { translate: true, text: key.into(), args: Vec::new() }
+        Label {
+            translate: true,
+            text: key.into(),
+            args: Vec::new(),
+        }
     }
 
     pub fn tr_args(key: impl Into<String>, args: Vec<Label>) -> Label {
-        Label { translate: true, text: key.into(), args }
+        Label {
+            translate: true,
+            text: key.into(),
+            args,
+        }
     }
 
     pub fn literal(text: impl Into<String>) -> Label {
-        Label { translate: false, text: text.into(), args: Vec::new() }
+        Label {
+            translate: false,
+            text: text.into(),
+            args: Vec::new(),
+        }
     }
 
     pub fn empty() -> Label {
@@ -39,7 +51,10 @@ impl Label {
 
     pub fn to_text(&self) -> Text {
         if self.translate {
-            Text::translate(self.text.clone(), self.args.iter().map(Label::to_text).collect())
+            Text::translate(
+                self.text.clone(),
+                self.args.iter().map(Label::to_text).collect(),
+            )
         } else {
             Text::literal(self.text.clone())
         }
@@ -47,7 +62,11 @@ impl Label {
 
     /// Flat wire form: `[translate as "1"/"0", text, argc, args...]`, depth-first.
     pub fn encode(&self, out: &mut Vec<String>) {
-        out.push(if self.translate { "1".into() } else { "0".into() });
+        out.push(if self.translate {
+            "1".into()
+        } else {
+            "0".into()
+        });
         out.push(self.text.clone());
         out.push(self.args.len().to_string());
         for a in &self.args {
@@ -63,7 +82,11 @@ impl Label {
         for _ in 0..n.min(8) {
             args.push(Label::decode(parts)?);
         }
-        Some(Label { translate, text, args })
+        Some(Label {
+            translate,
+            text,
+            args,
+        })
     }
 
     pub fn to_wire(&self) -> Vec<String> {
@@ -96,7 +119,10 @@ mod tests {
 
     #[test]
     fn wire_round_trip() {
-        let l = Label::tr_args("save.dndclasses.effect.no_damage_note", vec![Label::tr("feature.dndclasses.evasion")]);
+        let l = Label::tr_args(
+            "save.dndclasses.effect.no_damage_note",
+            vec![Label::tr("feature.dndclasses.evasion")],
+        );
         assert_eq!(Label::from_wire(&l.to_wire()), l);
         assert_eq!(Label::from_wire(&[]), Label::empty());
     }

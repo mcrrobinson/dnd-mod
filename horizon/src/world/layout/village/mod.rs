@@ -38,7 +38,10 @@ fn locate(site: &mut dyn Site) -> Option<Start> {
     }
     let y = cols.ground(x, z);
     let pieces = planner::plan(&mut cols, x, y, z, desolate);
-    Some(Start { pos: [x, y, z], pieces })
+    Some(Start {
+        pos: [x, y, z],
+        pieces,
+    })
 }
 
 fn load(kind: &str, f: &PieceData) -> Result<Arc<dyn Piece>, String> {

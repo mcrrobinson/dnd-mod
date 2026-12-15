@@ -58,7 +58,11 @@ pub fn set_remaining(host: &mut dyn ServerHost, player: PlayerRef, n: i32) {
 
 /// The summary line of a short rest's Hit Dice.
 pub fn summary(rolls: &[i32], size: i32, con: i32, healed: i32) -> String {
-    let sum = rolls.iter().map(i32::to_string).collect::<Vec<_>>().join(" + ");
+    let sum = rolls
+        .iter()
+        .map(i32::to_string)
+        .collect::<Vec<_>>()
+        .join(" + ");
     let con_part = match con {
         0 => String::new(),
         c if c > 0 => format!(" + {}", c * rolls.len() as i32),
@@ -72,7 +76,11 @@ pub fn summary(rolls: &[i32], size: i32, con: i32, healed: i32) -> String {
 }
 
 /// Spends Hit Dice (up to half, rounded up) until healed (Java `HitDice.spendOnShortRest`).
-pub fn spend_on_short_rest(host: &mut dyn ServerHost, player: PlayerRef, s: &mut RestState) -> Option<Text> {
+pub fn spend_on_short_rest(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    s: &mut RestState,
+) -> Option<Text> {
     let class = progression::class_of(host, player.uuid());
     let max = max(host, player);
     if max == 0 {
@@ -86,7 +94,10 @@ pub fn spend_on_short_rest(host: &mut dyn ServerHost, player: PlayerRef, s: &mut
     let max_health = living.max_health(host).unwrap_or(20.0);
     let mut rolls = Vec::new();
     let mut healed = 0;
-    while (rolls.len() as i32) < limit && max - s.hit_dice_spent > 0 && health + (healed as f32) < max_health {
+    while (rolls.len() as i32) < limit
+        && max - s.hit_dice_spent > 0
+        && health + (healed as f32) < max_health
+    {
         let roll = util::roll(size);
         rolls.push(roll);
         healed += (roll + con).max(1);
@@ -105,7 +116,11 @@ pub fn spend_on_short_rest(host: &mut dyn ServerHost, player: PlayerRef, s: &mut
 }
 
 /// Gives back half the Hit Dice (at least one); returns how many (Java `restoreOnLongRest`).
-pub fn restore_on_long_rest(host: &mut dyn ServerHost, player: PlayerRef, s: &mut RestState) -> i32 {
+pub fn restore_on_long_rest(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    s: &mut RestState,
+) -> i32 {
     let before = s.hit_dice_spent;
     s.hit_dice_spent = (s.hit_dice_spent - (max(host, player) / 2).max(1)).max(0);
     before - s.hit_dice_spent
@@ -125,8 +140,17 @@ mod tests {
 
     #[test]
     fn summaries() {
-        assert_eq!(summary(&[4], 8, 0, 4), "Short rest: spent 1 Hit Die (d8): 4 = 4 HP");
-        assert_eq!(summary(&[4, 6], 10, 2, 14), "Short rest: spent 2 Hit Dice (d10): 4 + 6 + 4 = 14 HP");
-        assert_eq!(summary(&[1, 2], 6, -1, 2), "Short rest: spent 2 Hit Dice (d6): 1 + 2 - 2 = 2 HP");
+        assert_eq!(
+            summary(&[4], 8, 0, 4),
+            "Short rest: spent 1 Hit Die (d8): 4 = 4 HP"
+        );
+        assert_eq!(
+            summary(&[4, 6], 10, 2, 14),
+            "Short rest: spent 2 Hit Dice (d10): 4 + 6 + 4 = 14 HP"
+        );
+        assert_eq!(
+            summary(&[1, 2], 6, -1, 2),
+            "Short rest: spent 2 Hit Dice (d6): 1 + 2 - 2 = 2 HP"
+        );
     }
 }

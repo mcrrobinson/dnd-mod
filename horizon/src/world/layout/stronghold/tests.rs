@@ -14,7 +14,12 @@ fn builds_a_whole_hold() {
     let rec = testing::build_all(&start);
     testing::assert_declared(&ORC_STRONGHOLD, &rec);
     testing::assert_round_trip(&ORC_STRONGHOLD, &start);
-    let count = |id: &str| rec.entities.iter().filter(|e| e.get("id") == Some(&Nbt::str(id))).count();
+    let count = |id: &str| {
+        rec.entities
+            .iter()
+            .filter(|e| e.get("id") == Some(&Nbt::str(id)))
+            .count()
+    };
     assert!((6..=9).contains(&count("dndclasses:orc_warrior")));
     assert_eq!(count("dndclasses:orc_war_chief"), 1);
     assert_eq!(count("dndclasses:orc_archer"), 2);
@@ -27,9 +32,20 @@ fn builds_a_whole_hold() {
     assert_eq!(hoards, 1);
     // Every orc knows its hold.
     let key = chunk_key([4, -2]);
-    for e in rec.entities.iter().filter(|e| e.get("id") != Some(&Nbt::str("minecraft:item_frame"))) {
-        let home = e.get("horizon:attachments").and_then(|a| a.get("dndclasses")).and_then(|d| d.get("orc_home"));
-        assert_eq!(home.and_then(|h| h.get("value")).and_then(|v| v.get("hold")), Some(&Nbt::Long(key)));
+    for e in rec
+        .entities
+        .iter()
+        .filter(|e| e.get("id") != Some(&Nbt::str("minecraft:item_frame")))
+    {
+        let home = e
+            .get("horizon:attachments")
+            .and_then(|a| a.get("dndclasses"))
+            .and_then(|d| d.get("orc_home"));
+        assert_eq!(
+            home.and_then(|h| h.get("value"))
+                .and_then(|v| v.get("hold")),
+            Some(&Nbt::Long(key))
+        );
     }
 }
 
@@ -45,7 +61,10 @@ fn same_hold_built_chunk_by_chunk() {
     let mut entities = 0;
     for cx in area.min[0].div_euclid(16)..=area.max[0].div_euclid(16) {
         for cz in area.min[2].div_euclid(16)..=area.max[2].div_euclid(16) {
-            let chunk = BBox::new([cx * 16, whole.area.min[1], cz * 16], [cx * 16 + 15, whole.area.max[1], cz * 16 + 15]);
+            let chunk = BBox::new(
+                [cx * 16, whole.area.min[1], cz * 16],
+                [cx * 16 + 15, whole.area.max[1], cz * 16 + 15],
+            );
             let mut rec = Recorder::new(chunk, start.pos[1]);
             for p in &start.pieces {
                 p.build(&mut rec);
@@ -78,7 +97,10 @@ fn desolate_hold_has_no_orcs() {
             load(p.kind(), &f).unwrap()
         })
         .collect();
-    let rec = testing::build_all(&Start { pos: start.pos, pieces });
+    let rec = testing::build_all(&Start {
+        pos: start.pos,
+        pieces,
+    });
     assert!(rec.entities.is_empty());
 }
 

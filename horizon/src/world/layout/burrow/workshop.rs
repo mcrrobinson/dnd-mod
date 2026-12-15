@@ -3,8 +3,8 @@
 //! The east hall opens onto the grotto; the west hall ends in a forge.
 
 use super::{
-    BLUEPRINT_TABLE, COGWORK_PANEL, WORKSHOP_LOOT, doorway, glowcrystal, hanging_lantern, pipes, room, sentinel,
-    tinker,
+    BLUEPRINT_TABLE, COGWORK_PANEL, WORKSHOP_LOOT, doorway, glowcrystal, hanging_lantern, pipes,
+    room, sentinel, tinker,
 };
 use crate::world::layout::block::{BlockSpec, int_str};
 use crate::world::layout::builder::Builder;
@@ -26,7 +26,15 @@ fn rail() -> BlockSpec {
 }
 
 pub fn build(bd: &mut Builder, s: i32) {
-    room(bd, (s * NEAR).min(s * FAR), -HALF_WIDTH, (s * NEAR).max(s * FAR), HALF_WIDTH, TOP, b("minecraft:stone"));
+    room(
+        bd,
+        (s * NEAR).min(s * FAR),
+        -HALF_WIDTH,
+        (s * NEAR).max(s * FAR),
+        HALF_WIDTH,
+        TOP,
+        b("minecraft:stone"),
+    );
     // A smooth stone aisle down the middle.
     for a in NEAR + 1..FAR {
         for c in -1..=1 {
@@ -75,7 +83,13 @@ pub fn build(bd: &mut Builder, s: i32) {
         bd.set(a, 2, -1, b("minecraft:lantern"));
         bd.set(a + 2, 0, -3, b("minecraft:anvil").facing(Dir::North));
     }
-    bd.container(s * (FAR - 2), 0, -HALF_WIDTH + 1, b("minecraft:chest").facing(Dir::South), WORKSHOP_LOOT);
+    bd.container(
+        s * (FAR - 2),
+        0,
+        -HALF_WIDTH + 1,
+        b("minecraft:chest").facing(Dir::South),
+        WORKSHOP_LOOT,
+    );
 
     let mut a = NEAR + 3;
     while a < FAR {
@@ -107,7 +121,13 @@ fn contraption(bd: &mut Builder, a: i32, c: i32, wall: i32, kind: i32) {
             // A dropper feeding a hopper into a barrel of parts.
             bd.set(a, 1, c, b("minecraft:dropper").facing(Dir::Down));
             bd.set(a, 0, c, b("minecraft:hopper").facing(Dir::East));
-            bd.container(a + 1, 0, c, b("minecraft:barrel").facing(Dir::Up), WORKSHOP_LOOT);
+            bd.container(
+                a + 1,
+                0,
+                c,
+                b("minecraft:barrel").facing(Dir::Up),
+                WORKSHOP_LOOT,
+            );
         }
         2 => {
             // A repeater and comparator line on smooth stone.
@@ -115,7 +135,14 @@ fn contraption(bd: &mut Builder, a: i32, c: i32, wall: i32, kind: i32) {
             bd.set(a + 1, 0, c, b("minecraft:smooth_stone"));
             bd.set(a - 1, 0, c, b("minecraft:smooth_stone"));
             let delay = 1 + bd.next_int(4);
-            bd.set(a - 1, 1, c, b("minecraft:repeater").facing(Dir::East).with("delay", int_str(delay)));
+            bd.set(
+                a - 1,
+                1,
+                c,
+                b("minecraft:repeater")
+                    .facing(Dir::East)
+                    .with("delay", int_str(delay)),
+            );
             bd.set(a, 1, c, b("minecraft:redstone_wire"));
             bd.set(a + 1, 1, c, b("minecraft:comparator").facing(Dir::West));
         }

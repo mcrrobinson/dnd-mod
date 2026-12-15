@@ -8,16 +8,16 @@
 //! skull-topped gate. Two wolves are chained to a Guardian Beast post in front of the chief's tent.
 
 use super::block::{AIR, BlockSpec, lantern, pillar};
-use super::families::{STRETCHED_HIDE, TENT_CANVAS};
-use super::dir::Axis;
 use super::canvas::{BBox, Canvas, Nbt, Pos, add, up};
+use super::dir::Axis;
 use super::dir::Dir;
+use super::families::{STRETCHED_HIDE, TENT_CANVAS};
 use super::obstacles::{self, Tier};
 use super::place::{self, Layer};
 use super::random::JavaRandom;
 use super::site::{Columns, Site};
 use super::spread;
-use super::{PieceData, Piece, Start, StructureDef};
+use super::{Piece, PieceData, Start, StructureDef};
 use crate::world::layout::desolation;
 use std::sync::Arc;
 
@@ -77,6 +77,7 @@ const BROWN_BEDROLL: &str = "dndclasses:brown_bedroll";
 const SCRAP_PLANKS: &str = "dndclasses:scrap_lashed_planks";
 
 const BLOCKS: &[&str] = &[
+    "dndclasses:guardian_beast",
     "minecraft:air",
     "minecraft:dirt",
     "minecraft:grass_block",
@@ -264,7 +265,10 @@ impl Piece for CampPiece {
 
     fn bbox(&self) -> BBox {
         let [x, y, z] = self.center;
-        BBox::new([x - CLEAR, y, z - CLEAR], [x + CLEAR, y + HEADROOM, z + CLEAR])
+        BBox::new(
+            [x - CLEAR, y, z - CLEAR],
+            [x + CLEAR, y + HEADROOM, z + CLEAR],
+        )
     }
 
     fn save(&self, out: &mut PieceData) {
@@ -293,7 +297,11 @@ impl CampPiece {
         let left = side.ccw();
         add(
             self.center,
-            [side.dx() * out + left.dx() * across, up, side.dz() * out + left.dz() * across],
+            [
+                side.dx() * out + left.dx() * across,
+                up,
+                side.dz() * out + left.dz() * across,
+            ],
         )
     }
 
@@ -319,7 +327,8 @@ impl CampPiece {
                 foundation(c, up(pos, -1));
                 let road = on_gate_road(gate, dx, dz);
                 c.set(pos, floor(d, r, road));
-                if d > f64::from(RADIUS) - 0.5 && d <= f64::from(RADIUS) + 0.5 && !road && r2 >= 0.1 {
+                if d > f64::from(RADIUS) - 0.5 && d <= f64::from(RADIUS) + 0.5 && !road && r2 >= 0.1
+                {
                     palisade(c, pos, r, r2, 2 + extra);
                 }
             }
@@ -329,7 +338,11 @@ impl CampPiece {
         for side in [-1, 1] {
             let post = self.at_side(gate, RADIUS, 2 * side, 0);
             for y in 1..=3 {
-                let log = if y == 2 { GLYPH_LOG } else { "minecraft:spruce_log" };
+                let log = if y == 2 {
+                    GLYPH_LOG
+                } else {
+                    "minecraft:spruce_log"
+                };
                 c.set(up(post, y), pillar(log, Axis::Y));
             }
             let s = skull(&mut random);
@@ -340,7 +353,11 @@ impl CampPiece {
         for dx in -1..=1 {
             for dz in -1..=1 {
                 let r = random.next_float();
-                let stone = if r < 0.4 { "minecraft:mossy_cobblestone" } else { "minecraft:cobblestone" };
+                let stone = if r < 0.4 {
+                    "minecraft:mossy_cobblestone"
+                } else {
+                    "minecraft:cobblestone"
+                };
                 c.set(self.at(dx, 0, dz), BlockSpec::new(stone));
             }
         }
@@ -348,9 +365,16 @@ impl CampPiece {
         for sx in [-1, 1] {
             for sz in [-1, 1] {
                 let seat = random.next_float() < 0.75;
-                let axis = if random.next_boolean() { Axis::X } else { Axis::Z };
+                let axis = if random.next_boolean() {
+                    Axis::X
+                } else {
+                    Axis::Z
+                };
                 if seat {
-                    c.set(self.at(2 * sx, 1, 2 * sz), pillar("minecraft:stripped_spruce_log", axis));
+                    c.set(
+                        self.at(2 * sx, 1, 2 * sz),
+                        pillar("minecraft:stripped_spruce_log", axis),
+                    );
                 }
             }
         }
@@ -398,7 +422,11 @@ impl CampPiece {
             let at = self.at(spot[0], 1, spot[1]);
             let mut nbt = place::mob_nbt("dndclasses:goblin_warrior", at, yaw, true);
             // TODO(merge): entities — GoblinWarriorEntity.setCampCenter reads this attachment.
-            place::attach(&mut nbt, "camp_center", Nbt::compound().with("pos", Nbt::pos(fire)));
+            place::attach(
+                &mut nbt,
+                "camp_center",
+                Nbt::compound().with("pos", Nbt::pos(fire)),
+            );
             place::spawn(c, at, nbt);
         }
         if warlord {
@@ -406,7 +434,11 @@ impl CampPiece {
             let at = self.at_side(chief, 2, 0, 1);
             let mut nbt = place::mob_nbt("dndclasses:goblin_warlord", at, gate.yaw(), true);
             // TODO(merge): entities — GoblinWarlordEntity.setGuardPos reads this attachment.
-            place::attach(&mut nbt, "guard_pos", Nbt::compound().with("pos", Nbt::pos(fire)));
+            place::attach(
+                &mut nbt,
+                "guard_pos",
+                Nbt::compound().with("pos", Nbt::pos(fire)),
+            );
             place::spawn(c, at, nbt);
         }
 
@@ -438,7 +470,11 @@ impl CampPiece {
                 standard,
                 BlockSpec::new("minecraft:black_banner").int("rotation", gate.rotation16()),
             );
-            place::patterns(c, standard, &[Layer(place::pattern("bo"), "red"), skull_layer]);
+            place::patterns(
+                c,
+                standard,
+                &[Layer(place::pattern("bo"), "red"), skull_layer],
+            );
         }
     }
 
@@ -453,7 +489,8 @@ impl CampPiece {
         chief: bool,
     ) {
         // The randoms the old box tents drew, in the same order, so the rest of a camp still matches.
-        let mut patch_rolls = [0.0_f32; ((TENT_BACK - TENT_FRONT + 1) * (2 * TENT_HALF_WIDTH + 1)) as usize];
+        let mut patch_rolls =
+            [0.0_f32; ((TENT_BACK - TENT_FRONT + 1) * (2 * TENT_HALF_WIDTH + 1)) as usize];
         for roll in &mut patch_rolls {
             *roll = random.next_float();
         }
@@ -461,7 +498,11 @@ impl CampPiece {
         let barrel = random.next_float() < 0.6;
         let mut own = JavaRandom::new(self.seed ^ (0x7E47_i64 * i64::from(side.horizontal() + 1)));
 
-        let cloth = if chief || hide.is_multiple_of(2) { STRETCHED_HIDE } else { TENT_CANVAS };
+        let cloth = if chief || hide.is_multiple_of(2) {
+            STRETCHED_HIDE
+        } else {
+            TENT_CANVAS
+        };
         let patch_chance = if hide_is_patchwork(patch) { 0.14 } else { 0.0 };
         let shape = if chief {
             &CHIEF_TENT
@@ -470,7 +511,11 @@ impl CampPiece {
         } else {
             &WALL_TENT
         };
-        let front = if chief { TENT_FRONT } else { TENT_FRONT + own.next_int_bound(2) };
+        let front = if chief {
+            TENT_FRONT
+        } else {
+            TENT_FRONT + own.next_int_bound(2)
+        };
         let back = TENT_BACK;
         let w = shape.half_width;
         let left = side.ccw();
@@ -478,14 +523,21 @@ impl CampPiece {
         // The chief's porch: the roof carried one block further out over the door.
         let roof_front = if chief { front - 1 } else { front };
         let wall_or_patch = |roll: f32| {
-            if roll < patch_chance { BlockSpec::new(PATCHWORK_HIDE) } else { cloth.base() }
+            if roll < patch_chance {
+                BlockSpec::new(PATCHWORK_HIDE)
+            } else {
+                cloth.base()
+            }
         };
 
         for r in roof_front..=back {
             let porch = r < front;
             let gable = r == front || r == back;
             // Ridge pole and its cap of cloth.
-            c.set(self.at_side(side, r, 0, shape.ridge), pillar("minecraft:spruce_log", side.axis()));
+            c.set(
+                self.at_side(side, r, 0, shape.ridge),
+                pillar("minecraft:spruce_log", side.axis()),
+            );
             c.set(self.at_side(side, r, 0, shape.ridge + 1), cloth.slab(false));
             for p in -w..=w {
                 let a = p.abs();
@@ -498,7 +550,9 @@ impl CampPiece {
                         let state = match roof {
                             Roof::Wall => wall_or_patch(roll),
                             // High side towards the ridge.
-                            Roof::Stairs => cloth.stairs(if p > 0 { left.opposite() } else { left }, false),
+                            Roof::Stairs => {
+                                cloth.stairs(if p > 0 { left.opposite() } else { left }, false)
+                            }
                             Roof::TopSlab => {
                                 if gable {
                                     cloth.base()
@@ -514,24 +568,39 @@ impl CampPiece {
                 // The end walls, below the roof; the front one has a doorway 3 wide and 2 high.
                 for y in 1..shape.lowest(a) {
                     let doorway = r == front && a <= 1 && y <= 2;
-                    let fill = if gable && !doorway { wall_or_patch(roll) } else { AIR };
+                    let fill = if gable && !doorway {
+                        wall_or_patch(roll)
+                    } else {
+                        AIR
+                    };
                     c.set(self.at_side(side, r, p, y), fill);
                 }
                 if !porch && r < back && a < w {
                     // The chief has a floor of planks; everyone else sleeps on the dirt.
-                    let floor = if chief { SCRAP_PLANKS } else { "minecraft:coarse_dirt" };
+                    let floor = if chief {
+                        SCRAP_PLANKS
+                    } else {
+                        "minecraft:coarse_dirt"
+                    };
                     c.set(self.at_side(side, r, p, 0), BlockSpec::new(floor));
                 }
             }
         }
         // The ridge pole pokes out of the back, and is held up at the front by an upright pole.
-        c.set(self.at_side(side, back + 1, 0, shape.ridge), pillar("minecraft:spruce_log", side.axis()));
+        c.set(
+            self.at_side(side, back + 1, 0, shape.ridge),
+            pillar("minecraft:spruce_log", side.axis()),
+        );
         let pole_at = if chief { roof_front } else { front - 1 };
         let pole_top = if chief { shape.ridge - 1 } else { shape.ridge };
         for y in 1..=pole_top {
             c.set(
                 self.at_side(side, pole_at, 0, y),
-                place::connected(BlockSpec::new("minecraft:spruce_fence"), side, y == shape.ridge),
+                place::connected(
+                    BlockSpec::new("minecraft:spruce_fence"),
+                    side,
+                    y == shape.ridge,
+                ),
             );
         }
         if chief {
@@ -540,8 +609,14 @@ impl CampPiece {
                 pillar("minecraft:spruce_log", side.axis()),
             );
             // Poles under the porch's eaves.
-            c.set(self.at_side(side, roof_front, w, 1), BlockSpec::new("minecraft:spruce_fence"));
-            c.set(self.at_side(side, roof_front, -w, 1), BlockSpec::new("minecraft:spruce_fence"));
+            c.set(
+                self.at_side(side, roof_front, w, 1),
+                BlockSpec::new("minecraft:spruce_fence"),
+            );
+            c.set(
+                self.at_side(side, roof_front, -w, 1),
+                BlockSpec::new("minecraft:spruce_fence"),
+            );
         }
         // Door flaps, tied back against the sides of the doorway.
         for y in 1..=2 {
@@ -549,7 +624,10 @@ impl CampPiece {
                 self.at_side(side, front, 1, y),
                 cloth.trapdoor(left.opposite(), false).flag("open", true),
             );
-            c.set(self.at_side(side, front, -1, y), cloth.trapdoor(left, false).flag("open", true));
+            c.set(
+                self.at_side(side, front, -1, y),
+                cloth.trapdoor(left, false).flag("open", true),
+            );
         }
         // Guy ropes: stakes either side at the front and back corners, and behind the back wall.
         for s in [-1, 1] {
@@ -561,27 +639,54 @@ impl CampPiece {
 
         // A grubby bedroll at the back, its head to the back wall.
         let bedroll = BlockSpec::new(BROWN_BEDROLL).facing(side);
-        c.set(self.at_side(side, TENT_BACK - 1, -2, 1), bedroll.with("part", "head"));
-        c.set(self.at_side(side, TENT_BACK - 2, -2, 1), bedroll.with("part", "foot"));
+        c.set(
+            self.at_side(side, TENT_BACK - 1, -2, 1),
+            bedroll.with("part", "head"),
+        );
+        c.set(
+            self.at_side(side, TENT_BACK - 2, -2, 1),
+            bedroll.with("part", "foot"),
+        );
         if chief {
             for r in TENT_FRONT + 1..=TENT_BACK - 2 {
                 for p in -1..=1 {
-                    c.set(self.at_side(side, r, p, 1), BlockSpec::new("minecraft:red_carpet"));
+                    c.set(
+                        self.at_side(side, r, p, 1),
+                        BlockSpec::new("minecraft:red_carpet"),
+                    );
                 }
             }
             let chest = self.at_side(side, TENT_BACK - 1, 0, 1);
-            place::container(c, chest, BlockSpec::new("minecraft:chest").facing(inward), CHIEF_CHEST, loot_seed);
-            c.set(self.at_side(side, TENT_BACK - 1, 2, 1), BlockSpec::new("minecraft:gold_block"));
+            place::container(
+                c,
+                chest,
+                BlockSpec::new("minecraft:chest").facing(inward),
+                CHIEF_CHEST,
+                loot_seed,
+            );
+            c.set(
+                self.at_side(side, TENT_BACK - 1, 2, 1),
+                BlockSpec::new("minecraft:gold_block"),
+            );
             // The Warlord's war orders, hung on the back wall over the chest.
             c.set(
                 self.at_side(side, TENT_BACK - 1, 0, 2),
                 BlockSpec::new(WAR_ORDER_BOARD).facing(inward),
             );
             // A lantern hung from the ridge pole.
-            c.set(self.at_side(side, TENT_FRONT + 1, 0, shape.ridge - 1), lantern(true));
+            c.set(
+                self.at_side(side, TENT_FRONT + 1, 0, shape.ridge - 1),
+                lantern(true),
+            );
         } else if barrel {
             let at = self.at_side(side, TENT_BACK - 1, 2, 1);
-            place::container(c, at, BlockSpec::new("minecraft:barrel").facing(Dir::Up), SUPPLIES, loot_seed);
+            place::container(
+                c,
+                at,
+                BlockSpec::new("minecraft:barrel").facing(Dir::Up),
+                SUPPLIES,
+                loot_seed,
+            );
         }
     }
 
@@ -600,37 +705,78 @@ impl CampPiece {
             0 => {
                 // Trophy poles hung with skulls.
                 for y in 1..=2 {
-                    c.set(self.at(7 * sx, y, 6 * sz), BlockSpec::new("minecraft:spruce_fence"));
-                    c.set(self.at(6 * sx, y, 7 * sz), BlockSpec::new("minecraft:spruce_fence"));
+                    c.set(
+                        self.at(7 * sx, y, 6 * sz),
+                        BlockSpec::new("minecraft:spruce_fence"),
+                    );
+                    c.set(
+                        self.at(6 * sx, y, 7 * sz),
+                        BlockSpec::new("minecraft:spruce_fence"),
+                    );
                 }
                 c.set(self.at(7 * sx, 3, 6 * sz), skull);
-                let other = if r < 0.5 { skull } else { BlockSpec::new("minecraft:carved_pumpkin") };
+                let other = if r < 0.5 {
+                    skull
+                } else {
+                    BlockSpec::new("minecraft:carved_pumpkin")
+                };
                 c.set(self.at(6 * sx, 3, 7 * sz), other);
             }
             1 => {
                 // A woodpile.
                 for a in 6..=7 {
-                    c.set(self.at(a * sx, 1, 6 * sz), pillar("minecraft:spruce_log", Axis::Z));
-                    c.set(self.at(a * sx, 1, 7 * sz), pillar("minecraft:oak_log", Axis::Z));
+                    c.set(
+                        self.at(a * sx, 1, 6 * sz),
+                        pillar("minecraft:spruce_log", Axis::Z),
+                    );
+                    c.set(
+                        self.at(a * sx, 1, 7 * sz),
+                        pillar("minecraft:oak_log", Axis::Z),
+                    );
                 }
-                c.set(self.at(6 * sx, 2, 6 * sz), pillar("minecraft:spruce_log", Axis::Z));
-                c.set(self.at(7 * sx, 2, 7 * sz), BlockSpec::new("minecraft:torch"));
+                c.set(
+                    self.at(6 * sx, 2, 6 * sz),
+                    pillar("minecraft:spruce_log", Axis::Z),
+                );
+                c.set(
+                    self.at(7 * sx, 2, 7 * sz),
+                    BlockSpec::new("minecraft:torch"),
+                );
             }
             2 => {
                 // A hoard of junk and bones round a skull.
-                c.set(self.at(7 * sx, 1, 7 * sz), BlockSpec::new("minecraft:bone_block"));
+                c.set(
+                    self.at(7 * sx, 1, 7 * sz),
+                    BlockSpec::new("minecraft:bone_block"),
+                );
                 c.set(self.at(6 * sx, 1, 7 * sz), junk);
                 c.set(self.at(7 * sx, 2, 7 * sz), junk);
                 c.set(self.at(7 * sx, 1, 6 * sz), skull);
-                c.set(self.at(6 * sx, 1, 6 * sz), BlockSpec::new("minecraft:cobweb"));
+                c.set(
+                    self.at(6 * sx, 1, 6 * sz),
+                    BlockSpec::new("minecraft:cobweb"),
+                );
             }
             _ => {
                 // A crude workshop: a crafting table, a cauldron and a barrel of supplies.
-                c.set(self.at(7 * sx, 1, 6 * sz), BlockSpec::new("minecraft:crafting_table"));
-                let cauldron = if r < 0.5 { "minecraft:water_cauldron" } else { "minecraft:cauldron" };
+                c.set(
+                    self.at(7 * sx, 1, 6 * sz),
+                    BlockSpec::new("minecraft:crafting_table"),
+                );
+                let cauldron = if r < 0.5 {
+                    "minecraft:water_cauldron"
+                } else {
+                    "minecraft:cauldron"
+                };
                 c.set(self.at(6 * sx, 1, 7 * sz), BlockSpec::new(cauldron));
                 let barrel = self.at(7 * sx, 1, 7 * sz);
-                place::container(c, barrel, BlockSpec::new("minecraft:barrel").facing(Dir::Up), SUPPLIES, loot_seed);
+                place::container(
+                    c,
+                    barrel,
+                    BlockSpec::new("minecraft:barrel").facing(Dir::Up),
+                    SUPPLIES,
+                    loot_seed,
+                );
             }
         }
     }
@@ -638,7 +784,10 @@ impl CampPiece {
 
 /// A Tent Stake with its guy rope running `to_tent`.
 fn stake(c: &mut dyn Canvas, pos: Pos, to_tent: Dir) {
-    c.set(pos, place::connected(BlockSpec::new(TENT_STAKE), to_tent, true));
+    c.set(
+        pos,
+        place::connected(BlockSpec::new(TENT_STAKE), to_tent, true),
+    );
 }
 
 /// A crude palisade post: logs (some spruce ones daubed with a war mark), often with a rope-and-bone stake
@@ -704,7 +853,11 @@ fn on_gate_road(gate: Dir, dx: i32, dz: i32) -> bool {
 }
 
 fn skull(random: &mut JavaRandom) -> BlockSpec {
-    let name = if random.next_float() < 0.15 { "minecraft:zombie_head" } else { "minecraft:skeleton_skull" };
+    let name = if random.next_float() < 0.15 {
+        "minecraft:zombie_head"
+    } else {
+        "minecraft:skeleton_skull"
+    };
     BlockSpec::new(name).int("rotation", random.next_int_bound(16))
 }
 
@@ -753,7 +906,10 @@ mod tests {
         testing::assert_declared(&GOBLIN_CAMP, &rec);
         testing::assert_round_trip(&GOBLIN_CAMP, &start);
         let [x, y, z] = start.pos;
-        assert_eq!(rec.blocks.get(&[x, y + 1, z]).map(|b| b.name), Some("minecraft:campfire"));
+        assert_eq!(
+            rec.blocks.get(&[x, y + 1, z]).map(|b| b.name),
+            Some("minecraft:campfire")
+        );
         // Three tents, one chief's chest with the camp's loot.
         let chests: Vec<_> = rec
             .block_entities
@@ -767,7 +923,11 @@ mod tests {
             .filter(|e| e.get("id") == Some(&Nbt::str("dndclasses:goblin_warrior")))
             .count();
         assert!((3..=5).contains(&warriors));
-        assert!(rec.names().contains(PATCHWORK_HIDE) || rec.names().contains("dndclasses:tent_canvas") || rec.names().contains("dndclasses:stretched_hide"));
+        assert!(
+            rec.names().contains(PATCHWORK_HIDE)
+                || rec.names().contains("dndclasses:tent_canvas")
+                || rec.names().contains("dndclasses:stretched_hide")
+        );
     }
 
     #[test]
@@ -780,7 +940,10 @@ mod tests {
         let mut entities = 0;
         for cx in bbox.min[0].div_euclid(16)..=bbox.max[0].div_euclid(16) {
             for cz in bbox.min[2].div_euclid(16)..=bbox.max[2].div_euclid(16) {
-                let area = BBox::new([cx * 16, whole.area.min[1], cz * 16], [cx * 16 + 15, whole.area.max[1], cz * 16 + 15]);
+                let area = BBox::new(
+                    [cx * 16, whole.area.min[1], cz * 16],
+                    [cx * 16 + 15, whole.area.max[1], cz * 16 + 15],
+                );
                 let mut rec = crate::world::layout::canvas::Recorder::new(area, start.pos[1]);
                 start.pieces[0].build(&mut rec);
                 entities += rec.entities.len();
@@ -794,7 +957,11 @@ mod tests {
     #[test]
     fn desolate_camp_has_no_mobs() {
         let start = camp(3);
-        let p = CampPiece { center: start.pos, seed: 3, desolate: true };
+        let p = CampPiece {
+            center: start.pos,
+            seed: 3,
+            desolate: true,
+        };
         let mut rec = crate::world::layout::canvas::Recorder::new(p.bbox(), p.center[1]);
         p.build(&mut rec);
         assert!(rec.entities.is_empty());

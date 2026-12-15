@@ -115,7 +115,10 @@ impl DungeonPiece {
     pub fn room_box(cx: i32, cz: i32, width: i32, depth: i32, floor_y: i32, height: i32) -> BBox {
         let min_x = cx - (width - 1) / 2;
         let min_z = cz - (depth - 1) / 2;
-        BBox::new([min_x, floor_y - 1, min_z], [min_x + width - 1, floor_y + height + 2, min_z + depth - 1])
+        BBox::new(
+            [min_x, floor_y - 1, min_z],
+            [min_x + width - 1, floor_y + height + 2, min_z + depth - 1],
+        )
     }
 
     /// The bricked-up blocks of each hidden doorway, in world coordinates (for a Dwarf's Stonecunning).
@@ -133,7 +136,11 @@ impl DungeonPiece {
                     _ => (w - 2, centre + t),
                 };
                 for y in 1..=DOOR_HEIGHT {
-                    blocks.push([self.bbox.min[0] + x, self.info.floor_y + y, self.bbox.min[2] + z]);
+                    blocks.push([
+                        self.bbox.min[0] + x,
+                        self.info.floor_y + y,
+                        self.bbox.min[2] + z,
+                    ]);
                 }
             }
             out.push(blocks);
@@ -162,7 +169,11 @@ impl DungeonPiece {
             height: f.get_int("Height")?,
             doors,
             top: f.get_int("Top").unwrap_or(0),
-            axis: if f.get_str("Axis").ok() == Some("z") { Axis::Z } else { Axis::X },
+            axis: if f.get_str("Axis").ok() == Some("z") {
+                Axis::Z
+            } else {
+                Axis::X
+            },
         })
     }
 }
@@ -177,7 +188,9 @@ pub fn door_centre(bbox: &BBox, door: &Door) -> i32 {
 }
 
 fn dir_by_name(name: &str) -> Option<Dir> {
-    [Dir::North, Dir::South, Dir::West, Dir::East].into_iter().find(|d| d.name() == name)
+    [Dir::North, Dir::South, Dir::West, Dir::East]
+        .into_iter()
+        .find(|d| d.name() == name)
 }
 
 fn doors_text(doors: &[Door]) -> String {
@@ -196,9 +209,16 @@ fn parse_doors(text: &str) -> Result<Vec<Door>, String> {
         .map(|part| {
             let mut it = part.split(',');
             let side = it.next().and_then(dir_by_name).ok_or("bad door side")?;
-            let along = it.next().and_then(|s| s.parse().ok()).ok_or("bad door position")?;
+            let along = it
+                .next()
+                .and_then(|s| s.parse().ok())
+                .ok_or("bad door position")?;
             let hidden = it.next() == Some("1");
-            Ok(Door { side, along, hidden })
+            Ok(Door {
+                side,
+                along,
+                hidden,
+            })
         })
         .collect()
 }
@@ -368,7 +388,11 @@ impl<'a> DungeonBuilder<'a> {
                     let state = if y == -1 || y == height + 2 || ring == 0 {
                         t.shell()
                     } else if y == 0 {
-                        if ring == 1 { t.trim() } else { t.floor(&mut self.b.random) }
+                        if ring == 1 {
+                            t.trim()
+                        } else {
+                            t.floor(&mut self.b.random)
+                        }
                     } else if ring == 1 || y == height + 1 {
                         if y == 1 && ring == 1 {
                             t.trim()
@@ -416,7 +440,11 @@ impl<'a> DungeonBuilder<'a> {
                 for y in 1..=DOOR_HEIGHT + 1 {
                     if opening && y <= DOOR_HEIGHT {
                         let bricked = door.hidden && depth_in == 1;
-                        let s = if bricked { self.theme.secret_wall() } else { AIR };
+                        let s = if bricked {
+                            self.theme.secret_wall()
+                        } else {
+                            AIR
+                        };
                         self.set(x, y, z, s);
                     } else if depth_in == 1 {
                         let s = self.theme.door_frame();
@@ -443,7 +471,16 @@ impl<'a> DungeonBuilder<'a> {
     }
 
     /// One block of a class-gated obstacle at local (x, y, z). Returns its world position either way.
-    pub fn obstacle(&mut self, x: i32, y: i32, z: i32, block: &'static str, tier: Tier, critical: bool, group_seed: i64) -> Pos {
+    pub fn obstacle(
+        &mut self,
+        x: i32,
+        y: i32,
+        z: i32,
+        block: &'static str,
+        tier: Tier,
+        critical: bool,
+        group_seed: i64,
+    ) -> Pos {
         let pos = self.pos(x, y, z);
         campaign::place_obstacle(self.b.canvas, pos, block, tier, critical, group_seed);
         pos
@@ -501,7 +538,11 @@ impl<'a> DungeonBuilder<'a> {
     /// A chest filled from a loot table when first opened, or now and then a mimic holding that loot; from
     /// Challenge II some get a poison needle under them.
     pub fn chest(&mut self, x: i32, y: i32, z: i32, facing: Dir, table: &str) {
-        let mimic_chance = if self.theme == Theme::DwarvenRuin { 0.15 } else { 0.08 };
+        let mimic_chance = if self.theme == Theme::DwarvenRuin {
+            0.15
+        } else {
+            0.08
+        };
         if self.chance(mimic_chance) {
             self.b.mimic(x, y, z, facing, table);
             return;
@@ -524,7 +565,15 @@ impl<'a> DungeonBuilder<'a> {
         self.trap(pos, TrapKind::Needle, &[chest], &[], None, Dir::North);
     }
 
-    pub fn trap(&mut self, pos: Pos, kind: TrapKind, linked: &[Pos], crumbles: &[Pos], ladder: Option<Pos>, facing: Dir) {
+    pub fn trap(
+        &mut self,
+        pos: Pos,
+        kind: TrapKind,
+        linked: &[Pos],
+        crumbles: &[Pos],
+        ladder: Option<Pos>,
+        facing: Dir,
+    ) {
         campaign::trap_trigger(
             self.b.canvas,
             pos,
@@ -540,8 +589,17 @@ impl<'a> DungeonBuilder<'a> {
 
     /// The vault's Hoard Coffer, tied to this dungeon.
     pub fn hoard_coffer(&mut self, x: i32, y: i32, z: i32, facing: Dir) {
-        let facing = if facing.axis() == Axis::Y { Dir::North } else { facing };
-        self.set(x, y, z, BlockSpec::new("dndclasses:hoard_coffer").facing(facing));
+        let facing = if facing.axis() == Axis::Y {
+            Dir::North
+        } else {
+            facing
+        };
+        self.set(
+            x,
+            y,
+            z,
+            BlockSpec::new("dndclasses:hoard_coffer").facing(facing),
+        );
         let pos = self.pos(x, y, z);
         if self.contains(pos) {
             let nbt = campaign::hoard_coffer(self.info.start_key);

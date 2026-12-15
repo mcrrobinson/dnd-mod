@@ -15,8 +15,9 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 
 use mod_api::{
-    BlockPart, BrewingStartEvent, ExplosionInteraction, ExplosionSettings, Flow, InteractionResult, LevelRef,
-    PlayerRef, PotionBrewPostEvent, PotionBrewPreEvent, ServerHost, Text, UseWithoutItemEvent,
+    BlockPart, BrewingStartEvent, ExplosionInteraction, ExplosionSettings, Flow, InteractionResult,
+    LevelRef, PlayerRef, PotionBrewPostEvent, PotionBrewPreEvent, ServerHost, Text,
+    UseWithoutItemEvent,
 };
 
 use crate::core::DndClass;
@@ -31,7 +32,11 @@ pub const FAST_SPEED_MODIFIER: i32 = 10;
 /// The mod's potions (Java `ModPotions`): id, effect, duration in ticks.
 pub const POTIONS: [(&str, &str, i32); 3] = [
     ("dndclasses:freeze", "dndclasses:freeze", 3600),
-    ("dndclasses:invulnerability", "dndclasses:invulnerability", 3600),
+    (
+        "dndclasses:invulnerability",
+        "dndclasses:invulnerability",
+        3600,
+    ),
     ("dndclasses:arrow_storm", "dndclasses:arrow_storm", 3600),
 ];
 
@@ -39,8 +44,16 @@ pub const POTIONS: [(&str, &str, i32); 3] = [
 /// output potion.
 pub const MIXES: [(&str, &str, &str); 3] = [
     ("minecraft:awkward", "minecraft:ice", "dndclasses:freeze"),
-    ("minecraft:awkward", "dndclasses:glow_spores", "minecraft:night_vision"),
-    ("minecraft:awkward", "dndclasses:ancient_red_scale", "minecraft:long_fire_resistance"),
+    (
+        "minecraft:awkward",
+        "dndclasses:glow_spores",
+        "minecraft:night_vision",
+    ),
+    (
+        "minecraft:awkward",
+        "dndclasses:ancient_red_scale",
+        "minecraft:long_fire_resistance",
+    ),
 ];
 
 type StandKey = (String, [i32; 3]);
@@ -52,11 +65,17 @@ static ARMED: OnceLock<Mutex<HashSet<StandKey>>> = OnceLock::new();
 static LAST_USER: OnceLock<Mutex<HashMap<StandKey, u128>>> = OnceLock::new();
 
 fn armed() -> std::sync::MutexGuard<'static, HashSet<StandKey>> {
-    ARMED.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
+    ARMED
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
 }
 
 fn last_user() -> std::sync::MutexGuard<'static, HashMap<StandKey, u128>> {
-    LAST_USER.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
+    LAST_USER
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
 }
 
 /// Whether the viewers' classes arm a brew (Java `startedByNonAlchemist`): any Alchemist
@@ -91,8 +110,10 @@ fn stands_at(host: &dyn ServerHost, pos: [i32; 3]) -> Vec<(LevelRef, String)> {
 /// watching) never arm.
 pub fn brewing_start(host: &mut dyn ServerHost, event: &BrewingStartEvent<'_>) {
     for (level, dim) in stands_at(host, event.pos) {
-        let viewers: Vec<PlayerRef> =
-            host.block_entity(level, event.pos).and_then(|be| be.viewers(host)).unwrap_or_default();
+        let viewers: Vec<PlayerRef> = host
+            .block_entity(level, event.pos)
+            .and_then(|be| be.viewers(host))
+            .unwrap_or_default();
         let classes: Vec<DndClass> = viewers.iter().map(|p| class_of(host, p.uuid())).collect();
         let key = (dim, event.pos);
         if arms(&classes) {
@@ -111,11 +132,23 @@ pub fn potion_brew_pre(host: &mut dyn ServerHost, event: &mut PotionBrewPreEvent
             continue;
         }
         let p = event.pos;
-        let centre = [f64::from(p[0]) + 0.5, f64::from(p[1]) + 0.5, f64::from(p[2]) + 0.5];
+        let centre = [
+            f64::from(p[0]) + 0.5,
+            f64::from(p[1]) + 0.5,
+            f64::from(p[2]) + 0.5,
+        ];
         let mut settings = ExplosionSettings::default();
         settings.damage_type = Some(EXPLOSION_DAMAGE_TYPE.into());
         // Hurts everyone nearby but leaves the terrain alone.
-        let _ = level.explode(host, None, centre, EXPLOSION_POWER, false, ExplosionInteraction::None, settings);
+        let _ = level.explode(
+            host,
+            None,
+            centre,
+            EXPLOSION_POWER,
+            false,
+            ExplosionInteraction::None,
+            settings,
+        );
         // Breaking it after the explosion keeps the drops from being blown up.
         let _ = level.destroy_block(host, p, true, None, false);
         return Flow::Cancel;
@@ -125,7 +158,9 @@ pub fn potion_brew_pre(host: &mut dyn ServerHost, event: &mut PotionBrewPreEvent
 
 /// After a brew: the Alchemist's brewing XP and Efficient Brewer.
 pub fn potion_brew_post(host: &mut dyn ServerHost, event: &mut PotionBrewPostEvent<'_>) {
-    let brewer = stands_at(host, event.pos).into_iter().find_map(|(_, dim)| last_user().get(&(dim, event.pos)).copied());
+    let brewer = stands_at(host, event.pos)
+        .into_iter()
+        .find_map(|(_, dim)| last_user().get(&(dim, event.pos)).copied());
     let Some(brewer) = brewer else { return };
     let _alchemist = class_of(host, brewer) == DndClass::Alchemist;
     // TODO(merge): classes — Java `AlchemistSkills.onBrew(world, brewer, slots)`: XP per bottle
@@ -138,10 +173,16 @@ pub fn potion_brew_post(host: &mut dyn ServerHost, event: &mut PotionBrewPostEve
 pub fn refusal(block: &str, class: DndClass) -> Option<Text> {
     if class == DndClass::Paladin {
         // Java hard-coded the English.
-        return Some(crate::items::tr_or("message.dndclasses.brewing_stand.paladin", "Paladins cannot brew potions!"));
+        return Some(crate::items::tr_or(
+            "message.dndclasses.brewing_stand.paladin",
+            "Paladins cannot brew potions!",
+        ));
     }
     if block == FAST_BREWING_STAND && class != DndClass::Alchemist {
-        return Some(Text::translate("message.dndclasses.fast_brewing_stand.alchemist_only", vec![]));
+        return Some(Text::translate(
+            "message.dndclasses.fast_brewing_stand.alchemist_only",
+            vec![],
+        ));
     }
     None
 }
@@ -150,13 +191,21 @@ struct StandPart(&'static str);
 
 #[mod_api::horizon_part]
 impl BlockPart for StandPart {
-    fn use_without_item(&self, host: &mut dyn ServerHost, event: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
         let click = event.click;
         let player = host.player(click.player)?;
         if let Some(line) = refusal(self.0, class_of(host, click.player)) {
             let _ = player.action_bar(host, crate::items::colored(line, "red"));
             // Java: CONSUME for the vanilla stand, FAIL for the fast one.
-            return Some(if self.0 == BREWING_STAND { InteractionResult::Consume } else { InteractionResult::Fail });
+            return Some(if self.0 == BREWING_STAND {
+                InteractionResult::Consume
+            } else {
+                InteractionResult::Fail
+            });
         }
         if let Some(level) = player.entity().level(host)
             && let Some(dim) = level.dimension().id(host)

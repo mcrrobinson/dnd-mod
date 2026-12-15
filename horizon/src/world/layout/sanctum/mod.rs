@@ -117,7 +117,10 @@ impl NetherColumns<'_> {
     fn state(&mut self, x: i32, y: i32, z: i32) -> Noise {
         let min_y = self.min_y;
         let site = &mut *self.site;
-        let column = self.columns.entry((x, z)).or_insert_with(|| site.noise_column(x, z));
+        let column = self
+            .columns
+            .entry((x, z))
+            .or_insert_with(|| site.noise_column(x, z));
         usize::try_from(y - min_y)
             .ok()
             .and_then(|i| column.get(i).copied())
@@ -174,10 +177,13 @@ fn site_fits(columns: &mut NetherColumns, x: i32, y: i32, z: i32) -> bool {
     let mut off_biome = 0;
     for (ring, (&radius, &n)) in RINGS.iter().zip(RING_SAMPLES.iter()).enumerate() {
         for i in 0..n {
-            let angle = (f64::from(i) + ring as f64 * 0.5) * 2.0 * std::f64::consts::PI / f64::from(n);
+            let angle =
+                (f64::from(i) + ring as f64 * 0.5) * 2.0 * std::f64::consts::PI / f64::from(n);
             let sx = x + (angle.cos() * f64::from(radius)).round() as i32;
             let sz = z + (angle.sin() * f64::from(radius)).round() as i32;
-            if !columns.clear(sx, y + MAX_BUMP + 1, y + CEILING, sz) || !columns.ground_below(sx, y + MAX_BUMP, sz) {
+            if !columns.clear(sx, y + MAX_BUMP + 1, y + CEILING, sz)
+                || !columns.ground_below(sx, y + MAX_BUMP, sz)
+            {
                 return false;
             }
             if !columns.biome_allowed(sx, y + 1, sz) {
@@ -198,7 +204,11 @@ fn locate(site: &mut dyn Site) -> Option<Start> {
     let min_y = site.min_y();
     let desolate = site.flag("desolate");
     let floor = {
-        let mut columns = NetherColumns { site: &mut *site, min_y, columns: HashMap::new() };
+        let mut columns = NetherColumns {
+            site: &mut *site,
+            min_y,
+            columns: HashMap::new(),
+        };
         find_floor(&mut columns, x, z)?
     };
     let center = [x, floor, z];
@@ -206,7 +216,11 @@ fn locate(site: &mut dyn Site) -> Option<Start> {
     let key = (i64::from(cx) & 0xFFFF_FFFF) | (i64::from(cz) << 32);
     let mut start = plan(site, center, key);
     if desolate {
-        start.pieces = start.pieces.into_iter().map(|p| Arc::new(Desolate(p)) as Arc<dyn Piece>).collect();
+        start.pieces = start
+            .pieces
+            .into_iter()
+            .map(|p| Arc::new(Desolate(p)) as Arc<dyn Piece>)
+            .collect();
     }
     Some(start)
 }
@@ -214,7 +228,12 @@ fn locate(site: &mut dyn Site) -> Option<Start> {
 /// Places the pieces. Order matters: the platform clears and levels everything the buildings stand on.
 fn plan(site: &mut dyn Site, center: [i32; 3], key: i64) -> Start {
     let gate = Dir::from_horizontal(site.next_int_bound(4));
-    let mut s = || Sanctum { center, gate, seed: site.next_long(), key };
+    let mut s = || Sanctum {
+        center,
+        gate,
+        seed: site.next_long(),
+        key,
+    };
     let mut pieces: Vec<Arc<dyn Piece>> = vec![
         Arc::new(Platform(s())),
         Arc::new(PactHall(s())),
@@ -222,9 +241,16 @@ fn plan(site: &mut dyn Site, center: [i32; 3], key: i64) -> Start {
         Arc::new(Refuge(s())),
     ];
     for [a, b] in STALLS {
-        pieces.push(Arc::new(Market { s: s(), stall_a: a, stall_b: b }));
+        pieces.push(Arc::new(Market {
+            s: s(),
+            stall_a: a,
+            stall_b: b,
+        }));
     }
-    Start { pos: center, pieces }
+    Start {
+        pos: center,
+        pieces,
+    }
 }
 
 /// A piece of a desolate sanctum: built the same, with no one in it.
@@ -259,10 +285,18 @@ fn load(kind: &str, f: &PieceData) -> Result<Arc<dyn Piece>, String> {
         PactHall::KIND => Arc::new(PactHall(s)),
         Den::KIND => Arc::new(Den(s)),
         Refuge::KIND => Arc::new(Refuge(s)),
-        Market::KIND => Arc::new(Market { s, stall_a: f.get_int("StallA")?, stall_b: f.get_int("StallB")? }),
+        Market::KIND => Arc::new(Market {
+            s,
+            stall_a: f.get_int("StallA")?,
+            stall_b: f.get_int("StallB")?,
+        }),
         other => return Err(format!("unknown brimstone sanctum piece {other}")),
     };
-    Ok(if f.get_bool("Desolate") { Arc::new(Desolate(piece)) } else { piece })
+    Ok(if f.get_bool("Desolate") {
+        Arc::new(Desolate(piece))
+    } else {
+        piece
+    })
 }
 
 #[cfg(test)]
@@ -308,7 +342,10 @@ mod tests {
         let mut entities = 0;
         for cx in area.min[0].div_euclid(16)..=area.max[0].div_euclid(16) {
             for cz in area.min[2].div_euclid(16)..=area.max[2].div_euclid(16) {
-                let chunk = BBox::new([cx * 16, area.min[1], cz * 16], [cx * 16 + 15, area.max[1], cz * 16 + 15]);
+                let chunk = BBox::new(
+                    [cx * 16, area.min[1], cz * 16],
+                    [cx * 16 + 15, area.max[1], cz * 16 + 15],
+                );
                 let mut rec = Recorder::new(chunk, start.pos[1]);
                 for p in &start.pieces {
                     p.build(&mut rec);

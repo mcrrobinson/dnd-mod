@@ -43,7 +43,11 @@ impl Talan {
                 let trunk = x.abs() <= 1 && z.abs() <= 1;
                 if !trunk {
                     b.air(x, p + 1, z, x, p + 3, z);
-                    let floor = if x == 0 && z == -2 { ladder() } else { BlockSpec::new("minecraft:birch_planks") };
+                    let floor = if x == 0 && z == -2 {
+                        ladder()
+                    } else {
+                        BlockSpec::new("minecraft:birch_planks")
+                    };
                     b.set(x, p, z, floor);
                 }
                 if x.abs() == EDGE || z.abs() == EDGE {
@@ -80,7 +84,11 @@ impl Talan {
                     if trunk || d > 1.0 - 0.3 * f64::from(n) {
                         continue;
                     }
-                    let name = if n < 0.15 { "minecraft:flowering_azalea_leaves" } else { "minecraft:birch_leaves" };
+                    let name = if n < 0.15 {
+                        "minecraft:flowering_azalea_leaves"
+                    } else {
+                        "minecraft:birch_leaves"
+                    };
                     b.set(x, y, z, leaves(name));
                 }
             }
@@ -95,19 +103,37 @@ impl Talan {
                 let bedroll = BlockSpec::new("dndclasses:green_bedroll").facing(Dir::South);
                 b.set(2, y, 1, bedroll.with("part", "foot"));
                 b.set(2, y, 2, bedroll.with("part", "head"));
-                b.b.container(-2, y, 2, BlockSpec::new("minecraft:chest").facing(Dir::North), TALAN_LOOT);
+                b.b.container(
+                    -2,
+                    y,
+                    2,
+                    BlockSpec::new("minecraft:chest").facing(Dir::North),
+                    TALAN_LOOT,
+                );
             }
             1 => {
                 // Scout post.
                 b.id(2, y, 2, "minecraft:cartography_table");
-                b.b.container(-2, y, 2, BlockSpec::new("minecraft:barrel").facing(Dir::Up), TALAN_LOOT);
+                b.b.container(
+                    -2,
+                    y,
+                    2,
+                    BlockSpec::new("minecraft:barrel").facing(Dir::Up),
+                    TALAN_LOOT,
+                );
             }
             _ => {
                 // Herbalist.
                 b.id(2, y, 2, "minecraft:brewing_stand");
                 b.id(-2, y, 2, "minecraft:potted_fern");
                 b.id(2, y, -2, "minecraft:potted_blue_orchid");
-                b.b.container(-2, y, -2, BlockSpec::new("minecraft:barrel").facing(Dir::Up), TALAN_LOOT);
+                b.b.container(
+                    -2,
+                    y,
+                    -2,
+                    BlockSpec::new("minecraft:barrel").facing(Dir::Up),
+                    TALAN_LOOT,
+                );
             }
         }
     }
@@ -121,7 +147,9 @@ impl Piece for Talan {
         Self::bounds(self.origin, self.platform)
     }
     fn save(&self, out: &mut PieceData) {
-        out.pos("O", self.origin).int("Platform", self.platform).long("Seed", self.seed);
+        out.pos("O", self.origin)
+            .int("Platform", self.platform)
+            .long("Seed", self.seed);
     }
     fn build(&self, c: &mut dyn Canvas) {
         let mut b = Eb::new(c, self.origin, self.seed);
@@ -175,7 +203,11 @@ impl Piece for Talan {
         self.platform(&mut b, p);
         self.canopy(&mut b, p);
         self.furnish(&mut b, p);
-        let first = if b.b.chance(0.6) { "dndclasses:elf_warden" } else { "dndclasses:wood_elf" };
+        let first = if b.b.chance(0.6) {
+            "dndclasses:elf_warden"
+        } else {
+            "dndclasses:wood_elf"
+        };
         b.elf(-2, p + 1, 0, first);
         if b.b.chance(0.25) {
             b.elf(0, p + 1, 2, "dndclasses:wood_elf");

@@ -61,8 +61,12 @@ pub fn fields(host: &mut dyn ServerHost, at: At) -> Option<ObstacleFields> {
 
 /// Changes one block's saved fields (saved and synced to clients).
 pub fn edit(host: &mut dyn ServerHost, at: At, f: impl FnOnce(&mut ObstacleFields)) -> bool {
-    let Some(be) = host.block_entity(at.level, at.pos) else { return false };
-    let Some(mut c) = be.data(host) else { return false };
+    let Some(be) = host.block_entity(at.level, at.pos) else {
+        return false;
+    };
+    let Some(mut c) = be.data(host) else {
+        return false;
+    };
     let mut fields = ObstacleFields::decode(&c);
     f(&mut fields);
     fields.encode(&mut c);
@@ -101,14 +105,22 @@ pub fn flood(origin: [i32; 3], mut same: impl FnMut([i32; 3]) -> bool) -> Vec<[i
 
 /// The group containing `origin`, origin first (empty if it isn't an obstacle).
 pub fn group(host: &mut dyn ServerHost, origin: At) -> Vec<[i32; 3]> {
-    let Some(kind) = origin.level.block(host, origin.pos) else { return Vec::new() };
+    let Some(kind) = origin.level.block(host, origin.pos) else {
+        return Vec::new();
+    };
     if type_at(host, origin).is_none() {
         return Vec::new();
     }
-    let Some(seed) = fields(host, origin).map(|f| f.group_seed) else { return Vec::new() };
+    let Some(seed) = fields(host, origin).map(|f| f.group_seed) else {
+        return Vec::new();
+    };
     flood(origin.pos, |p| {
-        let at = At { level: origin.level, pos: p };
-        at.level.block(host, p) == Some(kind) && fields(host, at).is_some_and(|f| f.group_seed == seed)
+        let at = At {
+            level: origin.level,
+            pos: p,
+        };
+        at.level.block(host, p) == Some(kind)
+            && fields(host, at).is_some_and(|f| f.group_seed == seed)
     })
 }
 
@@ -126,7 +138,10 @@ pub fn reset(host: &mut dyn ServerHost, origin: At) -> usize {
     let blocks = group(host, origin);
     let changed = seal(host, origin);
     for pos in blocks {
-        let at = At { level: origin.level, pos };
+        let at = At {
+            level: origin.level,
+            pos,
+        };
         let Some(t) = type_at(host, at) else { continue };
         let mut keys = t.progress_keys();
         keys.push(REWARDED_KEY);
@@ -143,18 +158,35 @@ fn set_state(host: &mut dyn ServerHost, origin: At, target: ObstacleState) -> us
     let mut changed = 0;
     let now = origin.level.game_time(host).unwrap_or(0);
     for pos in group(host, origin) {
-        let at = At { level: origin.level, pos };
+        let at = At {
+            level: origin.level,
+            pos,
+        };
         if super::state_at(host, at) == Some(target) {
             continue;
         }
-        let Some(state) = origin.level.block_state(host, pos) else { continue };
-        let Ok(next) = state.with(&host.block_states(), STATE_PROPERTY, target.id()) else { continue };
-        if origin.level.set_block(host, pos, next, BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS) != Ok(true) {
+        let Some(state) = origin.level.block_state(host, pos) else {
+            continue;
+        };
+        let Ok(next) = state.with(&host.block_states(), STATE_PROPERTY, target.id()) else {
+            continue;
+        };
+        if origin.level.set_block(
+            host,
+            pos,
+            next,
+            BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS,
+        ) != Ok(true)
+        {
             continue;
         }
         let mut reseal = 0;
         edit(host, at, |f| {
-            f.opened_at = if target == ObstacleState::Open { now } else { 0 };
+            f.opened_at = if target == ObstacleState::Open {
+                now
+            } else {
+                0
+            };
             reseal = f.reseal_ticks;
         });
         if target == ObstacleState::Open && reseal > 0 {
@@ -178,10 +210,17 @@ pub fn open_for(host: &mut dyn ServerHost, origin: At, ticks: i32) -> usize {
     let blocks = group(host, origin);
     let now = origin.level.game_time(host).unwrap_or(0);
     for pos in &blocks {
-        edit(host, At { level: origin.level, pos: *pos }, |f| {
-            f.reseal_ticks = ticks.max(0);
-            f.opened_at = now;
-        });
+        edit(
+            host,
+            At {
+                level: origin.level,
+                pos: *pos,
+            },
+            |f| {
+                f.reseal_ticks = ticks.max(0);
+                f.opened_at = now;
+            },
+        );
     }
     if ticks > 0 {
         schedule_reseal(origin, now + i64::from(ticks));
@@ -203,7 +242,13 @@ pub fn set_reseal_ticks(host: &mut dyn ServerHost, origin: At, ticks: i32) -> us
 }
 
 /// Sets a block's tier, critical flag and group seed (structure placement).
-pub fn configure(host: &mut dyn ServerHost, at: At, tier: Tier, critical: bool, group_seed: i64) -> bool {
+pub fn configure(
+    host: &mut dyn ServerHost,
+    at: At,
+    tier: Tier,
+    critical: bool,
+    group_seed: i64,
+) -> bool {
     edit(host, at, |f| {
         f.tier = Some(tier);
         f.critical = critical;
@@ -214,18 +259,29 @@ pub fn configure(host: &mut dyn ServerHost, at: At, tier: Tier, critical: bool, 
 fn for_each(host: &mut dyn ServerHost, origin: At, f: impl Fn(&mut ObstacleFields)) -> usize {
     let blocks = group(host, origin);
     for pos in &blocks {
-        edit(host, At { level: origin.level, pos: *pos }, &f);
+        edit(
+            host,
+            At {
+                level: origin.level,
+                pos: *pos,
+            },
+            &f,
+        );
     }
     blocks.len()
 }
 
 /// Claims the group's class XP: true the first time since it was placed or last reset. Marks every block.
 pub fn claim_reward(host: &mut dyn ServerHost, origin: At) -> bool {
-    let Some(f) = fields(host, origin) else { return false };
+    let Some(f) = fields(host, origin) else {
+        return false;
+    };
     if nbt::bool_or(&f.data, REWARDED_KEY, false) {
         return false;
     }
-    for_each(host, origin, |f| nbt::put_bool(&mut f.data, REWARDED_KEY, true));
+    for_each(host, origin, |f| {
+        nbt::put_bool(&mut f.data, REWARDED_KEY, true)
+    });
     true
 }
 
@@ -246,7 +302,7 @@ pub fn set_data_int(host: &mut dyn ServerHost, origin: At, key: &str, value: i32
 // restart; the timers here are in memory, so a group open across a restart stays open until it's worked again.
 static RESEALS: Mutex<Option<HashMap<At, i64>>> = Mutex::new(None);
 
-fn schedule_reseal(at: At, due: i64) {
+pub(crate) fn schedule_reseal(at: At, due: i64) {
     if let Ok(mut r) = RESEALS.lock() {
         r.get_or_insert_with(HashMap::new).insert(at, due);
     }
@@ -254,7 +310,10 @@ fn schedule_reseal(at: At, due: i64) {
 
 pub(crate) fn tick(host: &mut dyn ServerHost) {
     let pending: Vec<(At, i64)> = match RESEALS.lock() {
-        Ok(r) => r.as_ref().map(|m| m.iter().map(|(a, t)| (*a, *t)).collect()).unwrap_or_default(),
+        Ok(r) => r
+            .as_ref()
+            .map(|m| m.iter().map(|(a, t)| (*a, *t)).collect())
+            .unwrap_or_default(),
         Err(_) => return,
     };
     for (at, due) in pending {
@@ -293,7 +352,9 @@ mod tests {
 
     #[test]
     fn floods_touching_cells_up_to_the_cap() {
-        let wall: HashSet<[i32; 3]> = (0..3).flat_map(|x| (0..3).map(move |y| [x, y, 0])).collect();
+        let wall: HashSet<[i32; 3]> = (0..3)
+            .flat_map(|x| (0..3).map(move |y| [x, y, 0]))
+            .collect();
         let g = flood([1, 1, 0], |p| wall.contains(&p));
         assert_eq!(g.len(), 9);
         assert_eq!(g[0], [1, 1, 0]);
@@ -303,10 +364,20 @@ mod tests {
 
     #[test]
     fn fields_round_trip() {
-        let f = ObstacleFields { tier: Some(Tier::Hard), critical: true, reseal_ticks: 40, opened_at: 7, group_seed: -3, data: Compound::new() };
+        let f = ObstacleFields {
+            tier: Some(Tier::Hard),
+            critical: true,
+            reseal_ticks: 40,
+            opened_at: 7,
+            group_seed: -3,
+            data: Compound::new(),
+        };
         let mut c = Compound::new();
         f.encode(&mut c);
         assert_eq!(ObstacleFields::decode(&c), f);
-        assert_eq!(ObstacleFields::decode(&Compound::new()).tier(), Tier::Medium);
+        assert_eq!(
+            ObstacleFields::decode(&Compound::new()).tier(),
+            Tier::Medium
+        );
     }
 }

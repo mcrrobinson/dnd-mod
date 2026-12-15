@@ -18,12 +18,12 @@ mod pieces;
 pub mod traps;
 
 use super::builder::Frame;
+use super::burrow::{ANCIENT_LAIRS, COGSDEEPS, DRAGON_LAIRS, DWARVEN_FORTRESSES, ORC_STRONGHOLDS};
 use super::canvas::Pos;
 use super::dir::Dir;
 use super::random::JavaRandom;
 use super::site::{Columns, Site};
 use super::spread;
-use super::burrow::{ANCIENT_LAIRS, COGSDEEPS, DRAGON_LAIRS, DWARVEN_FORTRESSES, ORC_STRONGHOLDS};
 use super::{Piece, PieceData, Start, StructureDef};
 pub use bolt_hole::BoltHolePiece;
 pub use pieces::{Room, WarrenPiece};
@@ -133,14 +133,18 @@ fn locate(site: &mut dyn Site) -> Option<Start> {
     if !any_biome_allowed(&mut columns, cx, cz) {
         return None;
     }
-    if KEEP_CLEAR.iter().any(|set| set.near(seed, chunk_x, chunk_z, CLEARANCE)) {
+    if KEEP_CLEAR
+        .iter()
+        .any(|set| set.near(seed, chunk_x, chunk_z, CLEARANCE))
+    {
         return None;
     }
     let found = find_site(&mut columns, cx, cz, min_y)?;
     let roll = columns.site().next_int_bound(100);
     // TODO(horizon-api): the Java counts only an Ancient's lair that really generates (`nearGenerating`); any
     // grid start of the set counts here.
-    let great = roll < GREAT_CHANCE_PERCENT || ANCIENT_LAIRS.near(seed, chunk_x, chunk_z, ANCIENT_LAIR_CHUNKS);
+    let great = roll < GREAT_CHANCE_PERCENT
+        || ANCIENT_LAIRS.near(seed, chunk_x, chunk_z, ANCIENT_LAIR_CHUNKS);
     let mouth = Mouth { great, ..found };
     let piece_seed = columns.site().next_long();
     let desolate = columns.site().flag("desolate");
@@ -214,7 +218,12 @@ pub fn den_offset(length: i32) -> [i32; 3] {
 }
 
 /// Lays out the warren (Java `KoboldWarrenPlanner.plan`).
-pub fn plan(seed: i64, mouth: Mouth, columns: Option<&mut Columns>, desolate: bool) -> Vec<Arc<dyn Piece>> {
+pub fn plan(
+    seed: i64,
+    mouth: Mouth,
+    columns: Option<&mut Columns>,
+    desolate: bool,
+) -> Vec<Arc<dyn Piece>> {
     let mut random = JavaRandom::new(seed);
     let front = mouth.inward.opposite();
     let tier = if mouth.great { 2 } else { 1 };
@@ -233,31 +242,64 @@ pub fn plan(seed: i64, mouth: Mouth, columns: Option<&mut Columns>, desolate: bo
             desolate,
         })
     };
-    pieces.push(room(&mut random, Room::Mouth, mouth.pos, i32::from(mouth.great)));
+    pieces.push(room(
+        &mut random,
+        Room::Mouth,
+        mouth.pos,
+        i32::from(mouth.great),
+    ));
     pieces.push(room(&mut random, Room::Tunnel, mouth.pos, length));
     // The den first: the rooms dig their corridors into its edge afterwards.
-    pieces.push(room(&mut random, Room::Den, den, pieces::den_extra(false, mouth.great)));
+    pieces.push(room(
+        &mut random,
+        Room::Den,
+        den,
+        pieces::den_extra(false, mouth.great),
+    ));
     if mouth.great {
         let guard = Frame::oriented(den, front).pos(pieces::GUARD_A, 0, pieces::GUARD_B);
-        pieces.push(room(&mut random, Room::Den, guard, pieces::den_extra(true, true)));
+        pieces.push(room(
+            &mut random,
+            Room::Den,
+            guard,
+            pieces::den_extra(true, true),
+        ));
     }
-    for r in [Room::Shrine, Room::Nursery, Room::Workshop, Room::Larder, Room::Chief] {
+    for r in [
+        Room::Shrine,
+        Room::Nursery,
+        Room::Workshop,
+        Room::Larder,
+        Room::Chief,
+    ] {
         pieces.push(room(&mut random, r, den, 0));
     }
 
     // Bolt-holes last, so nothing walls them up.
     let at = |a, y, b| Frame::oriented(den, front).pos(a, y, b);
     let shrine_hole: Vec<Pos> = (-10..=-5).rev().map(|a| at(a, 1, 3)).collect();
-    pieces.push(Arc::new(BoltHolePiece::new(random.next_long(), shrine_hole, None)));
+    pieces.push(Arc::new(BoltHolePiece::new(
+        random.next_long(),
+        shrine_hole,
+        None,
+    )));
     let mut chief_hole: Vec<Pos> = (-16..=-11).rev().map(|b| at(8, 1, b)).collect();
     chief_hole.push(at(7, 1, -16));
     chief_hole.push(at(6, 1, -16));
-    pieces.push(Arc::new(BoltHolePiece::new(random.next_long(), chief_hole, None)));
+    pieces.push(Arc::new(BoltHolePiece::new(
+        random.next_long(),
+        chief_hole,
+        None,
+    )));
     if let Some(columns) = columns {
         let mut surface = Vec::new();
         let exit = surface_hole(columns, mouth.pos, front, &mut surface);
         if !surface.is_empty() {
-            pieces.push(Arc::new(BoltHolePiece::new(random.next_long(), surface, exit)));
+            pieces.push(Arc::new(BoltHolePiece::new(
+                random.next_long(),
+                surface,
+                exit,
+            )));
         }
     }
     pieces
@@ -265,7 +307,12 @@ pub fn plan(seed: i64, mouth: Mouth, columns: Option<&mut Columns>, desolate: bo
 
 /// The bolt-hole from the tunnel's side (3 blocks in) up to the hillside: west and out by turns, one up every
 /// second block, until it comes out above the ground. Returns the opening, or `None` if it ends blind.
-fn surface_hole(columns: &mut Columns, mouth: Pos, front: Dir, cells: &mut Vec<Pos>) -> Option<Pos> {
+fn surface_hole(
+    columns: &mut Columns,
+    mouth: Pos,
+    front: Dir,
+    cells: &mut Vec<Pos>,
+) -> Option<Pos> {
     let frame = Frame::oriented(mouth, front);
     let (mut a, mut y, mut b) = (-2, 1, -(TUNNEL_START + 2));
     for i in 0..SURFACE_HOLE_MAX {
@@ -328,7 +375,10 @@ mod tests {
         let mut entities = 0;
         for cx in a.min[0].div_euclid(16)..=a.max[0].div_euclid(16) {
             for cz in a.min[2].div_euclid(16)..=a.max[2].div_euclid(16) {
-                let area = BBox::new([cx * 16, a.min[1], cz * 16], [cx * 16 + 15, a.max[1], cz * 16 + 15]);
+                let area = BBox::new(
+                    [cx * 16, a.min[1], cz * 16],
+                    [cx * 16 + 15, a.max[1], cz * 16 + 15],
+                );
                 let mut rec = Recorder::new(area, start.pos[1]);
                 for p in &start.pieces {
                     p.build(&mut rec);
@@ -368,16 +418,31 @@ mod tests {
             .filter(|n| n.get("id") == Some(&Nbt::str("dndclasses:trap_trigger")))
             .count();
         assert_eq!(traps, 4);
-        assert!(rec.entities.iter().any(|e| e.get("id") == Some(&Nbt::str("dndclasses:kobold_dragonshield"))));
+        assert!(
+            rec.entities
+                .iter()
+                .any(|e| e.get("id") == Some(&Nbt::str("dndclasses:kobold_dragonshield")))
+        );
     }
 
     #[test]
     fn great_warren_has_a_guard_hall() {
-        let mouth = Mouth { pos: [0, 80, 0], inward: Dir::East, great: true, rise: 12 };
+        let mouth = Mouth {
+            pos: [0, 80, 0],
+            inward: Dir::East,
+            great: true,
+            rise: 12,
+        };
         let pieces = plan(77, mouth, None, false);
-        let dens = pieces.iter().filter(|p| p.kind() == Room::Den.kind()).count();
+        let dens = pieces
+            .iter()
+            .filter(|p| p.kind() == Room::Den.kind())
+            .count();
         assert_eq!(dens, 2);
-        let start = Start { pos: mouth.pos, pieces };
+        let start = Start {
+            pos: mouth.pos,
+            pieces,
+        };
         testing::assert_round_trip(&KOBOLD_WARREN, &start);
     }
 

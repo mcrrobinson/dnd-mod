@@ -9,16 +9,17 @@
 use std::sync::OnceLock;
 
 use mod_api::{
-    BlockKey, BlockState, Direction, EntityInsideEvent, EntityWrite, Flow, Hand, InsideEffect, InteractionResult,
-    IsPathfindableEvent, LevelHost, LevelRandomHost, LevelSide, LevelTicksHost, LevelWriteHost, MayPlaceOnEvent,
-    PerformBonemealEvent, PistonPushReactionEvent, PushReaction, RandomTickEvent, ServerHost, SoundSource,
-    StateForPlacementEvent, Text, TickBlockEvent, UpdateShapeEvent, UseItemOnEvent, UseWithoutItemEvent,
-    IsValidBonemealTargetEvent,
+    BlockKey, BlockState, Direction, EntityInsideEvent, EntityWrite, Flow, Hand, InsideEffect,
+    InteractionResult, IsPathfindableEvent, IsValidBonemealTargetEvent, LevelHost, LevelRandomHost,
+    LevelSide, LevelTicksHost, LevelWriteHost, MayPlaceOnEvent, PerformBonemealEvent,
+    PistonPushReactionEvent, PushReaction, RandomTickEvent, ServerHost, SoundSource,
+    StateForPlacementEvent, Text, TickBlockEvent, UpdateShapeEvent, UseItemOnEvent,
+    UseWithoutItemEvent,
 };
 
 use super::{
-    action_bar, dim_id, dir_name, horizontal_facing, is_air, is_block, notify_all, notify_listeners, opposite,
-    parse_dir, prop, prop_in_string, prop_int, step, with,
+    action_bar, dim_id, dir_name, horizontal_facing, is_air, is_block, notify_all,
+    notify_listeners, opposite, parse_dir, prop, prop_in_string, prop_int, step, with,
 };
 
 pub const SPIDERSILK_CURTAIN: &str = "dndclasses:spidersilk_curtain";
@@ -65,7 +66,8 @@ fn pos_of(p: mod_api::BlockPos) -> [i32; 3] {
 /// TODO(horizon-api): entity type tags aren't readable from the level host; the drow kinds are
 /// matched by name (TODO(merge): entities — the drow ids).
 pub fn web_walker(kind: &str) -> bool {
-    matches!(kind, "minecraft:spider" | "minecraft:cave_spider") || kind.starts_with("dndclasses:drow")
+    matches!(kind, "minecraft:spider" | "minecraft:cave_spider")
+        || kind.starts_with("dndclasses:drow")
 }
 
 struct SpidersilkCurtain;
@@ -74,7 +76,9 @@ struct SpidersilkCurtain;
 impl mod_api::BlockPart for SpidersilkCurtain {
     fn entity_inside(&self, _level: &mut dyn LevelRandomHost, event: &mut EntityInsideEvent<'_>) {
         if !web_walker(event.kind) {
-            event.effects.run_before(InsideEffect::Freeze, EntityWrite::StuckIn(CURTAIN_SLOW));
+            event
+                .effects
+                .run_before(InsideEffect::Freeze, EntityWrite::StuckIn(CURTAIN_SLOW));
         }
     }
 }
@@ -103,10 +107,20 @@ impl mod_api::BlockPart for DuergarBrazier {
         if level.is_client_side() || brazier_immune(event.kind) {
             return;
         }
-        let Some(entity) = level.swept_entity() else { return };
-        let Some(time) = super::game_time(event.dimension) else { return };
+        let Some(entity) = level.swept_entity() else {
+            return;
+        };
+        let Some(time) = super::game_time(event.dimension) else {
+            return;
+        };
         if entity.living && brazier_burns_now(time, entity.position[1], event.pos.y) {
-            event.effects.run_after(InsideEffect::Extinguish, EntityWrite::Hurt { source: None, amount: BURN_DAMAGE });
+            event.effects.run_after(
+                InsideEffect::Extinguish,
+                EntityWrite::Hurt {
+                    source: None,
+                    amount: BURN_DAMAGE,
+                },
+            );
         }
     }
 }
@@ -121,7 +135,14 @@ fn is_empty_hand(stack: Option<&mod_api::ItemStack>) -> bool {
 
 /// Set `open` (and clear `locked` when `unlock`) on the cage and on matching cages stacked up to
 /// two above and below it (Java `ChainCageBlock.setStack`).
-fn set_stack(host: &mut dyn ServerHost, level: mod_api::LevelRef, pos: [i32; 3], text: &str, open: bool, unlock: bool) {
+fn set_stack(
+    host: &mut dyn ServerHost,
+    level: mod_api::LevelRef,
+    pos: [i32; 3],
+    text: &str,
+    open: bool,
+    unlock: bool,
+) {
     let facing = prop_in_string(text, "facing");
     let gate = |host: &mut dyn ServerHost, at: [i32; 3], current: &str| {
         let mut s = current.replace(&format!("open={}", !open), &format!("open={open}"));
@@ -137,7 +158,12 @@ fn set_stack(host: &mut dyn ServerHost, level: mod_api::LevelRef, pos: [i32; 3],
         let mut at = pos;
         for _ in 0..2 {
             at = step(at, way);
-            let Some(other) = level.block_state(host, at).and_then(|s| host.block_state_string(s)) else { break };
+            let Some(other) = level
+                .block_state(host, at)
+                .and_then(|s| host.block_state_string(s))
+            else {
+                break;
+            };
             if !other.starts_with(CHAIN_CAGE) || prop_in_string(&other, "facing") != facing {
                 break;
             }
@@ -148,21 +174,40 @@ fn set_stack(host: &mut dyn ServerHost, level: mod_api::LevelRef, pos: [i32; 3],
 
 fn cage_sound(host: &mut dyn ServerHost, level: mod_api::LevelRef, pos: [i32; 3], open: bool) {
     let at = super::centre(pos);
-    let door = if open { "minecraft:block.iron_door.open" } else { "minecraft:block.iron_door.close" };
+    let door = if open {
+        "minecraft:block.iron_door.open"
+    } else {
+        "minecraft:block.iron_door.close"
+    };
     level.play_sound(host, door, at, SoundSource::Blocks, 1.0, 0.8);
-    level.play_sound(host, "minecraft:block.chain.place", at, SoundSource::Blocks, 0.8, 0.9);
+    level.play_sound(
+        host,
+        "minecraft:block.chain.place",
+        at,
+        SoundSource::Blocks,
+        0.8,
+        0.9,
+    );
 }
 
 #[mod_api::horizon_part]
 impl mod_api::BlockPart for ChainCage {
-    fn state_for_placement(&self, level: &dyn LevelHost, event: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
+    fn state_for_placement(
+        &self,
+        level: &dyn LevelHost,
+        event: &mut StateForPlacementEvent<'_>,
+    ) -> Option<Option<BlockState>> {
         let facing = horizontal_facing(event.context.yaw);
         with(level, event.state, "facing", dir_name(facing)).map(Some)
     }
 
     /// Java `onUse`: creative players toggle the lock (sneaking, empty hand) or the gate; a locked,
     /// shut cage must be picked; otherwise the gate swings. Opening frees captives.
-    fn use_without_item(&self, host: &mut dyn ServerHost, event: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
         let click = event.click;
         let level = host.level(&dim_id(click.dimension))?;
         let player = host.player(click.player)?;
@@ -172,11 +217,16 @@ impl mod_api::BlockPart for ChainCage {
         if super::is_creative(host, player) {
             let sneaking = player.entity().is_shift_key_down(host).unwrap_or(false);
             if sneaking && is_empty_hand(click.stack) {
-                let flipped = text.replace(&format!("locked={locked}"), &format!("locked={}", !locked));
+                let flipped =
+                    text.replace(&format!("locked={locked}"), &format!("locked={}", !locked));
                 if let Some(state) = host.block_state_id(&flipped) {
                     let _ = level.set_block(host, click.pos, state, notify_all());
                 }
-                let key = if locked { "block.dndclasses.chain_cage.unlocked_now" } else { "block.dndclasses.chain_cage.locked_now" };
+                let key = if locked {
+                    "block.dndclasses.chain_cage.unlocked_now"
+                } else {
+                    "block.dndclasses.chain_cage.locked_now"
+                };
                 action_bar(host, click.player, Text::translate(key, vec![]));
                 return Some(InteractionResult::Success);
             }
@@ -184,7 +234,14 @@ impl mod_api::BlockPart for ChainCage {
             if click.hand != Hand::Main {
                 return Some(InteractionResult::Fail);
             }
-            if crate::d20::lockpicking::pick_lock(host, player, level, click.pos, LOCK_DC, "block.dndclasses.chain_cage.locked") {
+            if crate::d20::lockpicking::pick_lock(
+                host,
+                player,
+                level,
+                click.pos,
+                LOCK_DC,
+                "block.dndclasses.chain_cage.locked",
+            ) {
                 set_stack(host, level, click.pos, &text, true, true);
                 cage_sound(host, level, click.pos, true);
                 // TODO(merge): campaign — `Captives.freeNear(world, pos, player)`.
@@ -199,8 +256,11 @@ impl mod_api::BlockPart for ChainCage {
 
     /// Mobs path through an open cage only (Java `canPathfindThrough`).
     fn is_pathfindable(&self, host: &dyn mod_api::Host, event: &mut IsPathfindableEvent) {
-        event.pathfindable =
-            host.block_state_string(event.state).and_then(|s| prop_in_string(&s, "open")).as_deref() == Some("true");
+        event.pathfindable = host
+            .block_state_string(event.state)
+            .and_then(|s| prop_in_string(&s, "open"))
+            .as_deref()
+            == Some("true");
     }
 }
 
@@ -209,9 +269,11 @@ impl mod_api::BlockPart for ChainCage {
 /// Java `RipplebarkBlock.canHang`: a support block that isn't magma.
 /// TODO(horizon-api): the level host has no `isSideSolidFullSquare`; any non-air support counts.
 fn can_hang(level: &dyn LevelHost, pos: [i32; 3], wall: Direction) -> bool {
-    level
-        .block_state(step(pos, wall))
-        .is_some_and(|s| !is_air(level, s) && !is_block(level, s, "minecraft:magma_block") && !is_block(level, s, RIPPLEBARK))
+    level.block_state(step(pos, wall)).is_some_and(|s| {
+        !is_air(level, s)
+            && !is_block(level, s, "minecraft:magma_block")
+            && !is_block(level, s, RIPPLEBARK)
+    })
 }
 
 /// The horizontal directions placement tries, in Java's `getPlacementDirections` spirit: the wall
@@ -221,7 +283,13 @@ pub fn hang_order(clicked: Direction, looking: Direction) -> Vec<Direction> {
     if !matches!(clicked, Direction::Up | Direction::Down) {
         order.push(opposite(clicked));
     }
-    for d in [looking, Direction::North, Direction::East, Direction::South, Direction::West] {
+    for d in [
+        looking,
+        Direction::North,
+        Direction::East,
+        Direction::South,
+        Direction::West,
+    ] {
         if !order.contains(&d) {
             order.push(d);
         }
@@ -239,7 +307,11 @@ struct Ripplebark;
 
 #[mod_api::horizon_part]
 impl mod_api::BlockPart for Ripplebark {
-    fn state_for_placement(&self, level: &dyn LevelHost, event: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
+    fn state_for_placement(
+        &self,
+        level: &dyn LevelHost,
+        event: &mut StateForPlacementEvent<'_>,
+    ) -> Option<Option<BlockState>> {
         let p = event.context.pos;
         let pos = [p.x, p.y, p.z];
         for wall in hang_order(event.context.face, horizontal_facing(event.context.yaw)) {
@@ -250,7 +322,11 @@ impl mod_api::BlockPart for Ripplebark {
         Some(None)
     }
 
-    fn update_shape(&self, level: &mut dyn LevelTicksHost, event: &mut UpdateShapeEvent) -> Option<BlockState> {
+    fn update_shape(
+        &self,
+        level: &mut dyn LevelTicksHost,
+        event: &mut UpdateShapeEvent,
+    ) -> Option<BlockState> {
         let facing = parse_dir(&prop(level, event.state, "facing")?)?;
         if event.direction == facing && !can_hang(level, pos_of(event.pos), facing) {
             return super::air(level);
@@ -267,7 +343,11 @@ impl mod_api::BlockPart for Ripplebark {
     }
 
     /// Pick a ripe one: 1-2 ripplebark, back to age 0 (Java `onUse`).
-    fn use_without_item(&self, host: &mut dyn ServerHost, event: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
         let text = host.block_state_string(event.state)?;
         let age: i32 = prop_in_string(&text, "age")?.parse().ok()?;
         if age < RIPPLEBARK_MAX_AGE {
@@ -281,14 +361,25 @@ impl mod_api::BlockPart for Ripplebark {
             let _ = level.pop_resource(host, pos, drop);
         }
         let pitch = 0.7 + super::level_next_float(host, level).unwrap_or(0.0) * 0.3;
-        level.play_sound(host, "minecraft:block.sweet_berry_bush.pick_berries", super::centre(pos), SoundSource::Blocks, 1.0, pitch);
+        level.play_sound(
+            host,
+            "minecraft:block.sweet_berry_bush.pick_berries",
+            super::centre(pos),
+            SoundSource::Blocks,
+            1.0,
+            pitch,
+        );
         if let Some(young) = host.block_state_id(&text.replace(&format!("age={age}"), "age=0")) {
             let _ = level.set_block(host, pos, young, notify_listeners());
         }
         Some(InteractionResult::Success)
     }
 
-    fn is_valid_bonemeal_target(&self, level: LevelSide, event: &mut IsValidBonemealTargetEvent) -> Option<bool> {
+    fn is_valid_bonemeal_target(
+        &self,
+        level: LevelSide,
+        event: &mut IsValidBonemealTargetEvent,
+    ) -> Option<bool> {
         let (LevelSide::Server(level) | LevelSide::Client(level)) = level;
         Some(prop_int(level, event.state, "age").unwrap_or(RIPPLEBARK_MAX_AGE) < RIPPLEBARK_MAX_AGE)
     }
@@ -319,13 +410,25 @@ pub const BARRELSTALK_SOIL: [&str; 7] = [
 ];
 
 /// Set `filled` on both halves from the lower one (Java `setFilled`).
-fn set_filled_halves(host: &mut dyn ServerHost, level: mod_api::LevelRef, lower: [i32; 3], filled: bool) {
+fn set_filled_halves(
+    host: &mut dyn ServerHost,
+    level: mod_api::LevelRef,
+    lower: [i32; 3],
+    filled: bool,
+) {
     for at in [lower, step(lower, Direction::Up)] {
-        let Some(text) = level.block_state(host, at).and_then(|s| host.block_state_string(s)) else { continue };
+        let Some(text) = level
+            .block_state(host, at)
+            .and_then(|s| host.block_state_string(s))
+        else {
+            continue;
+        };
         if !text.starts_with(BARRELSTALK) {
             continue;
         }
-        if let Some(state) = host.block_state_id(&text.replace(&format!("filled={}", !filled), &format!("filled={filled}"))) {
+        if let Some(state) = host.block_state_id(
+            &text.replace(&format!("filled={}", !filled), &format!("filled={filled}")),
+        ) {
             let _ = level.set_block(host, at, state, notify_listeners());
         }
     }
@@ -340,11 +443,19 @@ impl mod_api::BlockPart for Barrelstalk {
         if BARRELSTALK_SOIL.contains(&ground) {
             return Some(true);
         }
-        Some(level.block_in_tag(event.ground.block(), "minecraft:dirt").unwrap_or(false))
+        Some(
+            level
+                .block_in_tag(event.ground.block(), "minecraft:dirt")
+                .unwrap_or(false),
+        )
     }
 
     /// Fill a glass bottle or bucket with the water it holds; it refills in 5 minutes (Java `onUse`).
-    fn use_item_on(&self, host: &mut dyn ServerHost, event: &mut UseItemOnEvent<'_>) -> Option<InteractionResult> {
+    fn use_item_on(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseItemOnEvent<'_>,
+    ) -> Option<InteractionResult> {
         let click = event.click;
         let bottle = super::stack_is(host, click.stack, "minecraft:glass_bottle");
         let bucket = super::stack_is(host, click.stack, "minecraft:bucket");
@@ -359,8 +470,14 @@ impl mod_api::BlockPart for Barrelstalk {
             super::new_stack("minecraft:potion").and_then(|mut s| {
                 let mut patch = mod_api::Compound::new();
                 let mut contents = mod_api::Compound::new();
-                contents.insert("potion".into(), mod_api::Tag::String("minecraft:water".into()));
-                patch.insert("minecraft:potion_contents".into(), mod_api::Tag::Compound(contents));
+                contents.insert(
+                    "potion".into(),
+                    mod_api::Tag::String("minecraft:water".into()),
+                );
+                patch.insert(
+                    "minecraft:potion_contents".into(),
+                    mod_api::Tag::Compound(contents),
+                );
                 s.apply_components(&patch).ok().map(|_| s)
             })
         } else {
@@ -369,23 +486,48 @@ impl mod_api::BlockPart for Barrelstalk {
         if let (Some(held), Some(water)) = (click.stack, water) {
             super::exchange(host, player, click.hand, held, water);
         }
-        let sound = if bottle { "minecraft:item.bottle.fill" } else { "minecraft:item.bucket.fill" };
-        level.play_sound(host, sound, super::centre(click.pos), SoundSource::Blocks, 1.0, 0.8);
+        let sound = if bottle {
+            "minecraft:item.bottle.fill"
+        } else {
+            "minecraft:item.bucket.fill"
+        };
+        level.play_sound(
+            host,
+            sound,
+            super::centre(click.pos),
+            SoundSource::Blocks,
+            1.0,
+            0.8,
+        );
         // TODO(horizon-api): `world.emitGameEvent(player, GameEvent.FLUID_PICKUP, pos)`.
-        let lower = if prop_in_string(&text, "half").as_deref() == Some("upper") { step(click.pos, Direction::Down) } else { click.pos };
+        let lower = if prop_in_string(&text, "half").as_deref() == Some("upper") {
+            step(click.pos, Direction::Down)
+        } else {
+            click.pos
+        };
         set_filled_halves(host, level, lower, false);
-        super::defer_tick(host, &dimension, lower, BARRELSTALK, BARRELSTALK_REFILL_TICKS);
+        super::defer_tick(
+            host,
+            &dimension,
+            lower,
+            BARRELSTALK,
+            BARRELSTALK_REFILL_TICKS,
+        );
         Some(InteractionResult::Success)
     }
 
     /// The refill (Java `scheduledTick`, on the lower half).
     fn tick_block(&self, level: &mut dyn LevelWriteHost, event: &mut TickBlockEvent) -> Flow {
-        if prop(level, event.state, "half").as_deref() != Some("lower") || super::prop_bool(level, event.state, "filled") {
+        if prop(level, event.state, "half").as_deref() != Some("lower")
+            || super::prop_bool(level, event.state, "filled")
+        {
             return Flow::Continue;
         }
         let lower = pos_of(event.pos);
         for at in [lower, step(lower, Direction::Up)] {
-            let Some(state) = level.block_state(at) else { continue };
+            let Some(state) = level.block_state(at) else {
+                continue;
+            };
             if is_block(level, state, BARRELSTALK)
                 && let Some(full) = with(level, state, "filled", "true")
             {
@@ -418,7 +560,11 @@ struct RiftAnchor;
 #[mod_api::horizon_part]
 impl mod_api::BlockPart for RiftAnchor {
     /// `UnderdarkRifts.useAnchor(player, pos)` with the main hand.
-    fn use_without_item(&self, host: &mut dyn ServerHost, event: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
         let click = event.click;
         if click.side == mod_api::LogicalSide::Server
             && click.hand == mod_api::Hand::Main
@@ -460,6 +606,9 @@ mod tests {
         assert_eq!(order[0], Direction::North);
         assert_eq!(order[1], Direction::East);
         assert_eq!(order.len(), 4);
-        assert_eq!(hang_order(Direction::Up, Direction::West)[0], Direction::West);
+        assert_eq!(
+            hang_order(Direction::Up, Direction::West)[0],
+            Direction::West
+        );
     }
 }

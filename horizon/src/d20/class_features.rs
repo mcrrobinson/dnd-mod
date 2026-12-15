@@ -40,9 +40,8 @@ pub type RageSource = fn(&mut dyn ServerHost, u128) -> bool;
 /// never rebuild each other.
 pub type AuraSource = fn(&mut dyn ServerHost, PlayerRef) -> Option<(i32, u128, String)>;
 
-// TODO(merge): classes — `d20::class_features::set_rage_source(barbarian::is_raging)` and
-// `set_aura_source(paladin::aura_save)` from the classes package's register. Call `sheet::invalidate` when
-// Rage starts so it applies at once.
+// Set by `classes::specials::register` (Barbarian Rage, Paladin Aura of Protection); Rage calls
+// `sheet::invalidate` when it starts so it applies at once.
 static RAGE: RwLock<Option<RageSource>> = RwLock::new(None);
 static AURA: RwLock<Option<AuraSource>> = RwLock::new(None);
 
@@ -59,7 +58,12 @@ pub fn set_aura_source(f: AuraSource) {
 }
 
 pub fn is_raging(host: &mut dyn ServerHost, player: u128) -> bool {
-    sheet::class_of(host, player) == DndClass::Barbarian && RAGE.read().ok().and_then(|r| *r).is_some_and(|f| f(host, player))
+    sheet::class_of(host, player) == DndClass::Barbarian
+        && RAGE
+            .read()
+            .ok()
+            .and_then(|r| *r)
+            .is_some_and(|f| f(host, player))
 }
 
 /// Fighter UUID to the server tick Indomitable is ready again. Kept across relogs; cleared when the server stops.
@@ -72,7 +76,12 @@ pub(crate) fn server_stopped() {
 }
 
 pub fn has_evasion(host: &mut dyn ServerHost, player: u128) -> bool {
-    sheet::has_feature(host, player, EVASION_LEVEL, &[DndClass::Rogue, DndClass::Monk])
+    sheet::has_feature(
+        host,
+        player,
+        EVASION_LEVEL,
+        &[DndClass::Rogue, DndClass::Monk],
+    )
 }
 
 pub fn has_indomitable(host: &mut dyn ServerHost, player: u128) -> bool {
@@ -97,13 +106,22 @@ pub(crate) fn register() {
         }
         if sheet::has_feature(host, uuid, DANGER_SENSE_LEVEL, &[DndClass::Barbarian]) {
             // Checked at roll time: no advantage while you can't see it coming.
-            let filter = RollFilter::Save(Ability::Dex).and(RollFilter::live(move |h: &dyn Host, _| {
-                !has_effect(h, player, "minecraft:blindness") && !has_effect(h, player, "minecraft:darkness")
-            }));
-            c.advantage(filter, "DEX saves, unless blinded or in Darkness", "Danger Sense");
+            let filter =
+                RollFilter::Save(Ability::Dex).and(RollFilter::live(move |h: &dyn Host, _| {
+                    !has_effect(h, player, "minecraft:blindness")
+                        && !has_effect(h, player, "minecraft:darkness")
+                }));
+            c.advantage(
+                filter,
+                "DEX saves, unless blinded or in Darkness",
+                "Danger Sense",
+            );
         }
         if has_evasion(host, uuid) {
-            c.feature("half-damage DEX saves: no damage on a success, half on a failure", "Evasion");
+            c.feature(
+                "half-damage DEX saves: no damage on a success, half on a failure",
+                "Evasion",
+            );
         }
         if has_indomitable(host, uuid) {
             c.feature("reroll a failed save, once every 5 minutes", "Indomitable");
@@ -111,7 +129,11 @@ pub(crate) fn register() {
     });
     sheet::register(LIVE_FEATURES, true, |host, player, c| {
         if is_raging(host, player.uuid()) {
-            c.advantage(RollFilter::Save(Ability::Str).or(RollFilter::Check(Skill::Athletics)), "STR saves and Athletics", "Rage");
+            c.advantage(
+                RollFilter::Save(Ability::Str).or(RollFilter::Check(Skill::Athletics)),
+                "STR saves and Athletics",
+                "Rage",
+            );
         }
         let aura = AURA.read().ok().and_then(|a| *a);
         if let Some(f) = aura
@@ -131,21 +153,41 @@ pub(crate) fn register() {
 
 /// Whether a player has a status effect, by id.
 pub fn has_effect(host: &dyn Host, player: PlayerRef, effect: &str) -> bool {
-    let Some(key) = host.effect_key(effect) else { return false };
-    host.living(player.entity()).and_then(|l| l.effect(host, key)).is_some()
+    let Some(key) = host.effect_key(effect) else {
+        return false;
+    };
+    host.living(player.entity())
+        .and_then(|l| l.effect(host, key))
+        .is_some()
 }
 
 /// Evasion: a Rogue's or Monk's half-damage DEX save takes nothing on a success and half on a failure.
-fn evasion(host: &mut dyn ServerHost, target: Creature, ability: Ability, result: SaveResult) -> SaveResult {
-    let Some(player) = target.player else { return result };
+fn evasion(
+    host: &mut dyn ServerHost,
+    target: Creature,
+    ability: Ability,
+    result: SaveResult,
+) -> SaveResult {
+    let Some(player) = target.player else {
+        return result;
+    };
     if ability != Ability::Dex || !result.halves_damage || !has_evasion(host, player) {
         return result;
     }
-    result.with_damage_multipliers(EVASION_SUCCESS_DAMAGE, EVASION_FAILURE_DAMAGE, Some(Label::tr(EVASION_KEY)))
+    result.with_damage_multipliers(
+        EVASION_SUCCESS_DAMAGE,
+        EVASION_FAILURE_DAMAGE,
+        Some(Label::tr(EVASION_KEY)),
+    )
 }
 
 /// Indomitable: a Fighter's failed save is rolled again, once every 5 minutes.
-fn indomitable(host: &mut dyn ServerHost, player: PlayerRef, _: Ability, _: &Roll) -> Option<Label> {
+fn indomitable(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    _: Ability,
+    _: &Roll,
+) -> Option<Label> {
     if !has_indomitable(host, player.uuid()) {
         return None;
     }

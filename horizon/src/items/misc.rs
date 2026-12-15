@@ -10,8 +10,8 @@
 //! - The DM Wand (`DmWandItem`) belongs to the DM package (`src/dm/`).
 
 use mod_api::{
-    EntityInteractEvent, EntityRef, Hand, HostSide, InteractionResult, ItemPart, ParticleKey, ParticleOptions,
-    PlayerRef, ServerHost, SoundSource, Text, TooltipEvent, UseItemEvent,
+    EntityInteractEvent, EntityRef, Hand, HostSide, InteractionResult, ItemPart, ParticleKey,
+    ParticleOptions, PlayerRef, ServerHost, SoundSource, Text, TooltipEvent, UseItemEvent,
 };
 use std::sync::OnceLock;
 
@@ -19,7 +19,10 @@ use crate::items::stack;
 
 pub const GROG: &str = "dndclasses:grog";
 /// Grog's effects: (effect, ticks, amplifier), each always applied.
-pub const GROG_EFFECTS: [(&str, i32, i32); 2] = [("minecraft:strength", 20 * 60, 0), ("minecraft:nausea", 20 * 5, 0)];
+pub const GROG_EFFECTS: [(&str, i32, i32); 2] = [
+    ("minecraft:strength", 20 * 60, 0),
+    ("minecraft:nausea", 20 * 5, 0),
+];
 
 pub const SALVE: &str = "dndclasses:salve_of_stone_to_flesh";
 pub const MONK_STAFF: &str = "dndclasses:monk_staff";
@@ -38,7 +41,9 @@ pub fn needs_salve(host: &mut dyn ServerHost, target: EntityRef) -> bool {
     use crate::d20::conditions::{self, Condition};
     let t = crate::d20::Creature::of(host, target);
     conditions::has(t, Condition::Petrified)
-        || conditions::all(t).iter().any(|i| i.condition == Condition::Restrained && i.key == PETRIFYING_KEY)
+        || conditions::all(t)
+            .iter()
+            .any(|i| i.condition == Condition::Restrained && i.key == PETRIFYING_KEY)
 }
 
 /// Java `BasiliskSaves.PETRIFYING_KEY`: the Restrained a basilisk's gaze starts with.
@@ -49,14 +54,22 @@ pub const PETRIFYING_KEY: &str = "petrifying";
 pub fn cure(host: &mut dyn ServerHost, target: EntityRef, user: Option<PlayerRef>) -> bool {
     use crate::d20::conditions::{self, Condition};
     let t = crate::d20::Creature::of(host, target);
-    let statue = t.player.is_none() && conditions::get(t, Condition::Petrified).is_some_and(|i| i.ends_at < 0);
+    let statue = t.player.is_none()
+        && conditions::get(t, Condition::Petrified).is_some_and(|i| i.ends_at < 0);
     let mut cured = conditions::remove(host, t, Condition::Petrified);
     cured |= conditions::remove_key(host, t, Condition::Restrained, PETRIFYING_KEY);
     log::info!(
         "[Salve] {} applies Salve of Stone to Flesh to {}: {}",
-        user.and_then(|u| u.name(host)).unwrap_or_else(|| "nobody".into()),
+        user.and_then(|u| u.name(host))
+            .unwrap_or_else(|| "nobody".into()),
         target.name(host).unwrap_or_default(),
-        if !cured { "nothing to cure" } else if statue { "statue restored" } else { "cured" }
+        if !cured {
+            "nothing to cure"
+        } else if statue {
+            "statue restored"
+        } else {
+            "cured"
+        }
     );
     if !cured {
         return false;
@@ -71,14 +84,38 @@ pub fn cure(host: &mut dyn ServerHost, target: EntityRef, user: Option<PlayerRef
         let living = host.living(user.entity());
         mob.set_target(host, living);
     }
-    let (Some(level), Some(pos)) = (target.level(host), target.position(host)) else { return true };
+    let (Some(level), Some(pos)) = (target.level(host), target.position(host)) else {
+        return true;
+    };
     let (w, h) = target.dimensions(host).map_or((0.6, 1.8), |d| (d[0], d[1]));
     if let Some(key) = HAPPY.get() {
-        level.send_particles(host, &ParticleOptions::simple(*key), None, [pos[0], pos[1] + h * 0.5, pos[2]], [w / 2.0, h / 3.0, w / 2.0], 0.0, 12);
+        level.send_particles(
+            host,
+            &ParticleOptions::simple(*key),
+            None,
+            [pos[0], pos[1] + h * 0.5, pos[2]],
+            [w / 2.0, h / 3.0, w / 2.0],
+            0.0,
+            12,
+        );
     }
-    level.play_sound(host, "minecraft:block.honey_block.slide", pos, SoundSource::Players, 1.0, 1.2);
-    if let Some(player) = host.living(target).and_then(|_| target.uuid(host)).and_then(|u| host.player(u)) {
-        let line = crate::items::colored(Text::translate("item.dndclasses.salve_of_stone_to_flesh.cured", vec![]), "green");
+    level.play_sound(
+        host,
+        "minecraft:block.honey_block.slide",
+        pos,
+        SoundSource::Players,
+        1.0,
+        1.2,
+    );
+    if let Some(player) = host
+        .living(target)
+        .and_then(|_| target.uuid(host))
+        .and_then(|u| host.player(u))
+    {
+        let line = crate::items::colored(
+            Text::translate("item.dndclasses.salve_of_stone_to_flesh.cured", vec![]),
+            "green",
+        );
         let _ = player.action_bar(host, line);
     }
     true
@@ -102,11 +139,16 @@ impl ItemPart for Salve {
     fn use_item(&self, host: HostSide, event: &mut UseItemEvent<'_>) -> Option<InteractionResult> {
         // TODO(horizon-api): Java answered on the client too (from the synced Restrained); the
         // client has no condition reads here, so it waits for the server.
-        let HostSide::Server(host) = host else { return None };
+        let HostSide::Server(host) = host else {
+            return None;
+        };
         let player = host.player(event.player)?;
         let me = player.entity();
         if !needs_salve(host, me) {
-            let line = crate::items::colored(Text::translate("item.dndclasses.salve_of_stone_to_flesh.nothing", vec![]), "gray");
+            let line = crate::items::colored(
+                Text::translate("item.dndclasses.salve_of_stone_to_flesh.nothing", vec![]),
+                "gray",
+            );
             let _ = player.action_bar(host, line);
             return Some(InteractionResult::Pass);
         }
@@ -117,15 +159,23 @@ impl ItemPart for Salve {
     }
 
     fn tooltip(&self, _host: &dyn mod_api::ClientHost, event: &mut TooltipEvent<'_>) {
-        let line = crate::items::colored(Text::translate("item.dndclasses.salve_of_stone_to_flesh.tooltip", vec![]), "gray");
+        let line = crate::items::colored(
+            Text::translate("item.dndclasses.salve_of_stone_to_flesh.tooltip", vec![]),
+            "gray",
+        );
         event.lines.push((line, u32::MAX));
     }
 }
 
 /// Right-clicking a creature with the salve applies it to that creature, before the creature's own
 /// interaction (so a petrified villager doesn't open its trades). Hook: `entity_interact`.
-pub fn entity_interact(host: HostSide, event: &EntityInteractEvent<'_>) -> Option<InteractionResult> {
-    let HostSide::Server(host) = host else { return None };
+pub fn entity_interact(
+    host: HostSide,
+    event: &EntityInteractEvent<'_>,
+) -> Option<InteractionResult> {
+    let HostSide::Server(host) = host else {
+        return None;
+    };
     let stack = event.stack?;
     if !stack::is(host, stack, SALVE) {
         return None;

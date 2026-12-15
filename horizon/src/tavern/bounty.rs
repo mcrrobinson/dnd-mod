@@ -67,29 +67,158 @@ pub struct Bounty {
 }
 
 #[allow(clippy::too_many_arguments)]
-const fn hunt(id: &'static str, tag: &'static str, count: i32, emeralds: i32, tier: Tier, xp: i32, class_xp: i32, weight: i32) -> Bounty {
-    Bounty { id, kind: Kind::Hunt(tag), count, emeralds, tier, xp, class_xp, weight }
+const fn hunt(
+    id: &'static str,
+    tag: &'static str,
+    count: i32,
+    emeralds: i32,
+    tier: Tier,
+    xp: i32,
+    class_xp: i32,
+    weight: i32,
+) -> Bounty {
+    Bounty {
+        id,
+        kind: Kind::Hunt(tag),
+        count,
+        emeralds,
+        tier,
+        xp,
+        class_xp,
+        weight,
+    }
 }
 
-const fn explore(id: &'static str, structure: &'static str, emeralds: i32, xp: i32, class_xp: i32, weight: i32) -> Bounty {
-    Bounty { id, kind: Kind::Explore(structure), count: 1, emeralds, tier: Tier::Major, xp, class_xp, weight }
+const fn explore(
+    id: &'static str,
+    structure: &'static str,
+    emeralds: i32,
+    xp: i32,
+    class_xp: i32,
+    weight: i32,
+) -> Bounty {
+    Bounty {
+        id,
+        kind: Kind::Explore(structure),
+        count: 1,
+        emeralds,
+        tier: Tier::Major,
+        xp,
+        class_xp,
+        weight,
+    }
 }
 
-const fn dungeon(id: &'static str, theme: DungeonTheme, emeralds: i32, xp: i32, class_xp: i32, weight: i32) -> Bounty {
-    Bounty { id, kind: Kind::Dungeon(theme), count: 1, emeralds, tier: Tier::Major, xp, class_xp, weight }
+const fn dungeon(
+    id: &'static str,
+    theme: DungeonTheme,
+    emeralds: i32,
+    xp: i32,
+    class_xp: i32,
+    weight: i32,
+) -> Bounty {
+    Bounty {
+        id,
+        kind: Kind::Dungeon(theme),
+        count: 1,
+        emeralds,
+        tier: Tier::Major,
+        xp,
+        class_xp,
+        weight,
+    }
 }
 
 /// Every bounty, in the Java enum's order (the draw walks this order).
 pub const ALL: [Bounty; 13] = [
-    hunt("goblin_trouble", "dndclasses:goblins", 10, 8, Tier::Minor, 30, 50, 10),
-    hunt("goblin_warlord", "dndclasses:bounty/goblin_warlords", 1, 16, Tier::Major, 60, 150, 4),
-    hunt("wyvern_hunt", "dndclasses:wyverns", 1, 12, Tier::Major, 50, 120, 6),
-    hunt("storm_dragon", "dndclasses:bounty/storm_dragons", 1, 24, Tier::Major, 100, 250, 2),
-    hunt("frost_drake", "dndclasses:bounty/frost_drakes", 1, 24, Tier::Major, 100, 250, 2),
-    hunt("spiders", "dndclasses:bounty/spiders", 8, 5, Tier::Minor, 20, 30, 10),
-    hunt("barrow_wights", "dndclasses:bounty/undead", 15, 6, Tier::Minor, 25, 40, 10),
-    hunt("brigands", "dndclasses:bounty/brigands", 5, 10, Tier::Minor, 30, 60, 6),
-    explore("dwarf_fortress", "dndclasses:dwarven_fortress", 10, 40, 100, 6),
+    hunt(
+        "goblin_trouble",
+        "dndclasses:goblins",
+        10,
+        8,
+        Tier::Minor,
+        30,
+        50,
+        10,
+    ),
+    hunt(
+        "goblin_warlord",
+        "dndclasses:bounty/goblin_warlords",
+        1,
+        16,
+        Tier::Major,
+        60,
+        150,
+        4,
+    ),
+    hunt(
+        "wyvern_hunt",
+        "dndclasses:wyverns",
+        1,
+        12,
+        Tier::Major,
+        50,
+        120,
+        6,
+    ),
+    hunt(
+        "storm_dragon",
+        "dndclasses:bounty/storm_dragons",
+        1,
+        24,
+        Tier::Major,
+        100,
+        250,
+        2,
+    ),
+    hunt(
+        "frost_drake",
+        "dndclasses:bounty/frost_drakes",
+        1,
+        24,
+        Tier::Major,
+        100,
+        250,
+        2,
+    ),
+    hunt(
+        "spiders",
+        "dndclasses:bounty/spiders",
+        8,
+        5,
+        Tier::Minor,
+        20,
+        30,
+        10,
+    ),
+    hunt(
+        "barrow_wights",
+        "dndclasses:bounty/undead",
+        15,
+        6,
+        Tier::Minor,
+        25,
+        40,
+        10,
+    ),
+    hunt(
+        "brigands",
+        "dndclasses:bounty/brigands",
+        5,
+        10,
+        Tier::Minor,
+        30,
+        60,
+        6,
+    ),
+    explore(
+        "dwarf_fortress",
+        "dndclasses:dwarven_fortress",
+        10,
+        40,
+        100,
+        6,
+    ),
     explore("dragon_lair", "dndclasses:dragon_lair", 14, 50, 120, 3),
     // Dungeon bounties: posted only if a structure of that theme is registered (see `is_available`).
     dungeon("clear_barrow", DungeonTheme::Crypt, 14, 60, 150, 4),
@@ -147,7 +276,11 @@ impl Bounty {
 
 /// Draws up to `n` distinct bounties by weight from those `available` lets through. `next_int(bound)`
 /// answers in `0..bound`, as `Random.nextInt` does.
-pub fn draw(mut next_int: impl FnMut(i32) -> i32, n: usize, available: impl Fn(&Bounty) -> bool) -> Vec<&'static Bounty> {
+pub fn draw(
+    mut next_int: impl FnMut(i32) -> i32,
+    n: usize,
+    available: impl Fn(&Bounty) -> bool,
+) -> Vec<&'static Bounty> {
     let mut pool: Vec<&'static Bounty> = ALL.iter().filter(|b| available(b)).collect();
     let mut drawn = Vec::new();
     while drawn.len() < n && !pool.is_empty() {
@@ -172,11 +305,20 @@ mod tests {
     fn table_matches_the_java_enum() {
         assert_eq!(ALL.len(), 13);
         let b = Bounty::by_id("goblin_trouble").unwrap();
-        assert_eq!((b.count, b.emeralds, b.tier, b.xp, b.class_xp, b.weight), (10, 8, Tier::Minor, 30, 50, 10));
+        assert_eq!(
+            (b.count, b.emeralds, b.tier, b.xp, b.class_xp, b.weight),
+            (10, 8, Tier::Minor, 30, 50, 10)
+        );
         let d = Bounty::by_id("lost_hold").unwrap();
         assert!(d.is_dungeon());
-        assert_eq!((d.count, d.emeralds, d.tier, d.xp, d.class_xp, d.weight), (1, 20, Tier::Major, 90, 220, 3));
-        assert_eq!(Bounty::by_id("dragon_lair").unwrap().destination(), Some("dndclasses:dragon_lair"));
+        assert_eq!(
+            (d.count, d.emeralds, d.tier, d.xp, d.class_xp, d.weight),
+            (1, 20, Tier::Major, 90, 220, 3)
+        );
+        assert_eq!(
+            Bounty::by_id("dragon_lair").unwrap().destination(),
+            Some("dndclasses:dragon_lair")
+        );
         assert!(Bounty::by_id("nope").is_none());
     }
 

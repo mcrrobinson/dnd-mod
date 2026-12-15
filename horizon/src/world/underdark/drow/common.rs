@@ -2,6 +2,7 @@
 //! saved, the structure sets they keep clear of, the Java `StructureProximity.nearGenerating` check, and the
 //! obstacle and trap stand-ins until the d20 package merges.
 
+use crate::world::layout::PieceData;
 use crate::world::layout::block::BlockSpec;
 use crate::world::layout::builder::{Builder, Frame};
 use crate::world::layout::canvas::{BBox, Canvas, Pos};
@@ -9,8 +10,9 @@ use crate::world::layout::dir::{Dir, Rotation};
 use crate::world::layout::obstacles::Tier;
 use crate::world::layout::site::{Cell, Heightmap, Site};
 use crate::world::layout::spread::RandomSpread;
-use crate::world::layout::PieceData;
-pub use crate::world::layout::spread::{DROW_OUTPOSTS, DROW_SPIRES, DUERGAR_HOLDS, RIFTS as RIFT_LANDINGS};
+pub use crate::world::layout::spread::{
+    DROW_OUTPOSTS, DROW_SPIRES, DUERGAR_HOLDS, RIFTS as RIFT_LANDINGS,
+};
 
 /// The Underdark's generator reaches down to y -256; anything that doesn't isn't it.
 pub fn underdark_generator(site: &dyn Site) -> bool {
@@ -119,7 +121,11 @@ pub struct Oriented {
 
 impl Oriented {
     pub fn new(center: Pos, front: Dir, seed: i64) -> Self {
-        Self { center, front, seed }
+        Self {
+            center,
+            front,
+            seed,
+        }
     }
 
     pub fn load(f: &PieceData) -> Result<Self, String> {
@@ -163,15 +169,21 @@ pub fn rotation(front: Dir) -> Rotation {
 
 /// `ObstaclePlacer.place`: one sealed obstacle block (its id is the obstacle type's) at local a/y/b, written
 /// unturned like the Java's.
-pub fn obstacle(b: &mut Builder<'_>, a: i32, y: i32, c: i32, block: &'static str, tier: Tier, critical: bool, group: i64) {
+pub fn obstacle(
+    b: &mut Builder<'_>,
+    a: i32,
+    y: i32,
+    c: i32,
+    block: &'static str,
+    tier: Tier,
+    critical: bool,
+    group: i64,
+) {
     let pos = b.pos(a, y, c);
     if !b.canvas.contains(pos) {
         return;
     }
-    b.set_world(pos, BlockSpec::new(block));
-    // TODO(merge): d20 — configure the obstacle's block entity: ObstacleBlockEntity.configure(tier, critical,
-    // groupSeed).
-    let _ = (tier, critical, group);
+    crate::obstacles::placer::place(b.canvas, pos, block, tier, critical, group);
 }
 
 /// The obstacle blocks the settlements place.

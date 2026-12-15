@@ -10,7 +10,7 @@ use crate::world::layout::canvas::{BBox, Canvas, Pos};
 use crate::world::layout::dir::{Axis, Dir};
 use crate::world::layout::place;
 use crate::world::layout::site::{Cell, Site};
-use crate::world::layout::{PieceData, Piece, Start};
+use crate::world::layout::{Piece, PieceData, Start};
 use std::sync::Arc;
 
 pub const SCAN_TOP: i32 = -80;
@@ -57,7 +57,11 @@ pub(super) fn locate(site: &mut dyn Site) -> Option<Start> {
     let seed = site.next_long();
     Some(Start {
         pos: [x, floor + 1, z],
-        pieces: vec![Arc::new(LandingPiece { center, carved: !found, seed })],
+        pieces: vec![Arc::new(LandingPiece {
+            center,
+            carved: !found,
+            seed,
+        })],
     })
 }
 
@@ -104,7 +108,10 @@ impl Piece for LandingPiece {
 
     fn bbox(&self) -> BBox {
         let [x, y, z] = self.center;
-        BBox::new([x - RADIUS - 2, y - 3, z - RADIUS - 2], [x + RADIUS + 2, y + HEIGHT + 2, z + RADIUS + 2])
+        BBox::new(
+            [x - RADIUS - 2, y - 3, z - RADIUS - 2],
+            [x + RADIUS + 2, y + HEIGHT + 2, z + RADIUS + 2],
+        )
     }
 
     fn save(&self, out: &mut PieceData) {
@@ -136,7 +143,11 @@ impl Piece for LandingPiece {
                         }
                     } else if dy == 0 && flat <= 1.0 {
                         c.set(pos, paving(dx, dz, noise(self.seed, x, y, z)));
-                    } else if flat <= 1.4 && old.as_ref().is_some_and(|p| p.fluid || p.air || p.replaceable) {
+                    } else if flat <= 1.4
+                        && old
+                            .as_ref()
+                            .is_some_and(|p| p.fluid || p.air || p.replaceable)
+                    {
                         c.set(pos, BlockSpec::new("minecraft:deepslate"));
                     }
                 }
@@ -154,7 +165,10 @@ impl Piece for LandingPiece {
         for [ox, oz] in [[-3, -3], [3, -3], [3, 3], [-3, 3]] {
             let foot = pos_add(self.center, [ox, 1, oz]);
             for i in 0..3 {
-                c.set(pos_add(foot, [0, i, 0]), pillar("dndclasses:zurkhwood_stem", Axis::Y));
+                c.set(
+                    pos_add(foot, [0, i, 0]),
+                    pillar("dndclasses:zurkhwood_stem", Axis::Y),
+                );
             }
             let cap = pos_add(foot, [0, 3, 0]);
             let nightlight = BlockSpec::new("dndclasses:nightlight_cap");
@@ -164,7 +178,16 @@ impl Piece for LandingPiece {
         }
         // Supplies left by those who came before, west of the anchor, facing it.
         let chest = pos_add(self.center, [-3, 1, 0]);
-        place::container(c, chest, BlockSpec::new("minecraft:chest").facing(Dir::East), LOOT, self.seed);
-        c.set(pos_add(self.center, [-3, 1, 1]), BlockSpec::new("minecraft:lantern").flag("hanging", false));
+        place::container(
+            c,
+            chest,
+            BlockSpec::new("minecraft:chest").facing(Dir::East),
+            LOOT,
+            self.seed,
+        );
+        c.set(
+            pos_add(self.center, [-3, 1, 1]),
+            BlockSpec::new("minecraft:lantern").flag("hanging", false),
+        );
     }
 }

@@ -87,17 +87,50 @@ pub struct Spot {
 impl Spot {
     /// Just outside its door.
     pub fn entrance(&self, m: i32) -> [i32; 2] {
-        [(self.a + self.face.dx() * self.depth) * m, self.b + self.face.dz() * self.depth]
+        [
+            (self.a + self.face.dx() * self.depth) * m,
+            self.b + self.face.dz() * self.depth,
+        ]
     }
 }
 
-pub const FORGE: Spot = Spot { a: -15, b: -8, face: Dir::South, depth: forge::DOOR };
-pub const TOWER: Spot = Spot { a: 15, b: -10, face: Dir::South, depth: tower::DOOR };
-pub const MINE: Spot = Spot { a: 14, b: 0, face: Dir::West, depth: mine::DOOR };
-pub const TRADE: Spot = Spot { a: 14, b: 13, face: Dir::West, depth: trade::DOOR };
+pub const FORGE: Spot = Spot {
+    a: -15,
+    b: -8,
+    face: Dir::South,
+    depth: forge::DOOR,
+};
+pub const TOWER: Spot = Spot {
+    a: 15,
+    b: -10,
+    face: Dir::South,
+    depth: tower::DOOR,
+};
+pub const MINE: Spot = Spot {
+    a: 14,
+    b: 0,
+    face: Dir::West,
+    depth: mine::DOOR,
+};
+pub const TRADE: Spot = Spot {
+    a: 14,
+    b: 13,
+    face: Dir::West,
+    depth: trade::DOOR,
+};
 pub const BARRACKS: [Spot; 2] = [
-    Spot { a: -15, b: 7, face: Dir::East, depth: barracks::DOOR },
-    Spot { a: -15, b: 18, face: Dir::East, depth: barracks::DOOR },
+    Spot {
+        a: -15,
+        b: 7,
+        face: Dir::East,
+        depth: barracks::DOOR,
+    },
+    Spot {
+        a: -15,
+        b: 18,
+        face: Dir::East,
+        depth: barracks::DOOR,
+    },
 ];
 
 /// The hold's own site check, without drawing randoms.
@@ -131,11 +164,21 @@ fn locate(s: &mut dyn Site) -> Option<Start> {
 fn load(kind: &str, f: &PieceData) -> Result<Arc<dyn Piece>, String> {
     Ok(match kind {
         "grounds" => Arc::new(grounds::GroundsPiece::load(f)?),
-        "wall" => Arc::new(wall::WallPiece { base: Oriented::load(f)? }),
-        "forge" => Arc::new(forge::ForgePiece { base: Building::load(f)? }),
-        "trade" => Arc::new(trade::TradePiece { base: Building::load(f)? }),
-        "mine" => Arc::new(mine::MinePiece { base: Building::load(f)? }),
-        "tower" => Arc::new(tower::TowerPiece { base: Building::load(f)? }),
+        "wall" => Arc::new(wall::WallPiece {
+            base: Oriented::load(f)?,
+        }),
+        "forge" => Arc::new(forge::ForgePiece {
+            base: Building::load(f)?,
+        }),
+        "trade" => Arc::new(trade::TradePiece {
+            base: Building::load(f)?,
+        }),
+        "mine" => Arc::new(mine::MinePiece {
+            base: Building::load(f)?,
+        }),
+        "tower" => Arc::new(tower::TowerPiece {
+            base: Building::load(f)?,
+        }),
         "barracks" => Arc::new(barracks::BarracksPiece::load(f)?),
         other => return Err(format!("unknown duergar hold piece {other}")),
     })
@@ -161,10 +204,18 @@ pub fn plan(random: &mut JavaRandom, center: Pos) -> Vec<Arc<dyn Piece>> {
         base: Oriented::new(center, front, random.next_long()),
         entrances,
     })];
-    pieces.push(Arc::new(forge::ForgePiece { base: building(FORGE, random.next_long()) }));
-    pieces.push(Arc::new(tower::TowerPiece { base: building(TOWER, random.next_long()) }));
-    pieces.push(Arc::new(mine::MinePiece { base: building(MINE, random.next_long()) }));
-    pieces.push(Arc::new(trade::TradePiece { base: building(TRADE, random.next_long()) }));
+    pieces.push(Arc::new(forge::ForgePiece {
+        base: building(FORGE, random.next_long()),
+    }));
+    pieces.push(Arc::new(tower::TowerPiece {
+        base: building(TOWER, random.next_long()),
+    }));
+    pieces.push(Arc::new(mine::MinePiece {
+        base: building(MINE, random.next_long()),
+    }));
+    pieces.push(Arc::new(trade::TradePiece {
+        base: building(TRADE, random.next_long()),
+    }));
     // Two barracks put their turrets at the ends facing each other and the second builds the bridge between them;
     // a lone one's turret is either end.
     let lone = if random.next_boolean() { 1 } else { -1 };
@@ -189,7 +240,9 @@ pub fn plan(random: &mut JavaRandom, center: Pos) -> Vec<Arc<dyn Piece>> {
             bridge,
         }));
     }
-    pieces.push(Arc::new(wall::WallPiece { base: Oriented::new(center, front, random.next_long()) }));
+    pieces.push(Arc::new(wall::WallPiece {
+        base: Oriented::new(center, front, random.next_long()),
+    }));
     pieces
 }
 
@@ -227,15 +280,22 @@ impl Building {
 
     pub fn save(&self, out: &mut PieceData) {
         self.base.save(out);
-        out.int("Mirror", i32::from(self.mirror)).int("Style", self.style);
+        out.int("Mirror", i32::from(self.mirror))
+            .int("Style", self.style);
     }
 
     pub fn frame(&self) -> Frame {
         let rotation: Rotation = common::rotation(self.base.front);
         if self.mirror {
-            Frame::Mirrored { center: self.base.center, rotation }
+            Frame::Mirrored {
+                center: self.base.center,
+                rotation,
+            }
         } else {
-            Frame::Oriented { center: self.base.center, rotation }
+            Frame::Oriented {
+                center: self.base.center,
+                rotation,
+            }
         }
     }
 
@@ -334,7 +394,10 @@ mod tests {
     fn every_layout_builds_with_declared_blocks_and_reloads() {
         for seed in 0..24 {
             let center = [100, -150, -40];
-            let start = Start { pos: center, pieces: plan(&mut JavaRandom::new(seed), center) };
+            let start = Start {
+                pos: center,
+                pieces: plan(&mut JavaRandom::new(seed), center),
+            };
             assert!(start.pieces.len() == 7 || start.pieces.len() == 8);
             let rec = testing::build_all(&start);
             testing::assert_declared(&DUERGAR_HOLD, &rec);

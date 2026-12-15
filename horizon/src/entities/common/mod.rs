@@ -5,11 +5,13 @@
 pub mod brains;
 pub mod spec;
 
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::OnceLock;
 use std::collections::HashMap;
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU64, Ordering};
 
-use mod_api::{ActiveEffect, EntityRef, LivingRef, ParticleKey, ParticleOptions, Registrar, ServerHost};
+use mod_api::{
+    ActiveEffect, EntityRef, LivingRef, ParticleKey, ParticleOptions, Registrar, ServerHost,
+};
 
 pub use brains::Brains;
 
@@ -92,7 +94,10 @@ fn particle_keys() -> &'static OnceLock<HashMap<&'static str, ParticleKey>> {
 }
 
 pub fn register_particles(r: &mut dyn Registrar) {
-    let keys = PARTICLES.iter().map(|id| (*id, r.particle_key(id))).collect();
+    let keys = PARTICLES
+        .iter()
+        .map(|id| (*id, r.particle_key(id)))
+        .collect();
     let _ = particle_keys().set(keys);
 }
 
@@ -113,7 +118,15 @@ pub fn particles(
     let (Some(key), Some(level)) = (particle(id), entity.level(host)) else {
         return;
     };
-    level.send_particles(host, &ParticleOptions::simple(key), None, at, spread, speed, count);
+    level.send_particles(
+        host,
+        &ParticleOptions::simple(key),
+        None,
+        at,
+        spread,
+        speed,
+        count,
+    );
 }
 
 /// Block crumbs of the block under `entity` (`BlockStateParticleEffect(BLOCK, state)`).
@@ -125,14 +138,25 @@ pub fn block_particles_below(
     spread: [f64; 3],
     speed: f64,
 ) {
-    let (Some(key), Some(level), Some(pos)) = (particle("minecraft:block"), entity.level(host), entity.block_position(host))
-    else {
+    let (Some(key), Some(level), Some(pos)) = (
+        particle("minecraft:block"),
+        entity.level(host),
+        entity.block_position(host),
+    ) else {
         return;
     };
     let Some(state) = level.block_state(host, [pos[0], pos[1] - 1, pos[2]]) else {
         return;
     };
-    level.send_particles(host, &ParticleOptions::simple(key), Some(state), at, spread, speed, count);
+    level.send_particles(
+        host,
+        &ParticleOptions::simple(key),
+        Some(state),
+        at,
+        spread,
+        speed,
+        count,
+    );
 }
 
 // ---- Entities ----
@@ -153,7 +177,8 @@ pub fn width(host: &mut dyn ServerHost, e: EntityRef) -> f64 {
 
 /// `getEyeY()`.
 pub fn eye_y(host: &mut dyn ServerHost, e: EntityRef) -> f64 {
-    e.eye_position(host).map_or_else(|| pos(host, e)[1] + 1.0, |p| p[1])
+    e.eye_position(host)
+        .map_or_else(|| pos(host, e)[1] + 1.0, |p| p[1])
 }
 
 /// `getBodyY(fraction)`.
@@ -190,7 +215,9 @@ pub fn as_player(host: &mut dyn ServerHost, e: EntityRef) -> Option<mod_api::Pla
 /// `LivingEntity.takeKnockback(strength, x, z)`: pushed away from `(x, z)`'s direction.
 pub fn knockback(host: &mut dyn ServerHost, target: EntityRef, strength: f64, x: f64, z: f64) {
     let living = LivingRef::new(target);
-    let resist = living.attribute_value(host, "minecraft:knockback_resistance").unwrap_or(0.0);
+    let resist = living
+        .attribute_value(host, "minecraft:knockback_resistance")
+        .unwrap_or(0.0);
     let strength = strength * (1.0 - resist);
     if strength <= 0.0 {
         return;
@@ -202,7 +229,11 @@ pub fn knockback(host: &mut dyn ServerHost, target: EntityRef, strength: f64, x:
     let (dx, dz) = (x / len * strength, z / len * strength);
     let v = target.velocity(host).unwrap_or([0.0; 3]);
     let on_ground = target.on_ground(host).unwrap_or(false);
-    let y = if on_ground { (v[1] / 2.0 + strength).min(0.4) } else { v[1] };
+    let y = if on_ground {
+        (v[1] / 2.0 + strength).min(0.4)
+    } else {
+        v[1]
+    };
     target.set_velocity(host, [v[0] / 2.0 - dx, y, v[2] / 2.0 - dz]);
 }
 
@@ -228,11 +259,22 @@ pub fn face_towards(host: &mut dyn ServerHost, mob: EntityRef, to: [f64; 3]) {
 }
 
 /// Gives `target` an effect (`addStatusEffect(new StatusEffectInstance(...))`).
-pub fn effect(host: &mut dyn ServerHost, target: EntityRef, id: &str, ticks: i32, amplifier: i32, ambient: bool, visible: bool) {
+pub fn effect(
+    host: &mut dyn ServerHost,
+    target: EntityRef,
+    id: &str,
+    ticks: i32,
+    amplifier: i32,
+    ambient: bool,
+    visible: bool,
+) {
     let Some(key) = host.effect_key(id) else {
         return;
     };
-    LivingRef::new(target).add_effect(host, &ActiveEffect::new(key, ticks, amplifier, ambient, visible, visible));
+    LivingRef::new(target).add_effect(
+        host,
+        &ActiveEffect::new(key, ticks, amplifier, ambient, visible, visible),
+    );
 }
 
 /// `entity.playSound(sound, volume, pitch)`.
@@ -241,7 +283,12 @@ pub fn sound(host: &mut dyn ServerHost, at: EntityRef, sound: &str, volume: f32,
 }
 
 /// Living entities (not spectators) whose boxes meet `min..max`.
-pub fn living_in(host: &mut dyn ServerHost, around: EntityRef, min: [f64; 3], max: [f64; 3]) -> Vec<EntityRef> {
+pub fn living_in(
+    host: &mut dyn ServerHost,
+    around: EntityRef,
+    min: [f64; 3],
+    max: [f64; 3],
+) -> Vec<EntityRef> {
     let Some(level) = around.level(host) else {
         return Vec::new();
     };
@@ -258,16 +305,26 @@ pub fn box_grown(host: &mut dyn ServerHost, e: EntityRef, by: f64) -> ([f64; 3],
         let p = pos(host, e);
         [p, p]
     });
-    ([lo[0] - by, lo[1] - by, lo[2] - by], [hi[0] + by, hi[1] + by, hi[2] + by])
+    (
+        [lo[0] - by, lo[1] - by, lo[2] - by],
+        [hi[0] + by, hi[1] + by, hi[2] + by],
+    )
 }
 
 /// `MobActions.log`: `[MobAction] <name> <action> -> <target> (<hp>/<max> HP, t=<time>)` at debug.
-pub fn log_action(host: &mut dyn ServerHost, mob: EntityRef, action: &str, target: Option<EntityRef>) {
+pub fn log_action(
+    host: &mut dyn ServerHost,
+    mob: EntityRef,
+    action: &str,
+    target: Option<EntityRef>,
+) {
     if !log::log_enabled!(log::Level::Debug) {
         return;
     }
     let name = mob.name(host).unwrap_or_default();
-    let target_name = target.and_then(|t| t.name(host)).unwrap_or_else(|| "-".into());
+    let target_name = target
+        .and_then(|t| t.name(host))
+        .unwrap_or_else(|| "-".into());
     let living = LivingRef::new(mob);
     let hp = living.health(host).unwrap_or(0.0).round();
     let max = living.max_health(host).unwrap_or(0.0).round();
@@ -312,7 +369,14 @@ pub fn standing_room(
             if !level.has_collisions(host, floor).unwrap_or(false) {
                 continue;
             }
-            let space = [x - half_width, y + 0.01, z - half_width, x + half_width, y + height, z + half_width];
+            let space = [
+                x - half_width,
+                y + 0.01,
+                z - half_width,
+                x + half_width,
+                y + height,
+                z + half_width,
+            ];
             if level.has_collisions(host, space) == Some(false) {
                 return Some([x, y, z]);
             }

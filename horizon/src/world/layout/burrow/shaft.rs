@@ -50,7 +50,11 @@ pub fn build(bd: &mut Builder, top: i32) {
             for c in -3i32..=3 {
                 let ring = a.abs().max(c.abs());
                 if ring <= 1 {
-                    let s = if y < 0 || y >= top { GNOMISH_BRICKS.base() } else { pillar(a, y, c) };
+                    let s = if y < 0 || y >= top {
+                        GNOMISH_BRICKS.base()
+                    } else {
+                        pillar(a, y, c)
+                    };
                     bd.set(a, y, c, s);
                 } else if ring == 2 {
                     bd.set(a, y, c, if y == -1 { GNOMISH_BRICKS.base() } else { AIR });
@@ -64,15 +68,26 @@ pub fn build(bd: &mut Builder, top: i32) {
         }
     }
     // The steps, each on a block of its own. Step 0, the landing by the gap, is a spruce stair onto the floor.
-    let landing = from_vector(RING[0][0] - RING[1][0], RING[0][1] - RING[1][1]).unwrap_or(Dir::South);
-    bd.set(RING[0][0], top, RING[0][1], stairs("minecraft:spruce_stairs", landing, false));
+    let landing =
+        from_vector(RING[0][0] - RING[1][0], RING[0][1] - RING[1][1]).unwrap_or(Dir::South);
+    bd.set(
+        RING[0][0],
+        top,
+        RING[0][1],
+        stairs("minecraft:spruce_stairs", landing, false),
+    );
     for i in 1..=top {
         let s = step(top, i);
         let up = RING[((i - 1) % 16) as usize];
         let down = RING[((i + 1) % 16) as usize];
         let climb = from_vector(up[0] - s[0], up[1] - s[2]).unwrap_or(Dir::North);
         let inward = from_vector(s[0] - down[0], s[2] - down[1]);
-        bd.set(s[0], s[1], s[2], GNOMISH_BRICKS.stairs(inward.unwrap_or(climb), false));
+        bd.set(
+            s[0],
+            s[1],
+            s[2],
+            GNOMISH_BRICKS.stairs(inward.unwrap_or(climb), false),
+        );
         if s[1] > 0 {
             bd.set(s[0], s[1] - 1, s[2], GNOMISH_BRICKS.base());
         }
@@ -121,7 +136,11 @@ fn pillar(a: i32, y: i32, c: i32) -> BlockSpec {
         return CUT_RIVETED_BRASS.base();
     }
     if a == 0 || c == 0 {
-        return b(if bay == 1 || bay == BAND_EVERY - 1 { COGWORK_PANEL } else { GEARWALL });
+        return b(if bay == 1 || bay == BAND_EVERY - 1 {
+            COGWORK_PANEL
+        } else {
+            GEARWALL
+        });
     }
     GNOMISH_BRICKS.base()
 }

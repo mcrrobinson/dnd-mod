@@ -10,7 +10,9 @@ use crate::world::layout::block::{BlockSpec, leaves, pillar, slab, stairs, trapd
 use crate::world::layout::builder::{Builder, item_stack};
 use crate::world::layout::canvas::Nbt;
 use crate::world::layout::dir::{Axis, Dir};
-use crate::world::layout::families::{HEARTH_STONE, SMIAL_TURF_WALL, TIMBERED_WATTLE_AND_DAUB, WATTLE_AND_DAUB};
+use crate::world::layout::families::{
+    HEARTH_STONE, SMIAL_TURF_WALL, TIMBERED_WATTLE_AND_DAUB, WATTLE_AND_DAUB,
+};
 use crate::world::layout::place;
 use crate::world::layout::site::Site;
 
@@ -193,20 +195,31 @@ impl<'a> Smial<'a> {
         let x1 = self.cx() + self.size.half() + 1;
         let z1 = self.back_wall();
         let left = x < self.cx();
-        let reach = if left { self.span(20, 6.0, 8.5) } else { self.span(21, 6.0, 8.5) };
+        let reach = if left {
+            self.span(20, 6.0, 8.5)
+        } else {
+            self.span(21, 6.0, 8.5)
+        };
         let ddx = if x < x0 { x0 - x } else { (x - x1).max(0) };
         let dx = f64::from(ddx) * 8.0 / reach;
         let dz = f64::from(if z > z1 { z - z1 } else { 0 }) * 8.0 / self.span(22, 6.0, 8.5);
         // In front of the facade the hill runs out over a different distance each side.
         let front = if z < FACADE {
-            f64::from(FACADE - z) * if left { self.span(23, 0.9, 2.0) } else { self.span(24, 0.9, 2.0) }
+            f64::from(FACADE - z)
+                * if left {
+                    self.span(23, 0.9, 2.0)
+                } else {
+                    self.span(24, 0.9, 2.0)
+                }
         } else {
             0.0
         };
-        let d = (dx * dx + dz * dz + front * front).sqrt() + 1.5 * self.noise(f64::from(x), f64::from(z), 4.5, 25);
+        let d = (dx * dx + dz * dz + front * front).sqrt()
+            + 1.5 * self.noise(f64::from(x), f64::from(z), 4.5, 25);
         let mut top = 0;
         if d < 8.0 {
-            let crown = 7.0 + (1.8 * self.noise(f64::from(x), f64::from(z), 7.0, 26) + 0.5).max(0.0);
+            let crown =
+                7.0 + (1.8 * self.noise(f64::from(x), f64::from(z), 7.0, 26) + 0.5).max(0.0);
             top = jround(crown * 0.5 * (1.0 + (std::f64::consts::PI * d.max(0.0) / 8.0).cos()));
         }
         top = top.max(self.mound(x, z, x0, x1, z1));
@@ -247,14 +260,22 @@ impl<'a> Smial<'a> {
         if d >= radius {
             return 0;
         }
-        jround(self.span(49, 4.0, 7.0) * 0.5 * (1.0 + (std::f64::consts::PI * d.max(0.0) / radius).cos()))
+        jround(
+            self.span(49, 4.0, 7.0)
+                * 0.5
+                * (1.0 + (std::f64::consts::PI * d.max(0.0) / radius).cos()),
+        )
     }
 
     /// How far the cutting in front of the wall is open on each side of the door, at the wall.
     fn open_half(&self, left: bool) -> i32 {
         let x0 = self.cx() - self.size.half() - 1;
         let x1 = self.cx() + self.size.half() + 1;
-        let full = if left { self.door_x() - x0 - 1 } else { x1 - self.door_x() - 1 };
+        let full = if left {
+            self.door_x() - x0 - 1
+        } else {
+            x1 - self.door_x() - 1
+        };
         4 + self.style(if left { 40 } else { 41 }, (full - 3).max(1))
     }
 
@@ -267,7 +288,8 @@ impl<'a> Smial<'a> {
         }
         let left = x < self.door_x();
         let spread = self.span(if left { 42 } else { 43 }, 0.0, 1.3);
-        f64::from((x - self.door_x()).abs()) <= f64::from(self.open_half(left)) + f64::from(FACADE - 1 - z) * spread
+        f64::from((x - self.door_x()).abs())
+            <= f64::from(self.open_half(left)) + f64::from(FACADE - 1 - z) * spread
     }
 
     /// A number between `min` and `max` from the seed and `salt`.
@@ -288,8 +310,16 @@ impl<'a> Smial<'a> {
         let lerp = |t: f64, a: f64, b: f64| a + t * (b - a);
         lerp(
             tz,
-            lerp(tx, self.lattice(ix, iz, salt), self.lattice(ix + 1, iz, salt)),
-            lerp(tx, self.lattice(ix, iz + 1, salt), self.lattice(ix + 1, iz + 1, salt)),
+            lerp(
+                tx,
+                self.lattice(ix, iz, salt),
+                self.lattice(ix + 1, iz, salt),
+            ),
+            lerp(
+                tx,
+                self.lattice(ix, iz + 1, salt),
+                self.lattice(ix + 1, iz + 1, salt),
+            ),
         )
     }
 
@@ -300,7 +330,8 @@ impl<'a> Smial<'a> {
 
     /// A number in [0, n) from the seed and `salt`.
     fn style(&self, salt: i32, n: i32) -> i32 {
-        let h = (self.seed() ^ i64::from(salt).wrapping_mul(0x632B_E59B_D9B4_E019)).wrapping_mul(GOLDEN);
+        let h = (self.seed() ^ i64::from(salt).wrapping_mul(0x632B_E59B_D9B4_E019))
+            .wrapping_mul(GOLDEN);
         ((h as u64) >> 33).rem_euclid(n as u64) as i32
     }
 
@@ -320,11 +351,18 @@ impl<'a> Smial<'a> {
         Look {
             front,
             arch: front != Front::Earth && self.style(2, 4) != 0,
-            frame: [DoorFrame::Stone, DoorFrame::Timber, DoorFrame::Brick][self.style(3, 3) as usize],
+            frame: [DoorFrame::Stone, DoorFrame::Timber, DoorFrame::Brick]
+                [self.style(3, 3) as usize],
             round_windows: self.style(4, 3) != 0,
             windows: layouts[self.style(5, layouts.len() as i32) as usize],
             drape: self.style(6, 2) == 0,
-            fence: [Fence::Oak, Fence::Spruce, Fence::Birch, Fence::Hedge, Fence::Wall][self.style(7, 5) as usize],
+            fence: [
+                Fence::Oak,
+                Fence::Spruce,
+                Fence::Birch,
+                Fence::Hedge,
+                Fence::Wall,
+            ][self.style(7, 5) as usize],
             path: [PathKind::Dirt, PathKind::Gravel, PathKind::Stepping][self.style(8, 3) as usize],
             flip: self.style(9, 2) == 0,
             lamps: self.style(10, 3),
@@ -341,7 +379,11 @@ impl<'a> Smial<'a> {
 const GOLDEN: i64 = 0x9E37_79B9_7F4A_7C15_u64 as i64;
 
 fn fieldstone(b: &mut Builder) -> BlockSpec {
-    id(if b.chance(0.4) { "minecraft:mossy_cobblestone" } else { "minecraft:cobblestone" })
+    id(if b.chance(0.4) {
+        "minecraft:mossy_cobblestone"
+    } else {
+        "minecraft:cobblestone"
+    })
 }
 
 fn carpet(color: &str) -> BlockSpec {
@@ -365,8 +407,16 @@ pub fn build(p: &HobbitPiece, b: &mut Builder) {
     build_garden(&s, b, &look, s.door_x(), x0, x1);
     build_facade(&s, b, &look, s.door_x(), x0, x1);
 
-    let hx0 = if s.size == Size::Small { cx - h } else { cx - 5 };
-    let hx1 = if s.size == Size::Large { cx + 5 } else { cx + h };
+    let hx0 = if s.size == Size::Small {
+        cx - h
+    } else {
+        cx - 5
+    };
+    let hx1 = if s.size == Size::Large {
+        cx + 5
+    } else {
+        cx + h
+    };
     furnish_hall(&s, b, cx, hx0, hx1, iz0, iz1);
     if s.size != Size::Small {
         furnish_pantry(b, cx - h, cx - 7, iz0, iz1);
@@ -389,7 +439,11 @@ fn build_hill(s: &Smial, b: &mut Builder) {
             let bank = z < FACADE && (s.garden(x - 1, z) || s.garden(x + 1, z));
             ground_id(b, x, z, "minecraft:dirt");
             for y in 1..top {
-                let state = if bank { bank_block(s, x, z, y) } else { id("minecraft:dirt") };
+                let state = if bank {
+                    bank_block(s, x, z, y)
+                } else {
+                    id("minecraft:dirt")
+                };
                 b.set(x, y, z, state);
             }
             b.set(x, top, z, id("minecraft:grass_block"));
@@ -403,7 +457,16 @@ fn build_hill(s: &Smial, b: &mut Builder) {
             } else if meadow > 0.35 && roll < 400 {
                 flower(b, x, top + 1, z);
             } else if roll < 300 + (meadow * 300.0) as i32 {
-                b.set(x, top + 1, z, id(if roll % 7 == 0 { "minecraft:fern" } else { "minecraft:short_grass" }));
+                b.set(
+                    x,
+                    top + 1,
+                    z,
+                    id(if roll % 7 == 0 {
+                        "minecraft:fern"
+                    } else {
+                        "minecraft:short_grass"
+                    }),
+                );
             } else {
                 b.set(x, top + 1, z, air());
             }
@@ -413,9 +476,18 @@ fn build_hill(s: &Smial, b: &mut Builder) {
 
 /// A block in a wing's bare bank beside the garden: earth, with boulders in patches.
 fn bank_block(s: &Smial, x: i32, z: i32, y: i32) -> BlockSpec {
-    let rock = s.noise(f64::from(z) + f64::from(x) * 7.0, f64::from(y) * 1.5, 2.5, 31);
+    let rock = s.noise(
+        f64::from(z) + f64::from(x) * 7.0,
+        f64::from(y) * 1.5,
+        2.5,
+        31,
+    );
     if rock > 0.3 {
-        return id(if s.mix(x, y, z, 3) == 0 { "minecraft:mossy_cobblestone" } else { "minecraft:stone" });
+        return id(if s.mix(x, y, z, 3) == 0 {
+            "minecraft:mossy_cobblestone"
+        } else {
+            "minecraft:stone"
+        });
     }
     let roll = s.mix(x, y, z, 10);
     id(if roll < 6 {
@@ -427,7 +499,16 @@ fn bank_block(s: &Smial, x: i32, z: i32, y: i32) -> BlockSpec {
     })
 }
 
-fn build_rooms(s: &Smial, b: &mut Builder, cx: i32, x0: i32, x1: i32, iz0: i32, iz1: i32, back: i32) {
+fn build_rooms(
+    s: &Smial,
+    b: &mut Builder,
+    cx: i32,
+    x0: i32,
+    x1: i32,
+    iz0: i32,
+    iz1: i32,
+    back: i32,
+) {
     let h = s.size.half();
     let oak = id("minecraft:oak_planks");
     b.fill(x0, 0, FACADE, x1, 0, back, id("minecraft:spruce_planks"));
@@ -440,7 +521,15 @@ fn build_rooms(s: &Smial, b: &mut Builder, cx: i32, x0: i32, x1: i32, iz0: i32, 
     // Ceiling beams and the posts holding them up.
     let mut z = iz0 + 1;
     while z <= iz1 {
-        b.fill(cx - h, 5, z, cx + h, 5, z, pillar("minecraft:stripped_spruce_log", Axis::X));
+        b.fill(
+            cx - h,
+            5,
+            z,
+            cx + h,
+            5,
+            z,
+            pillar("minecraft:stripped_spruce_log", Axis::X),
+        );
         b.fill(x0, 1, z, x0, 4, z, pillar("minecraft:spruce_log", Axis::Y));
         b.fill(x1, 1, z, x1, 4, z, pillar("minecraft:spruce_log", Axis::Y));
         z += 3;
@@ -475,11 +564,35 @@ fn build_rooms(s: &Smial, b: &mut Builder, cx: i32, x0: i32, x1: i32, iz0: i32, 
     b.fill(cx - 2, 1, back, cx + 2, 4, back, HEARTH_STONE.base());
     b.set(cx, 1, back, id("minecraft:campfire").facing(OUT));
     b.set(cx, 2, back, air());
-    b.fill(cx - 1, 1, back + 1, cx + 1, 2, back + 1, HEARTH_STONE.base());
+    b.fill(
+        cx - 1,
+        1,
+        back + 1,
+        cx + 1,
+        2,
+        back + 1,
+        HEARTH_STONE.base(),
+    );
     let chimney = s.hill_top(cx, back + 1).max(4) + 2;
-    b.fill(cx, 3, back + 1, cx, chimney, back + 1, id("minecraft:bricks"));
+    b.fill(
+        cx,
+        3,
+        back + 1,
+        cx,
+        chimney,
+        back + 1,
+        id("minecraft:bricks"),
+    );
     b.set(cx, chimney + 1, back + 1, id("minecraft:campfire"));
-    b.fill(cx - 2, 3, iz1, cx + 2, 3, iz1, slab("minecraft:spruce_slab", true));
+    b.fill(
+        cx - 2,
+        3,
+        iz1,
+        cx + 2,
+        3,
+        iz1,
+        slab("minecraft:spruce_slab", true),
+    );
     candles(b, cx - 2, 4, iz1);
     pot(b, cx - 1, 4, iz1);
     candles(b, cx + 1, 4, iz1);
@@ -504,14 +617,22 @@ fn build_facade(s: &Smial, b: &mut Builder, look: &Look, cx: i32, x0: i32, x1: i
             let state = if y > top {
                 earth(s, x, y)
             } else if y == 1 {
-                if look.front == Front::Earth { id("minecraft:coarse_dirt") } else { fieldstone(b) }
+                if look.front == Front::Earth {
+                    id("minecraft:coarse_dirt")
+                } else {
+                    fieldstone(b)
+                }
             } else {
                 wall(s, look.front, x, y, top, cx, x0, x1)
             };
             b.set(x, y, FACADE, state);
         }
         // The cut turf lip only where the hill comes down to it; where it rises higher, more bare earth.
-        let lip = if s.hill_top(x, FACADE) > 6 { earth(s, x, 6) } else { SMIAL_TURF_WALL.base() };
+        let lip = if s.hill_top(x, FACADE) > 6 {
+            earth(s, x, 6)
+        } else {
+            SMIAL_TURF_WALL.base()
+        };
         b.set(x, 6, FACADE, lip);
     }
 
@@ -547,7 +668,10 @@ fn build_facade(s: &Smial, b: &mut Builder, look: &Look, cx: i32, x0: i32, x1: i
     }
 
     for &offset in look.windows {
-        if cx + offset < x0 + 2 || cx + offset > x1 - 2 || offset.abs() + 1 > s.open_half(offset < 0) {
+        if cx + offset < x0 + 2
+            || cx + offset > x1 - 2
+            || offset.abs() + 1 > s.open_half(offset < 0)
+        {
             continue; // past the end of the wall, or behind the hill where it wraps round the wall
         }
         if look.round_windows {
@@ -559,7 +683,10 @@ fn build_facade(s: &Smial, b: &mut Builder, look: &Look, cx: i32, x0: i32, x1: i
 
     // Leaves spilling over the turf lip here and there.
     if look.drape {
-        let l = [leaves("minecraft:azalea_leaves"), leaves("minecraft:flowering_azalea_leaves")];
+        let l = [
+            leaves("minecraft:azalea_leaves"),
+            leaves("minecraft:flowering_azalea_leaves"),
+        ];
         for x in x0..=x1 {
             let roll = s.mix(x, 6, FACADE - 1, 6);
             if roll < 3 && s.garden(x, FACADE - 1) {
@@ -617,7 +744,11 @@ fn wall(s: &Smial, front: Front, x: i32, y: i32, top: i32, cx: i32, x0: i32, x1:
                 "minecraft:andesite"
             })
         }
-        Front::Mud => id(if y == top { "minecraft:mud_bricks" } else { "minecraft:packed_mud" }),
+        Front::Mud => id(if y == top {
+            "minecraft:mud_bricks"
+        } else {
+            "minecraft:packed_mud"
+        }),
         Front::Daub => {
             if y == top {
                 TIMBERED_WATTLE_AND_DAUB.base()
@@ -641,7 +772,15 @@ fn wall(s: &Smial, front: Front, x: i32, y: i32, top: i32, cx: i32, x0: i32, x1:
 
 /// A square window three wide and two high, under a little trapdoor hood.
 fn square_window(b: &mut Builder, x: i32) {
-    b.fill(x - 1, 2, FACADE, x + 1, 3, FACADE, id("minecraft:glass_pane"));
+    b.fill(
+        x - 1,
+        2,
+        FACADE,
+        x + 1,
+        3,
+        FACADE,
+        id("minecraft:glass_pane"),
+    );
     b.fill(
         x - 1,
         4,
@@ -681,7 +820,11 @@ fn build_garden(s: &Smial, b: &mut Builder, look: &Look, cx: i32, x0: i32, x1: i
             PathKind::Gravel => "minecraft:gravel",
             PathKind::Stepping => {
                 if z % 2 == 0 {
-                    if s.mix(cx, 0, z, 2) == 0 { "minecraft:cobblestone" } else { "minecraft:mossy_cobblestone" }
+                    if s.mix(cx, 0, z, 2) == 0 {
+                        "minecraft:cobblestone"
+                    } else {
+                        "minecraft:mossy_cobblestone"
+                    }
                 } else {
                     "minecraft:dirt_path"
                 }
@@ -722,7 +865,16 @@ fn build_garden(s: &Smial, b: &mut Builder, look: &Look, cx: i32, x0: i32, x1: i
                 } else {
                     let roll = b.next_float();
                     if roll < 0.3 {
-                        b.set(x, 1, z, id(if roll < 0.2 { "minecraft:pumpkin" } else { "minecraft:melon" }));
+                        b.set(
+                            x,
+                            1,
+                            z,
+                            id(if roll < 0.2 {
+                                "minecraft:pumpkin"
+                            } else {
+                                "minecraft:melon"
+                            }),
+                        );
                     } else if roll < 0.55 {
                         b.set(x, 1, z, id("minecraft:sweet_berry_bush").int("age", 3));
                     } else if roll < 0.75 {
@@ -734,10 +886,25 @@ fn build_garden(s: &Smial, b: &mut Builder, look: &Look, cx: i32, x0: i32, x1: i
     }
 
     // A water butt by the door and a bench against the wall, on either side.
-    b.set(cx - 2 * near, 1, FACADE - 1, id("minecraft:water_cauldron").int("level", 3));
+    b.set(
+        cx - 2 * near,
+        1,
+        FACADE - 1,
+        id("minecraft:water_cauldron").int("level", 3),
+    );
     b.set(cx - 2 * near, 2, FACADE - 1, air());
-    b.set(cx + 2 * near, 1, FACADE - 1, stairs("minecraft:oak_stairs", IN, false));
-    b.set(cx + 3 * near, 1, FACADE - 1, stairs("minecraft:oak_stairs", IN, false));
+    b.set(
+        cx + 2 * near,
+        1,
+        FACADE - 1,
+        stairs("minecraft:oak_stairs", IN, false),
+    );
+    b.set(
+        cx + 3 * near,
+        1,
+        FACADE - 1,
+        stairs("minecraft:oak_stairs", IN, false),
+    );
     b.set(cx + 2 * near, 2, FACADE - 1, air());
     b.set(cx + 3 * near, 2, FACADE - 1, air());
 }
@@ -749,7 +916,15 @@ fn furnish_hall(s: &Smial, b: &mut Builder, cx: i32, hx0: i32, hx1: i32, iz0: i3
     // Rug, table laid with food, and chairs round it.
     let rug = b.pick(RUGS);
     b.fill(cx - 3, 1, tz0 - 1, cx + 3, 1, tz1 + 1, carpet(rug));
-    b.fill(cx - 2, 1, tz0, cx + 2, 1, tz1, slab("minecraft:spruce_slab", true));
+    b.fill(
+        cx - 2,
+        1,
+        tz0,
+        cx + 2,
+        1,
+        tz1,
+        slab("minecraft:spruce_slab", true),
+    );
     for x in cx - 2..=cx + 2 {
         for z in tz0..=tz1 {
             table_food(b, x, 2, z);
@@ -763,7 +938,11 @@ fn furnish_hall(s: &Smial, b: &mut Builder, cx: i32, hx0: i32, hx1: i32, iz0: i3
     }
 
     // Kitchen along the left wall, hams and loaves hanging above it.
-    let start = if s.size == Size::Small { iz0 + 1 } else { iz0 + 2 };
+    let start = if s.size == Size::Small {
+        iz0 + 1
+    } else {
+        iz0 + 2
+    };
     for z in start..iz1 {
         match (z - start) % 5 {
             0 => {
@@ -788,7 +967,11 @@ fn furnish_hall(s: &Smial, b: &mut Builder, cx: i32, hx0: i32, hx1: i32, iz0: i3
     larder(b, hx0, 2, iz1, Dir::East, LARDER);
 
     // A reading nook along the right wall.
-    let start = if s.size == Size::Large { iz0 + 2 } else { iz0 + 1 };
+    let start = if s.size == Size::Large {
+        iz0 + 2
+    } else {
+        iz0 + 1
+    };
     for z in start..iz1 {
         match (z - start) % 4 {
             0 => {
@@ -797,7 +980,12 @@ fn furnish_hall(s: &Smial, b: &mut Builder, cx: i32, hx0: i32, hx1: i32, iz0: i3
                 pot(b, hx1, 3, z);
             }
             1 | 3 => {
-                b.set(hx1, 1, z, stairs("minecraft:spruce_stairs", Dir::East, false));
+                b.set(
+                    hx1,
+                    1,
+                    z,
+                    stairs("minecraft:spruce_stairs", Dir::East, false),
+                );
                 if b.chance(0.5) {
                     frame_item(b, hx1, 3, z, Dir::West, "minecraft:map");
                 }

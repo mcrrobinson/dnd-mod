@@ -3,8 +3,8 @@
 //! calcite between lacquered timbers under Storm Dragonscale roofs.
 
 use super::{
-    CELL, FRONT, BACK, PRAYER_WHEEL, SIDE_WIDTH, DEPTH as TEMPLE_DEPTH, TEMPLAR, candle, dragonborn, foundation,
-    hip_roof, horn, paper_lantern, relief,
+    BACK, CELL, DEPTH as TEMPLE_DEPTH, FRONT, PRAYER_WHEEL, SIDE_WIDTH, TEMPLAR, candle,
+    dragonborn, foundation, hip_roof, horn, paper_lantern, relief,
 };
 use crate::world::layout::block::{BlockSpec, Family};
 use crate::world::layout::builder::Builder;
@@ -55,12 +55,29 @@ pub fn build(b: &mut Builder) {
 
 /// A timber-framed wall from (x1, z1) to (x2, z2), y `y0` to `top`: lacquered posts at its ends and where
 /// `post` says, a lacquered beam on top, a deepslate sill and calcite panels.
-fn frame(b: &mut Builder, x1: i32, z1: i32, x2: i32, z2: i32, y0: i32, top: i32, post: &dyn Fn(i32) -> bool) {
+fn frame(
+    b: &mut Builder,
+    x1: i32,
+    z1: i32,
+    x2: i32,
+    z2: i32,
+    y0: i32,
+    top: i32,
+    post: &dyn Fn(i32) -> bool,
+) {
     let axis = if x1 == x2 { Axis::Z } else { Axis::X };
-    let (from, to) = if axis == Axis::Z { (z1.min(z2), z1.max(z2)) } else { (x1.min(x2), x1.max(x2)) };
+    let (from, to) = if axis == Axis::Z {
+        (z1.min(z2), z1.max(z2))
+    } else {
+        (x1.min(x2), x1.max(x2))
+    };
     let beam = TEMPLE_LACQUER_PLANKS.base();
     for along in from..=to {
-        let (x, z) = if axis == Axis::Z { (x1, along) } else { (along, z1) };
+        let (x, z) = if axis == Axis::Z {
+            (x1, along)
+        } else {
+            (along, z1)
+        };
         let is_post = along == from || along == to || post(along);
         for y in y0..=top {
             let state = if is_post || y == top {
@@ -76,7 +93,16 @@ fn frame(b: &mut Builder, x1: i32, z1: i32, x2: i32, z2: i32, y0: i32, top: i32,
 }
 
 /// The four walls of a box from (x1, z1) to (x2, z2).
-fn frame_box(b: &mut Builder, x1: i32, z1: i32, x2: i32, z2: i32, y0: i32, top: i32, post: &dyn Fn(i32) -> bool) {
+fn frame_box(
+    b: &mut Builder,
+    x1: i32,
+    z1: i32,
+    x2: i32,
+    z2: i32,
+    y0: i32,
+    top: i32,
+    post: &dyn Fn(i32) -> bool,
+) {
     frame(b, x1, z1, x1, z2, y0, top, post);
     frame(b, x2, z1, x2, z2, y0, top, post);
     frame(b, x1, z1, x2, z1, y0, top, post);
@@ -97,12 +123,28 @@ fn hall(b: &mut Builder, lacquer: Family) {
             b.set(x, 0, z, b_(floor));
         }
     }
-    frame(b, WEST, HALL_FRONT, WEST, HALL_BACK, 1, top, &|a| a % 4 == 3);
-    frame(b, EAST, HALL_FRONT, EAST, HALL_BACK, 1, top, &|a| a % 4 == 3);
-    frame(b, WEST, HALL_FRONT, EAST, HALL_FRONT, 1, top, &|a| (a - CORRIDOR).abs() == 2);
-    frame(b, WEST, HALL_BACK, EAST, HALL_BACK, 1, top, &|a| (a - CORRIDOR).abs() == 2);
+    frame(b, WEST, HALL_FRONT, WEST, HALL_BACK, 1, top, &|a| {
+        a % 4 == 3
+    });
+    frame(b, EAST, HALL_FRONT, EAST, HALL_BACK, 1, top, &|a| {
+        a % 4 == 3
+    });
+    frame(b, WEST, HALL_FRONT, EAST, HALL_FRONT, 1, top, &|a| {
+        (a - CORRIDOR).abs() == 2
+    });
+    frame(b, WEST, HALL_BACK, EAST, HALL_BACK, 1, top, &|a| {
+        (a - CORRIDOR).abs() == 2
+    });
     // A flat lacquered ceiling under the roof.
-    b.fill(WEST + 1, top, HALL_FRONT + 1, EAST - 1, top, HALL_BACK - 1, lacquer.base());
+    b.fill(
+        WEST + 1,
+        top,
+        HALL_FRONT + 1,
+        EAST - 1,
+        top,
+        HALL_BACK - 1,
+        lacquer.base(),
+    );
 
     // The rooms either side of the corridor, behind the cross-hall.
     for z in ROOMS[0] - 1..HALL_BACK {
@@ -110,7 +152,11 @@ fn hall(b: &mut Builder, lacquer: Family) {
         for x in WEST + 1..EAST {
             let inner = (x - CORRIDOR).abs() == 1;
             if x != CORRIDOR && (inner || cross_wall) {
-                let block = if inner && !cross_wall { "minecraft:calcite" } else { "minecraft:polished_deepslate" };
+                let block = if inner && !cross_wall {
+                    "minecraft:calcite"
+                } else {
+                    "minecraft:polished_deepslate"
+                };
                 b.fill(x, 1, z, x, top - 1, z, b_(block));
             }
         }
@@ -155,7 +201,11 @@ fn hall(b: &mut Builder, lacquer: Family) {
         for x in WEST + 1..EAST {
             let peak = HALL_EAVE + (x - WEST).min(EAST - x) - 1;
             for y in HALL_EAVE..=peak {
-                let block = if x == CORRIDOR || y == HALL_EAVE { lacquer.base() } else { b_("minecraft:calcite") };
+                let block = if x == CORRIDOR || y == HALL_EAVE {
+                    lacquer.base()
+                } else {
+                    b_("minecraft:calcite")
+                };
                 b.set(x, y, z, block);
             }
         }
@@ -183,7 +233,15 @@ fn gable(b: &mut Builder, z1: i32, z2: i32, y: i32, tiles: Family) {
         }
     }
     let crest = y + last + 2;
-    b.fill(CORRIDOR, crest, z1 + 1, CORRIDOR, crest, z2 - 1, b_("minecraft:polished_blackstone_brick_wall"));
+    b.fill(
+        CORRIDOR,
+        crest,
+        z1 + 1,
+        CORRIDOR,
+        crest,
+        z2 - 1,
+        b_("minecraft:polished_blackstone_brick_wall"),
+    );
     b.set(CORRIDOR, crest, z1, horn(FRONT));
     b.set(CORRIDOR, crest, z2, horn(BACK));
 }
@@ -196,9 +254,23 @@ fn room(b: &mut Builder, side: i32, z0: i32, cell: bool) {
     b.air(door, 1, z0 + 1, door, 2, z0 + 1);
     if cell {
         // A monk's cell: a red-lacquered floor.
-        b.fill(wall.min(inside), 0, z0, wall.max(inside), 0, z0 + 2, TEMPLE_LACQUER_PLANKS.base());
+        b.fill(
+            wall.min(inside),
+            0,
+            z0,
+            wall.max(inside),
+            0,
+            z0 + 2,
+            TEMPLE_LACQUER_PLANKS.base(),
+        );
         b.bed(wall, 1, z0, Dir::North, "red");
-        b.chest(wall, 1, z0 + 2, if side < 0 { Dir::East } else { Dir::West }, CELL);
+        b.chest(
+            wall,
+            1,
+            z0 + 2,
+            if side < 0 { Dir::East } else { Dir::West },
+            CELL,
+        );
         let c = candle(b, "minecraft:red_candle");
         b.set(inside, 1, z0 + 2, c);
     } else {
@@ -208,7 +280,15 @@ fn room(b: &mut Builder, side: i32, z0: i32, cell: bool) {
     }
     // A lattice window in the outer wall.
     let outer = if side < 0 { WEST } else { EAST };
-    b.fill(outer, 2, z0 + 1, outer, 3, z0 + 1, TEMPLE_LACQUER_PLANKS.fence());
+    b.fill(
+        outer,
+        2,
+        z0 + 1,
+        outer,
+        3,
+        z0 + 1,
+        TEMPLE_LACQUER_PLANKS.fence(),
+    );
 }
 
 // --- The covered walk ---------------------------------------------------------------------------------------
@@ -219,9 +299,19 @@ fn walk(b: &mut Builder, lacquer: Family) {
         for x in [CORRIDOR - 1, CORRIDOR + 1] {
             b.set(x, 0, z, b_("minecraft:deepslate_tiles"));
             b.fill(x, 1, z, x, 3, z, lacquer.fence());
-            b.set(x, 4, z, lacquer.stairs(if x < CORRIDOR { Dir::East } else { Dir::West }, false));
+            b.set(
+                x,
+                4,
+                z,
+                lacquer.stairs(if x < CORRIDOR { Dir::East } else { Dir::West }, false),
+            );
         }
-        b.set(CORRIDOR, 4, z, BlockSpec::new(lacquer.slab).with("type", "double"));
+        b.set(
+            CORRIDOR,
+            4,
+            z,
+            BlockSpec::new(lacquer.slab).with("type", "double"),
+        );
     }
     b.set(CORRIDOR, 3, HALL_BACK + 2, paper_lantern(true));
 }
@@ -233,16 +323,45 @@ fn tower(b: &mut Builder, lacquer: Family) {
     let posts = |a: i32| a == CORRIDOR || a == mid;
     for x in WEST..=EAST {
         for z in TOWER_FRONT..=TOWER_BACK {
-            let floor = if (x + z) % 2 == 0 { "minecraft:deepslate_tiles" } else { "minecraft:polished_deepslate" };
+            let floor = if (x + z) % 2 == 0 {
+                "minecraft:deepslate_tiles"
+            } else {
+                "minecraft:polished_deepslate"
+            };
             b.set(x, 0, z, b_(floor));
         }
     }
 
     // Storey 1, the library: 9 by 9, a door from the walk, lattice windows either side of each face's post.
-    frame_box(b, WEST, TOWER_FRONT, EAST, TOWER_BACK, 1, STOREY_2 - 2, &posts);
+    frame_box(
+        b,
+        WEST,
+        TOWER_FRONT,
+        EAST,
+        TOWER_BACK,
+        1,
+        STOREY_2 - 2,
+        &posts,
+    );
     for d in [-2, 2] {
-        b.fill(CORRIDOR + d, 3, TOWER_FRONT, CORRIDOR + d, 4, TOWER_FRONT, lacquer.fence());
-        b.fill(CORRIDOR + d, 3, TOWER_BACK, CORRIDOR + d, 4, TOWER_BACK, lacquer.fence());
+        b.fill(
+            CORRIDOR + d,
+            3,
+            TOWER_FRONT,
+            CORRIDOR + d,
+            4,
+            TOWER_FRONT,
+            lacquer.fence(),
+        );
+        b.fill(
+            CORRIDOR + d,
+            3,
+            TOWER_BACK,
+            CORRIDOR + d,
+            4,
+            TOWER_BACK,
+            lacquer.fence(),
+        );
         b.fill(WEST, 3, mid + d, WEST, 4, mid + d, lacquer.fence());
         b.fill(EAST, 3, mid + d, EAST, 4, mid + d, lacquer.fence());
     }
@@ -257,40 +376,139 @@ fn tower(b: &mut Builder, lacquer: Family) {
             if ring && !(dz == -2 && dx.abs() <= 1) {
                 let corner = dx.abs() == 2 && dz.abs() == 2;
                 b.set(CORRIDOR + dx, 1, table + dz, b_("minecraft:bookshelf"));
-                let upper = if corner { candle(b, "minecraft:white_candle") } else { b_("minecraft:bookshelf") };
+                let upper = if corner {
+                    candle(b, "minecraft:white_candle")
+                } else {
+                    b_("minecraft:bookshelf")
+                };
                 b.set(CORRIDOR + dx, 2, table + dz, upper);
             }
         }
     }
-    b.fill(WEST + 1, 1, TOWER_BACK - 1, EAST - 3, 2, TOWER_BACK - 1, b_("minecraft:bookshelf"));
+    b.fill(
+        WEST + 1,
+        1,
+        TOWER_BACK - 1,
+        EAST - 3,
+        2,
+        TOWER_BACK - 1,
+        b_("minecraft:bookshelf"),
+    );
     b.set(CORRIDOR, STOREY_2 - 2, table, paper_lantern(true));
     // The floor of the reading room, with a ladder up through it on a post in the back corner.
-    b.fill(WEST + 1, STOREY_2 - 1, TOWER_FRONT + 1, EAST - 1, STOREY_2 - 1, TOWER_BACK - 1, lacquer.base());
-    b.fill(EAST - 2, 1, TOWER_BACK - 1, EAST - 2, STOREY_2 - 2, TOWER_BACK - 1, lacquer.base());
+    b.fill(
+        WEST + 1,
+        STOREY_2 - 1,
+        TOWER_FRONT + 1,
+        EAST - 1,
+        STOREY_2 - 1,
+        TOWER_BACK - 1,
+        lacquer.base(),
+    );
+    b.fill(
+        EAST - 2,
+        1,
+        TOWER_BACK - 1,
+        EAST - 2,
+        STOREY_2 - 2,
+        TOWER_BACK - 1,
+        lacquer.base(),
+    );
     for y in 1..STOREY_2 {
-        b.set(EAST - 2, y, TOWER_BACK - 2, b_("minecraft:ladder").facing(FRONT));
+        b.set(
+            EAST - 2,
+            y,
+            TOWER_BACK - 2,
+            b_("minecraft:ladder").facing(FRONT),
+        );
     }
-    hip_roof(b, WEST - 1, TOWER_FRONT - 1, EAST + 1, TOWER_BACK + 1, STOREY_2 - 1, &[0, 0], tiles, true);
+    hip_roof(
+        b,
+        WEST - 1,
+        TOWER_FRONT - 1,
+        EAST + 1,
+        TOWER_BACK + 1,
+        STOREY_2 - 1,
+        &[0, 0],
+        tiles,
+        true,
+    );
 
     // Storey 2, the reading room: 7 by 7, lecterns back to back, a shelf and a candle.
-    frame_box(b, WEST + 1, TOWER_FRONT + 1, EAST - 1, TOWER_BACK - 1, STOREY_2, STOREY_3 - 2, &posts);
+    frame_box(
+        b,
+        WEST + 1,
+        TOWER_FRONT + 1,
+        EAST - 1,
+        TOWER_BACK - 1,
+        STOREY_2,
+        STOREY_3 - 2,
+        &posts,
+    );
     for d in [-2, 2] {
         b.set(CORRIDOR + d, STOREY_2 + 2, TOWER_FRONT + 1, lacquer.fence());
         b.set(CORRIDOR + d, STOREY_2 + 2, TOWER_BACK - 1, lacquer.fence());
         b.set(WEST + 1, STOREY_2 + 2, mid + d, lacquer.fence());
         b.set(EAST - 1, STOREY_2 + 2, mid + d, lacquer.fence());
     }
-    b.set(CORRIDOR, STOREY_2, mid - 1, b_("minecraft:lectern").facing(FRONT).flag("has_book", false));
-    b.set(CORRIDOR, STOREY_2, mid + 1, b_("minecraft:lectern").facing(BACK).flag("has_book", false));
-    b.fill(WEST + 2, STOREY_2, mid - 1, WEST + 2, STOREY_2 + 1, mid + 1, b_("minecraft:bookshelf"));
+    b.set(
+        CORRIDOR,
+        STOREY_2,
+        mid - 1,
+        b_("minecraft:lectern")
+            .facing(FRONT)
+            .flag("has_book", false),
+    );
+    b.set(
+        CORRIDOR,
+        STOREY_2,
+        mid + 1,
+        b_("minecraft:lectern").facing(BACK).flag("has_book", false),
+    );
+    b.fill(
+        WEST + 2,
+        STOREY_2,
+        mid - 1,
+        WEST + 2,
+        STOREY_2 + 1,
+        mid + 1,
+        b_("minecraft:bookshelf"),
+    );
     let c = candle(b, "minecraft:white_candle");
     b.set(WEST + 2, STOREY_2 + 2, mid, c);
     b.set(CORRIDOR, STOREY_3 - 2, mid, paper_lantern(true));
-    b.fill(WEST + 2, STOREY_3 - 1, TOWER_FRONT + 2, EAST - 2, STOREY_3 - 1, TOWER_BACK - 2, lacquer.base());
-    hip_roof(b, WEST, TOWER_FRONT, EAST, TOWER_BACK, STOREY_3 - 1, &[0, 0], tiles, true);
+    b.fill(
+        WEST + 2,
+        STOREY_3 - 1,
+        TOWER_FRONT + 2,
+        EAST - 2,
+        STOREY_3 - 1,
+        TOWER_BACK - 2,
+        lacquer.base(),
+    );
+    hip_roof(
+        b,
+        WEST,
+        TOWER_FRONT,
+        EAST,
+        TOWER_BACK,
+        STOREY_3 - 1,
+        &[0, 0],
+        tiles,
+        true,
+    );
 
     // Storey 3: 5 by 5 and closed, under the pyramid roof and its horned finial.
-    frame_box(b, WEST + 2, TOWER_FRONT + 2, EAST - 2, TOWER_BACK - 2, STOREY_3, STOREY_3 + 2, &posts);
+    frame_box(
+        b,
+        WEST + 2,
+        TOWER_FRONT + 2,
+        EAST - 2,
+        TOWER_BACK - 2,
+        STOREY_3,
+        STOREY_3 + 2,
+        &posts,
+    );
     for d in [-1, 1] {
         b.set(CORRIDOR + d, STOREY_3 + 1, TOWER_FRONT + 2, lacquer.fence());
         b.set(CORRIDOR + d, STOREY_3 + 1, TOWER_BACK - 2, lacquer.fence());
@@ -298,9 +516,24 @@ fn tower(b: &mut Builder, lacquer: Family) {
         b.set(EAST - 2, STOREY_3 + 1, mid + d, lacquer.fence());
     }
     let roof_y = STOREY_3 + 3;
-    hip_roof(b, WEST + 1, TOWER_FRONT + 1, EAST - 1, TOWER_BACK - 1, roof_y, &[0, 0, 1, 2], tiles, true);
+    hip_roof(
+        b,
+        WEST + 1,
+        TOWER_FRONT + 1,
+        EAST - 1,
+        TOWER_BACK - 1,
+        roof_y,
+        &[0, 0, 1, 2],
+        tiles,
+        true,
+    );
     b.set(CORRIDOR, roof_y + 3, mid, b_("minecraft:gold_block"));
-    b.set(CORRIDOR, roof_y + 4, mid, b_("minecraft:polished_blackstone_wall"));
+    b.set(
+        CORRIDOR,
+        roof_y + 4,
+        mid,
+        b_("minecraft:polished_blackstone_wall"),
+    );
     b.set(CORRIDOR, roof_y + 5, mid, horn(Dir::Up));
     // Paper lanterns hung under the lowest eaves' corners.
     for x in [WEST - 1, EAST + 1] {

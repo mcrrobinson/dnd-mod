@@ -15,7 +15,10 @@
 pub mod client;
 pub mod model;
 
-use mod_api::{AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, LevelRef, ServerHost, SoundSource, Tag};
+use mod_api::{
+    AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, LevelRef, ServerHost,
+    SoundSource, Tag,
+};
 
 use crate::core::nbt;
 use crate::quest::host as qh;
@@ -128,7 +131,10 @@ fn update(host: &mut dyn ServerHost, player: PlayerId, f: impl FnOnce(&mut Music
 
 /// Java `BossMusic.send`: the fight track a boss bar the player sees wants, or None when it's gone.
 pub fn set_bar_track(host: &mut dyn ServerHost, player: PlayerId, bar: &str, track: Option<&str>) {
-    util::log_info("BossMusic", format!("bar {bar} track {}", track.unwrap_or("off")));
+    util::log_info(
+        "BossMusic",
+        format!("bar {bar} track {}", track.unwrap_or("off")),
+    );
     update(host, player, |s| match track {
         Some(t) => {
             if let Some(entry) = s.bars.iter_mut().find(|(b, _)| b == bar) {
@@ -162,14 +168,25 @@ fn play_sting(host: &mut dyn ServerHost, player: PlayerId, sound: &str, ticks: i
 pub fn dungeon_sting(host: &mut dyn ServerHost, players: &[PlayerId], sting: u8) {
     let dungeon = sting == STING_DUNGEON_CLEARED;
     let (sound, ticks) = if dungeon {
-        ("dndclasses:sting.dungeon_cleared", model::DUNGEON_CLEARED_TICKS)
+        (
+            "dndclasses:sting.dungeon_cleared",
+            model::DUNGEON_CLEARED_TICKS,
+        )
     } else {
         ("dndclasses:sting.room_cleared", model::ROOM_CLEARED_TICKS)
     };
     for p in players {
         util::log_info(
             "DungeonMusic",
-            format!("sting {} to {}", if dungeon { "dungeon_cleared" } else { "room_cleared" }, qh::name(host, *p)),
+            format!(
+                "sting {} to {}",
+                if dungeon {
+                    "dungeon_cleared"
+                } else {
+                    "room_cleared"
+                },
+                qh::name(host, *p)
+            ),
         );
         play_sting(host, *p, sound, ticks);
     }
@@ -186,7 +203,12 @@ pub fn special_fired(host: &mut dyn ServerHost, player: PlayerId, class: &str) {
 // ------------------------------------------------------------------ server checks
 
 fn structure_matches(host: &dyn ServerHost, structure: &str, tag: &str) -> bool {
-    qh::in_tag(host, "minecraft:worldgen/structure", structure, tag.trim_start_matches('#'))
+    qh::in_tag(
+        host,
+        "minecraft:worldgen/structure",
+        structure,
+        tag.trim_start_matches('#'),
+    )
 }
 
 /// Inside a fortress's overall bounds, or within the margins of them. `structures_at` only answers for one
@@ -234,12 +256,18 @@ fn near_spawner(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> bool {
     let r = SPAWNER_RANGE;
     let min = [pos[0] - r, pos[1] - r, pos[2] - r];
     let max = [pos[0] + r, pos[1] + r, pos[2] + r];
-    level.block_entities(host, min, max).unwrap_or_default().iter().any(|b| {
-        b.id == "minecraft:mob_spawner" && {
-            let d = (0..3).map(|i| f64::from(b.pos[i] - pos[i]).powi(2)).sum::<f64>();
-            d < f64::from(r * r)
-        }
-    })
+    level
+        .block_entities(host, min, max)
+        .unwrap_or_default()
+        .iter()
+        .any(|b| {
+            b.id == "minecraft:mob_spawner" && {
+                let d = (0..3)
+                    .map(|i| f64::from(b.pos[i] - pos[i]).powi(2))
+                    .sum::<f64>();
+                d < f64::from(r * r)
+            }
+        })
 }
 
 fn in_dungeon(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> bool {
@@ -256,9 +284,15 @@ pub fn server_tick(host: &mut dyn ServerHost, tick: u64) {
         return;
     }
     for p in host.players().server_players() {
-        let (Some(level), Some(pos)) = (p.level(host), p.entity().block_position(host)) else { continue };
+        let (Some(level), Some(pos)) = (p.level(host), p.entity().block_position(host)) else {
+            continue;
+        };
         let fortress = near_fortress(host, level, pos);
-        let theme = if fortress { model::GENERIC } else { theme_at(host, level, pos) };
+        let theme = if fortress {
+            model::GENERIC
+        } else {
+            theme_at(host, level, pos)
+        };
         let dungeon = !fortress && (theme != model::GENERIC || in_dungeon(host, level, pos));
         update(host, p.uuid(), |s| {
             s.theme = if dungeon { theme } else { model::GENERIC };
@@ -276,10 +310,13 @@ mod tests {
     fn real_fights_win_over_the_mood() {
         let mut s = MusicState::default();
         assert_eq!(s.bar_track(), None);
-        s.bars.push((MOOD_BAR.into(), "dndclasses:music.night".into()));
+        s.bars
+            .push((MOOD_BAR.into(), "dndclasses:music.night".into()));
         assert_eq!(s.bar_track(), Some("dndclasses:music.night"));
-        s.bars.push(("boss".into(), "dndclasses:music.lich_fight".into()));
-        s.bars.push(("raid".into(), "dndclasses:music.goblin_raid".into()));
+        s.bars
+            .push(("boss".into(), "dndclasses:music.lich_fight".into()));
+        s.bars
+            .push(("raid".into(), "dndclasses:music.goblin_raid".into()));
         assert_eq!(s.bar_track(), Some("dndclasses:music.lich_fight"));
         let back = decode(&encode(&s).unwrap()).unwrap();
         assert_eq!(back, s);

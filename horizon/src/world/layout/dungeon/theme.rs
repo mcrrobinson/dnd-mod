@@ -1,11 +1,11 @@
 //! Dungeon themes and their palettes (Java `DungeonTheme`), room roles (Java `dungeon/RoomRole`) and the
 //! data every piece of one dungeon shares.
 
-use crate::world::layout::block::{BlockSpec, soul_lantern, lantern};
+use crate::world::layout::block::{BlockSpec, lantern, soul_lantern};
 use crate::world::layout::dir::Dir;
 use crate::world::layout::families::{
-    CRACKED_RUNIC_DEEPSLATE_BRICKS, MOSSY_RUNIC_DEEPSLATE_BRICKS, OSSUARY_BRICKS, RUNIC_DEEPSLATE_BRICKS,
-    SCRAP_LASHED_PLANKS, TARNISHED_GILDING,
+    CRACKED_RUNIC_DEEPSLATE_BRICKS, MOSSY_RUNIC_DEEPSLATE_BRICKS, OSSUARY_BRICKS,
+    RUNIC_DEEPSLATE_BRICKS, SCRAP_LASHED_PLANKS, TARNISHED_GILDING,
 };
 use crate::world::layout::random::JavaRandom;
 
@@ -36,7 +36,10 @@ impl Theme {
 
     /// `DungeonTheme.byId`: unknown ids are the Crypt.
     pub fn by_id(id: &str) -> Theme {
-        Self::ALL.into_iter().find(|t| t.id() == id).unwrap_or(Theme::Crypt)
+        Self::ALL
+            .into_iter()
+            .find(|t| t.id() == id)
+            .unwrap_or(Theme::Crypt)
     }
 
     pub fn min_tier(self) -> i32 {
@@ -366,7 +369,10 @@ impl RoomRole {
 
     /// Side rooms hang off the main path.
     pub fn branch(self) -> bool {
-        matches!(self, RoomRole::Secret | RoomRole::SideVault | RoomRole::Reliquary)
+        matches!(
+            self,
+            RoomRole::Secret | RoomRole::SideVault | RoomRole::Reliquary
+        )
     }
 }
 

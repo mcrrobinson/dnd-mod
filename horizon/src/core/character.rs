@@ -92,7 +92,14 @@ pub enum Ability {
 }
 
 impl Ability {
-    pub const ALL: [Ability; 6] = [Ability::Str, Ability::Dex, Ability::Con, Ability::Int, Ability::Wis, Ability::Cha];
+    pub const ALL: [Ability; 6] = [
+        Ability::Str,
+        Ability::Dex,
+        Ability::Con,
+        Ability::Int,
+        Ability::Wis,
+        Ability::Cha,
+    ];
 
     /// "STR", as used in class_info.json and commands.
     pub fn short_key(self) -> &'static str {
@@ -162,7 +169,10 @@ mod tests {
 
     #[test]
     fn codec_round_trips() {
-        let c = Character { class: DndClass::Paladin, race: DndRace::Dwarf };
+        let c = Character {
+            class: DndClass::Paladin,
+            race: DndRace::Dwarf,
+        };
         assert_eq!(decode(&encode(&c).unwrap()).unwrap(), c);
     }
 }

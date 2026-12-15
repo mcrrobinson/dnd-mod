@@ -81,7 +81,11 @@ pub fn on_use(host: &mut dyn ServerHost, player: PlayerRef, trap: &dyn Trap) -> 
         return false;
     }
     if !trap.is_armed(host) {
-        let key = if trap.is_disarmed(host) { "trap.dndclasses.already_disarmed" } else { "trap.dndclasses.already_spent" };
+        let key = if trap.is_disarmed(host) {
+            "trap.dndclasses.already_disarmed"
+        } else {
+            "trap.dndclasses.already_spent"
+        };
         let _ = player.action_bar(host, Label::tr(key).to_text());
         return true;
     }
@@ -91,39 +95,77 @@ pub fn on_use(host: &mut dyn ServerHost, player: PlayerRef, trap: &dyn Trap) -> 
 
 /// The Thieves' Tools roll against the trap.
 pub fn attempt(host: &mut dyn ServerHost, player: PlayerRef, trap: &dyn Trap) -> Roll {
-    let roll = checks::skill(host, player, Skill::ThievesTools, trap.dc(), &["trap"]).label(DISARM).roll(host);
+    let roll = checks::skill(host, player, Skill::ThievesTools, trap.dc(), &["trap"])
+        .label(DISARM)
+        .roll(host);
     let name = Label::tr(trap.name_key());
     let level = player.entity().level(host);
     let at = trap.pos();
-    let centre = [f64::from(at[0]) + 0.5, f64::from(at[1]) + 0.5, f64::from(at[2]) + 0.5];
+    let centre = [
+        f64::from(at[0]) + 0.5,
+        f64::from(at[1]) + 0.5,
+        f64::from(at[2]) + 0.5,
+    ];
     if roll.succeeded() {
-        let key = if roll.outcome == Outcome::Critical { "skill.dndclasses.disarm.critical" } else { "skill.dndclasses.disarm.success" };
+        let key = if roll.outcome == Outcome::Critical {
+            "skill.dndclasses.disarm.critical"
+        } else {
+            "skill.dndclasses.disarm.success"
+        };
         hud::show(host, player, &roll, Label::tr_args(key, vec![name]));
         trap.disarm(host);
         if let Some(l) = level {
-            l.play_sound(host, "minecraft:block.tripwire.detach", centre, mod_api::SoundSource::Blocks, 1.0, 1.2);
+            l.play_sound(
+                host,
+                "minecraft:block.tripwire.detach",
+                centre,
+                mod_api::SoundSource::Blocks,
+                1.0,
+                1.2,
+            );
         }
-        let parts = if trap.is_dart() { ("minecraft:arrow", DART_DROPS) } else { ("minecraft:redstone", 1) };
+        let parts = if trap.is_dart() {
+            ("minecraft:arrow", DART_DROPS)
+        } else {
+            ("minecraft:redstone", 1)
+        };
         give(host, player, parts.0, parts.1);
-        let xp = if !player.is_creative(host).unwrap_or(false) && trap.claim_disarm_reward(host) { xp(trap.tier()) } else { 0 };
+        let xp = if !player.is_creative(host).unwrap_or(false) && trap.claim_disarm_reward(host) {
+            xp(trap.tier())
+        } else {
+            0
+        };
         if xp > 0 {
             add_xp(host, player, xp);
         }
-        log(format!("[Trap] {} disarmed the trap at {at:?}: +{xp} class XP", Creature::player(player).name(host)));
+        log(format!(
+            "[Trap] {} disarmed the trap at {at:?}: +{xp} class XP",
+            Creature::player(player).name(host)
+        ));
         return roll;
     }
     let fumble = roll.outcome == Outcome::Fumble;
     trap.trigger(host, Some(player.entity()));
     let rearmed = fumble && trap.rearm_nearest_spent(host, &format!("fumbled disarm at {at:?}"));
-    let key = if rearmed { "skill.dndclasses.disarm.fumble" } else { "skill.dndclasses.disarm.failure" };
+    let key = if rearmed {
+        "skill.dndclasses.disarm.fumble"
+    } else {
+        "skill.dndclasses.disarm.failure"
+    };
     hud::show(host, player, &roll, Label::tr_args(key, vec![name]));
     roll
 }
 
 fn give(host: &mut dyn ServerHost, player: PlayerRef, item: &str, count: u32) {
-    let Ok(id) = mod_api::Identifier::parse(item) else { return };
-    let Some(key) = host.item_key(&id) else { return };
-    let Some(stack) = ItemStack::new(key, count) else { return };
+    let Ok(id) = mod_api::Identifier::parse(item) else {
+        return;
+    };
+    let Some(key) = host.item_key(&id) else {
+        return;
+    };
+    let Some(stack) = ItemStack::new(key, count) else {
+        return;
+    };
     // TODO(horizon-api): `give_stack` refuses when the inventory is full; Java dropped the rest at the player's feet.
     let _ = player.give_stack(host, stack);
 }

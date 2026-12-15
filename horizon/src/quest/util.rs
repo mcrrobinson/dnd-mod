@@ -3,8 +3,8 @@
 //! `QuestJson`). Every parse failure is an `Err(String)` naming the field, which the loader logs
 //! next to the file name, as the Java's `IllegalArgumentException` messages are.
 
-use mod_api::serde_json::{Map, Value};
 use mod_api::Text;
+use mod_api::serde_json::{Map, Value};
 use mod_api::text::{TextClick, TextContent, TextHover};
 
 /// A player UUID as hooks hand it over (same as `core::mana::PlayerId`).
@@ -92,7 +92,11 @@ pub fn tr(key: impl Into<String>, args: Vec<Text>) -> Text {
 
 /// `Text.translatableWithFallback(key, fallback, args)`.
 pub fn tr_or(key: impl Into<String>, fallback: impl Into<String>, args: Vec<Text>) -> Text {
-    Text::new(TextContent::Translatable { key: key.into(), fallback: Some(fallback.into()), arguments: args })
+    Text::new(TextContent::Translatable {
+        key: key.into(),
+        fallback: Some(fallback.into()),
+        arguments: args,
+    })
 }
 
 /// An empty component to append to (`Text.empty()`).
@@ -149,7 +153,11 @@ impl TextExt for Text {
 
 /// "+5" / "-3".
 pub fn signed(delta: i32) -> String {
-    if delta > 0 { format!("+{delta}") } else { delta.to_string() }
+    if delta > 0 {
+        format!("+{delta}")
+    } else {
+        delta.to_string()
+    }
 }
 
 /// A name for a tag or id path: `dndclasses:bounty/undead` becomes "undead" (Java `shortName`).
@@ -166,9 +174,14 @@ pub fn split_id(id: &str) -> (&str, &str) {
 /// The canonical `ns:path` form of an id, or an error naming `what`.
 pub fn parse_id(value: &str, what: &str) -> ParseResult<String> {
     let (ns, path) = split_id(value);
-    let ok_ns = !ns.is_empty() && ns.chars().all(|c| matches!(c, 'a'..='z' | '0'..='9' | '_' | '-' | '.'));
-    let ok_path =
-        !path.is_empty() && path.chars().all(|c| matches!(c, 'a'..='z' | '0'..='9' | '_' | '-' | '.' | '/'));
+    let ok_ns = !ns.is_empty()
+        && ns
+            .chars()
+            .all(|c| matches!(c, 'a'..='z' | '0'..='9' | '_' | '-' | '.'));
+    let ok_path = !path.is_empty()
+        && path
+            .chars()
+            .all(|c| matches!(c, 'a'..='z' | '0'..='9' | '_' | '-' | '.' | '/'));
     if ok_ns && ok_path && value.matches(':').count() <= 1 {
         Ok(format!("{ns}:{path}"))
     } else {
@@ -239,12 +252,16 @@ fn component(value: &Value, depth: usize) -> Option<Text> {
         }
         Value::Object(obj) => {
             let mut text = if let Some(s) = obj.get("text") {
-                lit(s.as_str().map(str::to_owned).unwrap_or_else(|| s.to_string()))
+                lit(s
+                    .as_str()
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| s.to_string()))
             } else if let Some(key) = obj.get("translate").and_then(Value::as_str) {
                 let args = match obj.get("with") {
-                    Some(Value::Array(args)) => {
-                        args.iter().map(|a| component(a, depth + 1)).collect::<Option<Vec<_>>>()?
-                    }
+                    Some(Value::Array(args)) => args
+                        .iter()
+                        .map(|a| component(a, depth + 1))
+                        .collect::<Option<Vec<_>>>()?,
                     _ => vec![],
                 };
                 match obj.get("fallback").and_then(Value::as_str) {
@@ -289,7 +306,9 @@ fn component(value: &Value, depth: usize) -> Option<Text> {
 // ------------------------------------------------------------------ JSON fields
 
 pub fn object<'a>(value: Option<&'a Value>, what: &str) -> ParseResult<&'a Map<String, Value>> {
-    value.and_then(Value::as_object).ok_or_else(|| format!("{what} must be an object"))
+    value
+        .and_then(Value::as_object)
+        .ok_or_else(|| format!("{what} must be an object"))
 }
 
 pub fn string(json: &Map<String, Value>, key: &str) -> ParseResult<String> {
@@ -300,7 +319,11 @@ pub fn string(json: &Map<String, Value>, key: &str) -> ParseResult<String> {
 }
 
 pub fn opt_string(json: &Map<String, Value>, key: &str) -> ParseResult<Option<String>> {
-    if json.contains_key(key) { string(json, key).map(Some) } else { Ok(None) }
+    if json.contains_key(key) {
+        string(json, key).map(Some)
+    } else {
+        Ok(None)
+    }
 }
 
 pub fn string_or(json: &Map<String, Value>, key: &str, fallback: &str) -> ParseResult<String> {
@@ -308,22 +331,40 @@ pub fn string_or(json: &Map<String, Value>, key: &str, fallback: &str) -> ParseR
 }
 
 /// A whole number from `min` to `max`, or `fallback` when missing.
-pub fn integer(json: &Map<String, Value>, key: &str, fallback: i32, min: i32, max: i32) -> ParseResult<i32> {
+pub fn integer(
+    json: &Map<String, Value>,
+    key: &str,
+    fallback: i32,
+    min: i32,
+    max: i32,
+) -> ParseResult<i32> {
     let Some(value) = json.get(key) else {
         return Ok(fallback);
     };
-    let v = value.as_f64().ok_or_else(|| format!("field \"{key}\" must be a number"))?;
+    let v = value
+        .as_f64()
+        .ok_or_else(|| format!("field \"{key}\" must be a number"))?;
     if v != v.round() || v < f64::from(min) || v > f64::from(max) {
-        return Err(format!("field \"{key}\" must be a whole number from {min} to {max}"));
+        return Err(format!(
+            "field \"{key}\" must be a whole number from {min} to {max}"
+        ));
     }
     Ok(v as i32)
 }
 
-pub fn number(json: &Map<String, Value>, key: &str, fallback: f64, min: f64, max: f64) -> ParseResult<f64> {
+pub fn number(
+    json: &Map<String, Value>,
+    key: &str,
+    fallback: f64,
+    min: f64,
+    max: f64,
+) -> ParseResult<f64> {
     let Some(value) = json.get(key) else {
         return Ok(fallback);
     };
-    let v = value.as_f64().ok_or_else(|| format!("field \"{key}\" must be a number"))?;
+    let v = value
+        .as_f64()
+        .ok_or_else(|| format!("field \"{key}\" must be a number"))?;
     if v < min || v > max {
         return Err(format!("field \"{key}\" must be from {min} to {max}"));
     }
@@ -333,7 +374,9 @@ pub fn number(json: &Map<String, Value>, key: &str, fallback: f64, min: f64, max
 pub fn boolean(json: &Map<String, Value>, key: &str, fallback: bool) -> ParseResult<bool> {
     match json.get(key) {
         None => Ok(fallback),
-        Some(v) => v.as_bool().ok_or_else(|| format!("field \"{key}\" must be true or false")),
+        Some(v) => v
+            .as_bool()
+            .ok_or_else(|| format!("field \"{key}\" must be true or false")),
     }
 }
 
@@ -350,7 +393,9 @@ pub fn list<T>(
     let Some(value) = json.get(key) else {
         return Ok(Vec::new());
     };
-    let array = value.as_array().ok_or_else(|| format!("field \"{key}\" must be a list"))?;
+    let array = value
+        .as_array()
+        .ok_or_else(|| format!("field \"{key}\" must be a list"))?;
     array
         .iter()
         .enumerate()
@@ -380,7 +425,14 @@ pub fn log_warn(prefix: &str, line: impl AsRef<str>) {
 /// Formats a UUID the way Java prints one (8-4-4-4-12).
 pub fn uuid_string(uuid: PlayerId) -> String {
     let s = format!("{uuid:032x}");
-    format!("{}-{}-{}-{}-{}", &s[0..8], &s[8..12], &s[12..16], &s[16..20], &s[20..32])
+    format!(
+        "{}-{}-{}-{}-{}",
+        &s[0..8],
+        &s[8..12],
+        &s[12..16],
+        &s[16..20],
+        &s[20..32]
+    )
 }
 
 pub fn parse_uuid(s: &str) -> Option<PlayerId> {
@@ -406,12 +458,18 @@ mod tests {
     fn ids() {
         assert_eq!(parse_id("stone", "x").unwrap(), "minecraft:stone");
         assert!(parse_id("Bad:Id", "x").is_err());
-        assert_eq!(registry_name_key("item", "dndclasses:cursed_bone"), "item.dndclasses.cursed_bone");
+        assert_eq!(
+            registry_name_key("item", "dndclasses:cursed_bone"),
+            "item.dndclasses.cursed_bone"
+        );
     }
 
     #[test]
     fn integers_are_checked() {
-        let obj = json!({"a": 3, "b": 2.5, "c": 99}).as_object().unwrap().clone();
+        let obj = json!({"a": 3, "b": 2.5, "c": 99})
+            .as_object()
+            .unwrap()
+            .clone();
         assert_eq!(integer(&obj, "a", 0, 0, 10), Ok(3));
         assert!(integer(&obj, "b", 0, 0, 10).is_err());
         assert!(integer(&obj, "c", 0, 0, 10).is_err());
@@ -422,7 +480,11 @@ mod tests {
     fn text_components() {
         let t = json_text(Some(&json!("quest.x")), "t").unwrap();
         assert_eq!(t.plain(), "quest.x");
-        let t = json_text(Some(&json!({"text": "Hi ", "color": "gold", "extra": [{"text": "there"}]})), "t").unwrap();
+        let t = json_text(
+            Some(&json!({"text": "Hi ", "color": "gold", "extra": [{"text": "there"}]})),
+            "t",
+        )
+        .unwrap();
         assert_eq!(t.plain(), "Hi there");
         assert_eq!(t.style.color.as_deref(), Some("gold"));
     }
@@ -463,5 +525,9 @@ pub fn random_f64() -> f64 {
 
 /// Uniform in [0, bound) (`Random.nextInt(bound)`); 0 for a bound of 0 or less.
 pub fn random_int(bound: i32) -> i32 {
-    if bound <= 0 { 0 } else { (random_u64() % bound as u64) as i32 }
+    if bound <= 0 {
+        0
+    } else {
+        (random_u64() % bound as u64) as i32
+    }
 }

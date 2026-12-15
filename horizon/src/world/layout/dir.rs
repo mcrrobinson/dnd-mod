@@ -139,7 +139,12 @@ pub enum Rotation {
 }
 
 impl Rotation {
-    pub const ALL: [Rotation; 4] = [Rotation::None, Rotation::Cw90, Rotation::Cw180, Rotation::Ccw90];
+    pub const ALL: [Rotation; 4] = [
+        Rotation::None,
+        Rotation::Cw90,
+        Rotation::Cw180,
+        Rotation::Ccw90,
+    ];
 
     pub fn rotate(self, d: Dir) -> Dir {
         match self {
@@ -191,7 +196,8 @@ pub enum Mirror {
 impl Mirror {
     pub fn apply(self, d: Dir) -> Dir {
         match (self, d) {
-            (Mirror::LeftRight, Dir::North | Dir::South) | (Mirror::FrontBack, Dir::East | Dir::West) => d.opposite(),
+            (Mirror::LeftRight, Dir::North | Dir::South)
+            | (Mirror::FrontBack, Dir::East | Dir::West) => d.opposite(),
             _ => d,
         }
     }

@@ -111,7 +111,11 @@ fn locate(site: &mut dyn Site) -> Option<Start> {
     let y = columns.ground(x, z);
     let mut start = planner::plan(&mut columns, x, y, z);
     if desolate {
-        start.pieces = start.pieces.into_iter().map(|p| Arc::new(Desolate(p)) as Arc<dyn Piece>).collect();
+        start.pieces = start
+            .pieces
+            .into_iter()
+            .map(|p| Arc::new(Desolate(p)) as Arc<dyn Piece>)
+            .collect();
     }
     Some(start)
 }
@@ -142,10 +146,14 @@ fn load(kind: &str, f: &PieceData) -> Result<Arc<dyn Piece>, String> {
         grounds::Grounds::KIND => Arc::new(grounds::Grounds {
             bbox: super::canvas::BBox::new(f.get_pos("Min")?, f.get_pos("Max")?),
         }),
-        heart::HeartTree::KIND => Arc::new(heart::HeartTree { origin: f.get_pos("O")?, seed: f.get_long("Seed")? }),
-        heart::SpeakersHall::KIND => {
-            Arc::new(heart::SpeakersHall { origin: f.get_pos("O")?, seed: f.get_long("Seed")? })
-        }
+        heart::HeartTree::KIND => Arc::new(heart::HeartTree {
+            origin: f.get_pos("O")?,
+            seed: f.get_long("Seed")?,
+        }),
+        heart::SpeakersHall::KIND => Arc::new(heart::SpeakersHall {
+            origin: f.get_pos("O")?,
+            seed: f.get_long("Seed")?,
+        }),
         talan::Talan::KIND => Arc::new(talan::Talan {
             origin: f.get_pos("O")?,
             platform: f.get_int("Platform")?,
@@ -157,14 +165,25 @@ fn load(kind: &str, f: &PieceData) -> Result<Arc<dyn Piece>, String> {
             deck: f.get_int("Deck")?,
             seed: f.get_long("Seed")?,
         }),
-        ground::Moonwell::KIND => Arc::new(ground::Moonwell { origin: f.get_pos("O")?, seed: f.get_long("Seed")? }),
-        ground::ArcheryGlade::KIND => {
-            Arc::new(ground::ArcheryGlade { origin: f.get_pos("O")?, seed: f.get_long("Seed")? })
-        }
-        ground::Garden::KIND => Arc::new(ground::Garden { origin: f.get_pos("O")?, seed: f.get_long("Seed")? }),
+        ground::Moonwell::KIND => Arc::new(ground::Moonwell {
+            origin: f.get_pos("O")?,
+            seed: f.get_long("Seed")?,
+        }),
+        ground::ArcheryGlade::KIND => Arc::new(ground::ArcheryGlade {
+            origin: f.get_pos("O")?,
+            seed: f.get_long("Seed")?,
+        }),
+        ground::Garden::KIND => Arc::new(ground::Garden {
+            origin: f.get_pos("O")?,
+            seed: f.get_long("Seed")?,
+        }),
         other => return Err(format!("unknown elven enclave piece {other}")),
     };
-    Ok(if f.get_bool("Desolate") { Arc::new(Desolate(piece)) } else { piece })
+    Ok(if f.get_bool("Desolate") {
+        Arc::new(Desolate(piece))
+    } else {
+        piece
+    })
 }
 
 #[cfg(test)]
@@ -193,16 +212,35 @@ mod tests {
         testing::assert_round_trip(&ELVEN_ENCLAVE, &start);
         let [x, y, z] = start.pos;
         // The trunk's middle, the hall's chest and talans with bridges.
-        assert_eq!(rec.blocks.get(&[x, y + 5, z]).map(|b| b.name), Some("dndclasses:stripped_heartwood_log"));
+        assert_eq!(
+            rec.blocks.get(&[x, y + 5, z]).map(|b| b.name),
+            Some("dndclasses:stripped_heartwood_log")
+        );
         let heart_chests = rec
             .block_entities
             .values()
             .filter(|n| n.get("LootTable") == Some(&Nbt::str(base::HEART_LOOT)))
             .count();
         assert_eq!(heart_chests, 1);
-        assert!(start.pieces.iter().filter(|p| p.kind() == talan::Talan::KIND).count() >= 3);
-        assert!(start.pieces.iter().any(|p| p.kind() == bridge::Bridge::KIND));
-        assert!(rec.entities.iter().any(|e| e.get("id") == Some(&Nbt::str("dndclasses:elf_speaker"))));
+        assert!(
+            start
+                .pieces
+                .iter()
+                .filter(|p| p.kind() == talan::Talan::KIND)
+                .count()
+                >= 3
+        );
+        assert!(
+            start
+                .pieces
+                .iter()
+                .any(|p| p.kind() == bridge::Bridge::KIND)
+        );
+        assert!(
+            rec.entities
+                .iter()
+                .any(|e| e.get("id") == Some(&Nbt::str("dndclasses:elf_speaker")))
+        );
         assert!(rec.names().contains("dndclasses:sylvan_glyph_stone"));
     }
 
@@ -215,7 +253,10 @@ mod tests {
         let mut entities = 0;
         for cx in area.min[0].div_euclid(16)..=area.max[0].div_euclid(16) {
             for cz in area.min[2].div_euclid(16)..=area.max[2].div_euclid(16) {
-                let chunk = BBox::new([cx * 16, area.min[1], cz * 16], [cx * 16 + 15, area.max[1], cz * 16 + 15]);
+                let chunk = BBox::new(
+                    [cx * 16, area.min[1], cz * 16],
+                    [cx * 16 + 15, area.max[1], cz * 16 + 15],
+                );
                 let mut rec = Recorder::new(chunk, start.pos[1]);
                 for p in &start.pieces {
                     p.build(&mut rec);
@@ -233,7 +274,11 @@ mod tests {
         let start = enclave(5);
         let desolate = Start {
             pos: start.pos,
-            pieces: start.pieces.into_iter().map(|p| Arc::new(Desolate(p)) as Arc<dyn Piece>).collect(),
+            pieces: start
+                .pieces
+                .into_iter()
+                .map(|p| Arc::new(Desolate(p)) as Arc<dyn Piece>)
+                .collect(),
         };
         testing::assert_round_trip(&ELVEN_ENCLAVE, &desolate);
         let rec = testing::build_all(&desolate);

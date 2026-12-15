@@ -2,15 +2,16 @@
 //! `GatehousePiece`), in the hold's frame: a across, b from the back towards the gate, y = 0 the floor.
 
 use super::{
-    ARMORY_LOOT, BROWN_BEDROLL, CLEAR, DARK_OAK_TAVERN_TABLE, HIDE_RUG, HOARD_LOOT, PALISADE, PIT_A, PIT_B,
-    SPRUCE_TAVERN_BENCH, Sb, TANNED_HIDE_CARPET, TUSK_RACK, WAR_DRUM, WAR_TOTEM, YURT_LOOT, bs, get_facing, skull,
-    stake_wall,
+    ARMORY_LOOT, BROWN_BEDROLL, CLEAR, DARK_OAK_TAVERN_TABLE, HIDE_RUG, HOARD_LOOT, PALISADE,
+    PIT_A, PIT_B, SPRUCE_TAVERN_BENCH, Sb, TANNED_HIDE_CARPET, TUSK_RACK, WAR_DRUM, WAR_TOTEM,
+    YURT_LOOT, bs, get_facing, skull, stake_wall,
 };
 use crate::world::layout::block::{AIR, BlockSpec, lantern, pillar, slab, stairs};
 use crate::world::layout::builder::item_stack;
 use crate::world::layout::dir::{Axis, Dir};
 use crate::world::layout::families::{
-    BLOODTUSK_MUD_BRICKS, GREY_TANNED_HIDE, PAINTED_HIDE, PALE_TANNED_HIDE, SMITHY_SLAG, TANNED_HIDE,
+    BLOODTUSK_MUD_BRICKS, GREY_TANNED_HIDE, PAINTED_HIDE, PALE_TANNED_HIDE, SMITHY_SLAG,
+    TANNED_HIDE,
 };
 use crate::world::layout::place::{self, Layer};
 use crate::world::layout::random::JavaRandom;
@@ -25,8 +26,18 @@ const WARRIOR_ROAM: i32 = 18;
 /// Spots for totems and bone heaps, between the buildings.
 const TOTEM_SPOTS: [[i32; 2]; 6] = [[-17, 7], [17, 7], [-8, -5], [8, -5], [-6, 18], [6, 18]];
 /// Where warriors stand when the hold generates.
-const WARRIOR_SPOTS: [[i32; 2]; 10] =
-    [[-5, -6], [5, -6], [-4, 15], [4, 15], [-9, 5], [8, 7], [-8, -3], [0, 17], [-15, 8], [15, 8]];
+const WARRIOR_SPOTS: [[i32; 2]; 10] = [
+    [-5, -6],
+    [5, -6],
+    [-4, 15],
+    [4, 15],
+    [-9, 5],
+    [8, 7],
+    [-8, -3],
+    [0, 17],
+    [-15, 8],
+    [15, 8],
+];
 
 /// The three-wide road from the middle out of the gate.
 fn on_road(a: i32, b: i32) -> bool {
@@ -53,7 +64,11 @@ pub fn grounds(b: &mut Sb) {
             b.foundation(x, 0, z, bs("minecraft:terracotta"), GROUND_FOUNDATION);
             b.set(x, 0, z, ground_floor(d, r, on_road(x, z)));
             let gate_gap = x.abs() <= 2 && z > 0;
-            if d > f64::from(PALISADE) - 0.5 && d <= f64::from(PALISADE) + 0.5 && !gate_gap && !under_tower(x, z) {
+            if d > f64::from(PALISADE) - 0.5
+                && d <= f64::from(PALISADE) + 0.5
+                && !gate_gap
+                && !under_tower(x, z)
+            {
                 palisade(b, x, z, r, r2);
             }
         }
@@ -79,7 +94,14 @@ pub fn grounds(b: &mut Sb) {
     let warriors = 6 + b.next_int(4);
     let home = b.pos(0, 1, 0);
     for stand in stands.iter().take(warriors as usize) {
-        b.orc(stand[0], 1, stand[1], "dndclasses:orc_warrior", home, WARRIOR_ROAM);
+        b.orc(
+            stand[0],
+            1,
+            stand[1],
+            "dndclasses:orc_warrior",
+            home,
+            WARRIOR_ROAM,
+        );
     }
 }
 
@@ -93,12 +115,21 @@ fn palisade(b: &mut Sb, x: i32, z: i32, r: f32, r2: f32) {
     } else {
         "minecraft:stripped_dark_oak_log"
     };
-    let state = if log.ends_with("_log") { pillar(log, Axis::Y) } else { bs(log) };
+    let state = if log.ends_with("_log") {
+        pillar(log, Axis::Y)
+    } else {
+        bs(log)
+    };
     for y in 1..=WALL_HEIGHT {
         b.set(x, y, z, state);
     }
     if r < 0.9 {
-        b.set(x, WALL_HEIGHT + 1, z, stake_wall(get_facing(f64::from(x), 0.0, f64::from(z))));
+        b.set(
+            x,
+            WALL_HEIGHT + 1,
+            z,
+            stake_wall(get_facing(f64::from(x), 0.0, f64::from(z))),
+        );
     } else if r < 0.95 {
         b.set(x, WALL_HEIGHT + 1, z, bs("minecraft:torch"));
     }
@@ -108,7 +139,11 @@ fn palisade(b: &mut Sb, x: i32, z: i32, r: f32, r2: f32) {
 fn totem(b: &mut Sb, x: i32, z: i32) {
     let skull = skull(&mut b.b.random);
     for y in 1..=4 {
-        let log = if y % 2 == 0 { "minecraft:stripped_dark_oak_log" } else { "minecraft:dark_oak_log" };
+        let log = if y % 2 == 0 {
+            "minecraft:stripped_dark_oak_log"
+        } else {
+            "minecraft:dark_oak_log"
+        };
         b.set(x, y, z, pillar(log, Axis::Y));
     }
     b.set(x, 3, z, bs(WAR_TOTEM).facing(Dir::South));
@@ -174,7 +209,16 @@ pub fn pit(b: &mut Sb) {
             let (a, bb) = (PIT_A + x, PIT_B + z);
             if d <= f64::from(R) + 0.5 {
                 b.air(a, -D + 1, bb, a, 0, bb);
-                b.set(a, -D, bb, bs(if r < 0.85 { "minecraft:sand" } else { "minecraft:red_sand" }));
+                b.set(
+                    a,
+                    -D,
+                    bb,
+                    bs(if r < 0.85 {
+                        "minecraft:sand"
+                    } else {
+                        "minecraft:red_sand"
+                    }),
+                );
                 b.foundation(a, -D, bb, bs("minecraft:sandstone"), 8);
             } else if d <= f64::from(R) + 1.5 {
                 let wall = if r < 0.45 {
@@ -201,16 +245,39 @@ pub fn pit(b: &mut Sb) {
     }
     // Steps down on the gate side.
     for x in -1..=1 {
-        b.fill(PIT_A + x, -D + 1, PIT_B + R, PIT_A + x, -D + 1, PIT_B + R, mud.base());
+        b.fill(
+            PIT_A + x,
+            -D + 1,
+            PIT_B + R,
+            PIT_A + x,
+            -D + 1,
+            PIT_B + R,
+            mud.base(),
+        );
         b.set(PIT_A + x, -D + 2, PIT_B + R, mud.stairs(Dir::South, false));
-        b.set(PIT_A + x, -D + 1, PIT_B + R - 1, mud.stairs(Dir::South, false));
+        b.set(
+            PIT_A + x,
+            -D + 1,
+            PIT_B + R - 1,
+            mud.stairs(Dir::South, false),
+        );
         b.set(PIT_A + x, 0, PIT_B + R + 1, mud.stairs(Dir::South, false));
     }
     // The war drum on the far rim.
     let drum_b = PIT_B - R - 1;
     b.set(PIT_A, 1, drum_b, bs(WAR_DRUM));
-    b.set(PIT_A, 2, drum_b, bs("minecraft:red_banner").int("rotation", 0));
-    b.patterns(PIT_A, 2, drum_b, &[Layer(place::racial("bloodtusk"), "black")]);
+    b.set(
+        PIT_A,
+        2,
+        drum_b,
+        bs("minecraft:red_banner").int("rotation", 0),
+    );
+    b.patterns(
+        PIT_A,
+        2,
+        drum_b,
+        &[Layer(place::racial("bloodtusk"), "black")],
+    );
     b.set(PIT_A - 1, 1, drum_b, bs("minecraft:dark_oak_fence"));
     b.set(PIT_A + 1, 1, drum_b, bs("minecraft:dark_oak_fence"));
     // Torches on posts round the rim.
@@ -253,8 +320,16 @@ fn roof(z: i32) -> BlockSpec {
     if z == RIDGE {
         return bs("minecraft:dark_oak_planks");
     }
-    let stair = if (z - RIDGE).abs() % 2 == 0 { "minecraft:dark_oak_stairs" } else { "minecraft:spruce_stairs" };
-    stairs(stair, if z > RIDGE { Dir::North } else { Dir::South }, false)
+    let stair = if (z - RIDGE).abs() % 2 == 0 {
+        "minecraft:dark_oak_stairs"
+    } else {
+        "minecraft:spruce_stairs"
+    };
+    stairs(
+        stair,
+        if z > RIDGE { Dir::North } else { Dir::South },
+        false,
+    )
 }
 
 /// The end walls: a dark oak frame round spruce below and tanned hide in the gable, the Bloodtusk mark either
@@ -272,7 +347,11 @@ fn gable_ends(b: &mut Sb) {
             }
             b.set(x, 4, z, pillar("minecraft:dark_oak_log", Axis::Z));
             for y in 5..top {
-                let s = if z == RIDGE { pillar("minecraft:dark_oak_log", Axis::Y) } else { TANNED_HIDE.base() };
+                let s = if z == RIDGE {
+                    pillar("minecraft:dark_oak_log", Axis::Y)
+                } else {
+                    TANNED_HIDE.base()
+                };
                 b.set(x, y, z, s);
             }
         }
@@ -298,14 +377,32 @@ pub fn longhouse(b: &mut Sb) {
     const A: i32 = LONG_A;
     for x in -A..=A {
         for z in LONG_BACK..=LONG_FRONT {
-            b.set(x, 0, z, bs(if z % 3 == 0 { "minecraft:dark_oak_planks" } else { "minecraft:spruce_planks" }));
+            b.set(
+                x,
+                0,
+                z,
+                bs(if z % 3 == 0 {
+                    "minecraft:dark_oak_planks"
+                } else {
+                    "minecraft:spruce_planks"
+                }),
+            );
             let top = roof_y(z);
             let long_wall = z == LONG_BACK || z == LONG_FRONT;
             let end_wall = x == -A || x == A;
             for y in 1..top {
                 if end_wall || (long_wall && y <= 3) {
                     let post = (long_wall && (x + A) % 4 == 0) || (end_wall && long_wall);
-                    b.set(x, y, z, if post { pillar("minecraft:dark_oak_log", Axis::Y) } else { bs("minecraft:spruce_planks") });
+                    b.set(
+                        x,
+                        y,
+                        z,
+                        if post {
+                            pillar("minecraft:dark_oak_log", Axis::Y)
+                        } else {
+                            bs("minecraft:spruce_planks")
+                        },
+                    );
                 } else {
                     b.set(x, y, z, AIR);
                 }
@@ -321,13 +418,28 @@ pub fn longhouse(b: &mut Sb) {
     }
     b.set(-3, 2, LONG_FRONT, PAINTED_HIDE.base());
     b.set(3, 2, LONG_FRONT, PAINTED_HIDE.base());
-    b.set(-2, 3, LONG_FRONT + 1, bs("minecraft:wall_torch").facing(Dir::South));
-    b.set(2, 3, LONG_FRONT + 1, bs("minecraft:wall_torch").facing(Dir::South));
+    b.set(
+        -2,
+        3,
+        LONG_FRONT + 1,
+        bs("minecraft:wall_torch").facing(Dir::South),
+    );
+    b.set(
+        2,
+        3,
+        LONG_FRONT + 1,
+        bs("minecraft:wall_torch").facing(Dir::South),
+    );
 
     // The fire pit, benches round it, feasting tables beyond them.
     b.fill(-1, 0, RIDGE, 1, 0, RIDGE + 2, bs("minecraft:blackstone"));
     b.set(0, 1, RIDGE + 1, bs("minecraft:campfire"));
-    let feast = ["minecraft:cooked_beef", "minecraft:cooked_mutton", "minecraft:cooked_porkchop", "minecraft:bone"];
+    let feast = [
+        "minecraft:cooked_beef",
+        "minecraft:cooked_mutton",
+        "minecraft:cooked_porkchop",
+        "minecraft:bone",
+    ];
     for z in RIDGE - 1..=RIDGE + 3 {
         for side in [-1, 1] {
             b.set(side * 4, 1, z, bs(SPRUCE_TAVERN_BENCH).axis(Axis::Z));
@@ -359,11 +471,29 @@ pub fn longhouse(b: &mut Sb) {
         }
     }
     // The War Chief's seat: blackstone and gold on a dais.
-    b.fill(-2, 0, LONG_BACK + 1, 2, 0, SEAT_B + 1, bs("minecraft:polished_blackstone"));
-    b.set(0, 1, SEAT_B, stairs("minecraft:blackstone_stairs", Dir::North, false));
+    b.fill(
+        -2,
+        0,
+        LONG_BACK + 1,
+        2,
+        0,
+        SEAT_B + 1,
+        bs("minecraft:polished_blackstone"),
+    );
+    b.set(
+        0,
+        1,
+        SEAT_B,
+        stairs("minecraft:blackstone_stairs", Dir::North, false),
+    );
     b.set(-1, 1, SEAT_B, bs("minecraft:gold_block"));
     b.set(1, 1, SEAT_B, bs("minecraft:gold_block"));
-    b.set(0, 1, LONG_BACK + 1, bs("minecraft:chiseled_polished_blackstone"));
+    b.set(
+        0,
+        1,
+        LONG_BACK + 1,
+        bs("minecraft:chiseled_polished_blackstone"),
+    );
     b.set(0, 2, LONG_BACK + 1, bs("minecraft:gold_block"));
     b.set(0, 3, LONG_BACK + 1, rack(Dir::South));
     // The Hide Rug before the seat.
@@ -371,9 +501,20 @@ pub fn longhouse(b: &mut Sb) {
     b.war_banner(-2, 3, LONG_BACK + 1, Dir::South);
     b.war_banner(2, 3, LONG_BACK + 1, Dir::South);
     // The hoard (lockpick DC 15) and the chief's barrels.
-    b.container(HOARD_A, 1, HOARD_B, bs("minecraft:chest").facing(Dir::South), HOARD_LOOT);
+    b.container(
+        HOARD_A,
+        1,
+        HOARD_B,
+        bs("minecraft:chest").facing(Dir::South),
+        HOARD_LOOT,
+    );
     b.set(-HOARD_A, 1, HOARD_B, bs("minecraft:barrel").facing(Dir::Up));
-    b.set(-HOARD_A - 1, 1, HOARD_B, bs("minecraft:barrel").facing(Dir::Up));
+    b.set(
+        -HOARD_A - 1,
+        1,
+        HOARD_B,
+        bs("minecraft:barrel").facing(Dir::Up),
+    );
 
     let seat = b.pos(0, 1, SEAT_B + 2);
     b.orc(0, 1, SEAT_B + 2, "dndclasses:orc_war_chief", seat, 6);
@@ -397,7 +538,11 @@ pub fn smithy(b: &mut Sb) {
     const B2: i32 = SMITHY_B2;
     for x in A1..=A2 {
         for z in B1..=B2 {
-            let floor = if b.chance(0.3) { "minecraft:cobbled_deepslate" } else { "minecraft:packed_mud" };
+            let floor = if b.chance(0.3) {
+                "minecraft:cobbled_deepslate"
+            } else {
+                "minecraft:packed_mud"
+            };
             b.set(x, 0, z, bs(floor));
             b.set(x, 5, z, slab("minecraft:dark_oak_slab", false));
         }
@@ -408,14 +553,43 @@ pub fn smithy(b: &mut Sb) {
         }
     }
     // The forge.
-    b.fill(A2, 1, B1 + 1, A2, 4, B2 - 1, bs("minecraft:polished_blackstone_bricks"));
+    b.fill(
+        A2,
+        1,
+        B1 + 1,
+        A2,
+        4,
+        B2 - 1,
+        bs("minecraft:polished_blackstone_bricks"),
+    );
     b.set(A2, 2, 0, bs("minecraft:cracked_polished_blackstone_bricks"));
-    b.set(A2 - 1, 1, -2, bs("minecraft:blast_furnace").facing(Dir::West));
+    b.set(
+        A2 - 1,
+        1,
+        -2,
+        bs("minecraft:blast_furnace").facing(Dir::West),
+    );
     b.set(A2 - 1, 1, 2, bs("minecraft:furnace").facing(Dir::West));
     b.fill(A2 - 1, -1, -1, A2 - 1, -1, 1, bs("minecraft:blackstone"));
     b.fill(A2 - 1, 0, -1, A2 - 1, 0, 1, bs("minecraft:lava"));
-    b.fill(A2 - 2, 0, -1, A2 - 2, 0, 1, bs("minecraft:polished_blackstone"));
-    b.fill(A2 - 2, 1, -1, A2 - 2, 1, 1, slab("minecraft:polished_blackstone_slab", false));
+    b.fill(
+        A2 - 2,
+        0,
+        -1,
+        A2 - 2,
+        0,
+        1,
+        bs("minecraft:polished_blackstone"),
+    );
+    b.fill(
+        A2 - 2,
+        1,
+        -1,
+        A2 - 2,
+        1,
+        1,
+        slab("minecraft:polished_blackstone_slab", false),
+    );
     for z in -1..=1 {
         b.set(A2 - 1, 1, z, bs("minecraft:iron_bars"));
     }
@@ -423,9 +597,20 @@ pub fn smithy(b: &mut Sb) {
     b.set(A2 - 1, 0, 2, bs("minecraft:blackstone"));
     // Tools of the trade.
     b.set(A1 + 3, 1, -3, bs("minecraft:anvil").facing(Dir::North));
-    b.set(A1 + 3, 1, 3, bs("minecraft:grindstone").with("face", "floor"));
+    b.set(
+        A1 + 3,
+        1,
+        3,
+        bs("minecraft:grindstone").with("face", "floor"),
+    );
     b.set(A1 + 1, 1, 3, bs("minecraft:smithing_table"));
-    b.container(A1 + 1, 1, -4, bs("minecraft:chest").facing(Dir::East), ARMORY_LOOT);
+    b.container(
+        A1 + 1,
+        1,
+        -4,
+        bs("minecraft:chest").facing(Dir::East),
+        ARMORY_LOOT,
+    );
     b.set(A1 + 2, 1, -4, bs("minecraft:barrel").facing(Dir::Up));
     b.set(A2 - 1, 4, 0, lantern(true));
 
@@ -482,8 +667,21 @@ pub fn yurt(b: &mut Sb, [ya, yb]: [i32; 2]) {
             let door = wall && to_door > 0.85;
             let painted = wall && to_door < -0.9;
             for y in (if d < 2.5 { 2 } else { 1 })..top {
-                let block = if painted && y == 3 { PAINTED_HIDE.base() } else { hide };
-                b.set(a, y, bb, if wall && !(door && y <= 2) { block } else { AIR });
+                let block = if painted && y == 3 {
+                    PAINTED_HIDE.base()
+                } else {
+                    hide
+                };
+                b.set(
+                    a,
+                    y,
+                    bb,
+                    if wall && !(door && y <= 2) {
+                        block
+                    } else {
+                        AIR
+                    },
+                );
             }
             b.set(a, top, bb, hide);
         }
@@ -492,20 +690,46 @@ pub fn yurt(b: &mut Sb, [ya, yb]: [i32; 2]) {
     for y in 1..YURT_HEIGHT {
         b.set(ya, y, yb, bs("minecraft:spruce_fence"));
     }
-    b.set(ya, YURT_HEIGHT, yb, pillar("minecraft:stripped_spruce_log", Axis::Y));
+    b.set(
+        ya,
+        YURT_HEIGHT,
+        yb,
+        pillar("minecraft:stripped_spruce_log", Axis::Y),
+    );
     // A chest of supplies at the back.
     let back_a = ya - (da * 3.0).round() as i32;
     let back_b = yb - (db * 3.0).round() as i32;
-    b.container(back_a, 1, back_b, bs("minecraft:chest").facing(get_facing(da, 0.0, db)), YURT_LOOT);
+    b.container(
+        back_a,
+        1,
+        back_b,
+        bs("minecraft:chest").facing(get_facing(da, 0.0, db)),
+        YURT_LOOT,
+    );
     // Two bedrolls either side of the pole, heads towards the back.
     let back = get_facing(-da, 0.0, -db);
     for s in [-1, 1] {
         let foot_a = ya + s * (db * 2.0).round() as i32;
         let foot_b = yb - s * (da * 2.0).round() as i32;
-        b.set(foot_a, 1, foot_b, bs(BROWN_BEDROLL).facing(back).with("part", "foot"));
-        b.set(foot_a + back.dx(), 1, foot_b + back.dz(), bs(BROWN_BEDROLL).facing(back).with("part", "head"));
+        b.set(
+            foot_a,
+            1,
+            foot_b,
+            bs(BROWN_BEDROLL).facing(back).with("part", "foot"),
+        );
+        b.set(
+            foot_a + back.dx(),
+            1,
+            foot_b + back.dz(),
+            bs(BROWN_BEDROLL).facing(back).with("part", "head"),
+        );
     }
-    b.set(ya + (da * 2.0).round() as i32, 1, yb + (db * 2.0).round() as i32, bs("minecraft:cauldron"));
+    b.set(
+        ya + (da * 2.0).round() as i32,
+        1,
+        yb + (db * 2.0).round() as i32,
+        bs("minecraft:cauldron"),
+    );
 }
 
 // --- Gatehouse ----------------------------------------------------------------------------------------------
@@ -523,7 +747,11 @@ pub fn gatehouse(b: &mut Sb) {
             for dx in -1..=1 {
                 for dz in -1_i32..=1 {
                     let corner = dx != 0 && dz.abs() == 1;
-                    let log = if corner { "minecraft:dark_oak_log" } else { "minecraft:stripped_dark_oak_log" };
+                    let log = if corner {
+                        "minecraft:dark_oak_log"
+                    } else {
+                        "minecraft:stripped_dark_oak_log"
+                    };
                     b.set(x + dx, y, w + dz, pillar(log, Axis::Y));
                 }
             }
@@ -537,7 +765,12 @@ pub fn gatehouse(b: &mut Sb) {
                 if dx == 0 && dz == -2 {
                     continue;
                 }
-                b.set(x + dx, TOWER_HEIGHT, w + dz, bs("minecraft:dark_oak_planks"));
+                b.set(
+                    x + dx,
+                    TOWER_HEIGHT,
+                    w + dz,
+                    bs("minecraft:dark_oak_planks"),
+                );
                 if dx.abs() == 2 && dz.abs() == 2 {
                     b.set(x + dx, TOWER_HEIGHT + 1, w + dz, stake_wall(Dir::South));
                 }
@@ -548,7 +781,14 @@ pub fn gatehouse(b: &mut Sb) {
         b.war_banner(x, TOWER_HEIGHT - 2, w + 2, Dir::South);
         b.war_banner(x + side, TOWER_HEIGHT - 3, w - 2, Dir::North);
         let post = b.pos(x + side, TOWER_HEIGHT + 1, w);
-        b.orc(x + side, TOWER_HEIGHT + 1, w, "dndclasses:orc_archer", post, 2);
+        b.orc(
+            x + side,
+            TOWER_HEIGHT + 1,
+            w,
+            "dndclasses:orc_archer",
+            post,
+            2,
+        );
     }
     // The gate: posts, a lintel of logs and a row of skulls.
     for y in 1..=5 {
@@ -559,7 +799,11 @@ pub fn gatehouse(b: &mut Sb) {
         b.set(x, 6, w, pillar("minecraft:dark_oak_log", Axis::X));
     }
     for x in -2..=2 {
-        let s = if x == 0 { bs("minecraft:wither_skeleton_skull") } else { skull(&mut b.b.random) };
+        let s = if x == 0 {
+            bs("minecraft:wither_skeleton_skull")
+        } else {
+            skull(&mut b.b.random)
+        };
         b.set(x, 7, w, s);
     }
     b.set(-1, 5, w, lantern(true));

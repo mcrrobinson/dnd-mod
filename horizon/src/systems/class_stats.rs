@@ -43,19 +43,57 @@ pub fn stats(class: DndClass) -> Stats {
             pick_health: Some(25.0),
             ..d
         },
-        DndClass::Bard => Stats { movement_speed: 0.12, max_health: 15.0, pick_health: Some(15.0), ..d },
+        DndClass::Bard => Stats {
+            movement_speed: 0.12,
+            max_health: 15.0,
+            pick_health: Some(15.0),
+            ..d
+        },
         // -33%
-        DndClass::Cleric => Stats { attack_damage: 0.67, ..d },
-        DndClass::Fighter => Stats { attack_damage: 6.0, max_health: 26.0, pick_health: Some(25.0), ..d },
-        DndClass::Monk => Stats { movement_speed: 0.12, attack_speed: 6.0, ..d },
-        DndClass::Paladin => Stats { max_health: 26.0, pick_health: Some(25.0), ..d },
+        DndClass::Cleric => Stats {
+            attack_damage: 0.67,
+            ..d
+        },
+        DndClass::Fighter => Stats {
+            attack_damage: 6.0,
+            max_health: 26.0,
+            pick_health: Some(25.0),
+            ..d
+        },
+        DndClass::Monk => Stats {
+            movement_speed: 0.12,
+            attack_speed: 6.0,
+            ..d
+        },
+        DndClass::Paladin => Stats {
+            max_health: 26.0,
+            pick_health: Some(25.0),
+            ..d
+        },
         DndClass::Ranger => Stats { luck: 5.0, ..d },
-        DndClass::Rogue => Stats { max_health: 14.0, ..d },
+        DndClass::Rogue => Stats {
+            max_health: 14.0,
+            ..d
+        },
         // Necromancers start fragile: 5 HP, only when the class is picked.
-        DndClass::Necromancer => Stats { attack_damage: 0.5, pick_health: Some(5.0), ..d },
-        DndClass::Warlock => Stats { attack_damage: 0.5, ..d },
-        DndClass::Wizard => Stats { max_health: 10.0, pick_health: Some(10.0), ..d },
-        DndClass::Artificer => Stats { movement_speed: 0.12, ..d },
+        DndClass::Necromancer => Stats {
+            attack_damage: 0.5,
+            pick_health: Some(5.0),
+            ..d
+        },
+        DndClass::Warlock => Stats {
+            attack_damage: 0.5,
+            ..d
+        },
+        DndClass::Wizard => Stats {
+            max_health: 10.0,
+            pick_health: Some(10.0),
+            ..d
+        },
+        DndClass::Artificer => Stats {
+            movement_speed: 0.12,
+            ..d
+        },
         _ => d,
     }
 }
@@ -96,7 +134,9 @@ pub fn apply(host: &mut dyn ServerHost, player: PlayerRef, class: DndClass) {
 
 /// A lower max health doesn't lower current health on its own.
 pub fn cap_health(host: &mut dyn ServerHost, player: PlayerRef) {
-    let Some(living) = super::util::living(host, player) else { return };
+    let Some(living) = super::util::living(host, player) else {
+        return;
+    };
     if let (Some(health), Some(max)) = (living.health(host), living.max_health(host))
         && health > max
     {
@@ -105,7 +145,9 @@ pub fn cap_health(host: &mut dyn ServerHost, player: PlayerRef) {
 }
 
 fn set_base(host: &mut dyn ServerHost, player: PlayerRef, attribute: &str, value: f64) {
-    let Some(living) = super::util::living(host, player) else { return };
+    let Some(living) = super::util::living(host, player) else {
+        return;
+    };
     if living.attribute_base(host, attribute) != Some(value) {
         living.set_attribute_base(host, attribute, value);
     }

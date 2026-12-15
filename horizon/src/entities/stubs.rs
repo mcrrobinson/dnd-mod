@@ -1,11 +1,17 @@
 //! The smallest stand-ins for other packages' APIs the mobs call, so this package builds alone.
-//! Each is replaced by the real module when the branches merge.
+//! Each is replaced by the real module when the branches merge (d20 now delegates to the real package).
 
-/// TODO(merge): d20 — `d20::saves`, `d20::conditions`, `d20::grapple`.
+/// The mobs' view of the d20 package: saves, conditions and grapple holds, delegated to [`crate::d20`].
 pub mod d20 {
+    use std::collections::HashMap;
+    use std::sync::{Arc, Mutex};
+
     use mod_api::{EntityRef, ServerHost};
 
     use crate::core::Ability;
+    use crate::d20::conditions::{self, Condition as D20Condition};
+    use crate::d20::grapple;
+    use crate::d20::{Creature, saves};
 
     /// What a save is for (Java `MobSaveInfo.Entry` + `SavingThrow` builder): the lang keys the
     /// lane shows and the tags advantage filters read.
@@ -26,21 +32,31 @@ pub mod d20 {
         pub succeeded: bool,
     }
 
-    /// TODO(merge): d20 — `d20::saves::roll_save`. Until then a plain d20 against the DC with no
-    /// modifier, from the mobs' random, so the mobs' grabs and shoves still resolve.
+    /// Rolls and shows a save through `d20::saves`.
     pub fn roll_save(
         host: &mut dyn ServerHost,
         target: EntityRef,
-        _ability: Ability,
+        ability: Ability,
         dc: i32,
-        _cx: SaveContext<'_>,
+        cx: SaveContext<'_>,
     ) -> SaveResult {
-        let _ = (host, target);
-        let roll = crate::entities::common::rand_int(20) + 1;
+        let creature = Creature::of(host, target);
+        let mut b = saves::of(creature, ability, dc)
+            .source(cx.source)
+            .tags(cx.tags);
+        if !cx.key.is_empty() {
+            b = b.label(cx.key);
+        }
+        if !cx.effect_key.is_empty() {
+            b = b
+                .on_success(cx.effect_key)
+                .on_failure(format!("{}.failure", cx.effect_key).as_str());
+        }
+        let r = b.roll(host);
         SaveResult {
-            roll,
-            total: roll,
-            succeeded: roll >= dc,
+            roll: r.roll.natural,
+            total: r.roll.total(),
+            succeeded: r.succeeded(),
         }
     }
 
@@ -59,32 +75,112 @@ pub mod d20 {
         Paralyzed,
     }
 
-    /// TODO(merge): d20 — `d20::conditions::apply(host, target, condition, source, key, ticks)`.
+    fn to_d20(c: Condition) -> D20Condition {
+        match c {
+            Condition::Prone => D20Condition::Prone,
+            Condition::Frightened => D20Condition::Frightened,
+            Condition::Restrained => D20Condition::Restrained,
+            Condition::Blinded => D20Condition::Blinded,
+            Condition::Stunned => D20Condition::Stunned,
+            Condition::Petrified => D20Condition::Petrified,
+            Condition::Poisoned => D20Condition::Poisoned,
+            Condition::Charmed => D20Condition::Charmed,
+            Condition::Incapacitated => D20Condition::Incapacitated,
+            Condition::Paralyzed => D20Condition::Paralyzed,
+        }
+    }
+
+    /// `d20::conditions::of(target, condition).source(..).key(..).ticks(..).apply(..)`.
     pub fn apply_condition(
-        _host: &mut dyn ServerHost,
+        host: &mut dyn ServerHost,
         target: EntityRef,
         condition: Condition,
         source: Option<EntityRef>,
         key: &str,
         ticks: i32,
     ) {
-        log::debug!(
-            "[dndclasses] condition {condition:?} on {} from {:?} ({key}, {ticks} ticks): d20 not merged",
-            target.id(),
-            source.map(EntityRef::id)
-        );
+        let creature = Creature::of(host, target);
+        let _ = conditions::of(creature, to_d20(condition))
+            .source(host, source)
+            .key(key)
+            .ticks(ticks)
+            .apply(host);
     }
 
-    /// TODO(merge): d20 — `d20::conditions::remove(host, target, condition, source)`.
-    pub fn remove_condition(_host: &mut dyn ServerHost, _target: EntityRef, _condition: Condition, _source: Option<EntityRef>) {}
+    /// Removes the condition `source` gave (any source when None).
+    pub fn remove_condition(
+        host: &mut dyn ServerHost,
+        target: EntityRef,
+        condition: Condition,
+        source: Option<EntityRef>,
+    ) {
+        let creature = Creature::of(host, target);
+        let uuid = source.and_then(|s| s.uuid(host));
+        match uuid {
+            Some(u) => {
+                conditions::remove_from(host, creature, to_d20(condition), Some(u));
+            }
+            None => {
+                conditions::remove(host, creature, to_d20(condition));
+            }
+        }
+    }
 
-    /// TODO(merge): d20 — `d20::grapple::hold(host, victim, holder, dc, lang_key)` (Java
-    /// `Grapple.hold`): the victim may struggle free with jump against `dc`; when it does the d20
-    /// package calls back [`crate::entities::grapple_broken`].
-    pub fn grapple_hold(_host: &mut dyn ServerHost, _victim: EntityRef, _holder: EntityRef, _dc: i32, _key: &str) {}
+    /// A mob holding a victim, answering through [`crate::entities::grapple_holding`] and
+    /// [`crate::entities::grapple_broken`].
+    struct MobHolder {
+        holder: EntityRef,
+    }
 
-    /// TODO(merge): d20 — `d20::grapple::release(host, victim, holder)`.
-    pub fn grapple_release(_host: &mut dyn ServerHost, _victim: EntityRef, _holder: EntityRef) {}
+    impl grapple::Holder for MobHolder {
+        fn is_holding(&self, _host: &mut dyn ServerHost, victim: Creature) -> bool {
+            crate::entities::grapple_holding(self.holder.id(), victim.entity.id())
+        }
+
+        fn break_free(&self, _host: &mut dyn ServerHost, victim: Creature) {
+            crate::entities::grapple_broken(self.holder.id(), victim.entity.id());
+        }
+
+        fn entity(&self) -> Option<EntityRef> {
+            Some(self.holder)
+        }
+    }
+
+    static HOLDERS: Mutex<Option<HashMap<u32, Arc<dyn grapple::Holder>>>> = Mutex::new(None);
+
+    /// One holder per mob, so a release finds the hold it made.
+    fn holder_for(holder: EntityRef) -> Arc<dyn grapple::Holder> {
+        let mut guard = HOLDERS.lock().unwrap_or_else(|e| e.into_inner());
+        guard
+            .get_or_insert_with(HashMap::new)
+            .entry(holder.id())
+            .or_insert_with(|| Arc::new(MobHolder { holder }) as Arc<dyn grapple::Holder>)
+            .clone()
+    }
+
+    /// `d20::grapple::hold`: the victim may struggle free with jump against `dc`.
+    pub fn grapple_hold(
+        host: &mut dyn ServerHost,
+        victim: EntityRef,
+        holder: EntityRef,
+        dc: i32,
+        key: &str,
+    ) {
+        let creature = Creature::of(host, victim);
+        grapple::hold(host, creature, holder_for(holder), dc, key);
+    }
+
+    /// `d20::grapple::release`.
+    pub fn grapple_release(host: &mut dyn ServerHost, victim: EntityRef, holder: EntityRef) {
+        let creature = Creature::of(host, victim);
+        let h = holder_for(holder);
+        grapple::release(host, creature, &h);
+        if let Ok(mut guard) = HOLDERS.lock()
+            && let Some(map) = guard.as_mut()
+        {
+            map.remove(&holder.id());
+        }
+    }
 }
 
 /// TODO(merge): systems — `systems::party`.
@@ -116,7 +212,12 @@ pub mod faction {
     /// TODO(merge): faction — `faction::tier_effects::goblin_may_target(host, goblin, player,
     /// engaged)` (Java `TierEffects.goblinMayTarget`): Hostile standing, provoked, or Unfriendly and
     /// engaged or within parley range. Until then every player is fair game.
-    pub fn goblin_may_target(_host: &dyn Host, _goblin: EntityRef, _player: PlayerRef, _engaged: bool) -> bool {
+    pub fn goblin_may_target(
+        _host: &dyn Host,
+        _goblin: EntityRef,
+        _player: PlayerRef,
+        _engaged: bool,
+    ) -> bool {
         true
     }
 }

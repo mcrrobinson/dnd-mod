@@ -35,7 +35,8 @@ pub struct GearState {
     pub invulnerable: bool,
 }
 
-static GEAR: LazyLock<Mutex<HashMap<i32, GearState>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static GEAR: LazyLock<Mutex<HashMap<i32, GearState>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 
 pub fn update(entity: i32, state: GearState) {
     if let Ok(mut map) = GEAR.lock() {

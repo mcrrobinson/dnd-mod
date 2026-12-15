@@ -3,8 +3,9 @@
 //! bundles only check their support (declarations).
 
 use mod_api::{
-    AnalogOutputEvent, BlockState, Flow, Hand, HasAnalogOutputEvent, InteractionResult, LevelHost, LevelWriteHost,
-    RandomTickEvent, ServerHost, SoundSource, StateForPlacementEvent, Text, UseItemOnEvent, UseWithoutItemEvent,
+    AnalogOutputEvent, BlockState, Flow, Hand, HasAnalogOutputEvent, InteractionResult, LevelHost,
+    LevelWriteHost, RandomTickEvent, ServerHost, SoundSource, StateForPlacementEvent, Text,
+    UseItemOnEvent, UseWithoutItemEvent,
 };
 
 use super::{action_bar, dir_name, horizontal_facing, notify_all, opposite, prop_int, with};
@@ -28,7 +29,10 @@ pub fn comparator(mugs: i32) -> i32 {
 
 fn mugs_text(mugs: i32) -> Text {
     if mugs > 0 {
-        Text::translate("block.dndclasses.ale_cask.mugs", vec![Text::literal(mugs.to_string())])
+        Text::translate(
+            "block.dndclasses.ale_cask.mugs",
+            vec![Text::literal(mugs.to_string())],
+        )
     } else {
         Text::translate("block.dndclasses.ale_cask.dry", vec![])
     }
@@ -46,21 +50,37 @@ struct AleCask;
 #[mod_api::horizon_part]
 impl mod_api::BlockPart for AleCask {
     /// Faces the player (Java `getPlacementState`).
-    fn state_for_placement(&self, level: &dyn LevelHost, event: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
+    fn state_for_placement(
+        &self,
+        level: &dyn LevelHost,
+        event: &mut StateForPlacementEvent<'_>,
+    ) -> Option<Option<BlockState>> {
         let facing = opposite(horizontal_facing(event.context.yaw));
         with(level, event.state, "facing", dir_name(facing)).map(Some)
     }
 
     /// Draw a mug of ale into a glass bottle. Anything else in hand falls through to
     /// `use_without_item`, which reads the cask out (main hand only, as the Java).
-    fn use_item_on(&self, host: &mut dyn ServerHost, event: &mut UseItemOnEvent<'_>) -> Option<InteractionResult> {
+    fn use_item_on(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseItemOnEvent<'_>,
+    ) -> Option<InteractionResult> {
         let click = event.click;
         if !super::stack_is(host, click.stack, GLASS_BOTTLE) {
-            return if click.hand == Hand::Main { None } else { Some(InteractionResult::Pass) };
+            return if click.hand == Hand::Main {
+                None
+            } else {
+                Some(InteractionResult::Pass)
+            };
         }
         let mugs = mugs_of(host, event.state);
         if mugs == 0 {
-            action_bar(host, click.player, Text::translate("block.dndclasses.ale_cask.dry", vec![]));
+            action_bar(
+                host,
+                click.player,
+                Text::translate("block.dndclasses.ale_cask.dry", vec![]),
+            );
             return Some(InteractionResult::Success);
         }
         let player = host.player(click.player)?;
@@ -75,12 +95,23 @@ impl mod_api::BlockPart for AleCask {
         if let Some(less) = less {
             let _ = level.set_block(host, click.pos, less, notify_all());
         }
-        level.play_sound(host, "minecraft:item.bottle.fill", super::centre(click.pos), SoundSource::Blocks, 1.0, 0.8);
+        level.play_sound(
+            host,
+            "minecraft:item.bottle.fill",
+            super::centre(click.pos),
+            SoundSource::Blocks,
+            1.0,
+            0.8,
+        );
         // TODO(horizon-api): `world.emitGameEvent(player, GameEvent.FLUID_PICKUP, pos)`.
         Some(InteractionResult::Success)
     }
 
-    fn use_without_item(&self, host: &mut dyn ServerHost, event: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
         let mugs = mugs_of(host, event.state);
         action_bar(host, event.click.player, mugs_text(mugs));
         Some(InteractionResult::Success)
@@ -113,6 +144,9 @@ mod tests {
 
     #[test]
     fn comparator_levels() {
-        assert_eq!((0..=4).map(comparator).collect::<Vec<_>>(), vec![0, 3, 7, 11, 15]);
+        assert_eq!(
+            (0..=4).map(comparator).collect::<Vec<_>>(),
+            vec![0, 3, 7, 11, 15]
+        );
     }
 }

@@ -37,16 +37,28 @@ fn music_eq(a: &Option<Music>, b: &Option<Music>) -> bool {
     a.as_ref().map(|m| &m.sound) == b.as_ref().map(|m| &m.sound)
 }
 
-fn monster_nearby(host: &dyn ClientHost, player: mod_api::EntityRef, level: mod_api::LevelRef) -> bool {
-    let Some(pos) = player.position(host) else { return false };
+fn monster_nearby(
+    host: &dyn ClientHost,
+    player: mod_api::EntityRef,
+    level: mod_api::LevelRef,
+) -> bool {
+    let Some(pos) = player.position(host) else {
+        return false;
+    };
     let r = model::COMBAT_MONSTER_RANGE;
     let min = [pos[0] - r, pos[1] - r, pos[2] - r];
     let max = [pos[0] + r, pos[1] + r + 2.0, pos[2] + r];
-    level.entities_in(host, min, max).unwrap_or_default().into_iter().any(|e| {
-        // TODO(horizon-api): `classification` is documented server-side; unverified on a client's copy.
-        e.classification(host) == Some(MobCategory::Monster)
-            && host.living(e).is_some_and(|l| l.alive(host).unwrap_or(false))
-    })
+    level
+        .entities_in(host, min, max)
+        .unwrap_or_default()
+        .into_iter()
+        .any(|e| {
+            // TODO(horizon-api): `classification` is documented server-side; unverified on a client's copy.
+            e.classification(host) == Some(MobCategory::Monster)
+                && host
+                    .living(e)
+                    .is_some_and(|l| l.alive(host).unwrap_or(false))
+        })
 }
 
 /// Once a client tick (`client_tick_post`).
@@ -58,9 +70,15 @@ pub fn tick(host: &mut dyn ClientHost) {
         return;
     };
     let c = guard.get_or_insert_with(Client::default);
-    let state: MusicState = MUSIC.get_existing(host, Holder::Player(player.uuid())).ok().flatten().unwrap_or_default();
+    let state: MusicState = MUSIC
+        .get_existing(host, Holder::Player(player.uuid()))
+        .ok()
+        .flatten()
+        .unwrap_or_default();
     let entity = player.entity();
-    let Some(level) = entity.level(host) else { return };
+    let Some(level) = entity.level(host) else {
+        return;
+    };
     let dimension = player.dimension(host).map(|d| d.to_string());
     if dimension != c.dimension {
         c.dimension = dimension.clone();
@@ -74,15 +92,30 @@ pub fn tick(host: &mut dyn ClientHost) {
     }
     let (health, max_health, alive) = host
         .living(entity)
-        .map(|l| (l.health(host).unwrap_or(1.0), l.max_health(host).unwrap_or(1.0), l.alive(host).unwrap_or(true)))
+        .map(|l| {
+            (
+                l.health(host).unwrap_or(1.0),
+                l.max_health(host).unwrap_or(1.0),
+                l.alive(host).unwrap_or(true),
+            )
+        })
         .unwrap_or((1.0, 1.0, true));
     let exempt = !alive
-        || matches!(player.game_mode(host), Some(mod_api::GameMode::Creative | mod_api::GameMode::Spectator));
-    let monster = c.age.is_multiple_of(10).then(|| monster_nearby(host, entity, level));
+        || matches!(
+            player.game_mode(host),
+            Some(mod_api::GameMode::Creative | mod_api::GameMode::Spectator)
+        );
+    let monster = c
+        .age
+        .is_multiple_of(10)
+        .then(|| monster_nearby(host, entity, level));
     let was_low = c.low_health.active;
     let low = c.low_health.tick(health, max_health, monster, exempt);
     if low != was_low {
-        crate::quest::util::log_info("EventMusic", format!("low health {low} ({health}/{max_health})"));
+        crate::quest::util::log_info(
+            "EventMusic",
+            format!("low health {low} ({health}/{max_health})"),
+        );
     }
 
     // Stings and Bard songs.
@@ -119,7 +152,10 @@ pub fn tick(host: &mut dyn ClientHost) {
         };
     }
     // A theme loop doesn't belong outside its dungeon (or in another theme's).
-    let left_theme = c.wanted.as_ref().is_some_and(|m| m.sound.starts_with("dndclasses:music.dungeon_"))
+    let left_theme = c
+        .wanted
+        .as_ref()
+        .is_some_and(|m| m.sound.starts_with("dndclasses:music.dungeon_"))
         && !music_eq(&c.wanted, &wanted);
     if left_theme && current != Event::Dungeon {
         c.silence = c.silence.max(model::AFTER_DUNGEON_SILENCE_TICKS);
@@ -148,7 +184,10 @@ pub fn music(event: &mut MusicEvent<'_>) {
     if !c.active {
         return;
     }
-    let special = event.music.as_ref().is_some_and(|m| model::is_vanilla_special(&m.sound));
+    let special = event
+        .music
+        .as_ref()
+        .is_some_and(|m| model::is_vanilla_special(&m.sound));
     if special && c.current != Some(Event::BossFight) {
         return;
     }

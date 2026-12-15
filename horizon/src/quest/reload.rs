@@ -5,8 +5,8 @@
 use std::sync::Arc;
 
 use mod_api::{
-    FileToIdConverter, Identifier, ReloadApply, ReloadResourceError, ServerReloadContext, ServerReloadListener,
-    ServerReloadListeners,
+    FileToIdConverter, Identifier, ReloadApply, ReloadResourceError, ServerReloadContext,
+    ServerReloadListener, ServerReloadListeners,
 };
 
 /// Parses the folder's files (`id`, bytes) and returns the publish step.
@@ -17,10 +17,17 @@ struct JsonFolder {
 }
 
 impl ServerReloadListener for JsonFolder {
-    fn prepare(&self, context: &ServerReloadContext) -> Result<Box<dyn ReloadApply>, ReloadResourceError> {
+    fn prepare(
+        &self,
+        context: &ServerReloadContext,
+    ) -> Result<Box<dyn ReloadApply>, ReloadResourceError> {
         let files: Vec<(String, Vec<u8>)> = context
             .list()
-            .filter_map(|id| context.read(id).map(|bytes| (id.to_string(), bytes.to_vec())))
+            .filter_map(|id| {
+                context
+                    .read(id)
+                    .map(|bytes| (id.to_string(), bytes.to_vec()))
+            })
             .collect();
         let publish = (self.prepare)(files);
         Ok(<dyn ReloadApply>::new(publish))
@@ -29,11 +36,17 @@ impl ServerReloadListener for JsonFolder {
 
 /// Registers a listener named `dndclasses:<folder>` over `data/*/<folder>/**.json`.
 pub fn add(listeners: &mut dyn ServerReloadListeners, folder: &str, prepare: Prepare) {
-    let (Ok(id), Ok(converter)) = (Identifier::from_parts("dndclasses", folder), FileToIdConverter::json(folder)) else {
+    let (Ok(id), Ok(converter)) = (
+        Identifier::from_parts("dndclasses", folder),
+        FileToIdConverter::json(folder),
+    ) else {
         return;
     };
     if let Err(e) = listeners.add_listener(id, converter, Arc::new(JsonFolder { prepare })) {
-        super::util::log_warn("DnD", format!("could not register the {folder} reload listener: {e:?}"));
+        super::util::log_warn(
+            "DnD",
+            format!("could not register the {folder} reload listener: {e:?}"),
+        );
     }
 }
 

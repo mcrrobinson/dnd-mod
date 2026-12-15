@@ -6,7 +6,7 @@
 use super::{CEILING, FLOOR, dir_from, noise, pos_add};
 use crate::world::layout::block::{AIR, BlockSpec};
 use crate::world::layout::canvas::{BBox, Canvas, Pos};
-use crate::world::layout::{PieceData, Piece};
+use crate::world::layout::{Piece, PieceData};
 use crate::world::underdark::piece::CHAIN;
 
 /// The shaft's open half-width (7 wide); its wall ring, then a two-block shell.
@@ -79,7 +79,11 @@ impl SinkholePiece {
     /// Where your feet are on climbing step k.
     pub fn step_feet(&self, k: i32) -> Pos {
         let cell = ring()[(k % RING_LEN) as usize];
-        [self.bottom[0] + cell[0], ledge_y(k) + 1, self.bottom[2] + cell[1]]
+        [
+            self.bottom[0] + cell[0],
+            ledge_y(k) + 1,
+            self.bottom[2] + cell[1],
+        ]
     }
 
     fn block_at(&self, dx: i32, y: i32, dz: i32, ring: i32, cell: Option<i32>, n: f32) -> Cell {
@@ -93,7 +97,11 @@ impl SinkholePiece {
                 while k < self.steps() {
                     let ly = ledge_y(k);
                     if ly > FLOOR && (y == ly || y == ly - 1) {
-                        return Cell::Set(if y > self.top - 4 { BlockSpec::new("minecraft:tuff") } else { rock(y, n) });
+                        return Cell::Set(if y > self.top - 4 {
+                            BlockSpec::new("minecraft:tuff")
+                        } else {
+                            rock(y, n)
+                        });
                     }
                     k += RING_LEN;
                 }
@@ -102,7 +110,9 @@ impl SinkholePiece {
                     let ox = if dx.abs() == RADIUS { dx.signum() } else { 0 };
                     let oz = if dz.abs() == RADIUS { dz.signum() } else { 0 };
                     if let Some(out) = dir_from(ox, oz) {
-                        return Cell::Set(BlockSpec::new("minecraft:glow_lichen").flag(out.name(), true));
+                        return Cell::Set(
+                            BlockSpec::new("minecraft:glow_lichen").flag(out.name(), true),
+                        );
                     }
                 }
             }
@@ -119,24 +129,40 @@ impl SinkholePiece {
                 return Cell::Set(BlockSpec::new("minecraft:coarse_dirt"));
             }
             if y > self.top - 6 {
-                return Cell::Set(BlockSpec::new(if n < 0.55 { "minecraft:tuff" } else { "minecraft:cobbled_deepslate" }));
+                return Cell::Set(BlockSpec::new(if n < 0.55 {
+                    "minecraft:tuff"
+                } else {
+                    "minecraft:cobbled_deepslate"
+                }));
             }
             return Cell::Set(rock(y, n));
         }
         // The shell.
         if y > self.top {
-            return if ring == WALL + 1 && y <= self.top + 2 { Cell::Set(AIR) } else { Cell::Leave };
+            return if ring == WALL + 1 && y <= self.top + 2 {
+                Cell::Set(AIR)
+            } else {
+                Cell::Leave
+            };
         }
         if y == self.top && ring == WALL + 1 {
             return Cell::Set(BlockSpec::new("minecraft:coarse_dirt"));
         }
-        if y < self.top { Cell::Fill } else { Cell::Leave }
+        if y < self.top {
+            Cell::Fill
+        } else {
+            Cell::Leave
+        }
     }
 }
 
 fn rock(y: i32, n: f32) -> BlockSpec {
     BlockSpec::new(if y < 0 {
-        if n < 0.8 { "minecraft:deepslate" } else { "minecraft:cobbled_deepslate" }
+        if n < 0.8 {
+            "minecraft:deepslate"
+        } else {
+            "minecraft:cobbled_deepslate"
+        }
     } else if n < 0.8 {
         "minecraft:stone"
     } else {
@@ -151,7 +177,10 @@ impl Piece for SinkholePiece {
 
     fn bbox(&self) -> BBox {
         let [x, y, z] = self.bottom;
-        BBox::new([x - SHELL, y, z - SHELL], [x + SHELL, self.top + CLEAR_ABOVE, z + SHELL])
+        BBox::new(
+            [x - SHELL, y, z - SHELL],
+            [x + SHELL, self.top + CLEAR_ABOVE, z + SHELL],
+        )
     }
 
     fn save(&self, out: &mut PieceData) {
@@ -173,7 +202,10 @@ impl Piece for SinkholePiece {
                 }
                 let ring = dx.abs().max(dz.abs());
                 let cell = if ring == RADIUS {
-                    ring_cells.iter().position(|&p| p == [dx, dz]).map(|i| i as i32)
+                    ring_cells
+                        .iter()
+                        .position(|&p| p == [dx, dz])
+                        .map(|i| i as i32)
                 } else {
                     None
                 };
@@ -196,9 +228,15 @@ impl Piece for SinkholePiece {
         for [ox, oz] in [[-1, -1], [1, -1], [1, 1], [-1, 1]] {
             let base = [sx + ox * (WALL + 1), self.top, sz + oz * (WALL + 1)];
             c.set(base, BlockSpec::new("minecraft:cobbled_deepslate"));
-            c.set(pos_add(base, [0, 1, 0]), BlockSpec::new("minecraft:cobbled_deepslate_wall"));
+            c.set(
+                pos_add(base, [0, 1, 0]),
+                BlockSpec::new("minecraft:cobbled_deepslate_wall"),
+            );
             c.set(pos_add(base, [0, 2, 0]), BlockSpec::new(CHAIN));
-            c.set(pos_add(base, [0, 3, 0]), BlockSpec::new("minecraft:lantern").flag("hanging", false));
+            c.set(
+                pos_add(base, [0, 3, 0]),
+                BlockSpec::new("minecraft:lantern").flag("hanging", false),
+            );
         }
     }
 }

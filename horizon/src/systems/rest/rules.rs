@@ -17,15 +17,21 @@ static PVP_DOWNED: OnceLock<BoolGameRuleKey> = OnceLock::new();
 /// `dnd_last_stand` and `dnd_pvp_downed` (Java `dndRests`, `dndChargeTrickleMinutes`,
 /// `dndDeathSaves`, `dndLastStand`, `dndPvpDowned`). Call after `lifecycle::register`.
 pub fn register(r: &mut dyn Registrar) {
-    let bool_rule = |r: &mut dyn Registrar, id: &str, default: bool, slot: &OnceLock<BoolGameRuleKey>| match r
-        .game_rule_bool(id, RULE_CATEGORY, default)
-    {
-        Ok(key) => {
-            let _ = slot.set(key);
-        }
-        Err(e) => log::error!("{id} game rule: {e:?}"),
-    };
-    let int_rule = |r: &mut dyn Registrar, id: &str, default: i32, min: i32, max: i32, slot: &OnceLock<IntGameRuleKey>| {
+    let bool_rule =
+        |r: &mut dyn Registrar, id: &str, default: bool, slot: &OnceLock<BoolGameRuleKey>| match r
+            .game_rule_bool(id, RULE_CATEGORY, default)
+        {
+            Ok(key) => {
+                let _ = slot.set(key);
+            }
+            Err(e) => log::error!("{id} game rule: {e:?}"),
+        };
+    let int_rule = |r: &mut dyn Registrar,
+                    id: &str,
+                    default: i32,
+                    min: i32,
+                    max: i32,
+                    slot: &OnceLock<IntGameRuleKey>| {
         match r.game_rule_int(id, RULE_CATEGORY, default, min, max) {
             Ok(key) => {
                 let _ = slot.set(key);
@@ -34,20 +40,37 @@ pub fn register(r: &mut dyn Registrar) {
         }
     };
     bool_rule(r, "dnd_rests", true, &RESTS);
-    int_rule(r, "dnd_charge_trickle_minutes", 10, 0, 1440, &CHARGE_TRICKLE_MINUTES);
+    int_rule(
+        r,
+        "dnd_charge_trickle_minutes",
+        10,
+        0,
+        1440,
+        &CHARGE_TRICKLE_MINUTES,
+    );
     int_rule(r, "dnd_death_saves", 1, 0, 2, &DEATH_SAVES);
     bool_rule(r, "dnd_last_stand", true, &LAST_STAND);
     bool_rule(r, "dnd_pvp_downed", true, &PVP_DOWNED);
 }
 
-fn read_bool(host: &dyn ServerHost, player: PlayerRef, key: &OnceLock<BoolGameRuleKey>, default: bool) -> bool {
+fn read_bool(
+    host: &dyn ServerHost,
+    player: PlayerRef,
+    key: &OnceLock<BoolGameRuleKey>,
+    default: bool,
+) -> bool {
     match (key.get(), player.level(host)) {
         (Some(k), Some(level)) => level.game_rule_bool(host, *k).unwrap_or(default),
         _ => default,
     }
 }
 
-fn read_int(host: &dyn ServerHost, player: PlayerRef, key: &OnceLock<IntGameRuleKey>, default: i32) -> i32 {
+fn read_int(
+    host: &dyn ServerHost,
+    player: PlayerRef,
+    key: &OnceLock<IntGameRuleKey>,
+    default: i32,
+) -> i32 {
     match (key.get(), player.level(host)) {
         (Some(k), Some(level)) => level.game_rule_int(host, *k).unwrap_or(default),
         _ => default,

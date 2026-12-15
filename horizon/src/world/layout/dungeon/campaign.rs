@@ -3,7 +3,6 @@
 //! obstacle blocks (`d20`). Only what the layout needs is here: the random draws the Java made while building
 //! (so layouts match), the blocks it placed, and the block entity data it handed over, under the Java's NBT keys.
 // TODO(merge): campaign — replace these stand-ins with the campaign package's dungeon types.
-// TODO(merge): d20 — obstacle placement (`ObstaclePlacer.place`) belongs to the d20 package.
 
 use crate::world::layout::block::BlockSpec;
 use crate::world::layout::canvas::{BBox, Canvas, Nbt, Pos};
@@ -15,39 +14,18 @@ use super::theme::RoomRole;
 // ---------------------------------------------------------------- obstacles (d20)
 
 /// Obstacle difficulty tier (Java `Obstacles.Tier`), saved by its lower-case name.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Tier {
-    Easy,
-    Medium,
-    Hard,
-    VeryHard,
-}
-
-impl Tier {
-    pub fn name(self) -> &'static str {
-        match self {
-            Tier::Easy => "easy",
-            Tier::Medium => "medium",
-            Tier::Hard => "hard",
-            Tier::VeryHard => "very_hard",
-        }
-    }
-}
+pub use crate::obstacles::Tier;
 
 /// `ObstaclePlacer.place`: the obstacle's block, configured with its tier, criticality and group seed.
-pub fn place_obstacle(c: &mut dyn Canvas, pos: Pos, block: &'static str, tier: Tier, critical: bool, group_seed: i64) {
-    if !c.contains(pos) {
-        return;
-    }
-    c.set(pos, BlockSpec::new(block));
-    c.block_entity(
-        pos,
-        Nbt::compound()
-            .with("id", Nbt::str("dndclasses:obstacle"))
-            .with("Tier", Nbt::str(tier.name()))
-            .with("Critical", Nbt::Byte(i8::from(critical)))
-            .with("GroupSeed", Nbt::Long(group_seed)),
-    );
+pub fn place_obstacle(
+    c: &mut dyn Canvas,
+    pos: Pos,
+    block: &'static str,
+    tier: Tier,
+    critical: bool,
+    group_seed: i64,
+) {
+    crate::obstacles::placer::place(c, pos, block, tier, critical, group_seed);
 }
 
 // ---------------------------------------------------------------- class-check gates
@@ -137,7 +115,13 @@ impl GateKind {
     pub fn pick(role: RoomRole, random: &mut JavaRandom) -> GateKind {
         let options: Vec<GateKind> = Self::ALL
             .into_iter()
-            .filter(|k| if role == RoomRole::SideVault { k.strict() } else { k.main_path_safe() })
+            .filter(|k| {
+                if role == RoomRole::SideVault {
+                    k.strict()
+                } else {
+                    k.main_path_safe()
+                }
+            })
             .collect();
         options[random.next_int_bound(options.len() as i32) as usize]
     }
@@ -182,7 +166,14 @@ fn positions(list: &[Pos]) -> Nbt {
 }
 
 /// The gate's record for the room's ward (Java `GateState.toNbt`).
-pub fn gate_state(kind: GateKind, blocks: &[Pos], door: Option<Pos>, key_chest: Option<Pos>, group_seed: i64, tier: Tier) -> Nbt {
+pub fn gate_state(
+    kind: GateKind,
+    blocks: &[Pos],
+    door: Option<Pos>,
+    key_chest: Option<Pos>,
+    group_seed: i64,
+    tier: Tier,
+) -> Nbt {
     let mut nbt = Nbt::compound()
         .with("Kind", Nbt::str(kind.name()))
         .with("Blocks", positions(blocks));
@@ -192,7 +183,8 @@ pub fn gate_state(kind: GateKind, blocks: &[Pos], door: Option<Pos>, key_chest: 
     if let Some(k) = key_chest {
         nbt.put("KeyChest", Nbt::pos(k));
     }
-    nbt.with("GroupSeed", Nbt::Long(group_seed)).with("Tier", Nbt::str(tier.name()))
+    nbt.with("GroupSeed", Nbt::Long(group_seed))
+        .with("Tier", Nbt::str(tier.id()))
 }
 
 // ---------------------------------------------------------------- the rune puzzle
@@ -248,7 +240,14 @@ pub fn glyph(index: i32) -> (&'static str, [&'static str; 3]) {
 }
 
 /// The puzzle's record for the room's ward (Java `PuzzleState.toNbt`).
-pub fn puzzle_state(solution: &[i32; PILLARS], defaced: usize, pillars: &[Pos], seal: &[Pos], vents: &[Pos], lectern: Pos) -> Nbt {
+pub fn puzzle_state(
+    solution: &[i32; PILLARS],
+    defaced: usize,
+    pillars: &[Pos],
+    seal: &[Pos],
+    vents: &[Pos],
+    lectern: Pos,
+) -> Nbt {
     Nbt::compound()
         .with("Solution", Nbt::IntArray(solution.to_vec()))
         .with("Defaced", Nbt::Int(defaced as i32))
@@ -314,7 +313,15 @@ pub fn trap_trigger(
 // ---------------------------------------------------------------- ward, coffer, signpost
 
 /// The room's ward block entity data (Java `DungeonWardBlockEntity.setup` + `setGate`/`setPuzzle`).
-pub fn ward(start_key: i64, room_id: i32, role: Option<RoomRole>, bbox: BBox, spawn_points: &[Pos], gate: Option<&Nbt>, puzzle: Option<&Nbt>) -> Nbt {
+pub fn ward(
+    start_key: i64,
+    room_id: i32,
+    role: Option<RoomRole>,
+    bbox: BBox,
+    spawn_points: &[Pos],
+    gate: Option<&Nbt>,
+    puzzle: Option<&Nbt>,
+) -> Nbt {
     let role = role.unwrap_or(RoomRole::EncounterSmall);
     let mut nbt = Nbt::compound()
         .with("id", Nbt::str("dndclasses:dungeon_ward"))
@@ -323,7 +330,14 @@ pub fn ward(start_key: i64, room_id: i32, role: Option<RoomRole>, bbox: BBox, sp
         .with("Role", Nbt::str(role.name()))
         .with(
             "Box",
-            Nbt::IntArray(vec![bbox.min[0], bbox.min[1], bbox.min[2], bbox.max[0], bbox.max[1], bbox.max[2]]),
+            Nbt::IntArray(vec![
+                bbox.min[0],
+                bbox.min[1],
+                bbox.min[2],
+                bbox.max[0],
+                bbox.max[1],
+                bbox.max[2],
+            ]),
         )
         .with("SpawnPoints", positions(spawn_points));
     // TODO(merge): campaign — the Java also handed every ward the whole planned dungeon (`DungeonState`, key

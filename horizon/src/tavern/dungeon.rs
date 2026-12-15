@@ -9,7 +9,7 @@ use super::bounty::{Bounty, DungeonTheme};
 use super::{item_data, long, notice, put_long, set_item_data};
 use crate::core::nbt;
 use crate::quest::host as qh;
-use crate::quest::util::{lit, log_info, tr, Color, PlayerId, TextExt};
+use crate::quest::util::{Color, PlayerId, TextExt, lit, log_info, tr};
 
 pub const SEARCH_RADIUS: i32 = 2000;
 
@@ -73,9 +73,14 @@ pub fn is_registered(host: &mut dyn ServerHost, theme: DungeonTheme) -> bool {
 /// A map to the dungeon (Java `DungeonMaps.create`). TODO(horizon-api): no map decorations or exploration
 /// fill, so a plain filled map centred on the entrance (see GAPS.md "Explorer maps").
 fn map_to(host: &mut dyn ServerHost, player: PlayerId, level: LevelRef, dungeon: &DungeonInfo) {
-    let title = tr("item.dndclasses.dungeon_map.named", vec![dungeon.name.clone()]);
+    let title = tr(
+        "item.dndclasses.dungeon_map.named",
+        vec![dungeon.name.clone()],
+    );
     let snbt = match level.new_map(host, [dungeon.entrance[0], dungeon.entrance[2]], 2, &[]) {
-        Some(id) => format!("{{id:\"minecraft:filled_map\",count:1,components:{{\"minecraft:map_id\":{id}}}}}"),
+        Some(id) => format!(
+            "{{id:\"minecraft:filled_map\",count:1,components:{{\"minecraft:map_id\":{id}}}}}"
+        ),
         None => "{id:\"minecraft:map\",count:1}".to_owned(),
     };
     if let Some(mut stack) = host.item_from_snbt(&snbt) {
@@ -99,51 +104,103 @@ pub fn tier(stack: &ItemStack) -> i32 {
 }
 
 pub fn challenge_text(tier: i32) -> Text {
-    tr("dungeon.dndclasses.challenge", vec![lit(TIER_NUMERALS[(tier.clamp(1, 4) - 1) as usize])])
+    tr(
+        "dungeon.dndclasses.challenge",
+        vec![lit(TIER_NUMERALS[(tier.clamp(1, 4) - 1) as usize])],
+    )
 }
 
 pub fn emeralds(bounty: &Bounty, stack: &ItemStack) -> i32 {
-    if bounty.is_dungeon() { bounty.emeralds_for(tier(stack)) } else { bounty.emeralds }
+    if bounty.is_dungeon() {
+        bounty.emeralds_for(tier(stack))
+    } else {
+        bounty.emeralds
+    }
 }
 
 /// Binds `notice` to the nearest dungeon and gives the player a map to it; false (and a message) when
 /// there is none, so the notice stays on the board.
-pub fn bind_taken(host: &mut dyn ServerHost, player: PlayerId, level: LevelRef, pos: [i32; 3], notice: &mut ItemStack, bounty: &Bounty) -> bool {
-    let Some(theme) = bounty.theme() else { return false };
+pub fn bind_taken(
+    host: &mut dyn ServerHost,
+    player: PlayerId,
+    level: LevelRef,
+    pos: [i32; 3],
+    notice: &mut ItemStack,
+    bounty: &Bounty,
+) -> bool {
+    let Some(theme) = bounty.theme() else {
+        return false;
+    };
     let Some(found) = nearest(host, level, pos, theme, SEARCH_RADIUS) else {
-        log_info("Bounty", format!("No uncleared {} within {SEARCH_RADIUS} blocks of {pos:?}", theme.id()));
-        qh::action_bar(host, player, tr("bounty.dndclasses.dungeon.none", vec![]).color(Color::Gray));
+        log_info(
+            "Bounty",
+            format!(
+                "No uncleared {} within {SEARCH_RADIUS} blocks of {pos:?}",
+                theme.id()
+            ),
+        );
+        qh::action_bar(
+            host,
+            player,
+            tr("bounty.dndclasses.dungeon.none", vec![]).color(Color::Gray),
+        );
         return false;
     };
     let mut data = item_data(notice);
     put_long(&mut data, START_KEY, found.start_key);
-    nbt::put_string(&mut data, DIMENSION, level.dimension().id(host).as_deref().unwrap_or("minecraft:overworld"));
+    nbt::put_string(
+        &mut data,
+        DIMENSION,
+        level
+            .dimension()
+            .id(host)
+            .as_deref()
+            .unwrap_or("minecraft:overworld"),
+    );
     nbt::put_string(&mut data, NAME, &found.name.plain());
     nbt::put_int(&mut data, TIER, found.tier);
     set_item_data(notice, data);
     notice::refresh_display(host, notice, bounty);
-    log_info("Bounty", format!("{} bound to dungeon {} (tier {}) at {:?}", bounty.id, found.start_key, found.tier, found.entrance));
+    log_info(
+        "Bounty",
+        format!(
+            "{} bound to dungeon {} (tier {}) at {:?}",
+            bounty.id, found.start_key, found.tier, found.entrance
+        ),
+    );
     map_to(host, player, level, &found);
     qh::tell(
         host,
         player,
-        tr("bounty.dndclasses.dungeon.bound", vec![found.name.clone(), challenge_text(found.tier)])
-            .color(Color::Gray)
-            .italic(),
+        tr(
+            "bounty.dndclasses.dungeon.bound",
+            vec![found.name.clone(), challenge_text(found.tier)],
+        )
+        .color(Color::Gray)
+        .italic(),
     );
     true
 }
 
 /// A dungeon was cleared (Java `DungeonEvents.CLEARED`): the dungeons package calls this with its
 /// participants, and each matching bound notice is completed.
-pub fn on_cleared(host: &mut dyn ServerHost, dimension: &str, start_key: i64, participants: &[PlayerId]) {
+pub fn on_cleared(
+    host: &mut dyn ServerHost,
+    dimension: &str,
+    start_key: i64,
+    participants: &[PlayerId],
+) {
     for &player in participants {
         if crate::dm::is_dm(host, player) {
             continue;
         }
-        let Some(p) = qh::player(host, player) else { continue };
+        let Some(p) = qh::player(host, player) else {
+            continue;
+        };
         for (slot, mut stack) in p.inventory_slots(host).unwrap_or_default() {
-            let Some(bounty) = notice::bounty_of(host, &stack) else { continue };
+            let Some(bounty) = notice::bounty_of(host, &stack) else {
+                continue;
+            };
             let data = item_data(&stack);
             if !bounty.is_dungeon()
                 || notice::is_complete(&stack, bounty)
@@ -154,9 +211,26 @@ pub fn on_cleared(host: &mut dyn ServerHost, dimension: &str, start_key: i64, pa
             }
             notice::set_progress(host, &mut stack, bounty, bounty.count);
             let _ = p.set_inventory_slot(host, slot, Some(stack));
-            log_info("Bounty", format!("{} completed {} by clearing {start_key}", qh::name(host, player), bounty.id));
-            qh::tell(host, player, tr("bounty.dndclasses.completed", vec![bounty.title()]).color(Color::Green));
-            qh::sound(host, player, "minecraft:ui.toast.challenge_complete", 0.6, 1.0);
+            log_info(
+                "Bounty",
+                format!(
+                    "{} completed {} by clearing {start_key}",
+                    qh::name(host, player),
+                    bounty.id
+                ),
+            );
+            qh::tell(
+                host,
+                player,
+                tr("bounty.dndclasses.completed", vec![bounty.title()]).color(Color::Green),
+            );
+            qh::sound(
+                host,
+                player,
+                "minecraft:ui.toast.challenge_complete",
+                0.6,
+                1.0,
+            );
         }
     }
 }

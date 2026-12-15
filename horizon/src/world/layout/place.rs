@@ -49,7 +49,10 @@ pub fn mob_nbt(id: &str, pos: Pos, yaw: f32, persistent: bool) -> Nbt {
                 Nbt::Double(f64::from(pos[2]) + 0.5),
             ]),
         )
-        .with("Rotation", Nbt::List(vec![Nbt::Float(yaw), Nbt::Float(0.0)]))
+        .with(
+            "Rotation",
+            Nbt::List(vec![Nbt::Float(yaw), Nbt::Float(0.0)]),
+        )
         .with("horizon:finalize", Nbt::Byte(1));
     if persistent {
         nbt.put("PersistenceRequired", Nbt::Byte(1));
@@ -60,7 +63,10 @@ pub fn mob_nbt(id: &str, pos: Pos, yaw: f32, persistent: bool) -> Nbt {
 /// Adds a `dndclasses:<name>` attachment value to an entity's saved NBT (under `horizon:attachments`), the way
 /// Horizon saves attachments, so the entity loads with it.
 pub fn attach(nbt: &mut Nbt, name: &str, value: Nbt) {
-    let mut all = nbt.get("horizon:attachments").cloned().unwrap_or_else(Nbt::compound);
+    let mut all = nbt
+        .get("horizon:attachments")
+        .cloned()
+        .unwrap_or_else(Nbt::compound);
     let mut ours = all.get(MOD_ID).cloned().unwrap_or_else(Nbt::compound);
     ours.put(name, Nbt::compound().with("value", value));
     all.put(MOD_ID, ours);
@@ -71,7 +77,13 @@ pub fn attach(nbt: &mut Nbt, name: &str, value: Nbt) {
 /// `dndclasses:home` attachment `{pos: [x, y, z], range}`.
 // TODO(merge): entities — the mobs' AI reads this attachment to restrict their wandering.
 pub fn home(nbt: &mut Nbt, pos: Pos, range: i32) {
-    attach(nbt, "home", Nbt::compound().with("pos", Nbt::pos(pos)).with("range", Nbt::Int(range)));
+    attach(
+        nbt,
+        "home",
+        Nbt::compound()
+            .with("pos", Nbt::pos(pos))
+            .with("range", Nbt::Int(range)),
+    );
 }
 
 /// Adds a scoreboard tag (Java `addCommandTag`).
@@ -191,14 +203,31 @@ pub fn dyed(color: &str, kind: &str) -> &'static str {
         };
     }
     table!(
-        "white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan",
-        "purple", "blue", "brown", "green", "red", "black"
+        "white",
+        "orange",
+        "magenta",
+        "light_blue",
+        "yellow",
+        "lime",
+        "pink",
+        "gray",
+        "light_gray",
+        "cyan",
+        "purple",
+        "blue",
+        "brown",
+        "green",
+        "red",
+        "black"
     )
 }
 
 /// A wall banner of `color` hanging on the wall behind it, facing `facing`.
 pub fn wall_banner(c: &mut dyn Canvas, pos: Pos, facing: Dir, color: &str, layers: &[Layer]) {
-    c.set(pos, BlockSpec::new(dyed(color, "wall_banner")).facing(facing));
+    c.set(
+        pos,
+        BlockSpec::new(dyed(color, "wall_banner")).facing(facing),
+    );
     if !layers.is_empty() {
         patterns(c, pos, layers);
     }

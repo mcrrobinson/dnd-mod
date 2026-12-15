@@ -13,10 +13,13 @@
 //! /dm unfreeze <targets> | radius [r] | all
 //! ```
 //!
-//! Storytelling (`narrate`, `title`, `say`, `mood`) is in [`super::narration`]. Not yet ported: `check`, `save`,
-//! `roll`, `apply` (DmRolls / DmRollCalls, need the d20 panel), `condition`; treasure (`loot`) is in [`super::loot`].
+//! Storytelling (`narrate`, `title`, `say`, `mood`) is in [`super::narration`]. `check` and `save` are in
+//! `d20::dm_rolls`. Not yet ported: `roll`, `apply` (DmRollCalls), `condition`; treasure (`loot`) is in [`super::loot`].
 
-use mod_api::{Command, CommandArgumentValue, CommandInvocation, CommandSource, EntityRef, Flow, PermissionLevel, ServerHost};
+use mod_api::{
+    Command, CommandArgumentValue, CommandInvocation, CommandSource, EntityRef, Flow,
+    PermissionLevel, ServerHost,
+};
 
 use super::encounter::{self, Encounter};
 use super::{EncounterRecord, freeze};
@@ -56,6 +59,7 @@ pub fn register(commands: &mut Vec<Command>) {
     }
     super::narration::register(commands);
     super::loot::register(commands);
+    crate::d20::dm_rolls::register(commands);
     commands.push(Command::op("dm grant <player:players>", 2));
     commands.push(Command::op("dm revoke <player:players>", 2));
 }
@@ -74,9 +78,17 @@ pub fn run(host: &mut dyn ServerHost, source: &CommandSource, command: &CommandI
     if !qh::literals_are(command, &["dm"]) {
         return Flow::Continue;
     }
-    let words: Vec<&str> = command.literals.iter().skip(1).map(String::as_str).collect();
+    let words: Vec<&str> = command
+        .literals
+        .iter()
+        .skip(1)
+        .map(String::as_str)
+        .collect();
     if !matches!(words.first(), Some(&("grant" | "revoke"))) && !can_use(host, source) {
-        qh::feedback_error(host, lit("You need to be an operator or granted /dm to use this"));
+        qh::feedback_error(
+            host,
+            lit("You need to be an operator or granted /dm to use this"),
+        );
         return Flow::Cancel;
     }
     match words.as_slice() {
@@ -99,6 +111,7 @@ pub fn run(host: &mut dyn ServerHost, source: &CommandSource, command: &CommandI
         ["unfreeze"] => freeze_targets(host, command, false),
         _ if super::narration::run(host, source, command, &words) => {}
         _ if super::loot::run(host, source, command, &words) => {}
+        _ if crate::d20::dm_rolls::run(host, source, command, &words) => {}
         _ => return Flow::Continue,
     }
     Flow::Cancel
@@ -115,7 +128,9 @@ fn require_player(host: &mut dyn ServerHost, source: &CommandSource) -> Option<P
 // ------------------------------------------------------------------ mode
 
 fn set_dm(host: &mut dyn ServerHost, source: &CommandSource, on: bool) {
-    let Some(player) = require_player(host, source) else { return };
+    let Some(player) = require_player(host, source) else {
+        return;
+    };
     super::set_dm(host, player, on);
     super::apply_veil(host, player);
     if on {
@@ -135,7 +150,9 @@ fn set_dm(host: &mut dyn ServerHost, source: &CommandSource, on: bool) {
 }
 
 fn veil(host: &mut dyn ServerHost, source: &CommandSource, on: Option<bool>) {
-    let Some(player) = require_player(host, source) else { return };
+    let Some(player) = require_player(host, source) else {
+        return;
+    };
     let veiled = on.unwrap_or_else(|| !super::is_veiled(host, player));
     super::set_veiled(host, player, veiled);
     if veiled && let Some(p) = host.player(player) {
@@ -162,7 +179,17 @@ fn grant(host: &mut dyn ServerHost, command: &CommandInvocation, on: bool) {
         }
         // TODO(horizon-api): no way to resend a player's command tree after their access changes.
         let name = p.name(host).unwrap_or_default();
-        qh::feedback(host, lit(format!("{}{name}", if on { "Granted /dm to " } else { "Revoked /dm from " })));
+        qh::feedback(
+            host,
+            lit(format!(
+                "{}{name}",
+                if on {
+                    "Granted /dm to "
+                } else {
+                    "Revoked /dm from "
+                }
+            )),
+        );
     }
 }
 
@@ -180,10 +207,24 @@ fn status(host: &mut dyn ServerHost) {
             granted.push(name);
         }
     }
-    let names = |v: &[String]| if v.is_empty() { "none".to_owned() } else { v.join(", ") };
+    let names = |v: &[String]| {
+        if v.is_empty() {
+            "none".to_owned()
+        } else {
+            v.join(", ")
+        }
+    };
     // TODO(horizon-api): DM flags are player attachments, so offline DMs aren't listed (the Java's
     // world SavedData lists them by name from the user cache).
-    qh::feedback(host, lit(format!("DMs: {} | veiled: {} | granted: {}", names(&dms), names(&veiled), names(&granted))));
+    qh::feedback(
+        host,
+        lit(format!(
+            "DMs: {} | veiled: {} | granted: {}",
+            names(&dms),
+            names(&veiled),
+            names(&granted)
+        )),
+    );
 }
 
 // ------------------------------------------------------------------ encounters
@@ -192,7 +233,12 @@ fn short_id(id: &str) -> &str {
     id.strip_prefix("dndclasses:").unwrap_or(id)
 }
 
-fn spawn(host: &mut dyn ServerHost, source: &CommandSource, command: &CommandInvocation, frozen: bool) {
+fn spawn(
+    host: &mut dyn ServerHost,
+    source: &CommandSource,
+    command: &CommandInvocation,
+    frozen: bool,
+) {
     let id = qh::arg_string(command, "id").unwrap_or_default();
     let Some(enc) = encounter::get(&id) else {
         qh::feedback_error(host, lit(format!("Unknown encounter {id}")));
@@ -203,7 +249,12 @@ fn spawn(host: &mut dyn ServerHost, source: &CommandSource, command: &CommandInv
         _ => looked_at_block(host, source),
     };
     let Some(pos) = pos else {
-        qh::feedback_error(host, lit(format!("Look at a block within {RAYCAST} blocks, or give a position")));
+        qh::feedback_error(
+            host,
+            lit(format!(
+                "Look at a block within {RAYCAST} blocks, or give a position"
+            )),
+        );
         return;
     };
     let Some(level) = source_level(host, source) else {
@@ -211,7 +262,10 @@ fn spawn(host: &mut dyn ServerHost, source: &CommandSource, command: &CommandInv
         return;
     };
     let number = super::with_state(|s| s.next_encounter_number());
-    let tags = vec![ENCOUNTER_TAG.to_owned(), format!("{ENCOUNTER_TAG_PREFIX}{number}")];
+    let tags = vec![
+        ENCOUNTER_TAG.to_owned(),
+        format!("{ENCOUNTER_TAG_PREFIX}{number}"),
+    ];
     let result = encounter::spawn(host, level, &enc, pos, &tags);
     let mut uuids = Vec::new();
     for e in &result.entities {
@@ -225,7 +279,11 @@ fn spawn(host: &mut dyn ServerHost, source: &CommandSource, command: &CommandInv
     let dimension = level.dimension().id(host).unwrap_or_default();
     record(number, &enc, dimension, pos, uuids);
     let mobs = result.entities.len();
-    let chests = if result.chests.is_empty() { String::new() } else { format!(", {} chests", result.chests.len()) };
+    let chests = if result.chests.is_empty() {
+        String::new()
+    } else {
+        format!(", {} chests", result.chests.len())
+    };
     qh::feedback(
         host,
         gold(format!(
@@ -242,7 +300,14 @@ fn spawn(host: &mut dyn ServerHost, source: &CommandSource, command: &CommandInv
 
 fn record(number: i32, enc: &Encounter, dimension: String, pos: [i32; 3], entities: Vec<PlayerId>) {
     super::with_state(|s| {
-        s.add(EncounterRecord { number, encounter: enc.id.clone(), name: enc.name.clone(), dimension, pos, entities })
+        s.add(EncounterRecord {
+            number,
+            encounter: enc.id.clone(),
+            name: enc.name.clone(),
+            dimension,
+            pos,
+            entities,
+        })
     });
 }
 
@@ -280,8 +345,21 @@ fn looked_at_block(host: &dyn ServerHost, source: &CommandSource) -> Option<[i32
 }
 
 fn list_encounters(host: &mut dyn ServerHost) {
-    let ids: Vec<String> = encounter::all().iter().map(|e| format!("{} ({})", short_id(&e.id), e.size_label())).collect();
-    qh::feedback(host, gold(format!("Encounters: {}", if ids.is_empty() { "none".to_owned() } else { ids.join(", ") })));
+    let ids: Vec<String> = encounter::all()
+        .iter()
+        .map(|e| format!("{} ({})", short_id(&e.id), e.size_label()))
+        .collect();
+    qh::feedback(
+        host,
+        gold(format!(
+            "Encounters: {}",
+            if ids.is_empty() {
+                "none".to_owned()
+            } else {
+                ids.join(", ")
+            }
+        )),
+    );
     let live = super::with_state(|s| s.encounters.clone());
     if live.is_empty() {
         qh::feedback(host, lit("No live encounters"));
@@ -336,8 +414,14 @@ fn clear(host: &mut dyn ServerHost, number: Option<i32>) {
         // discard(): gone without dying, so nothing drops.
         e.discard(host);
     }
-    let what = number.map_or_else(|| "all encounters".to_owned(), |n| format!("encounter #{n}"));
-    qh::feedback(host, gold(format!("Cleared {what}: {} removed", entities.len())));
+    let what = number.map_or_else(
+        || "all encounters".to_owned(),
+        |n| format!("encounter #{n}"),
+    );
+    qh::feedback(
+        host,
+        gold(format!("Cleared {what}: {} removed", entities.len())),
+    );
 }
 
 /// Every loaded entity with `tag`, in all dimensions.
@@ -361,17 +445,37 @@ fn freeze_targets(host: &mut dyn ServerHost, command: &CommandInvocation, on: bo
         Some(CommandArgumentValue::Entity(e)) => vec![*e],
         _ => Vec::new(),
     };
-    let changed = targets.into_iter().filter(|e| if on { freeze::freeze(host, *e) } else { freeze::unfreeze(host, *e) }).count();
+    let changed = targets
+        .into_iter()
+        .filter(|e| {
+            if on {
+                freeze::freeze(host, *e)
+            } else {
+                freeze::unfreeze(host, *e)
+            }
+        })
+        .count();
     report(host, on, changed);
 }
 
-fn freeze_radius(host: &mut dyn ServerHost, source: &CommandSource, command: &CommandInvocation, on: bool) {
-    let radius = f64::from(qh::arg_int(command, "r").unwrap_or(DEFAULT_RADIUS).clamp(1, 256));
+fn freeze_radius(
+    host: &mut dyn ServerHost,
+    source: &CommandSource,
+    command: &CommandInvocation,
+    on: bool,
+) {
+    let radius = f64::from(
+        qh::arg_int(command, "r")
+            .unwrap_or(DEFAULT_RADIUS)
+            .clamp(1, 256),
+    );
     let Some(origin) = source_entity(host, source) else {
         qh::feedback_error(host, lit("A player is required to run this command here"));
         return;
     };
-    let (Some(center), Some(level)) = (origin.position(host), origin.level(host)) else { return };
+    let (Some(center), Some(level)) = (origin.position(host), origin.level(host)) else {
+        return;
+    };
     let min = [center[0] - radius, center[1] - radius, center[2] - radius];
     let max = [center[0] + radius, center[1] + radius, center[2] + radius];
     let mut changed = 0;
@@ -380,8 +484,15 @@ fn freeze_radius(host: &mut dyn ServerHost, source: &CommandSource, command: &Co
             continue;
         }
         let Some(p) = e.position(host) else { continue };
-        let d = (p[0] - center[0]).powi(2) + (p[1] - center[1]).powi(2) + (p[2] - center[2]).powi(2);
-        if d <= radius * radius && (if on { freeze::freeze(host, e) } else { freeze::unfreeze(host, e) }) {
+        let d =
+            (p[0] - center[0]).powi(2) + (p[1] - center[1]).powi(2) + (p[2] - center[2]).powi(2);
+        if d <= radius * radius
+            && (if on {
+                freeze::freeze(host, e)
+            } else {
+                freeze::unfreeze(host, e)
+            })
+        {
             changed += 1;
         }
     }
@@ -389,7 +500,10 @@ fn freeze_radius(host: &mut dyn ServerHost, source: &CommandSource, command: &Co
 }
 
 fn unfreeze_all(host: &mut dyn ServerHost) {
-    let changed = tagged(host, freeze::TAG).into_iter().filter(|e| freeze::unfreeze(host, *e)).count();
+    let changed = tagged(host, freeze::TAG)
+        .into_iter()
+        .filter(|e| freeze::unfreeze(host, *e))
+        .count();
     report(host, false, changed);
 }
 
@@ -397,7 +511,11 @@ fn report(host: &mut dyn ServerHost, on: bool, changed: usize) {
     let text = format!(
         "{}{changed} {}",
         if on { "Froze " } else { "Unfroze " },
-        if changed == 1 { "creature" } else { "creatures" }
+        if changed == 1 {
+            "creature"
+        } else {
+            "creatures"
+        }
     );
     qh::feedback(host, lit(text).color(Color::Aqua));
 }

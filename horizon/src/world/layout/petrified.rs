@@ -24,7 +24,15 @@ pub enum StoneVictim {
 }
 
 /// A petrified adventurer: `weapon` 0-3 picks a sword, an axe, a bow or a shield.
-pub fn adventurer(c: &mut dyn Canvas, at: Pos, face_x: f64, face_z: f64, weapon: i32, helmet: bool, lean: f32) {
+pub fn adventurer(
+    c: &mut dyn Canvas,
+    at: Pos,
+    face_x: f64,
+    face_z: f64,
+    weapon: i32,
+    helmet: bool,
+    lean: f32,
+) {
     let held = match weapon {
         0 => "minecraft:stone_sword",
         1 => "minecraft:stone_axe",
@@ -36,7 +44,14 @@ pub fn adventurer(c: &mut dyn Canvas, at: Pos, face_x: f64, face_z: f64, weapon:
 }
 
 /// A petrified `victim` at `at` if it's in this chunk, its gear drawn from `random` either way.
-pub fn statue(c: &mut dyn Canvas, at: Pos, face_x: f64, face_z: f64, victim: StoneVictim, random: &mut JavaRandom) {
+pub fn statue(
+    c: &mut dyn Canvas,
+    at: Pos,
+    face_x: f64,
+    face_z: f64,
+    victim: StoneVictim,
+    random: &mut JavaRandom,
+) {
     let lean = (random.next_float() - 0.5) * 30.0;
     let roll = random.next_int_bound(4);
     let helmet = random.next_boolean();
@@ -52,7 +67,11 @@ pub fn statue(c: &mut dyn Canvas, at: Pos, face_x: f64, face_z: f64, victim: Sto
             face_z,
             lean,
             false,
-            if roll < 2 { "minecraft:iron_sword" } else { "minecraft:crossbow" },
+            if roll < 2 {
+                "minecraft:iron_sword"
+            } else {
+                "minecraft:crossbow"
+            },
             "",
         ),
         StoneVictim::Duergar => stand(
@@ -62,7 +81,11 @@ pub fn statue(c: &mut dyn Canvas, at: Pos, face_x: f64, face_z: f64, victim: Sto
             face_z,
             lean,
             true,
-            if roll == 0 { "minecraft:iron_pickaxe" } else { "minecraft:iron_axe" },
+            if roll == 0 {
+                "minecraft:iron_pickaxe"
+            } else {
+                "minecraft:iron_axe"
+            },
             if roll >= 2 { "minecraft:shield" } else { "" },
         ),
     }
@@ -70,7 +93,10 @@ pub fn statue(c: &mut dyn Canvas, at: Pos, face_x: f64, face_z: f64, victim: Sto
 
 /// Minecraft yaw looking from `from` to the column (`face_x`, `face_z`).
 pub fn yaw_toward(from: Pos, face_x: f64, face_z: f64) -> f32 {
-    ((face_z - f64::from(from[2])).atan2(face_x - f64::from(from[0])).to_degrees()) as f32 - 90.0
+    ((face_z - f64::from(from[2]))
+        .atan2(face_x - f64::from(from[0]))
+        .to_degrees()) as f32
+        - 90.0
 }
 
 fn rotation(x: f32, y: f32, z: f32) -> Nbt {
@@ -79,12 +105,24 @@ fn rotation(x: f32, y: f32, z: f32) -> Nbt {
 
 /// `item` dyed stone grey.
 pub fn stone(item: &str) -> Nbt {
-    item_stack(item, 1).with("components", Nbt::compound().with("minecraft:dyed_color", Nbt::Int(STONE)))
+    item_stack(item, 1).with(
+        "components",
+        Nbt::compound().with("minecraft:dyed_color", Nbt::Int(STONE)),
+    )
 }
 
 /// An armour stand at `at` in stone-grey leather, arms raised, leaning `lean` degrees, facing the column
 /// (`face_x`, `face_z`), holding `main` and `off` (item ids, "" for none).
-pub fn stand(c: &mut dyn Canvas, at: Pos, face_x: f64, face_z: f64, lean: f32, helmet: bool, main: &str, off: &str) {
+pub fn stand(
+    c: &mut dyn Canvas,
+    at: Pos,
+    face_x: f64,
+    face_z: f64,
+    lean: f32,
+    helmet: bool,
+    main: &str,
+    off: &str,
+) {
     if !c.contains(at) {
         return;
     }
@@ -120,7 +158,10 @@ pub fn stand(c: &mut dyn Canvas, at: Pos, face_x: f64, face_z: f64, lean: f32, h
                     Nbt::Double(f64::from(at[2]) + 0.5),
                 ]),
             )
-            .with("Rotation", Nbt::List(vec![Nbt::Float(yaw), Nbt::Float(0.0)]))
+            .with(
+                "Rotation",
+                Nbt::List(vec![Nbt::Float(yaw), Nbt::Float(0.0)]),
+            )
             .with("ShowArms", Nbt::Byte(1))
             .with("NoBasePlate", Nbt::Byte(1))
             .with("Pose", pose)
@@ -156,7 +197,14 @@ mod tests {
     fn statue_faces_its_gazer_and_draws_outside_the_chunk() {
         let mut rec = Recorder::new(BBox::new([0, 0, 0], [15, 100, 15]), 60);
         let mut r = JavaRandom::new(5);
-        statue(&mut rec, [100, 64, 100], 0.0, 0.0, StoneVictim::Duergar, &mut r);
+        statue(
+            &mut rec,
+            [100, 64, 100],
+            0.0,
+            0.0,
+            StoneVictim::Duergar,
+            &mut r,
+        );
         assert!(rec.entities.is_empty());
         // Three draws were made even so.
         let mut fresh = JavaRandom::new(5);
@@ -164,7 +212,14 @@ mod tests {
         fresh.next_int_bound(4);
         fresh.next_boolean();
         assert_eq!(r.next_long(), fresh.next_long());
-        statue(&mut rec, [5, 64, 5], 5.0, 20.0, StoneVictim::Adventurer, &mut r);
+        statue(
+            &mut rec,
+            [5, 64, 5],
+            5.0,
+            20.0,
+            StoneVictim::Adventurer,
+            &mut r,
+        );
         assert_eq!(rec.entities.len(), 1);
         // Looking south (+z) is yaw 0.
         assert!(yaw_toward([5, 64, 5], 5.0, 20.0).abs() < 1e-4);

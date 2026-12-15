@@ -6,11 +6,14 @@ use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock, RwLock};
 
 use mod_api::{
-    EntityRef, Hand, HostSide, Identifier, InteractionResult, MobCategory, ParticleKey, ParticleOptions, PlayerRef,
-    Registrar, RightClickBlockEvent, ServerHost, Text,
+    EntityRef, Hand, HostSide, Identifier, InteractionResult, MobCategory, ParticleKey,
+    ParticleOptions, PlayerRef, Registrar, RightClickBlockEvent, ServerHost, Text,
 };
 
-use super::{RestKind, RestSource, camp, can_short_rest, clear_session, complete_with, day, extra_danger, refusal, set_session};
+use super::{
+    RestKind, RestSource, camp, can_short_rest, clear_session, complete_with, day, extra_danger,
+    refusal, set_session,
+};
 use crate::systems::{log, party, util};
 
 /// 30 s.
@@ -46,7 +49,10 @@ static SESSIONS: Mutex<Option<Sessions>> = Mutex::new(None);
 static HAPPY_VILLAGER: OnceLock<ParticleKey> = OnceLock::new();
 
 fn with<R>(f: impl FnOnce(&mut Sessions) -> R) -> R {
-    f(SESSIONS.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(Sessions::default))
+    f(SESSIONS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_or_insert_with(Sessions::default))
 }
 
 /// Seats the player by the fire (Java `RestSeatEntity.sit`) and stands them up again.
@@ -84,9 +90,14 @@ pub fn is_resting(player: u128) -> bool {
 
 /// Whether the block is a lit campfire (Java `CampfireRest.isLitCampfire`).
 pub fn is_lit_campfire(host: &dyn ServerHost, player: PlayerRef, pos: [i32; 3]) -> bool {
-    let Some(level) = player.level(host) else { return false };
-    let Some(state) = level.block_state(host, pos) else { return false };
-    host.block_in_tag(state.block(), "minecraft:campfires").unwrap_or(false)
+    let Some(level) = player.level(host) else {
+        return false;
+    };
+    let Some(state) = level.block_state(host, pos) else {
+        return false;
+    };
+    host.block_in_tag(state.block(), "minecraft:campfires")
+        .unwrap_or(false)
         && level.block_property(host, pos, "lit").as_deref() == Some("true")
 }
 
@@ -111,8 +122,16 @@ pub fn start(host: &mut dyn ServerHost, player: PlayerRef, campfire: [i32; 3]) -
         refused = Some(Text::literal("You can't rest now: ").append(d));
     }
     if let Some(reason) = refused {
-        log::info!("[Rest] {} short rest refused: {}", util::name(host, player), reason.plain());
-        util::action_bar(host, player, util::style(reason, |s| s.color = Some("red".into())));
+        log::info!(
+            "[Rest] {} short rest refused: {}",
+            util::name(host, player),
+            reason.plain()
+        );
+        util::action_bar(
+            host,
+            player,
+            util::style(reason, |s| s.color = Some("red".into())),
+        );
         return false;
     }
     let session = Session {
@@ -123,7 +142,11 @@ pub fn start(host: &mut dyn ServerHost, player: PlayerRef, campfire: [i32; 3]) -
         finished_at: 0,
     };
     with(|s| s.active.insert(player.uuid(), session));
-    log::info!("[Rest] {} started a short rest at {:?}", util::name(host, player), campfire);
+    log::info!(
+        "[Rest] {} started a short rest at {:?}",
+        util::name(host, player),
+        campfire
+    );
     util::action_bar(host, player, util::colored("Short rest 0 / 30 s", "gold"));
     set_session(host, player, RestKind::Short, 0, SHORT_REST_TICKS);
     sit(host, player, campfire);
@@ -137,9 +160,17 @@ pub fn cancel(host: &mut dyn ServerHost, player: PlayerRef, reason: Option<&str>
     }
     clear_session(host, player);
     stand_up(host, player);
-    log::info!("[Rest] {} short rest interrupted: {:?}", util::name(host, player), reason);
+    log::info!(
+        "[Rest] {} short rest interrupted: {:?}",
+        util::name(host, player),
+        reason
+    );
     if let Some(reason) = reason {
-        util::action_bar(host, player, util::colored(format!("Short rest interrupted: {reason}"), "red"));
+        util::action_bar(
+            host,
+            player,
+            util::colored(format!("Short rest interrupted: {reason}"), "red"),
+        );
     }
 }
 
@@ -155,14 +186,22 @@ pub fn reset() {
 }
 
 pub fn tick(host: &mut dyn ServerHost, tick: u64) {
-    with(|s| s.recent.retain(|_, r| tick.saturating_sub(r.finished_at) <= SHORT_REST_TICKS as u64));
-    let active: Vec<(u128, Session)> = with(|s| s.active.iter().map(|(k, v)| (*k, v.clone())).collect());
+    with(|s| {
+        s.recent
+            .retain(|_, r| tick.saturating_sub(r.finished_at) <= SHORT_REST_TICKS as u64)
+    });
+    let active: Vec<(u128, Session)> =
+        with(|s| s.active.iter().map(|(k, v)| (*k, v.clone())).collect());
     if active.is_empty() {
         return;
     }
     let mut finished = Vec::new();
     for (uuid, session) in active {
-        let alive = host.player(uuid).and_then(|p| util::living(host, p)).and_then(|l| l.alive(host)).unwrap_or(false);
+        let alive = host
+            .player(uuid)
+            .and_then(|p| util::living(host, p))
+            .and_then(|l| l.alive(host))
+            .unwrap_or(false);
         let Some(player) = host.player(uuid).filter(|_| alive) else {
             with(|s| s.active.remove(&uuid));
             continue;
@@ -187,10 +226,21 @@ pub fn tick(host: &mut dyn ServerHost, tick: u64) {
         if ticks % 20 == 0 {
             let line = format!("Short rest {} / {} s", ticks / 20, SHORT_REST_TICKS / 20);
             util::action_bar(host, player, util::colored(line, "gold"));
-            if let (Some(level), Some(pos), Some(key)) = (player.level(host), position(host, player), HAPPY_VILLAGER.get())
-            {
+            if let (Some(level), Some(pos), Some(key)) = (
+                player.level(host),
+                position(host, player),
+                HAPPY_VILLAGER.get(),
+            ) {
                 let options = ParticleOptions::simple(*key);
-                level.send_particles(host, &options, None, [pos[0], pos[1] + 0.2, pos[2]], [0.6, 0.1, 0.6], 0.0, 2);
+                level.send_particles(
+                    host,
+                    &options,
+                    None,
+                    [pos[0], pos[1] + 0.2, pos[2]],
+                    [0.6, 0.1, 0.6],
+                    0.0,
+                    2,
+                );
             }
         }
     }
@@ -205,9 +255,20 @@ pub fn tick(host: &mut dyn ServerHost, tick: u64) {
         clear_session(host, player);
         stand_up(host, player);
         let names: Vec<String> = resting.iter().map(|p| util::name(host, *p)).collect();
-        log::info!("[Rest] {} finished a short rest with {:?}", util::name(host, player), names);
+        log::info!(
+            "[Rest] {} finished a short rest with {:?}",
+            util::name(host, player),
+            names
+        );
         let today = day(host);
-        complete_with(host, player, RestKind::Short, RestSource::Campfire, &resting, today);
+        complete_with(
+            host,
+            player,
+            RestKind::Short,
+            RestSource::Campfire,
+            &resting,
+            today,
+        );
         util::action_bar(host, player, util::colored("Short rest complete", "gold"));
         // TODO(merge): classes — `BardSkills.songOfRest(player, resting)`; a Bard's
         // `ClassSpecial::on_short_rest` gets the same companions.
@@ -218,10 +279,17 @@ pub fn tick(host: &mut dyn ServerHost, tick: u64) {
 /// `RestSession.companions`).
 pub fn companions(host: &mut dyn ServerHost, player: PlayerRef) -> Vec<PlayerRef> {
     let mut result = vec![player];
-    let Some(own) = with(|s| s.active.get(&player.uuid()).cloned()) else { return result };
+    let Some(own) = with(|s| s.active.get(&player.uuid()).cloned()) else {
+        return result;
+    };
     let radius_sq = PARTY_RADIUS * PARTY_RADIUS;
     for member in party::nearby_members(host, player, 64.0) {
-        let other = with(|s| s.active.get(&member.uuid()).or_else(|| s.recent.get(&member.uuid())).cloned());
+        let other = with(|s| {
+            s.active
+                .get(&member.uuid())
+                .or_else(|| s.recent.get(&member.uuid()))
+                .cloned()
+        });
         if let Some(other) = other
             && other.dimension == own.dimension
             && block_dist_sq(other.campfire, own.campfire) <= radius_sq
@@ -260,7 +328,9 @@ pub fn danger(host: &mut dyn ServerHost, player: PlayerRef) -> Option<Text> {
 }
 
 fn hostile_near(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
-    let (Some(level), Some(pos)) = (player.level(host), position(host, player)) else { return false };
+    let (Some(level), Some(pos)) = (player.level(host), position(host, player)) else {
+        return false;
+    };
     let r = HOSTILE_TARGETING;
     let min = [pos[0] - r, pos[1] - r, pos[2] - r];
     let max = [pos[0] + r, pos[1] + r + 1.8, pos[2] + r];
@@ -269,11 +339,15 @@ fn hostile_near(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
         if e.classification(host) != Some(MobCategory::Monster) {
             continue;
         }
-        let Some(living) = host.living(e) else { continue };
+        let Some(living) = host.living(e) else {
+            continue;
+        };
         if !living.alive(host).unwrap_or(false) {
             continue;
         }
-        let Some(mob_pos) = e.position(host) else { continue };
+        let Some(mob_pos) = e.position(host) else {
+            continue;
+        };
         let d = dist_sq(mob_pos, pos);
         if d <= HOSTILE_NEAR * HOSTILE_NEAR {
             return true;
@@ -299,17 +373,24 @@ fn hostile_near(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
 /// From `right_click_block`: sneak + empty hand on a lit campfire starts (or stops) a short
 /// rest; camping players sit back down or leave; any other block use interrupts a rest.
 pub fn right_click_block(host: HostSide<'_>, event: &mut RightClickBlockEvent<'_>) -> bool {
-    let HostSide::Server(host) = host else { return false };
+    let HostSide::Server(host) = host else {
+        return false;
+    };
     let click = event.click;
     if click.hand != Hand::Main {
         return false;
     }
-    let Some(player) = host.player(click.player) else { return false };
+    let Some(player) = host.player(click.player) else {
+        return false;
+    };
     let sneaking = player.entity().is_shift_key_down(host).unwrap_or(false);
     let empty = click.stack.is_none();
     let lit = is_lit_campfire(host, player, click.pos);
     let rest_start = sneaking && empty && lit;
-    if camp::in_camp(player.uuid()) && lit && sneaking && (empty || click.stack.is_some_and(|s| camp::is_bedroll(host, s)))
+    if camp::in_camp(player.uuid())
+        && lit
+        && sneaking
+        && (empty || click.stack.is_some_and(|s| camp::is_bedroll(host, s)))
     {
         // Campers sit back down after an ambush, or get up and leave the camp.
         camp::use_campfire(host, player, click.pos);
@@ -318,7 +399,15 @@ pub fn right_click_block(host: HostSide<'_>, event: &mut RightClickBlockEvent<'_
     }
     if is_resting(player.uuid()) {
         // Clicking the campfire again (or anything else) stops resting.
-        cancel(host, player, Some(if rest_start { "you got up" } else { "you used a block" }));
+        cancel(
+            host,
+            player,
+            Some(if rest_start {
+                "you got up"
+            } else {
+                "you used a block"
+            }),
+        );
         if rest_start {
             *event.cancellation_result = InteractionResult::Success;
         }

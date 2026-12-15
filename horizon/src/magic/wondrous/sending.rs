@@ -8,8 +8,9 @@
 //! `dndclasses:sending_stone` custom click action (`custom_click_action`).
 
 use mod_api::{
-    Compound, CustomClickActionEvent, Flow, HostSide, InteractionResult, ItemBarEvent, ItemKey, ItemPart, ItemStack,
-    LootStack, PlayerRef, ServerHost, SoundSource, Tag, Text, TooltipEvent, UseItemEvent,
+    Compound, CustomClickActionEvent, Flow, HostSide, InteractionResult, ItemBarEvent, ItemKey,
+    ItemPart, ItemStack, LootStack, PlayerRef, ServerHost, SoundSource, Tag, Text, TooltipEvent,
+    UseItemEvent,
 };
 use std::sync::OnceLock;
 
@@ -87,12 +88,18 @@ fn is_stone(host: &dyn mod_api::Host, stack: &ItemStack) -> bool {
 fn carried_twins(host: &dyn mod_api::Host, player: PlayerRef, pair: u128) -> Vec<(u32, ItemStack)> {
     crate::magic::inv::slots(host, player)
         .into_iter()
-        .filter(|(slot, s)| (*slot < 36 || *slot == OFFHAND) && is_stone(host, s) && self::pair(s) == Some(pair))
+        .filter(|(slot, s)| {
+            (*slot < 36 || *slot == OFFHAND) && is_stone(host, s) && self::pair(s) == Some(pair)
+        })
         .collect()
 }
 
 fn game_time(host: &dyn mod_api::Host, player: PlayerRef) -> i64 {
-    player.entity().level(host).and_then(|l| l.game_time(host)).unwrap_or(0)
+    player
+        .entity()
+        .level(host)
+        .and_then(|l| l.game_time(host))
+        .unwrap_or(0)
 }
 
 fn translate(key: &str) -> Tag {
@@ -106,21 +113,33 @@ fn dialog(slot: u32) -> Compound {
     let mut input = Compound::new();
     input.insert("type".into(), Tag::String("minecraft:text".into()));
     input.insert("key".into(), Tag::String("message".into()));
-    input.insert("label".into(), translate("item.dndclasses.sending_stone.screen.label"));
+    input.insert(
+        "label".into(),
+        translate("item.dndclasses.sending_stone.screen.label"),
+    );
     input.insert("width".into(), Tag::Int(300));
     input.insert("max_length".into(), Tag::Int(MAX_CHARS as i32));
     let mut additions = Compound::new();
     additions.insert("slot".into(), Tag::Int(slot as i32));
     let mut click = Compound::new();
-    click.insert("type".into(), Tag::String("minecraft:dynamic/custom".into()));
+    click.insert(
+        "type".into(),
+        Tag::String("minecraft:dynamic/custom".into()),
+    );
     click.insert("id".into(), Tag::String(ACTION.into()));
     click.insert("additions".into(), Tag::Compound(additions));
     let mut button = Compound::new();
-    button.insert("label".into(), translate("item.dndclasses.sending_stone.screen.send"));
+    button.insert(
+        "label".into(),
+        translate("item.dndclasses.sending_stone.screen.send"),
+    );
     button.insert("action".into(), Tag::Compound(click));
     let mut d = Compound::new();
     d.insert("type".into(), Tag::String("minecraft:notice".into()));
-    d.insert("title".into(), translate("item.dndclasses.sending_stone.screen.title"));
+    d.insert(
+        "title".into(),
+        translate("item.dndclasses.sending_stone.screen.title"),
+    );
     d.insert("inputs".into(), Tag::List(vec![Tag::Compound(input)]));
     d.insert("action".into(), Tag::Compound(button));
     d
@@ -128,11 +147,16 @@ fn dialog(slot: u32) -> Compound {
 
 /// The `dndclasses:sending_stone` click from the message box (Java `SendingStones.send` +
 /// `deliver`). TODO(horizon-api): no server chat filter for the text (Java filters it like a sign).
-pub fn custom_click_action(host: &mut dyn ServerHost, event: &mut CustomClickActionEvent<'_>) -> Flow {
+pub fn custom_click_action(
+    host: &mut dyn ServerHost,
+    event: &mut CustomClickActionEvent<'_>,
+) -> Flow {
     if event.id != ACTION {
         return Flow::Continue;
     }
-    let Some(Tag::Compound(payload)) = event.payload else { return Flow::Cancel };
+    let Some(Tag::Compound(payload)) = event.payload else {
+        return Flow::Cancel;
+    };
     let slot = crate::core::nbt::int(payload, "slot").unwrap_or(-1);
     let text = crate::core::nbt::string(payload, "message").unwrap_or_default();
     if let Some(player) = host.player(event.player)
@@ -145,9 +169,21 @@ pub fn custom_click_action(host: &mut dyn ServerHost, event: &mut CustomClickAct
 
 fn send(host: &mut dyn ServerHost, player: PlayerRef, slot: u32, raw: &str) {
     let entity = player.entity();
-    let alive = host.living(entity).and_then(|l| l.alive(host)).unwrap_or(false);
-    let Some(mut stone) = player.inventory_slots(host).and_then(|s| s.into_iter().find(|(i, _)| *i == slot).map(|(_, st)| st)) else { return };
-    if !is_stone(host, &stone) || !alive || entity.spectator(host) == Some(true) || !ready(host, player, &stone) {
+    let alive = host
+        .living(entity)
+        .and_then(|l| l.alive(host))
+        .unwrap_or(false);
+    let Some(mut stone) = player
+        .inventory_slots(host)
+        .and_then(|s| s.into_iter().find(|(i, _)| *i == slot).map(|(_, st)| st))
+    else {
+        return;
+    };
+    if !is_stone(host, &stone)
+        || !alive
+        || entity.spectator(host) == Some(true)
+        || !ready(host, player, &stone)
+    {
         return;
     }
     let text = normalize(raw);
@@ -156,14 +192,26 @@ fn send(host: &mut dyn ServerHost, player: PlayerRef, slot: u32, raw: &str) {
         return;
     }
     if count > MAX_WORDS || text.chars().count() > MAX_CHARS {
-        say(host, player, "item.dndclasses.sending_stone.too_long", vec![], "red");
+        say(
+            host,
+            player,
+            "item.dndclasses.sending_stone.too_long",
+            vec![],
+            "red",
+        );
         return;
     }
     let name = player.name(host).unwrap_or_default();
     let now = game_time(host, player);
     let free = reply_until(&stone).is_some_and(|until| now <= until);
     if !free && charges(&stone, MAX_CHARGES) <= 0 {
-        say(host, player, "item.dndclasses.sending_stone.empty", vec![], "gray");
+        say(
+            host,
+            player,
+            "item.dndclasses.sending_stone.empty",
+            vec![],
+            "gray",
+        );
         log::info!("[Sending] {name}: no charges left");
         return;
     }
@@ -183,10 +231,22 @@ fn send(host: &mut dyn ServerHost, player: PlayerRef, slot: u32, raw: &str) {
         .collect();
     if receivers.is_empty() {
         if stone.count() > 1 || carried_twins(host, player, pair).len() > 1 {
-            say(host, player, "item.dndclasses.sending_stone.hum", vec![], "aqua");
+            say(
+                host,
+                player,
+                "item.dndclasses.sending_stone.hum",
+                vec![],
+                "aqua",
+            );
             log::info!("[Sending] {name}: holds both stones");
         } else {
-            say(host, player, "item.dndclasses.sending_stone.cold", vec![], "gray");
+            say(
+                host,
+                player,
+                "item.dndclasses.sending_stone.cold",
+                vec![],
+                "gray",
+            );
             log::info!("[Sending] {name}: no one holds the twin");
         }
         crate::magic::inv::write(host, player, slot, stone);
@@ -203,7 +263,10 @@ fn send(host: &mut dyn ServerHost, player: PlayerRef, slot: u32, raw: &str) {
     let sender = Text::literal(name.clone());
     for receiver in &receivers {
         let mut line = colored(
-            Text::translate("item.dndclasses.sending_stone.received", vec![sender.clone(), Text::literal(text.clone())]),
+            Text::translate(
+                "item.dndclasses.sending_stone.received",
+                vec![sender.clone(), Text::literal(text.clone())],
+            ),
             "aqua",
         );
         line.style.italic = Some(true);
@@ -211,7 +274,14 @@ fn send(host: &mut dyn ServerHost, player: PlayerRef, slot: u32, raw: &str) {
         let e = receiver.entity();
         if let (Some(level), Some(at)) = (e.level(host), e.position(host)) {
             // TODO(horizon-api): Java plays it to the receiver alone (`playSound` on the player).
-            level.play_sound(host, "minecraft:block.amethyst_block.chime", at, SoundSource::Players, 1.0, 1.4);
+            level.play_sound(
+                host,
+                "minecraft:block.amethyst_block.chime",
+                at,
+                SoundSource::Players,
+                1.0,
+                1.4,
+            );
         }
         let until = game_time(host, *receiver) + FREE_REPLY_TICKS;
         for (twin_slot, mut twin) in carried_twins(host, *receiver, pair) {
@@ -219,15 +289,31 @@ fn send(host: &mut dyn ServerHost, player: PlayerRef, slot: u32, raw: &str) {
             crate::magic::inv::write(host, *receiver, twin_slot, twin);
         }
         let to = receiver.name(host).unwrap_or_default();
-        log::info!("[Sending] {name} -> {to} ({count} words{})", if free { ", free reply" } else { "" });
+        log::info!(
+            "[Sending] {name} -> {to} ({count} words{})",
+            if free { ", free reply" } else { "" }
+        );
     }
     let left = charges(&stone, MAX_CHARGES);
     crate::magic::inv::write(host, player, slot, stone);
-    say(host, player, "item.dndclasses.sending_stone.sent", vec![], "aqua");
+    say(
+        host,
+        player,
+        "item.dndclasses.sending_stone.sent",
+        vec![],
+        "aqua",
+    );
     if let Some(at) = entity.position(host)
         && let Some(level) = entity.level(host)
     {
-        level.play_sound(host, "minecraft:block.amethyst_block.chime", at, SoundSource::Players, 0.6, 1.0);
+        level.play_sound(
+            host,
+            "minecraft:block.amethyst_block.chime",
+            at,
+            SoundSource::Players,
+            0.6,
+            1.0,
+        );
     }
     if !free {
         log::info!("[Sending] {name}: {left} charges left");
@@ -239,9 +325,15 @@ pub struct Stone;
 #[mod_api::horizon_part]
 impl ItemPart for Stone {
     fn use_item(&self, host: HostSide, event: &mut UseItemEvent<'_>) -> Option<InteractionResult> {
-        let HostSide::Server(host) = host else { return Some(InteractionResult::Success) };
+        let HostSide::Server(host) = host else {
+            return Some(InteractionResult::Success);
+        };
         let player = host.player(event.player)?;
-        let slot = if event.hand == mod_api::Hand::Main { player.selected_slot(host).unwrap_or(0) as u32 } else { OFFHAND };
+        let slot = if event.hand == mod_api::Hand::Main {
+            player.selected_slot(host).unwrap_or(0) as u32
+        } else {
+            OFFHAND
+        };
         if pair(event.stack).is_none() {
             let mut stack = event.stack.clone();
             set_pair(&mut stack, crate::magic::fresh_uuid());
@@ -266,15 +358,33 @@ impl ItemPart for Stone {
         if !data::is_identified(event.stack) {
             return;
         }
-        let args = vec![Text::literal(charges(event.stack, MAX_CHARGES).to_string()), Text::literal(MAX_CHARGES.to_string())];
-        event.lines.push((colored(Text::translate("item.dndclasses.sending_stone.charges", args), "aqua"), u32::MAX));
+        let args = vec![
+            Text::literal(charges(event.stack, MAX_CHARGES).to_string()),
+            Text::literal(MAX_CHARGES.to_string()),
+        ];
+        event.lines.push((
+            colored(
+                Text::translate("item.dndclasses.sending_stone.charges", args),
+                "aqua",
+            ),
+            u32::MAX,
+        ));
         if let Some(p) = pair(event.stack) {
-            let line = Text::translate("item.dndclasses.sending_stone.mark", vec![Text::literal(mark(p))]);
+            let line = Text::translate(
+                "item.dndclasses.sending_stone.mark",
+                vec![Text::literal(mark(p))],
+            );
             event.lines.push((colored(line, "dark_aqua"), u32::MAX));
         }
         // TODO(horizon-api): Java splits the translated description at each newline; no client
         // translation lookup here, so it's one line.
-        event.lines.push((colored(Text::translate("item.dndclasses.sending_stone.tooltip", vec![]), "gray"), u32::MAX));
+        event.lines.push((
+            colored(
+                Text::translate("item.dndclasses.sending_stone.tooltip", vec![]),
+                "gray",
+            ),
+            u32::MAX,
+        ));
     }
 }
 

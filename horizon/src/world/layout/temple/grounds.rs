@@ -3,8 +3,8 @@
 
 use super::statue::{GREAT_DEPTH, GREAT_WIDTH, SETBACK, plinth_depth, plinth_width};
 use super::{
-    Ancestry, BACK, COURT_DEPTH, COURT_WIDTH, DEPTH, EMBER_BRAZIER, SIDE_WIDTH, SPARRING_POST, TEMPLAR, WIDTH,
-    dragonborn, foundation, masonry, paper_lantern, relief,
+    Ancestry, BACK, COURT_DEPTH, COURT_WIDTH, DEPTH, EMBER_BRAZIER, SIDE_WIDTH, SPARRING_POST,
+    TEMPLAR, WIDTH, dragonborn, foundation, masonry, paper_lantern, relief,
 };
 use crate::world::layout::block::{BlockSpec, lantern, stairs};
 use crate::world::layout::builder::Builder;
@@ -165,7 +165,11 @@ pub fn courtyard(b: &mut Builder) {
                 from_mid >= around && from_mid <= around + 1
             };
             let trim = !path
-                && if z < ember_start - 1 { from_mid == 3 } else { from_mid == around + 2 && z < ember_end };
+                && if z < ember_start - 1 {
+                    from_mid == 3
+                } else {
+                    from_mid == around + 2 && z < ember_end
+                };
             let floor = if path {
                 "minecraft:polished_blackstone_bricks"
             } else if trim {
@@ -183,12 +187,20 @@ pub fn courtyard(b: &mut Builder) {
         let z = COURT_DEPTH - 2;
         b.set(x, 1, z, b_("minecraft:chiseled_polished_blackstone"));
         b.fill(x, 2, z, x, 3, z, b_("minecraft:polished_blackstone_wall"));
-        let kind = if x < MID { Ancestry::Frost } else { Ancestry::Storm };
+        let kind = if x < MID {
+            Ancestry::Frost
+        } else {
+            Ancestry::Storm
+        };
         b.set(x, 4, z, kind.brazier());
     }
     // Paper lanterns on lacquered posts: either side of the path at the stair, and by the sanctum steps.
     for x in [MID - 4, MID + 4, MID - 7, MID + 7] {
-        let z = if (x - MID).abs() == 4 { 1 } else { COURT_DEPTH - 3 };
+        let z = if (x - MID).abs() == 4 {
+            1
+        } else {
+            COURT_DEPTH - 3
+        };
         b.fill(x, 1, z, x, 2, z, TEMPLE_LACQUER_PLANKS.fence());
         b.set(x, 3, z, paper_lantern(false));
     }
@@ -253,15 +265,40 @@ pub fn yard(b: &mut Builder) {
         1,
         14,
         Dir::West,
-        &["", "dndclasses:knight_chestplate", "minecraft:chainmail_leggings"],
+        &[
+            "",
+            "dndclasses:knight_chestplate",
+            "minecraft:chainmail_leggings",
+        ],
     );
-    b.armor_stand(5, 1, 20, Dir::West, &["dndclasses:knight_helmet", "minecraft:chainmail_chestplate"]);
+    b.armor_stand(
+        5,
+        1,
+        20,
+        Dir::West,
+        &["dndclasses:knight_helmet", "minecraft:chainmail_chestplate"],
+    );
     // Default states keep their default facing (north), turned with the piece as vanilla turns them.
-    b.set(6, 1, DEPTH - 3, b_("minecraft:grindstone").facing(Dir::North));
-    b.set(4, 1, DEPTH - 3, b_("minecraft:chipped_anvil").facing(Dir::East));
+    b.set(
+        6,
+        1,
+        DEPTH - 3,
+        b_("minecraft:grindstone").facing(Dir::North),
+    );
+    b.set(
+        4,
+        1,
+        DEPTH - 3,
+        b_("minecraft:chipped_anvil").facing(Dir::East),
+    );
     b.set(2, 1, DEPTH - 3, b_("minecraft:barrel").facing(Dir::North));
     for z in [2, DEPTH - 3] {
-        b.set(SIDE_WIDTH - 1, 1, z, b_("minecraft:polished_blackstone_wall"));
+        b.set(
+            SIDE_WIDTH - 1,
+            1,
+            z,
+            b_("minecraft:polished_blackstone_wall"),
+        );
         b.set(SIDE_WIDTH - 1, 2, z, lantern(false));
     }
 

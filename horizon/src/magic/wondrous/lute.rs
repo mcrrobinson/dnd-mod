@@ -3,8 +3,8 @@
 //! +4 max health. Unattuned, or in anyone else's hands, it's an ordinary lute.
 
 use mod_api::{
-    AttributeModifier, AttributeOperation, HostSide, Identifier, InteractionResult, ItemPart, LivingRef,
-    ModifierLifetime, PlayerRef, ServerHost, Text, TooltipEvent, UseItemEvent,
+    AttributeModifier, AttributeOperation, HostSide, Identifier, InteractionResult, ItemPart,
+    LivingRef, ModifierLifetime, PlayerRef, ServerHost, Text, TooltipEvent, UseItemEvent,
 };
 
 use super::ready;
@@ -28,9 +28,9 @@ pub fn play_empowered(host: &mut dyn ServerHost, player: PlayerRef) {
 /// Whether the player carries a Doss Lute whose magic works for them (Java `activeLute`).
 pub fn has_active_lute(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
     let uuid = player.uuid();
-    inv::slots(host, player)
-        .into_iter()
-        .any(|(_, s)| crate::items::stack::is(host, &s, DOSS_LUTE) && attunement::is_active(host, uuid, &s))
+    inv::slots(host, player).into_iter().any(|(_, s)| {
+        crate::items::stack::is(host, &s, DOSS_LUTE) && attunement::is_active(host, uuid, &s)
+    })
 }
 
 /// Animal Friends: a new companion of a Bard carrying an active Doss Lute gets +4 max health
@@ -39,10 +39,16 @@ pub fn empower_companion(host: &mut dyn ServerHost, companion: LivingRef, bard: 
     if !has_active_lute(host, bard) {
         return;
     }
-    let id = Identifier::from_parts("dndclasses", "doss_lute_companion").expect("valid modifier id");
+    let id =
+        Identifier::from_parts("dndclasses", "doss_lute_companion").expect("valid modifier id");
     let modifier = AttributeModifier::new(id, COMPANION_HEALTH, AttributeOperation::AddValue);
     // Added once: `add` refuses an id the companion already has, so it isn't healed twice.
-    if companion.add_attribute_modifier(host, "minecraft:max_health", modifier, ModifierLifetime::Permanent) {
+    if companion.add_attribute_modifier(
+        host,
+        "minecraft:max_health",
+        modifier,
+        ModifierLifetime::Permanent,
+    ) {
         let _ = companion.heal(host, COMPANION_HEALTH as f32);
     }
 }
@@ -52,7 +58,9 @@ pub struct DossLute;
 #[mod_api::horizon_part]
 impl ItemPart for DossLute {
     fn use_item(&self, host: HostSide, event: &mut UseItemEvent<'_>) -> Option<InteractionResult> {
-        let HostSide::Server(host) = host else { return Some(InteractionResult::Success) };
+        let HostSide::Server(host) = host else {
+            return Some(InteractionResult::Success);
+        };
         let player = host.player(event.player)?;
         let bard = instruments::is_bard(host, player);
         if bard && attunement::is_active(host, player.uuid(), event.stack) {
@@ -69,7 +77,9 @@ impl ItemPart for DossLute {
 
     fn tooltip(&self, _host: &dyn mod_api::ClientHost, event: &mut TooltipEvent<'_>) {
         if !data::is_identified(event.stack) {
-            event.lines.push((instruments::tooltip_line(lute()), u32::MAX));
+            event
+                .lines
+                .push((instruments::tooltip_line(lute()), u32::MAX));
             return;
         }
         let args = vec![
@@ -78,9 +88,18 @@ impl ItemPart for DossLute {
             Text::literal((RADIUS as i32).to_string()),
         ];
         let gray = |t| crate::items::colored(t, "gray");
-        event.lines.push((gray(Text::translate("item.dndclasses.doss_lute.tooltip", args)), u32::MAX));
+        event.lines.push((
+            gray(Text::translate("item.dndclasses.doss_lute.tooltip", args)),
+            u32::MAX,
+        ));
         let companions = vec![Text::literal((COMPANION_HEALTH as i32).to_string())];
-        event.lines.push((gray(Text::translate("item.dndclasses.doss_lute.tooltip.companions", companions)), u32::MAX));
+        event.lines.push((
+            gray(Text::translate(
+                "item.dndclasses.doss_lute.tooltip.companions",
+                companions,
+            )),
+            u32::MAX,
+        ));
     }
 }
 

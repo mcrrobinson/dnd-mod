@@ -49,7 +49,12 @@ pub enum Level {
 }
 
 impl Level {
-    pub const ALL: [Level; 4] = [Level::Raided, Level::Abandoned, Level::Forsaken, Level::Overgrown];
+    pub const ALL: [Level; 4] = [
+        Level::Raided,
+        Level::Abandoned,
+        Level::Forsaken,
+        Level::Overgrown,
+    ];
 
     /// `DesolationLevel.pick`.
     pub fn pick(roll: f32) -> Level {
@@ -73,7 +78,9 @@ impl Level {
     }
 
     pub fn by_id(id: &str) -> Option<Level> {
-        Self::ALL.into_iter().find(|l| l.id().eq_ignore_ascii_case(id))
+        Self::ALL
+            .into_iter()
+            .find(|l| l.id().eq_ignore_ascii_case(id))
     }
 }
 
@@ -268,7 +275,9 @@ pub fn strip_contents(nbt: &mut Nbt) -> bool {
         "bees",
         "flower_pos",
     ];
-    let Nbt::Compound(fields) = nbt else { return false };
+    let Nbt::Compound(fields) = nbt else {
+        return false;
+    };
     let before = fields.len();
     fields.retain(|(k, _)| !CONTENTS.contains(&k.as_str()));
     fields.len() != before
@@ -279,7 +288,9 @@ static FORCED: AtomicU8 = AtomicU8::new(0);
 
 /// `Desolation.force`: `None` goes back to rolling.
 pub fn force(level: Option<Level>) {
-    let n = level.map_or(0, |l| Level::ALL.iter().position(|x| *x == l).unwrap() as u8 + 1);
+    let n = level.map_or(0, |l| {
+        Level::ALL.iter().position(|x| *x == l).unwrap() as u8 + 1
+    });
     FORCED.store(n, Ordering::Relaxed);
 }
 
@@ -302,7 +313,9 @@ pub fn chunk_of(key: i64) -> [i32; 2] {
 
 /// `MathHelper.hashCode(x, y, z)`.
 pub fn hash3(x: i32, y: i32, z: i32) -> i64 {
-    let mut l = i64::from(x.wrapping_mul(3_129_871)) ^ i64::from(z).wrapping_mul(116_129_781) ^ i64::from(y);
+    let mut l = i64::from(x.wrapping_mul(3_129_871))
+        ^ i64::from(z).wrapping_mul(116_129_781)
+        ^ i64::from(y);
     l = l
         .wrapping_mul(l)
         .wrapping_mul(42_317_861)

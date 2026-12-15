@@ -9,7 +9,10 @@
 
 use std::sync::Mutex;
 
-use mod_api::{ClientHost, DrawContext, IPayloadContext, PayloadCodec, PayloadId, PlayerRef, Registrar, ServerHost, Text, ToClient, ToServer, VarInt};
+use mod_api::{
+    ClientHost, DrawContext, IPayloadContext, PayloadCodec, PayloadId, PlayerRef, Registrar,
+    ServerHost, Text, ToClient, ToServer, VarInt,
+};
 
 use super::tier::MagicKind;
 use super::{attunement, data, forge, identify, inv, registry};
@@ -45,7 +48,11 @@ impl Action {
             Action::Bless(s) => (3, s, 0),
             Action::Release(u) => (4, 0, u),
         };
-        ActionPacket { action: VarInt(action), slot: VarInt(slot as i32), uuid: format!("{uuid:032x}") }
+        ActionPacket {
+            action: VarInt(action),
+            slot: VarInt(slot as i32),
+            uuid: format!("{uuid:032x}"),
+        }
     }
 
     fn from_wire(p: &ActionPacket) -> Option<Action> {
@@ -152,12 +159,19 @@ impl Snapshot {
     pub fn to_wire(&self) -> SnapshotPacket {
         SnapshotPacket {
             slots: VarInt(self.slots as i32),
-            bonds: self.bonds.iter().map(|b| format!("{:032x}\t{}\t{}", b.uuid, bond_status_id(b.status), b.name)).collect(),
+            bonds: self
+                .bonds
+                .iter()
+                .map(|b| format!("{:032x}\t{}\t{}", b.uuid, bond_status_id(b.status), b.name))
+                .collect(),
             items: self
                 .items
                 .iter()
                 .map(|i| {
-                    let status = ITEM_STATUSES.iter().position(|s| *s == i.status).unwrap_or(0);
+                    let status = ITEM_STATUSES
+                        .iter()
+                        .position(|s| *s == i.status)
+                        .unwrap_or(0);
                     format!("{}\t{status}\t{}", i.slot, i.buttons)
                 })
                 .collect(),
@@ -179,7 +193,11 @@ impl Snapshot {
                     "1" => BondStatus::Missing,
                     _ => BondStatus::Cursed,
                 };
-                Some(BondRow { uuid, status, name: parts.next().unwrap_or_default().to_owned() })
+                Some(BondRow {
+                    uuid,
+                    status,
+                    name: parts.next().unwrap_or_default().to_owned(),
+                })
             })
             .collect();
         let items = p
@@ -188,13 +206,27 @@ impl Snapshot {
             .filter_map(|line| {
                 let mut parts = line.split('\t');
                 let slot = parts.next()?.parse().ok()?;
-                let status = ITEM_STATUSES.get(parts.next()?.parse::<usize>().ok()?).copied()?;
+                let status = ITEM_STATUSES
+                    .get(parts.next()?.parse::<usize>().ok()?)
+                    .copied()?;
                 let buttons = parts.next()?.parse().ok()?;
-                Some(ItemRow { slot, status, buttons })
+                Some(ItemRow {
+                    slot,
+                    status,
+                    buttons,
+                })
             })
             .collect();
-        let channel = u32::try_from(p.channel_slot.0).ok().map(|s| (s, i64::from(p.channel_left.0)));
-        Snapshot { slots: p.slots.0.max(0) as usize, bonds, items, channel, forge: p.forge.0 }
+        let channel = u32::try_from(p.channel_slot.0)
+            .ok()
+            .map(|s| (s, i64::from(p.channel_left.0)));
+        Snapshot {
+            slots: p.slots.0.max(0) as usize,
+            bonds,
+            items,
+            channel,
+            forge: p.forge.0,
+        }
     }
 }
 
@@ -214,7 +246,11 @@ pub fn snapshot(host: &mut dyn ServerHost, player: PlayerRef) -> Snapshot {
             } else {
                 BondStatus::Missing
             };
-            BondRow { uuid: b.uuid, name: b.name, status }
+            BondRow {
+                uuid: b.uuid,
+                name: b.name,
+                status,
+            }
         })
         .collect();
     let forge = forge::table_state(host, player);
@@ -222,7 +258,12 @@ pub fn snapshot(host: &mut dyn ServerHost, player: PlayerRef) -> Snapshot {
     let mut items = Vec::new();
     for (slot, stack) in &carried {
         let info = registry::info(host, stack);
-        let magic = info.as_ref().is_some_and(|i| !matches!(i.kind, MagicKind::Potion | MagicKind::Consumable | MagicKind::Scroll));
+        let magic = info.as_ref().is_some_and(|i| {
+            !matches!(
+                i.kind,
+                MagicKind::Potion | MagicKind::Consumable | MagicKind::Scroll
+            )
+        });
         let blessable = forge == 1 && forge::can_bless(host, player, *slot, stack);
         if !magic && !blessable {
             continue;
@@ -250,9 +291,19 @@ pub fn snapshot(host: &mut dyn ServerHost, player: PlayerRef) -> Snapshot {
         if blessable {
             buttons |= BUTTON_BLESS;
         }
-        items.push(ItemRow { slot: *slot, status, buttons });
+        items.push(ItemRow {
+            slot: *slot,
+            status,
+            buttons,
+        });
     }
-    Snapshot { slots: attunement::slots(host, me), bonds, items, channel, forge }
+    Snapshot {
+        slots: attunement::slots(host, me),
+        bonds,
+        items,
+        channel,
+        forge,
+    }
 }
 
 fn send_snapshot(host: &mut dyn ServerHost, player: PlayerRef) {
@@ -287,14 +338,19 @@ static ACTION_TOKEN: std::sync::OnceLock<ToServer<ActionPacket>> = std::sync::On
 pub fn register(r: &mut dyn Registrar) {
     let mut payloads = r.payload_handlers();
     let mut view = payloads.registrar("1");
-    let _ = SNAPSHOT_TOKEN.set(view.play_to_client_typed::<SnapshotPacket>(PayloadId(SNAPSHOT_PAYLOAD.into()), |p, _| {
-        *CLIENT.lock().unwrap_or_else(|e| e.into_inner()) = Some(Snapshot::from_wire(&p));
-        Ok(())
-    }));
+    let _ = SNAPSHOT_TOKEN.set(view.play_to_client_typed::<SnapshotPacket>(
+        PayloadId(SNAPSHOT_PAYLOAD.into()),
+        |p, _| {
+            *CLIENT.lock().unwrap_or_else(|e| e.into_inner()) = Some(Snapshot::from_wire(&p));
+            Ok(())
+        },
+    ));
     let _ = ACTION_TOKEN.set(view.play_to_server_typed::<ActionPacket>(
         PayloadId(ACTION_PAYLOAD.into()),
         |p, cx: &mut dyn IPayloadContext| {
-            let Some(action) = Action::from_wire(&p) else { return Ok(()) };
+            let Some(action) = Action::from_wire(&p) else {
+                return Ok(());
+            };
             let player = cx.player().map_err(|e| format!("{e:?}"))?;
             let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
             handle(host, player, action);
@@ -327,7 +383,10 @@ struct View {
 static VIEW: Mutex<Option<View>> = Mutex::new(None);
 
 fn view<R>(f: impl FnOnce(&mut View) -> R) -> R {
-    f(VIEW.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(View::default))
+    f(VIEW
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_or_insert_with(View::default))
 }
 
 fn request(action: Action) {
@@ -339,7 +398,10 @@ fn request(action: Action) {
 }
 
 fn over(rect: [f32; 4], mouse: [f32; 2]) -> bool {
-    mouse[0] >= rect[0] && mouse[0] < rect[0] + rect[2] && mouse[1] >= rect[1] && mouse[1] < rect[1] + rect[3]
+    mouse[0] >= rect[0]
+        && mouse[0] < rect[0] + rect[2]
+        && mouse[1] >= rect[1]
+        && mouse[1] < rect[1] + rect[3]
 }
 
 fn centered(draw: &mut dyn DrawContext, text: &str, cx: f32, y: f32, argb: u32) {
@@ -355,12 +417,29 @@ fn trim(draw: &mut dyn DrawContext, text: &str, width: f32) -> String {
     s
 }
 
-fn button(draw: &mut dyn DrawContext, v: &mut View, x: f32, y: f32, label: &str, mouse: [f32; 2], action: Action) {
+fn button(
+    draw: &mut dyn DrawContext,
+    v: &mut View,
+    x: f32,
+    y: f32,
+    label: &str,
+    mouse: [f32; 2],
+    action: Action,
+) {
     let rect = [x, y, BUTTON_WIDTH, 11.0];
     let hover = over(rect, mouse);
     draw.fill(rect, if hover { GOLD } else { BORDER });
-    draw.fill([x + 1.0, y + 1.0, BUTTON_WIDTH - 2.0, 9.0], if hover { 0xFF3A_3020 } else { 0xFF24_1C36 });
-    centered(draw, label, x + BUTTON_WIDTH / 2.0, y + 2.0, if hover { 0xFFFF_E080 } else { 0xFFE0_E0E0 });
+    draw.fill(
+        [x + 1.0, y + 1.0, BUTTON_WIDTH - 2.0, 9.0],
+        if hover { 0xFF3A_3020 } else { 0xFF24_1C36 },
+    );
+    centered(
+        draw,
+        label,
+        x + BUTTON_WIDTH / 2.0,
+        y + 2.0,
+        if hover { 0xFFFF_E080 } else { 0xFFE0_E0E0 },
+    );
     v.buttons.push((rect, action));
 }
 
@@ -373,7 +452,13 @@ fn bond_label(host: &dyn ClientHost, name: &str) -> String {
 }
 
 /// Draws the tab; returns the hovered item's tooltip lines.
-fn render(host: &dyn ClientHost, draw: &mut dyn DrawContext, panel: [f32; 4], mouse: [f32; 2], _attuning: bool) -> Vec<Text> {
+fn render(
+    host: &dyn ClientHost,
+    draw: &mut dyn DrawContext,
+    panel: [f32; 4],
+    mouse: [f32; 2],
+    _attuning: bool,
+) -> Vec<Text> {
     let snapshot = CLIENT.lock().unwrap_or_else(|e| e.into_inner()).clone();
     view(|v| {
         v.buttons.clear();
@@ -383,18 +468,37 @@ fn render(host: &dyn ClientHost, draw: &mut dyn DrawContext, panel: [f32; 4], mo
         }
         v.frames = v.frames.wrapping_add(1);
         let Some(snapshot) = snapshot else {
-            centered(draw, "Reading your bonds...", panel[0] + panel[2] / 2.0, panel[1] + 40.0, 0xFFA0_A0A0);
+            centered(
+                draw,
+                "Reading your bonds...",
+                panel[0] + panel[2] / 2.0,
+                panel[1] + 40.0,
+                0xFFA0_A0A0,
+            );
             return Vec::new();
         };
         draw_tab(host, draw, v, &snapshot, panel, mouse)
     })
 }
 
-fn draw_tab(host: &dyn ClientHost, draw: &mut dyn DrawContext, v: &mut View, snapshot: &Snapshot, panel: [f32; 4], mouse: [f32; 2]) -> Vec<Text> {
+fn draw_tab(
+    host: &dyn ClientHost,
+    draw: &mut dyn DrawContext,
+    v: &mut View,
+    snapshot: &Snapshot,
+    panel: [f32; 4],
+    mouse: [f32; 2],
+) -> Vec<Text> {
     let [left, top, width, height] = panel;
     let cx = left + width / 2.0;
     let mut y = top + 20.0;
-    centered(draw, &format!("Bonds {}/{}", snapshot.bonds.len(), snapshot.slots), cx, y, 0xFFFF_55FF);
+    centered(
+        draw,
+        &format!("Bonds {}/{}", snapshot.bonds.len(), snapshot.slots),
+        cx,
+        y,
+        0xFFFF_55FF,
+    );
     y += 12.0;
     for i in 0..snapshot.slots {
         let row_y = y + i as f32 * BOND_ROW;
@@ -413,8 +517,20 @@ fn draw_tab(host: &dyn ClientHost, draw: &mut dyn DrawContext, v: &mut View, sna
         draw.text(&name, [left + 12.0, row_y + 1.0], 0xFFFF_FFFF, true);
         draw.text(status, [status_x, row_y + 1.0], color, true);
         if bond.status != BondStatus::Cursed {
-            let label = if bond.status == BondStatus::Carried { "Unattune" } else { "Release" };
-            button(draw, v, left + width - 12.0 - BUTTON_WIDTH, row_y - 1.0, label, mouse, Action::Release(bond.uuid));
+            let label = if bond.status == BondStatus::Carried {
+                "Unattune"
+            } else {
+                "Release"
+            };
+            button(
+                draw,
+                v,
+                left + width - 12.0 - BUTTON_WIDTH,
+                row_y - 1.0,
+                label,
+                mouse,
+                Action::Release(bond.uuid),
+            );
         }
     }
     y += snapshot.slots as f32 * BOND_ROW + 2.0;
@@ -432,13 +548,27 @@ fn draw_tab(host: &dyn ClientHost, draw: &mut dyn DrawContext, v: &mut View, sna
         centered(draw, "You carry no magic items.", cx, y + 8.0, 0xFF55_5555);
     }
     let as_host: &dyn mod_api::Host = host;
-    let stacks: Vec<(u32, mod_api::ItemStack)> = host.local_player().map(|p| inv::slots(as_host, p)).unwrap_or_default();
+    let stacks: Vec<(u32, mod_api::ItemStack)> = host
+        .local_player()
+        .map(|p| inv::slots(as_host, p))
+        .unwrap_or_default();
     let mut tooltip = Vec::new();
-    for (row, item) in snapshot.items.iter().skip(v.page * visible).take(visible).enumerate() {
-        let Some((_, stack)) = stacks.iter().find(|(s, _)| *s == item.slot) else { continue };
+    for (row, item) in snapshot
+        .items
+        .iter()
+        .skip(v.page * visible)
+        .take(visible)
+        .enumerate()
+    {
+        let Some((_, stack)) = stacks.iter().find(|(s, _)| *s == item.slot) else {
+            continue;
+        };
         let row_y = list_top + row as f32 * ITEM_ROW;
         let channeling = item.status == ItemStatus::Attuning;
-        draw.fill([left + 8.0, row_y, width - 16.0, ITEM_ROW - 1.0], if channeling { 0xFF2A_2440 } else { ROW });
+        draw.fill(
+            [left + 8.0, row_y, width - 16.0, ITEM_ROW - 1.0],
+            if channeling { 0xFF2A_2440 } else { ROW },
+        );
         draw.item_stack(stack, [left + 10.0, row_y], 16.0);
         let mut right = left + width - 12.0;
         for (bit, label, action) in [
@@ -478,9 +608,19 @@ fn draw_tab(host: &dyn ClientHost, draw: &mut dyn DrawContext, v: &mut View, sna
         let (lx, ty) = (left + width - 22.0 - w, list_top - 11.0);
         let prev = [lx - 10.0, ty, 8.0, 9.0];
         let next = [left + width - 18.0, ty, 8.0, 9.0];
-        draw.text("<", [prev[0], ty], if over(prev, mouse) { GOLD } else { 0xFFA0_A0A0 }, true);
+        draw.text(
+            "<",
+            [prev[0], ty],
+            if over(prev, mouse) { GOLD } else { 0xFFA0_A0A0 },
+            true,
+        );
         draw.text(&label, [lx, ty], 0xFF55_5555, true);
-        draw.text(">", [next[0], ty], if over(next, mouse) { GOLD } else { 0xFFA0_A0A0 }, true);
+        draw.text(
+            ">",
+            [next[0], ty],
+            if over(next, mouse) { GOLD } else { 0xFFA0_A0A0 },
+            true,
+        );
         v.pager = Some((prev, next));
     }
 
@@ -491,9 +631,21 @@ fn draw_tab(host: &dyn ClientHost, draw: &mut dyn DrawContext, v: &mut View, sna
         let bar_x = cx - 80.0;
         draw.fill([bar_x, bar_y + 1.0, 160.0, 5.0], 0xFF00_0000);
         draw.fill([bar_x, bar_y + 1.0, 160.0 * progress, 5.0], 0xFFB0_70F0);
-        centered(draw, "Attuning... stay near the table", cx, bar_y + 9.0, 0xFFFF_55FF);
+        centered(
+            draw,
+            "Attuning... stay near the table",
+            cx,
+            bar_y + 9.0,
+            0xFFFF_55FF,
+        );
     } else {
-        centered(draw, "Attuning takes 3 s at the table.", cx, bar_y, 0xFFAA_AAAA);
+        centered(
+            draw,
+            "Attuning takes 3 s at the table.",
+            cx,
+            bar_y,
+            0xFFAA_AAAA,
+        );
         let (second, color) = match snapshot.forge {
             1 => ("Blessing of the Forge: ready", 0xFFFF_AA00),
             2 => ("Blessing of the Forge: used until a long rest", 0xFF55_5555),
@@ -504,7 +656,13 @@ fn draw_tab(host: &dyn ClientHost, draw: &mut dyn DrawContext, v: &mut View, sna
     tooltip
 }
 
-fn click(_host: &dyn ClientHost, _panel: [f32; 4], mouse: [f32; 2], button: i32, _attuning: bool) -> bool {
+fn click(
+    _host: &dyn ClientHost,
+    _panel: [f32; 4],
+    mouse: [f32; 2],
+    button: i32,
+    _attuning: bool,
+) -> bool {
     if button != 0 {
         return false;
     }
@@ -519,7 +677,11 @@ fn click(_host: &dyn ClientHost, _panel: [f32; 4], mouse: [f32; 2], button: i32,
                 return true;
             }
         }
-        let hit = v.buttons.iter().find(|(r, _)| over(*r, mouse)).map(|(_, a)| *a);
+        let hit = v
+            .buttons
+            .iter()
+            .find(|(r, _)| over(*r, mouse))
+            .map(|(_, a)| *a);
         if let Some(action) = hit {
             request(action);
         }
@@ -536,20 +698,41 @@ mod tests {
         let s = Snapshot {
             slots: 3,
             bonds: vec![
-                BondRow { uuid: 0xABCD, name: "item.dndclasses.vorpal_sword".into(), status: BondStatus::Carried },
-                BondRow { uuid: 7, name: "My\tblade".into(), status: BondStatus::Cursed },
+                BondRow {
+                    uuid: 0xABCD,
+                    name: "item.dndclasses.vorpal_sword".into(),
+                    status: BondStatus::Carried,
+                },
+                BondRow {
+                    uuid: 7,
+                    name: "My\tblade".into(),
+                    status: BondStatus::Cursed,
+                },
             ],
-            items: vec![ItemRow { slot: 4, status: ItemStatus::NotYourClass, buttons: BUTTON_IDENTIFY | BUTTON_BLESS }],
+            items: vec![ItemRow {
+                slot: 4,
+                status: ItemStatus::NotYourClass,
+                buttons: BUTTON_IDENTIFY | BUTTON_BLESS,
+            }],
             channel: Some((4, 30)),
             forge: 2,
         };
         assert_eq!(Snapshot::from_wire(&s.to_wire()), s);
-        assert_eq!(Snapshot::from_wire(&Snapshot::default().to_wire()), Snapshot::default());
+        assert_eq!(
+            Snapshot::from_wire(&Snapshot::default().to_wire()),
+            Snapshot::default()
+        );
     }
 
     #[test]
     fn actions_round_trip() {
-        for a in [Action::Refresh, Action::Attune(3), Action::Identify(40), Action::Bless(1), Action::Release(u128::MAX)] {
+        for a in [
+            Action::Refresh,
+            Action::Attune(3),
+            Action::Identify(40),
+            Action::Bless(1),
+            Action::Release(u128::MAX),
+        ] {
             assert_eq!(Action::from_wire(&a.to_wire()), Some(a));
         }
     }

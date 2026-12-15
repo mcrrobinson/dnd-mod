@@ -37,7 +37,11 @@ fn pile(b: &mut Builder) -> BlockSpec {
 pub fn build(p: &HobbitPiece, b: &mut Builder) {
     for x in 0..WIDTH {
         for z in 0..DEPTH {
-            let top = if b.chance(0.7) { "minecraft:dirt_path" } else { "minecraft:coarse_dirt" };
+            let top = if b.chance(0.7) {
+                "minecraft:dirt_path"
+            } else {
+                "minecraft:coarse_dirt"
+            };
             ground_id(b, x, z, top);
             b.air(x, 1, z, x, HEIGHT - 1, z);
         }
@@ -47,7 +51,12 @@ pub fn build(p: &HobbitPiece, b: &mut Builder) {
     let stripe = b.pick(AWNINGS);
     for x in 0..WIDTH {
         b.set(x, 4, 0, p.thatch(x, 4, 0).stairs(IN, false));
-        b.set(x, 4, DEPTH - 1, p.thatch(x, 4, DEPTH - 1).stairs(OUT, false));
+        b.set(
+            x,
+            4,
+            DEPTH - 1,
+            p.thatch(x, 4, DEPTH - 1).stairs(OUT, false),
+        );
         for z in 1..DEPTH - 1 {
             b.set(x, 4, z, p.thatch(x, 4, z).base());
         }
@@ -57,14 +66,31 @@ pub fn build(p: &HobbitPiece, b: &mut Builder) {
     }
     // A striped valance under the front eave.
     for x in 0..WIDTH {
-        b.set(x, 3, 0, id(if x % 2 == 0 { "minecraft:white_wool" } else { stripe }));
+        b.set(
+            x,
+            3,
+            0,
+            id(if x % 2 == 0 {
+                "minecraft:white_wool"
+            } else {
+                stripe
+            }),
+        );
     }
     for [x, z] in [[1, 1], [7, 1], [1, 5], [7, 5]] {
         b.fill(x, 1, z, x, 3, z, id("minecraft:spruce_fence"));
     }
     // Back wall behind the stock.
     b.fill(1, 1, DEPTH - 1, 7, 2, DEPTH - 1, WATTLE_AND_DAUB.base());
-    b.fill(1, 3, DEPTH - 1, 7, 3, DEPTH - 1, TIMBERED_WATTLE_AND_DAUB.base());
+    b.fill(
+        1,
+        3,
+        DEPTH - 1,
+        7,
+        3,
+        DEPTH - 1,
+        TIMBERED_WATTLE_AND_DAUB.base(),
+    );
 
     // Counter of barrels with goods on top, more stock behind.
     for x in 2..=6 {

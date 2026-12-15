@@ -42,14 +42,9 @@ impl MinePiece {
     fn head(&self, b: &mut Builder<'_>) {
         let style = self.base.style();
         let winding = 7 + b.next_int(3);
-        let mut mass = Mass::new(-HEAD, HEAD, -HEAD, HEAD).add(-HEAD, HEAD, -HEAD, HEAD, 1, HEAD_ROOF).add(
-            -1,
-            1,
-            -2,
-            0,
-            0,
-            winding,
-        );
+        let mut mass = Mass::new(-HEAD, HEAD, -HEAD, HEAD)
+            .add(-HEAD, HEAD, -HEAD, HEAD, 1, HEAD_ROOF)
+            .add(-1, 1, -2, 0, 0, winding);
         masonry::build(b, &mut mass, style, 2, &|_, _| false);
         masonry::portal(b, 0, 1, 3, HEAD);
         // A railing round the stairwell, the winch chain down the winding house.
@@ -145,12 +140,19 @@ impl MinePiece {
 
     fn pen(&self, b: &mut Builder<'_>) {
         let y = GALLERY_FLOOR + 1;
-        let gate = BlockSpec::new(CHAIN_CAGE).facing(Dir::East).flag("locked", true);
+        let gate = BlockSpec::new(CHAIN_CAGE)
+            .facing(Dir::East)
+            .flag("locked", true);
         let bars = BlockSpec::new("minecraft:iron_bars");
         for g in GATES {
             for a in 5..=6 {
                 for c in g - 1..=g {
-                    b.set(a, GALLERY_FLOOR, c, BlockSpec::new("minecraft:cobbled_deepslate"));
+                    b.set(
+                        a,
+                        GALLERY_FLOOR,
+                        c,
+                        BlockSpec::new("minecraft:cobbled_deepslate"),
+                    );
                     b.clear(a, y, c);
                     b.clear(a, y + 1, c);
                 }
@@ -197,7 +199,8 @@ impl Piece for MinePiece {
     }
 
     fn bbox(&self) -> BBox {
-        self.base.bbox(-6, GALLERY_FLOOR - 1, GALLERY_BACK - 1, 8, 13, HEAD + 2)
+        self.base
+            .bbox(-6, GALLERY_FLOOR - 1, GALLERY_BACK - 1, 8, 13, HEAD + 2)
     }
 
     fn save(&self, out: &mut PieceData) {

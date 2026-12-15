@@ -6,10 +6,10 @@ use super::grounds::GroundsPiece;
 use super::hobbit::{HobbitPiece, jround};
 use super::path::PathPiece;
 use super::{garden, green, inn, market, orchard, pond, smial};
+use crate::world::layout::Piece;
 use crate::world::layout::canvas::{BBox, Pos};
 use crate::world::layout::dir::Dir;
 use crate::world::layout::site::{Columns, Site};
-use crate::world::layout::Piece;
 use std::sync::Arc;
 
 const GREEN: i32 = green::RADIUS;
@@ -130,7 +130,14 @@ fn wish_list(site: &mut dyn Site) -> Vec<PlotKind> {
     kinds
 }
 
-fn place(kind: PlotKind, cols: &mut Columns, taken: &[BBox], cx: i32, cy: i32, cz: i32) -> Option<HobbitPiece> {
+fn place(
+    kind: PlotKind,
+    cols: &mut Columns,
+    taken: &[BBox],
+    cx: i32,
+    cy: i32,
+    cz: i32,
+) -> Option<HobbitPiece> {
     for attempt in 0..24 {
         let angle = cols.site().next_double() * std::f64::consts::PI * 2.0;
         let reach = GREEN + kind.radius() + GAP + cols.site().next_int_bound(10) + attempt * 2;
@@ -149,7 +156,9 @@ fn place(kind: PlotKind, cols: &mut Columns, taken: &[BBox], cx: i32, cy: i32, c
         if taken.iter().any(|other| overlaps(&bbox, other, GAP)) {
             continue;
         }
-        let Some(y) = site_height(cols, &bbox, kind.max_slope()) else { continue };
+        let Some(y) = site_height(cols, &bbox, kind.max_slope()) else {
+            continue;
+        };
         if (y - cy).abs() > 10 {
             continue;
         }
@@ -160,7 +169,10 @@ fn place(kind: PlotKind, cols: &mut Columns, taken: &[BBox], cx: i32, cy: i32, c
 }
 
 fn overlaps(a: &BBox, b: &BBox, gap: i32) -> bool {
-    a.max[0] + gap >= b.min[0] && a.min[0] - gap <= b.max[0] && a.max[2] + gap >= b.min[2] && a.min[2] - gap <= b.max[2]
+    a.max[0] + gap >= b.min[0]
+        && a.min[0] - gap <= b.max[0]
+        && a.max[2] + gap >= b.min[2]
+        && a.min[2] - gap <= b.max[2]
 }
 
 /// `BlockBox.getCenter`.
@@ -187,11 +199,22 @@ fn site_height(cols: &mut Columns, b: &BBox, max_slope: i32) -> Option<i32> {
         }
     }
     heights.sort_unstable();
-    if heights[8] - heights[0] > max_slope { None } else { Some(heights[4]) }
+    if heights[8] - heights[0] > max_slope {
+        None
+    } else {
+        Some(heights[4])
+    }
 }
 
 /// A lane from a plot's entrance to the ring path, bent once along the way, with lamp posts.
-fn lane(pieces: &mut Vec<Arc<dyn Piece>>, cols: &mut Columns, from: Pos, taken: &[BBox], cx: i32, cz: i32) {
+fn lane(
+    pieces: &mut Vec<Arc<dyn Piece>>,
+    cols: &mut Columns,
+    from: Pos,
+    taken: &[BBox],
+    cx: i32,
+    cz: i32,
+) {
     let dx = f64::from(from[0] - cx);
     let dz = f64::from(from[2] - cz);
     let length = (dx * dx + dz * dz).sqrt();
@@ -253,7 +276,12 @@ fn blocked(x: i32, z: i32, taken: &[BBox], cx: i32, cz: i32) -> bool {
         .any(|b| x >= b.min[0] && x <= b.max[0] && z >= b.min[2] && z <= b.max[2])
 }
 
-fn flush(pieces: &mut Vec<Arc<dyn Piece>>, cols: &mut Columns, cells: &mut Vec<i32>, lamps: &mut Vec<i32>) {
+fn flush(
+    pieces: &mut Vec<Arc<dyn Piece>>,
+    cols: &mut Columns,
+    cells: &mut Vec<i32>,
+    lamps: &mut Vec<i32>,
+) {
     if cells.is_empty() {
         lamps.clear();
         return;
@@ -261,7 +289,12 @@ fn flush(pieces: &mut Vec<Arc<dyn Piece>>, cols: &mut Columns, cells: &mut Vec<i
     let mid = (cells.len() / 4) * 2;
     let y = cols.ground(cells[mid], cells[mid + 1]);
     let seed = cols.site().next_long();
-    pieces.push(Arc::new(PathPiece::new(std::mem::take(cells), std::mem::take(lamps), y, seed)));
+    pieces.push(Arc::new(PathPiece::new(
+        std::mem::take(cells),
+        std::mem::take(lamps),
+        y,
+        seed,
+    )));
 }
 
 /// Bresenham line from (x0, z0) to (x1, z1), both ends included.
@@ -301,7 +334,10 @@ pub fn is_good_site(cols: &mut Columns, x: i32, z: i32) -> bool {
             let angle = (f64::from(i) + f64::from(radius) / 24.0) * std::f64::consts::PI / 4.0;
             let sx = x + jround(angle.cos() * f64::from(radius));
             let sz = z + jround(angle.sin() * f64::from(radius));
-            if !cols.water(sx, sz) && (cols.ground(sx, sz) - y).abs() <= radius / 3 + 2 && cols.biome_allowed(sx, sz) {
+            if !cols.water(sx, sz)
+                && (cols.ground(sx, sz) - y).abs() <= radius / 3 + 2
+                && cols.biome_allowed(sx, sz)
+            {
                 good += 1;
             }
         }

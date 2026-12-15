@@ -61,14 +61,9 @@ impl Piece for ForgePiece {
         let stack = 14 + b.next_int(4);
         let flue = 11 + b.next_int(2);
 
-        let mut mass = Mass::new(-6, 9, -4, 6).add(-HALF_A, HALF_A, -HALF_B, HALF_B, 2, ROOF).add(
-            -2,
-            2,
-            HALF_B + 1,
-            HALF_B + 2,
-            0,
-            5,
-        );
+        let mut mass = Mass::new(-6, 9, -4, 6)
+            .add(-HALF_A, HALF_A, -HALF_B, HALF_B, 2, ROOF)
+            .add(-2, 2, HALF_B + 1, HALF_B + 2, 0, 5);
         if wing {
             mass = mass.add(7, 9, -3, 2, 0, 4).cut(9, -3).cut(9, 2);
         }
@@ -89,7 +84,9 @@ impl Piece for ForgePiece {
 
         // The great stack in the back wall, the great furnace in its foot; thin flues from the side walls.
         masonry::chimney(&mut b, -1, 1, -HALF_B - 2, -HALF_B, 0, stack);
-        let lit = BlockSpec::new("minecraft:blast_furnace").facing(Dir::South).flag("lit", true);
+        let lit = BlockSpec::new("minecraft:blast_furnace")
+            .facing(Dir::South)
+            .flag("lit", true);
         b.set(0, 0, -HALF_B, lit);
         b.set(0, 1, -HALF_B, BlockSpec::new("minecraft:magma_block"));
         b.set(0, 2, -HALF_B, masonry::base_stairs(Dir::North, true));
@@ -110,7 +107,9 @@ impl Piece for ForgePiece {
         if wing {
             masonry::window(&mut b, 9, 1, -1, Dir::East, 2, false);
             masonry::window(&mut b, 9, 1, 0, Dir::East, 2, false);
-            let west = BlockSpec::new("minecraft:blast_furnace").facing(Dir::West).flag("lit", true);
+            let west = BlockSpec::new("minecraft:blast_furnace")
+                .facing(Dir::West)
+                .flag("lit", true);
             b.set(8, 0, -2, west);
             b.set(8, 0, 1, west);
             b.set(8, 0, -1, BlockSpec::new("minecraft:raw_iron_block"));
@@ -139,7 +138,12 @@ impl Piece for ForgePiece {
         // Three anvils, a lava cauldron.
         let anvil = BlockSpec::new("minecraft:anvil").facing(Dir::East);
         b.set(-4, 0, 0, anvil);
-        b.set(0, 0, -1, BlockSpec::new("minecraft:chipped_anvil").facing(Dir::East));
+        b.set(
+            0,
+            0,
+            -1,
+            BlockSpec::new("minecraft:chipped_anvil").facing(Dir::East),
+        );
         b.set(4, 0, 0, anvil);
         b.set(-5, 0, 0, BlockSpec::new("minecraft:lava_cauldron"));
         // Braziers, and lanterns hanging from the roof.

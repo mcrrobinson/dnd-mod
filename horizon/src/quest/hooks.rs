@@ -1,7 +1,9 @@
 //! The campaign systems' side of each hook: `lib.rs` calls one function here per hook, and this
 //! fans out to quests, factions, dialogue, the tavern, dungeons, DM mode, raids and music.
 
-use mod_api::{Command, CommandInvocation, CommandSource, Flow, LevelRef, ServerHost, ServerReloadListeners};
+use mod_api::{
+    Command, CommandInvocation, CommandSource, Flow, LevelRef, ServerHost, ServerReloadListeners,
+};
 
 use super::host as qh;
 use super::util::PlayerId;
@@ -119,7 +121,9 @@ pub fn entity_interact(
     entity: i32,
     stack: Option<&mod_api::ItemStack>,
 ) -> Option<mod_api::InteractionResult> {
-    let mod_api::HostSide::Server(host) = host else { return None };
+    let mod_api::HostSide::Server(host) = host else {
+        return None;
+    };
     crate::dialogue::manager::entity_interact(host, hand, entity, stack)
         .or_else(|| crate::hireling::entity_interact(host, hand, entity, stack))
 }

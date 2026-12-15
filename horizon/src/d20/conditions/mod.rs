@@ -22,7 +22,10 @@ pub mod ticker;
 use std::collections::HashMap;
 use std::sync::{Mutex, RwLock};
 
-use mod_api::{AttachmentCodec, AttachmentError, AttachmentType, ClientHost, Compound, EntityRef, EntityUuid, Holder, ServerHost};
+use mod_api::{
+    AttachmentCodec, AttachmentError, AttachmentType, ClientHost, Compound, EntityRef, EntityUuid,
+    Holder, ServerHost,
+};
 
 use crate::core::Ability;
 
@@ -107,16 +110,30 @@ impl Condition {
 
     /// Stunned, Petrified, Incapacitated and Paralyzed: the creature can't act.
     pub fn incapacitates(self) -> bool {
-        matches!(self, Condition::Stunned | Condition::Petrified | Condition::Incapacitated | Condition::Paralyzed)
+        matches!(
+            self,
+            Condition::Stunned
+                | Condition::Petrified
+                | Condition::Incapacitated
+                | Condition::Paralyzed
+        )
     }
 
     /// Restrained, Stunned, Paralyzed and Petrified root the creature.
     pub fn roots(self) -> bool {
-        matches!(self, Condition::Restrained | Condition::Stunned | Condition::Paralyzed | Condition::Petrified)
+        matches!(
+            self,
+            Condition::Restrained
+                | Condition::Stunned
+                | Condition::Paralyzed
+                | Condition::Petrified
+        )
     }
 
     pub fn by_id(id: &str) -> Option<Condition> {
-        Self::ALL.into_iter().find(|c| c.id().eq_ignore_ascii_case(id))
+        Self::ALL
+            .into_iter()
+            .find(|c| c.id().eq_ignore_ascii_case(id))
     }
 }
 
@@ -152,7 +169,11 @@ pub struct Instance {
 impl Instance {
     /// Ticks left, or -1 when indefinite.
     pub fn remaining_ticks(&self, now: i64) -> i32 {
-        if self.ends_at < 0 { -1 } else { (self.ends_at - now).max(0) as i32 }
+        if self.ends_at < 0 {
+            -1
+        } else {
+            (self.ends_at - now).max(0) as i32
+        }
     }
 
     pub fn indefinite(&self) -> bool {
@@ -161,10 +182,12 @@ impl Instance {
 
     /// The source's name for messages: a translation key when set with `source_name_key` (stored as `#key`).
     pub fn source_label(&self) -> Option<Label> {
-        self.source_name.as_ref().map(|n| match n.strip_prefix('#') {
-            Some(key) => Label::tr(key),
-            None => Label::literal(n.clone()),
-        })
+        self.source_name
+            .as_ref()
+            .map(|n| match n.strip_prefix('#') {
+                Some(key) => Label::tr(key),
+                None => Label::literal(n.clone()),
+            })
     }
 
     /// Whether this ends later than `other` (indefinite counts as latest).
@@ -242,7 +265,12 @@ impl Instance {
 /// Derived mask: every condition's bit, plus Incapacitated when any incapacitating one is present.
 pub fn compute_mask(list: &[Instance]) -> i32 {
     list.iter().fold(0, |m, i| {
-        m | i.condition.bit() | if i.condition.incapacitates() { Condition::Incapacitated.bit() } else { 0 }
+        m | i.condition.bit()
+            | if i.condition.incapacitates() {
+                Condition::Incapacitated.bit()
+            } else {
+                0
+            }
     })
 }
 
@@ -251,12 +279,22 @@ pub fn compute_mask(list: &[Instance]) -> i32 {
 #[allow(clippy::ptr_arg)] // the codec signature takes `&T`
 fn encode_list(list: &Vec<Instance>) -> Result<Compound, AttachmentError> {
     let mut c = Compound::new();
-    nbt::put_compounds(&mut c, "list", list.iter().filter(|i| !i.transient).map(Instance::to_nbt).collect());
+    nbt::put_compounds(
+        &mut c,
+        "list",
+        list.iter()
+            .filter(|i| !i.transient)
+            .map(Instance::to_nbt)
+            .collect(),
+    );
     Ok(c)
 }
 
 fn decode_list(c: &Compound) -> Result<Vec<Instance>, AttachmentError> {
-    Ok(nbt::compounds(c, "list").iter().filter_map(Instance::from_nbt).collect())
+    Ok(nbt::compounds(c, "list")
+        .iter()
+        .filter_map(Instance::from_nbt)
+        .collect())
 }
 
 /// The saved (non-transient) instances (Java persistent key `dndConditions`). Lasts through relogs and unloads.
@@ -264,7 +302,10 @@ pub static CONDITIONS: AttachmentType<Vec<Instance>> = AttachmentType {
     namespace: "dndclasses",
     name: "conditions",
     default: Vec::new,
-    codec: Some(AttachmentCodec { encode: encode_list, decode: decode_list }),
+    codec: Some(AttachmentCodec {
+        encode: encode_list,
+        decode: decode_list,
+    }),
     copy_on_death: false,
     sync: false,
 };
@@ -284,7 +325,10 @@ pub static MASK: AttachmentType<i32> = AttachmentType {
     namespace: "dndclasses",
     name: "condition_mask",
     default: || 0,
-    codec: Some(AttachmentCodec { encode: encode_mask, decode: decode_mask }),
+    codec: Some(AttachmentCodec {
+        encode: encode_mask,
+        decode: decode_mask,
+    }),
     copy_on_death: false,
     sync: true,
 };
@@ -329,7 +373,12 @@ fn with_live<R>(f: impl FnOnce(&mut Live) -> R) -> R {
 }
 
 fn list_of(target: Creature) -> Vec<Instance> {
-    with_live(|l| l.tracked.get(&key(target)).map(|t| t.list.clone()).unwrap_or_default())
+    with_live(|l| {
+        l.tracked
+            .get(&key(target))
+            .map(|t| t.list.clone())
+            .unwrap_or_default()
+    })
 }
 
 /// Replaces the live list; persists, syncs the mask and runs the mask-change effects.
@@ -340,12 +389,26 @@ fn store(host: &mut dyn ServerHost, target: Creature, list: Vec<Instance>) {
         if list.is_empty() {
             l.tracked.remove(&key(target));
         } else {
-            l.tracked.insert(key(target), Tracked { creature: target, list: list.clone(), mask });
+            l.tracked.insert(
+                key(target),
+                Tracked {
+                    creature: target,
+                    list: list.clone(),
+                    mask,
+                },
+            );
         }
         before
     });
     let _ = CONDITIONS.set(host, target.holder(), list);
-    if before != mask || MASK.get_existing(host, target.holder()).ok().flatten().unwrap_or(0) != mask {
+    if before != mask
+        || MASK
+            .get_existing(host, target.holder())
+            .ok()
+            .flatten()
+            .unwrap_or(0)
+            != mask
+    {
         let _ = MASK.set(host, target.holder(), mask);
     }
     effects::on_mask_changed(host, target, before, mask);
@@ -356,15 +419,34 @@ pub fn load(host: &mut dyn ServerHost, target: Creature) {
     if with_live(|l| l.tracked.contains_key(&key(target))) {
         return;
     }
-    let saved = CONDITIONS.get_existing(host, target.holder()).ok().flatten().unwrap_or_default();
+    let saved = CONDITIONS
+        .get_existing(host, target.holder())
+        .ok()
+        .flatten()
+        .unwrap_or_default();
     if saved.is_empty() {
-        if MASK.get_existing(host, target.holder()).ok().flatten().unwrap_or(0) != 0 {
+        if MASK
+            .get_existing(host, target.holder())
+            .ok()
+            .flatten()
+            .unwrap_or(0)
+            != 0
+        {
             let _ = MASK.set(host, target.holder(), 0);
         }
         return;
     }
     let mask = compute_mask(&saved);
-    with_live(|l| l.tracked.insert(key(target), Tracked { creature: target, list: saved, mask }));
+    with_live(|l| {
+        l.tracked.insert(
+            key(target),
+            Tracked {
+                creature: target,
+                list: saved,
+                mask,
+            },
+        )
+    });
     let _ = MASK.set(host, target.holder(), mask);
     effects::on_loaded(host, target);
 }
@@ -390,7 +472,10 @@ pub(crate) fn reset() {
 pub(crate) fn refresh_player_ids(host: &mut dyn ServerHost) {
     let players = host.players().server_players();
     with_live(|l| {
-        l.player_ids = players.iter().map(|p| (p.entity().id(), p.uuid())).collect();
+        l.player_ids = players
+            .iter()
+            .map(|p| (p.entity().id(), p.uuid()))
+            .collect();
         if l.source_ids.len() > 4096 {
             l.source_ids.clear();
         }
@@ -417,7 +502,10 @@ pub fn mask(target: Creature) -> i32 {
 /// The mask by entity id, for hooks that get no server host (damage). Players are found by their entity id.
 pub fn mask_by_entity_id(id: u32) -> i32 {
     with_live(|l| {
-        let k = l.player_ids.get(&id).map_or(Key::Entity(id), |u| Key::Player(*u));
+        let k = l
+            .player_ids
+            .get(&id)
+            .map_or(Key::Entity(id), |u| Key::Player(*u));
         l.tracked.get(&k).map_or(0, |t| t.mask)
     })
 }
@@ -453,7 +541,10 @@ pub fn can_move(target: Creature) -> bool {
 }
 
 pub fn mask_can_move(mask: i32) -> bool {
-    let rooted = Condition::Restrained.bit() | Condition::Stunned.bit() | Condition::Paralyzed.bit() | Condition::Petrified.bit();
+    let rooted = Condition::Restrained.bit()
+        | Condition::Stunned.bit()
+        | Condition::Paralyzed.bit()
+        | Condition::Petrified.bit();
     mask & rooted == 0
 }
 
@@ -482,7 +573,10 @@ pub fn get(target: Creature, c: Condition) -> Option<Instance> {
 /// Resolves a source UUID to a loaded entity.
 pub fn resolve(host: &mut dyn ServerHost, source: Option<u128>) -> Option<EntityRef> {
     let uuid = source?;
-    let e = host.player(uuid).map(|p| p.entity()).or_else(|| host.entity_by_uuid(EntityUuid(uuid)));
+    let e = host
+        .player(uuid)
+        .map(|p| p.entity())
+        .or_else(|| host.entity_by_uuid(EntityUuid(uuid)));
     if let Some(e) = e {
         with_live(|l| l.source_ids.insert(uuid, e.id()));
     }
@@ -503,7 +597,10 @@ pub fn source_of(host: &mut dyn ServerHost, target: Creature, c: Condition) -> O
 /// Whether `target` has an instance of `c` from `source`.
 pub fn has_from(target: Creature, c: Condition, source: Option<u128>) -> bool {
     let Some(s) = source else { return false };
-    has(target, c) && list_of(target).iter().any(|i| i.condition == c && i.source == Some(s))
+    has(target, c)
+        && list_of(target)
+            .iter()
+            .any(|i| i.condition == c && i.source == Some(s))
 }
 
 // ---------------------------------------------------------------- events and hooks
@@ -525,7 +622,8 @@ pub fn reason_word(key: &str) -> &str {
 }
 
 /// A reason key ("condition.dndclasses.immune.undead") when immune.
-pub type ImmunityFn = fn(&mut dyn ServerHost, Creature, Condition, Option<EntityRef>) -> Option<String>;
+pub type ImmunityFn =
+    fn(&mut dyn ServerHost, Creature, Condition, Option<EntityRef>) -> Option<String>;
 /// Before an instance lands: return the ticks to use (-1 indefinite), or `VETO`.
 pub type ApplyHookFn = fn(&mut dyn ServerHost, Creature, Condition, Option<EntityRef>, i32) -> i32;
 /// After an instance lands (`fresh`: it wasn't there before from this source/key).
@@ -564,11 +662,23 @@ pub fn on_ended(f: EndedFn) {
 }
 
 /// Would `c` land on `target` from `source`? The reason key when immune.
-pub fn immune_reason(host: &mut dyn ServerHost, target: Creature, c: Condition, source: Option<EntityRef>) -> Option<String> {
-    snapshot(&IMMUNITIES).into_iter().find_map(|f| f(host, target, c, source))
+pub fn immune_reason(
+    host: &mut dyn ServerHost,
+    target: Creature,
+    c: Condition,
+    source: Option<EntityRef>,
+) -> Option<String> {
+    snapshot(&IMMUNITIES)
+        .into_iter()
+        .find_map(|f| f(host, target, c, source))
 }
 
-pub fn is_immune(host: &mut dyn ServerHost, target: Creature, c: Condition, source: Option<EntityRef>) -> bool {
+pub fn is_immune(
+    host: &mut dyn ServerHost,
+    target: Creature,
+    c: Condition,
+    source: Option<EntityRef>,
+) -> bool {
     immune_reason(host, target, c, source).is_some()
 }
 
@@ -580,13 +690,30 @@ pub fn remove(host: &mut dyn ServerHost, target: Creature, c: Condition) -> bool
 }
 
 /// End the instances of `c` from that source (None = sourceless ones).
-pub fn remove_from(host: &mut dyn ServerHost, target: Creature, c: Condition, source: Option<u128>) -> bool {
-    end_matching(host, target, |i| i.condition == c && i.source == source, EndReason::Removed, None)
+pub fn remove_from(
+    host: &mut dyn ServerHost,
+    target: Creature,
+    c: Condition,
+    source: Option<u128>,
+) -> bool {
+    end_matching(
+        host,
+        target,
+        |i| i.condition == c && i.source == source,
+        EndReason::Removed,
+        None,
+    )
 }
 
 /// End the instance with that key from any source.
 pub fn remove_key(host: &mut dyn ServerHost, target: Creature, c: Condition, k: &str) -> bool {
-    end_matching(host, target, |i| i.condition == c && i.key == k, EndReason::Removed, None)
+    end_matching(
+        host,
+        target,
+        |i| i.condition == c && i.key == k,
+        EndReason::Removed,
+        None,
+    )
 }
 
 /// End everything.
@@ -614,9 +741,19 @@ pub fn end_matching(
     true
 }
 
-fn after_end(host: &mut dyn ServerHost, target: Creature, inst: &Instance, reason: EndReason, note: Option<&str>) {
+fn after_end(
+    host: &mut dyn ServerHost,
+    target: Creature,
+    inst: &Instance,
+    reason: EndReason,
+    note: Option<&str>,
+) {
     let name = target.name(host);
-    super::log(format!("[Conditions] {name} -{} ({})", inst.condition.id(), note.map_or_else(|| format!("{reason:?}").to_lowercase(), str::to_string)));
+    super::log(format!(
+        "[Conditions] {name} -{} ({})",
+        inst.condition.id(),
+        note.map_or_else(|| format!("{reason:?}").to_lowercase(), str::to_string)
+    ));
     ticker::forget_gone(target, inst);
     effects::on_ended(host, target, inst, reason);
     for f in snapshot(&ENDED) {
@@ -625,9 +762,17 @@ fn after_end(host: &mut dyn ServerHost, target: Creature, inst: &Instance, reaso
 }
 
 /// Ends one instance (ticker: expiry, saves, source gone, escalation).
-pub(crate) fn end(host: &mut dyn ServerHost, target: Creature, inst: &Instance, reason: EndReason, note: Option<&str>) {
+pub(crate) fn end(
+    host: &mut dyn ServerHost,
+    target: Creature,
+    inst: &Instance,
+    reason: EndReason,
+    note: Option<&str>,
+) {
     let mut list = list_of(target);
-    let Some(pos) = list.iter().position(|i| i == inst) else { return };
+    let Some(pos) = list.iter().position(|i| i == inst) else {
+        return;
+    };
     list.remove(pos);
     store(host, target, list);
     after_end(host, target, inst, reason, note);
@@ -650,8 +795,19 @@ pub(crate) fn contains(target: Creature, inst: &Instance) -> bool {
 pub(crate) fn escalate(host: &mut dyn ServerHost, target: Creature, inst: &Instance) {
     let Some(save) = &inst.save else { return };
     let Some(next) = save.escalate_to else { return };
-    super::log(format!("[Conditions] {} {} -> {}", target.name(host), inst.condition.id(), next.id()));
-    end(host, target, inst, EndReason::Escalated, Some(&format!("escalated to {}", next.id())));
+    super::log(format!(
+        "[Conditions] {} {} -> {}",
+        target.name(host),
+        inst.condition.id(),
+        next.id()
+    ));
+    end(
+        host,
+        target,
+        inst,
+        EndReason::Escalated,
+        Some(&format!("escalated to {}", next.id())),
+    );
     let source = resolve(host, inst.source);
     let mut b = of(target, next).key(&inst.key).ticks(save.escalate_ticks);
     b.source_uuid = inst.source;
@@ -817,14 +973,20 @@ impl Builder {
         let name = target.name(host);
         if let Some(reason) = immune_reason(host, target, self.condition, self.source_entity) {
             let word = reason.rsplit('.').next().unwrap_or(&reason).to_string();
-            super::log(format!("[Conditions] {name} immune to {} ({word})", self.condition.id()));
+            super::log(format!(
+                "[Conditions] {name} immune to {} ({word})",
+                self.condition.id()
+            ));
             return None;
         }
         let mut ticks = self.ticks;
         for f in snapshot(&APPLY_HOOKS) {
             ticks = f(host, target, self.condition, self.source_entity, ticks);
             if ticks == VETO {
-                super::log(format!("[Conditions] {name} {} vetoed", self.condition.id()));
+                super::log(format!(
+                    "[Conditions] {name} {} vetoed",
+                    self.condition.id()
+                ));
                 return None;
             }
             if ticks < 0 {
@@ -835,10 +997,10 @@ impl Builder {
             return None;
         }
         let now = target.game_time(host);
-        let slot_key = self
-            .key
-            .clone()
-            .unwrap_or_else(|| self.source_uuid.map_or_else(|| NO_KEY.to_string(), |u| format!("{u:032x}")));
+        let slot_key = self.key.clone().unwrap_or_else(|| {
+            self.source_uuid
+                .map_or_else(|| NO_KEY.to_string(), |u| format!("{u:032x}"))
+        });
         let save = self.save.map(|(ability, dc, every)| {
             let mut tags = vec!["condition".to_string(), self.condition.id().to_string()];
             tags.extend(self.save_tags.iter().cloned());
@@ -846,7 +1008,10 @@ impl Builder {
                 ability,
                 dc,
                 every,
-                label_key: self.save_label.clone().unwrap_or_else(|| format!("{}.save", self.condition.translation_key())),
+                label_key: self
+                    .save_label
+                    .clone()
+                    .unwrap_or_else(|| format!("{}.save", self.condition.translation_key())),
                 tags,
                 escalate_to: self.escalate.map(|e| e.0),
                 escalate_ticks: self.escalate.map_or(0, |e| e.1),
@@ -859,13 +1024,19 @@ impl Builder {
             source: self.source_uuid,
             source_name: self.source_name.clone(),
             applied_at: now,
-            ends_at: if ticks < 0 { -1 } else { now + i64::from(ticks) },
+            ends_at: if ticks < 0 {
+                -1
+            } else {
+                now + i64::from(ticks)
+            },
             save: save.clone(),
             ends_with_source: self.ends_with_source,
             transient: self.transient,
         };
         let mut list = list_of(target);
-        let existing = list.iter().position(|o| o.same_slot(self.condition, self.source_uuid, &slot_key));
+        let existing = list
+            .iter()
+            .position(|o| o.same_slot(self.condition, self.source_uuid, &slot_key));
         if let Some(i) = existing
             && !inst.ends_after(&list[i])
         {
@@ -881,13 +1052,18 @@ impl Builder {
             "[Conditions] {name} +{} ({}, {}{})",
             self.condition.id(),
             self.source_name.as_deref().unwrap_or("no source"),
-            if ticks < 0 { "indefinite".to_string() } else { format!("{ticks}t") },
+            if ticks < 0 {
+                "indefinite".to_string()
+            } else {
+                format!("{ticks}t")
+            },
             save.as_ref().map_or(String::new(), |s| format!(
                 ", save {} {}/{}t{}",
                 s.ability.short_key(),
                 s.dc,
                 s.every,
-                s.escalate_to.map_or(String::new(), |e| format!(" -> {}", e.id()))
+                s.escalate_to
+                    .map_or(String::new(), |e| format!(" -> {}", e.id()))
             ))
         ));
         effects::on_applied(host, target, &inst, fresh_condition, self.silent);
@@ -942,7 +1118,10 @@ mod tests {
         let m = compute_mask(&[inst(Condition::Stunned, 10)]);
         assert_ne!(m & Condition::Incapacitated.bit(), 0);
         assert!(!mask_can_move(m));
-        assert_eq!(compute_mask(&[inst(Condition::Prone, 10)]) & Condition::Incapacitated.bit(), 0);
+        assert_eq!(
+            compute_mask(&[inst(Condition::Prone, 10)]) & Condition::Incapacitated.bit(),
+            0
+        );
     }
 
     #[test]

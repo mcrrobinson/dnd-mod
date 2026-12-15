@@ -23,12 +23,18 @@ static RULES: RwLock<Vec<(Rule, Option<EveryTick>)>> = RwLock::new(Vec::new());
 
 /// Adds a rule that runs on class change, join, respawn, dimension change and every second.
 pub fn add(rule: Rule) {
-    RULES.write().unwrap_or_else(|e| e.into_inner()).push((rule, None));
+    RULES
+        .write()
+        .unwrap_or_else(|e| e.into_inner())
+        .push((rule, None));
 }
 
 /// As [`add`], and also every tick for the players `every_tick` picks.
 pub fn add_every_tick(rule: Rule, every_tick: EveryTick) {
-    RULES.write().unwrap_or_else(|e| e.into_inner()).push((rule, Some(every_tick)));
+    RULES
+        .write()
+        .unwrap_or_else(|e| e.into_inner())
+        .push((rule, Some(every_tick)));
 }
 
 fn rules() -> Vec<(Rule, Option<EveryTick>)> {
@@ -62,19 +68,28 @@ pub fn server_tick(host: &mut dyn ServerHost, tick: u64) {
 /// subclass id, while that subclass is chosen) in the current class, off otherwise, for every
 /// class's bonuses so a class change removes the old ones.
 pub fn apply_skill_bonuses(host: &mut dyn ServerHost, player: PlayerRef) {
-    let Some(living) = util::living(host, player) else { return };
+    let Some(living) = util::living(host, player) else {
+        return;
+    };
     let progress = progression::current(host, player.uuid());
     for special in specials::all() {
         for bonus in special.attribute_bonuses() {
             let on = special.class() == progress.class
                 && (progress.has_passive(&bonus.skill) || progress.has_subclass(&bonus.skill));
-            let Ok(id) = Identifier::parse(&bonus.modifier_id()) else { continue };
+            let Ok(id) = Identifier::parse(&bonus.modifier_id()) else {
+                continue;
+            };
             let present = living
                 .attribute_modifiers(host, &bonus.attribute)
                 .is_some_and(|mods| mods.iter().any(|m| m.id == id));
             if on && !present {
                 let modifier = AttributeModifier::new(id, bonus.amount, bonus.operation);
-                living.add_attribute_modifier(host, &bonus.attribute, modifier, ModifierLifetime::Transient);
+                living.add_attribute_modifier(
+                    host,
+                    &bonus.attribute,
+                    modifier,
+                    ModifierLifetime::Transient,
+                );
             } else if !on && present {
                 living.remove_attribute_modifier(host, &bonus.attribute, &id);
             }

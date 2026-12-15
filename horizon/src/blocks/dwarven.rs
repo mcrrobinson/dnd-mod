@@ -9,11 +9,14 @@
 //! - Waystone: two blocks tall; using it names the hold and your standing with the Mountain Dwarves.
 
 use mod_api::{
-    BlockState, Direction, InteractionResult, LevelHost, LevelTicksHost, OnBlockPlacedByEvent, OnDestroyedByPlayerEvent,
-    ServerHost, StateForPlacementEvent, Text, UpdateShapeEvent, UseWithoutItemEvent,
+    BlockState, Direction, InteractionResult, LevelHost, LevelTicksHost, OnBlockPlacedByEvent,
+    OnDestroyedByPlayerEvent, ServerHost, StateForPlacementEvent, Text, UpdateShapeEvent,
+    UseWithoutItemEvent,
 };
 
-use super::{air, dir_name, horizontal_facing, is_air, is_block, notify_all, opposite, prop, step, with};
+use super::{
+    air, dir_name, horizontal_facing, is_air, is_block, notify_all, opposite, prop, step, with,
+};
 use crate::items::colored;
 
 pub const RUNIC_CORBEL: &str = "dndclasses:runic_corbel";
@@ -38,14 +41,22 @@ fn horizontal(d: Direction) -> bool {
 
 /// Java `RunicCorbelBlock` / `VerticalSlabBlock.getPlacementState`.
 pub fn wall_facing(face: Direction, yaw: f32) -> Direction {
-    if horizontal(face) { face } else { opposite(horizontal_facing(yaw)) }
+    if horizontal(face) {
+        face
+    } else {
+        opposite(horizontal_facing(yaw))
+    }
 }
 
 struct WallFacing;
 
 #[mod_api::horizon_part]
 impl mod_api::BlockPart for WallFacing {
-    fn state_for_placement(&self, level: &dyn LevelHost, event: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
+    fn state_for_placement(
+        &self,
+        level: &dyn LevelHost,
+        event: &mut StateForPlacementEvent<'_>,
+    ) -> Option<Option<BlockState>> {
         let facing = wall_facing(event.context.face, event.context.yaw);
         with(level, event.state, "facing", dir_name(facing)).map(Some)
     }
@@ -62,8 +73,15 @@ pub fn column_part(above: bool, below: bool) -> &'static str {
 }
 
 fn column_state(level: &dyn LevelHost, state: BlockState, pos: [i32; 3]) -> Option<BlockState> {
-    let is_column = |p: [i32; 3]| level.block_state(p).is_some_and(|s| is_block(level, s, RUNIC_COLUMN));
-    let part = column_part(is_column([pos[0], pos[1] + 1, pos[2]]), is_column([pos[0], pos[1] - 1, pos[2]]));
+    let is_column = |p: [i32; 3]| {
+        level
+            .block_state(p)
+            .is_some_and(|s| is_block(level, s, RUNIC_COLUMN))
+    };
+    let part = column_part(
+        is_column([pos[0], pos[1] + 1, pos[2]]),
+        is_column([pos[0], pos[1] - 1, pos[2]]),
+    );
     with(level, state, "part", part)
 }
 
@@ -71,12 +89,20 @@ struct Column;
 
 #[mod_api::horizon_part]
 impl mod_api::BlockPart for Column {
-    fn state_for_placement(&self, level: &dyn LevelHost, event: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
+    fn state_for_placement(
+        &self,
+        level: &dyn LevelHost,
+        event: &mut StateForPlacementEvent<'_>,
+    ) -> Option<Option<BlockState>> {
         let p = event.context.pos;
         column_state(level, event.state, [p.x, p.y, p.z]).map(Some)
     }
 
-    fn update_shape(&self, level: &mut dyn LevelTicksHost, event: &mut UpdateShapeEvent) -> Option<BlockState> {
+    fn update_shape(
+        &self,
+        level: &mut dyn LevelTicksHost,
+        event: &mut UpdateShapeEvent,
+    ) -> Option<BlockState> {
         if horizontal(event.direction) {
             return None;
         }
@@ -91,8 +117,12 @@ struct WaystoneItem;
 impl mod_api::ItemPart for WaystoneItem {
     /// The top half (Java `onPlaced`).
     fn on_block_placed_by(&self, host: &mut dyn ServerHost, event: &mut OnBlockPlacedByEvent<'_>) {
-        let Some(level) = event.placer.and_then(|p| p.level(host)) else { return };
-        let Some(text) = host.block_state_string(event.state) else { return };
+        let Some(level) = event.placer.and_then(|p| p.level(host)) else {
+            return;
+        };
+        let Some(text) = host.block_state_string(event.state) else {
+            return;
+        };
         let upper = text.replace("half=lower", "half=upper");
         if let Some(state) = host.block_state_id(&upper) {
             let _ = level.set_block(host, step(event.pos, Direction::Up), state, notify_all());
@@ -102,8 +132,13 @@ impl mod_api::ItemPart for WaystoneItem {
 
 /// Java `MathHelper.hashCode(x, y, z)`.
 pub fn mc_hash(x: i32, y: i32, z: i32) -> i64 {
-    let mut l = i64::from(x.wrapping_mul(3_129_871)) ^ i64::from(z).wrapping_mul(116_129_781) ^ i64::from(y);
-    l = l.wrapping_mul(l).wrapping_mul(42_317_861).wrapping_add(l.wrapping_mul(11));
+    let mut l = i64::from(x.wrapping_mul(3_129_871))
+        ^ i64::from(z).wrapping_mul(116_129_781)
+        ^ i64::from(y);
+    l = l
+        .wrapping_mul(l)
+        .wrapping_mul(42_317_861)
+        .wrapping_add(l.wrapping_mul(11));
     l >> 16
 }
 
@@ -117,13 +152,20 @@ struct Waystone;
 #[mod_api::horizon_part]
 impl mod_api::BlockPart for Waystone {
     /// Needs room for the top half (Java `getPlacementState`); faces the placer (the template's facing).
-    fn state_for_placement(&self, level: &dyn LevelHost, event: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
+    fn state_for_placement(
+        &self,
+        level: &dyn LevelHost,
+        event: &mut StateForPlacementEvent<'_>,
+    ) -> Option<Option<BlockState>> {
         let p = event.context.pos;
         if p.y >= level.min_y() + level.height() - 1 {
             return Some(None);
         }
         let above = level.block_state([p.x, p.y + 1, p.z])?;
-        let room = is_air(level, above) || level.block_in_tag(above.block(), "minecraft:replaceable").unwrap_or(false);
+        let room = is_air(level, above)
+            || level
+                .block_in_tag(above.block(), "minecraft:replaceable")
+                .unwrap_or(false);
         if !room {
             return Some(None);
         }
@@ -133,19 +175,32 @@ impl mod_api::BlockPart for Waystone {
     }
 
     /// Either half goes when the other does (Java `getStateForNeighborUpdate`).
-    fn update_shape(&self, level: &mut dyn LevelTicksHost, event: &mut UpdateShapeEvent) -> Option<BlockState> {
+    fn update_shape(
+        &self,
+        level: &mut dyn LevelTicksHost,
+        event: &mut UpdateShapeEvent,
+    ) -> Option<BlockState> {
         let lower = prop(level, event.state, "half").as_deref() != Some("upper");
-        let toward_other = if lower { Direction::Up } else { Direction::Down };
+        let toward_other = if lower {
+            Direction::Up
+        } else {
+            Direction::Down
+        };
         if event.direction != toward_other {
             return None;
         }
         let other_half = if lower { "upper" } else { "lower" };
-        let ok = is_block(level, event.neighbour, WAYSTONE) && prop(level, event.neighbour, "half").as_deref() == Some(other_half);
+        let ok = is_block(level, event.neighbour, WAYSTONE)
+            && prop(level, event.neighbour, "half").as_deref() == Some(other_half);
         if ok { None } else { air(level) }
     }
 
     /// In creative, breaking the top takes the bottom without dropping it, as for doors.
-    fn on_destroyed_by_player(&self, host: &mut dyn ServerHost, event: &mut OnDestroyedByPlayerEvent<'_>) -> Option<bool> {
+    fn on_destroyed_by_player(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut OnDestroyedByPlayerEvent<'_>,
+    ) -> Option<bool> {
         let player = host.player(event.player)?;
         if !super::is_creative(host, player) {
             return None;
@@ -161,22 +216,49 @@ impl mod_api::BlockPart for Waystone {
             .and_then(|s| host.block_state_string(s))
             .is_some_and(|t| t.starts_with(WAYSTONE) && t.contains("half=lower"));
         if is_lower && let Some(air) = host.block_state_id("minecraft:air") {
-            let _ = level.set_block(host, below, air, notify_all() | mod_api::BlockUpdateFlags::SUPPRESS_DROPS);
+            let _ = level.set_block(
+                host,
+                below,
+                air,
+                notify_all() | mod_api::BlockUpdateFlags::SUPPRESS_DROPS,
+            );
         }
         None
     }
 
     /// Names the hold and the player's standing with the Mountain Dwarves (Java `onUse`).
-    fn use_without_item(&self, host: &mut dyn ServerHost, event: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
         let click = event.click;
         let player = host.player(click.player)?;
-        let upper = host.block_state_string(event.state).is_some_and(|t| t.contains("half=upper"));
-        let lower = if upper { step(click.pos, Direction::Down) } else { click.pos };
-        let clan = Text::translate(format!("block.dndclasses.waystone.clan.{}", clan_index(lower)), vec![]);
-        let _ = player.tell(host, colored(Text::translate("block.dndclasses.waystone.hold", vec![clan]), "gold"));
+        let upper = host
+            .block_state_string(event.state)
+            .is_some_and(|t| t.contains("half=upper"));
+        let lower = if upper {
+            step(click.pos, Direction::Down)
+        } else {
+            click.pos
+        };
+        let clan = Text::translate(
+            format!("block.dndclasses.waystone.clan.{}", clan_index(lower)),
+            vec![],
+        );
+        let _ = player.tell(
+            host,
+            colored(
+                Text::translate("block.dndclasses.waystone.hold", vec![clan]),
+                "gold",
+            ),
+        );
         if let Some(dwarves) = crate::faction::get(MOUNTAIN_DWARVES) {
             let tier = crate::faction::tier_with(host, player.uuid(), &dwarves);
-            let line = Text::translate("block.dndclasses.waystone.standing", vec![dwarves.display_name(), tier.display_name()]);
+            let line = Text::translate(
+                "block.dndclasses.waystone.standing",
+                vec![dwarves.display_name(), tier.display_name()],
+            );
             let _ = player.tell(host, line);
         }
         Some(InteractionResult::Consume)

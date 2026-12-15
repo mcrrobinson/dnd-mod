@@ -7,7 +7,10 @@ use std::sync::{Mutex, RwLock};
 
 use mod_api::{PlayerRef, ServerHost, Text};
 
-use super::{RestKind, RestSource, can_long_rest, can_long_rest_on, clear_session, complete_with, day, set_session};
+use super::{
+    RestKind, RestSource, can_long_rest, can_long_rest_on, clear_session, complete_with, day,
+    set_session,
+};
 use crate::systems::util;
 
 /// Vanilla's "fully asleep" sleep timer.
@@ -24,7 +27,10 @@ pub struct Rule {
 }
 
 impl Rule {
-    pub const BED: Rule = Rule { source: RestSource::Bed, asleep_ticks: BED_TICKS };
+    pub const BED: Rule = Rule {
+        source: RestSource::Bed,
+        asleep_ticks: BED_TICKS,
+    };
 }
 
 /// A special bed's rule, or `None` for an ordinary one (Java `BedRest.BedRule`).
@@ -53,7 +59,10 @@ struct Beds {
 static BEDS: Mutex<Option<Beds>> = Mutex::new(None);
 
 fn with<R>(f: impl FnOnce(&mut Beds) -> R) -> R {
-    f(BEDS.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(Beds::default))
+    f(BEDS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_or_insert_with(Beds::default))
 }
 
 pub fn is_resting(player: u128) -> bool {
@@ -82,15 +91,27 @@ fn start(host: &mut dyn ServerHost, player: PlayerRef, bed: [i32; 3]) {
         }
     }
     let today = day(host);
-    with(|b| b.sessions.insert(player.uuid(), Session { rule, day: today, asleep_ticks: 0 }));
+    with(|b| {
+        b.sessions.insert(
+            player.uuid(),
+            Session {
+                rule,
+                day: today,
+                asleep_ticks: 0,
+            },
+        )
+    });
     set_session(host, player, RestKind::Long, 0, rule.asleep_ticks);
 }
 
 /// Ends the bed rest, if any; with no reason, says so only if they'd been fully asleep.
 pub fn stop(host: &mut dyn ServerHost, player: PlayerRef, reason: Option<&str>) {
-    let Some(session) = with(|b| b.sessions.remove(&player.uuid())) else { return };
+    let Some(session) = with(|b| b.sessions.remove(&player.uuid())) else {
+        return;
+    };
     clear_session(host, player);
-    let reason = reason.or((session.asleep_ticks >= FULLY_ASLEEP).then_some("You got up before you'd rested: no long rest."));
+    let reason = reason.or((session.asleep_ticks >= FULLY_ASLEEP)
+        .then_some("You got up before you'd rested: no long rest."));
     if let Some(reason) = reason {
         util::tell(host, player, util::colored(reason, "yellow"));
     }
@@ -100,17 +121,29 @@ pub fn tick(host: &mut dyn ServerHost) {
     for player in util::players(host) {
         let living = util::living(host, player);
         let asleep = living.and_then(|l| l.is_sleeping(host)).unwrap_or(false);
-        let was = with(|b| if asleep { !b.sleeping.insert(player.uuid()) } else { b.sleeping.remove(&player.uuid()) });
+        let was = with(|b| {
+            if asleep {
+                !b.sleeping.insert(player.uuid())
+            } else {
+                b.sleeping.remove(&player.uuid())
+            }
+        });
         if asleep && !was {
-            let bed = living.and_then(|l| l.sleeping_pos(host)).unwrap_or_default();
+            let bed = living
+                .and_then(|l| l.sleeping_pos(host))
+                .unwrap_or_default();
             start(host, player, bed);
         } else if !asleep && was {
             stop(host, player, None);
         }
     }
-    let sessions: Vec<(u128, Session)> = with(|b| b.sessions.iter().map(|(k, v)| (*k, *v)).collect());
+    let sessions: Vec<(u128, Session)> =
+        with(|b| b.sessions.iter().map(|(k, v)| (*k, *v)).collect());
     for (uuid, mut session) in sessions {
-        let asleep = host.player(uuid).and_then(|p| util::living(host, p)).and_then(|l| l.is_sleeping(host));
+        let asleep = host
+            .player(uuid)
+            .and_then(|p| util::living(host, p))
+            .and_then(|l| l.is_sleeping(host));
         let Some(player) = host.player(uuid).filter(|_| asleep == Some(true)) else {
             with(|b| b.sessions.remove(&uuid));
             continue;
@@ -122,7 +155,13 @@ pub fn tick(host: &mut dyn ServerHost) {
         } else {
             with(|b| b.sessions.insert(uuid, session));
             if session.asleep_ticks % HUD_EVERY == 0 {
-                set_session(host, player, RestKind::Long, session.asleep_ticks, session.rule.asleep_ticks);
+                set_session(
+                    host,
+                    player,
+                    RestKind::Long,
+                    session.asleep_ticks,
+                    session.rule.asleep_ticks,
+                );
             }
         }
     }
@@ -135,8 +174,12 @@ pub fn on_sleepers_woken(host: &mut dyn ServerHost, dimension: &str) {
         if player.dimension(host).map(|d| d.to_string()).as_deref() != Some(dimension) {
             continue;
         }
-        let Some(session) = with(|b| b.sessions.get(&player.uuid()).copied()) else { continue };
-        let asleep = util::living(host, player).and_then(|l| l.is_sleeping(host)).unwrap_or(false);
+        let Some(session) = with(|b| b.sessions.get(&player.uuid()).copied()) else {
+            continue;
+        };
+        let asleep = util::living(host, player)
+            .and_then(|l| l.is_sleeping(host))
+            .unwrap_or(false);
         if asleep && session.asleep_ticks >= FULLY_ASLEEP {
             with(|b| b.sessions.remove(&player.uuid()));
             finish(host, player, session);
@@ -152,7 +195,14 @@ fn finish(host: &mut dyn ServerHost, player: PlayerRef, session: Session) {
         util::tell(host, player, yellow(refusal));
         return;
     }
-    complete_with(host, player, RestKind::Long, session.rule.source, &[player], session.day);
+    complete_with(
+        host,
+        player,
+        RestKind::Long,
+        session.rule.source,
+        &[player],
+        session.day,
+    );
 }
 
 pub fn forget(player: u128) {

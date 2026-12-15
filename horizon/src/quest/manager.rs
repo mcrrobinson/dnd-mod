@@ -11,7 +11,9 @@ use std::sync::Arc;
 
 use mod_api::{Compound, Tag, Text};
 
-use super::model::{Action, IdOrTag, MAX_ACTIVE, ObjectiveKind, Objective, QuestDefinition, QuestDrop, role_name};
+use super::model::{
+    Action, IdOrTag, MAX_ACTIVE, Objective, ObjectiveKind, QuestDefinition, QuestDrop, role_name,
+};
 use super::util::{self, Color, PlayerId, TextExt, lit, tr};
 use crate::faction::ReputationTier;
 
@@ -98,7 +100,11 @@ pub struct PlayerRecord {
 
 impl Default for PlayerRecord {
     fn default() -> Self {
-        PlayerRecord { finished: Vec::new(), pending: Vec::new(), tracked: -1 }
+        PlayerRecord {
+            finished: Vec::new(),
+            pending: Vec::new(),
+            tracked: -1,
+        }
     }
 }
 
@@ -174,7 +180,10 @@ const SOUND_LEVELUP: &str = "minecraft:entity.player.levelup";
 
 impl QuestManager {
     pub fn new() -> Self {
-        QuestManager { next_id: 1, ..Default::default() }
+        QuestManager {
+            next_id: 1,
+            ..Default::default()
+        }
     }
 
     pub fn is_dirty(&self) -> bool {
@@ -204,11 +213,17 @@ impl QuestManager {
     }
 
     fn ids_of(&self, player: PlayerId) -> Vec<i32> {
-        self.instances.values().filter(|i| i.has(player)).map(|i| i.id).collect()
+        self.instances
+            .values()
+            .filter(|i| i.has(player))
+            .map(|i| i.id)
+            .collect()
     }
 
     pub fn instance_of(&self, player: PlayerId, quest: &str) -> Option<&QuestInstance> {
-        self.instances.values().find(|i| i.quest == quest && i.has(player))
+        self.instances
+            .values()
+            .find(|i| i.quest == quest && i.has(player))
     }
 
     pub fn instance(&self, id: i32) -> Option<&QuestInstance> {
@@ -216,17 +231,28 @@ impl QuestManager {
     }
 
     pub fn has_finished(&self, player: PlayerId, quest: &str) -> bool {
-        self.players.get(&player).is_some_and(|r| r.finished.iter().any(|(q, _)| q == quest))
+        self.players
+            .get(&player)
+            .is_some_and(|r| r.finished.iter().any(|(q, _)| q == quest))
     }
 
     pub fn finished(&self, player: PlayerId) -> Vec<(String, i64)> {
-        self.players.get(&player).map(|r| r.finished.clone()).unwrap_or_default()
+        self.players
+            .get(&player)
+            .map(|r| r.finished.clone())
+            .unwrap_or_default()
     }
 
     pub fn unclaimed(&self, player: PlayerId) -> Vec<String> {
         self.players
             .get(&player)
-            .map(|r| r.pending.iter().filter(|p| p.kind == PendingKind::Reward).map(|p| p.quest.clone()).collect())
+            .map(|r| {
+                r.pending
+                    .iter()
+                    .filter(|p| p.kind == PendingKind::Reward)
+                    .map(|p| p.quest.clone())
+                    .collect()
+            })
             .unwrap_or_default()
     }
 
@@ -239,32 +265,59 @@ impl QuestManager {
     }
 
     fn title(world: &dyn QuestWorld, quest: &str) -> Text {
-        world.quest(quest).map(|q| q.title.clone()).unwrap_or_else(|| lit(quest))
+        world
+            .quest(quest)
+            .map(|q| q.title.clone())
+            .unwrap_or_else(|| lit(quest))
     }
 
     /// Why `player` can't take `quest` right now, or None if they can.
-    pub fn why_cant_start(&self, world: &mut dyn QuestWorld, player: PlayerId, quest: &QuestDefinition) -> Option<Text> {
+    pub fn why_cant_start(
+        &self,
+        world: &mut dyn QuestWorld,
+        player: PlayerId,
+        quest: &QuestDefinition,
+    ) -> Option<Text> {
         if world.is_ignored(player) {
             return Some(tr("quest.dndclasses.error.ignored", vec![]));
         }
         if self.instance_of(player, &quest.id).is_some() {
-            return Some(tr("quest.dndclasses.error.already_active", vec![quest.title.clone()]));
+            return Some(tr(
+                "quest.dndclasses.error.already_active",
+                vec![quest.title.clone()],
+            ));
         }
         if self.instances_of(player).len() >= MAX_ACTIVE {
-            return Some(tr("quest.dndclasses.error.too_many", vec![lit(MAX_ACTIVE.to_string())]));
+            return Some(tr(
+                "quest.dndclasses.error.too_many",
+                vec![lit(MAX_ACTIVE.to_string())],
+            ));
         }
-        if let Some((_, day)) = self.players.get(&player).and_then(|r| r.finished.iter().find(|(q, _)| *q == quest.id)) {
+        if let Some((_, day)) = self
+            .players
+            .get(&player)
+            .and_then(|r| r.finished.iter().find(|(q, _)| *q == quest.id))
+        {
             if !quest.repeatable() {
-                return Some(tr("quest.dndclasses.error.already_done", vec![quest.title.clone()]));
+                return Some(tr(
+                    "quest.dndclasses.error.already_done",
+                    vec![quest.title.clone()],
+                ));
             }
             let wait = day + i64::from(quest.cooldown_days) - world.day();
             if wait > 0 {
-                return Some(tr("quest.dndclasses.error.cooldown", vec![quest.title.clone(), lit(wait.to_string())]));
+                return Some(tr(
+                    "quest.dndclasses.error.cooldown",
+                    vec![quest.title.clone(), lit(wait.to_string())],
+                ));
             }
         }
         for required in &quest.requires.quests {
             if !self.has_finished(player, required) {
-                return Some(tr("quest.dndclasses.error.requires_quest", vec![Self::title(world, required)]));
+                return Some(tr(
+                    "quest.dndclasses.error.requires_quest",
+                    vec![Self::title(world, required)],
+                ));
             }
         }
         let any = &quest.requires.any_quests;
@@ -283,7 +336,10 @@ impl QuestManager {
                 && !tier.at_least(*needed)
             {
                 let fname = world.faction_name(faction);
-                return Some(tr("quest.dndclasses.error.requires_rep", vec![needed.display_name(), fname]));
+                return Some(tr(
+                    "quest.dndclasses.error.requires_rep",
+                    vec![needed.display_name(), fname],
+                ));
             }
         }
         None
@@ -305,10 +361,16 @@ impl QuestManager {
                 return err("quest.dndclasses.error.ignored", vec![]);
             }
             if self.instance_of(starter, &quest.id).is_some() {
-                return err("quest.dndclasses.error.already_active", vec![quest.title.clone()]);
+                return err(
+                    "quest.dndclasses.error.already_active",
+                    vec![quest.title.clone()],
+                );
             }
             if self.instances_of(starter).len() >= MAX_ACTIVE {
-                return err("quest.dndclasses.error.too_many", vec![lit(MAX_ACTIVE.to_string())]);
+                return err(
+                    "quest.dndclasses.error.too_many",
+                    vec![lit(MAX_ACTIVE.to_string())],
+                );
             }
         } else if let Some(why) = self.why_cant_start(world, starter, quest) {
             return Err(QuestError(Box::new(why)));
@@ -319,10 +381,20 @@ impl QuestManager {
             if world.is_ignored(*member) {
                 continue;
             }
-            if self.instance_of(*member, &quest.id).is_some() || self.instances_of(*member).len() >= MAX_ACTIVE {
-                world.tell(*member, tr("quest.dndclasses.skipped_self", vec![quest.title.clone()]).color(Color::Gray));
+            if self.instance_of(*member, &quest.id).is_some()
+                || self.instances_of(*member).len() >= MAX_ACTIVE
+            {
+                world.tell(
+                    *member,
+                    tr("quest.dndclasses.skipped_self", vec![quest.title.clone()])
+                        .color(Color::Gray),
+                );
                 let name = world.display_name(*member);
-                world.tell(starter, tr("quest.dndclasses.skipped", vec![name, quest.title.clone()]).color(Color::Gray));
+                world.tell(
+                    starter,
+                    tr("quest.dndclasses.skipped", vec![name, quest.title.clone()])
+                        .color(Color::Gray),
+                );
                 continue;
             }
             participants.push(*member);
@@ -330,19 +402,31 @@ impl QuestManager {
         let id = self.create(world, quest, participants);
         let names = self.names(world, id);
         let starter_name = world.name(starter);
-        util::log_info("Quests", format!("#{id} {} started by {starter_name} with {names:?}", quest.id));
+        util::log_info(
+            "Quests",
+            format!(
+                "#{id} {} started by {starter_name} with {names:?}",
+                quest.id
+            ),
+        );
         // Party members too far away (or in another dimension) can join later.
         if let Some(party) = world.party(starter) {
             for member in party {
-                if member != starter && !nearby.contains(&member) && world.is_online(member) && !world.is_ignored(member)
+                if member != starter
+                    && !nearby.contains(&member)
+                    && world.is_online(member)
+                    && !world.is_ignored(member)
                 {
                     let name = world.display_name(starter);
                     world.tell(
                         member,
-                        tr("quest.dndclasses.join_offer", vec![name, quest.title.clone()])
-                            .color(Color::Yellow)
-                            .append(lit(" "))
-                            .append(join_link(id)),
+                        tr(
+                            "quest.dndclasses.join_offer",
+                            vec![name, quest.title.clone()],
+                        )
+                        .color(Color::Yellow)
+                        .append(lit(" "))
+                        .append(join_link(id)),
                     );
                 }
             }
@@ -365,7 +449,13 @@ impl QuestManager {
     }
 
     /// The next quest in a chain, for the same participants (online or not).
-    fn start_follow_up(&mut self, world: &mut dyn QuestWorld, quest_id: &str, from: &[PlayerId], from_id: i32) {
+    fn start_follow_up(
+        &mut self,
+        world: &mut dyn QuestWorld,
+        quest_id: &str,
+        from: &[PlayerId],
+        from_id: i32,
+    ) {
         let Some(quest) = world.quest(quest_id) else {
             util::log_warn("Quests", format!("start_quest: unknown quest {quest_id}"));
             return;
@@ -373,16 +463,26 @@ impl QuestManager {
         let participants: Vec<PlayerId> = from
             .iter()
             .copied()
-            .filter(|p| self.instance_of(*p, quest_id).is_none() && self.instances_of(*p).len() < MAX_ACTIVE)
+            .filter(|p| {
+                self.instance_of(*p, quest_id).is_none() && self.instances_of(*p).len() < MAX_ACTIVE
+            })
             .collect();
         if !participants.is_empty() {
             let id = self.create(world, &quest, participants);
             let names = self.names(world, id);
-            util::log_info("Quests", format!("#{id} {quest_id} follows on from #{from_id} with {names:?}"));
+            util::log_info(
+                "Quests",
+                format!("#{id} {quest_id} follows on from #{from_id} with {names:?}"),
+            );
         }
     }
 
-    fn create(&mut self, world: &mut dyn QuestWorld, quest: &Arc<QuestDefinition>, participants: Vec<PlayerId>) -> i32 {
+    fn create(
+        &mut self,
+        world: &mut dyn QuestWorld,
+        quest: &Arc<QuestDefinition>,
+        participants: Vec<PlayerId>,
+    ) -> i32 {
         let id = self.next_id;
         self.next_id += 1;
         let instance = QuestInstance {
@@ -399,49 +499,100 @@ impl QuestManager {
             self.record(*p).tracked = id;
         }
         for p in self.online(world, id) {
-            world.tell(p, tr("quest.dndclasses.started", vec![quest.title.clone()]).color(Color::Gold));
+            world.tell(
+                p,
+                tr("quest.dndclasses.started", vec![quest.title.clone()]).color(Color::Gold),
+            );
             self.announce_stage(world, p, quest, id);
             world.sound(p, SOUND_TOAST_IN, 1.0, 1.0);
         }
-        self.run_actions(world, Some(id), quest, &quest.on_accept, PendingKind::Accept, 0, &participants);
+        self.run_actions(
+            world,
+            Some(id),
+            quest,
+            &quest.on_accept,
+            PendingKind::Accept,
+            0,
+            &participants,
+        );
         self.changed(id);
         id
     }
 
     /// `/quest join`: a party member joins a quest another member started.
-    pub fn join(&mut self, world: &mut dyn QuestWorld, player: PlayerId, instance_id: i32) -> QuestResult<i32> {
-        let quest = self.instances.get(&instance_id).and_then(|i| world.quest(&i.quest));
+    pub fn join(
+        &mut self,
+        world: &mut dyn QuestWorld,
+        player: PlayerId,
+        instance_id: i32,
+    ) -> QuestResult<i32> {
+        let quest = self
+            .instances
+            .get(&instance_id)
+            .and_then(|i| world.quest(&i.quest));
         let (Some(instance), Some(quest)) = (self.instances.get(&instance_id), quest) else {
-            return err("quest.dndclasses.error.no_instance", vec![lit(instance_id.to_string())]);
+            return err(
+                "quest.dndclasses.error.no_instance",
+                vec![lit(instance_id.to_string())],
+            );
         };
         if instance.has(player) {
-            return err("quest.dndclasses.error.already_active", vec![quest.title.clone()]);
+            return err(
+                "quest.dndclasses.error.already_active",
+                vec![quest.title.clone()],
+            );
         }
         if world.is_ignored(player) {
             return err("quest.dndclasses.error.ignored", vec![]);
         }
         let party = world.party(player);
-        let shares = party.as_ref().is_some_and(|members| instance.participants.iter().any(|p| members.contains(p)));
+        let shares = party
+            .as_ref()
+            .is_some_and(|members| instance.participants.iter().any(|p| members.contains(p)));
         if !shares {
             return err("quest.dndclasses.error.not_party", vec![]);
         }
         if self.instance_of(player, &quest.id).is_some() {
-            return err("quest.dndclasses.error.already_active", vec![quest.title.clone()]);
+            return err(
+                "quest.dndclasses.error.already_active",
+                vec![quest.title.clone()],
+            );
         }
         if self.instances_of(player).len() >= MAX_ACTIVE {
-            return err("quest.dndclasses.error.too_many", vec![lit(MAX_ACTIVE.to_string())]);
+            return err(
+                "quest.dndclasses.error.too_many",
+                vec![lit(MAX_ACTIVE.to_string())],
+            );
         }
         let name = world.display_name(player);
         for other in self.online(world, instance_id) {
-            world.tell(other, tr("quest.dndclasses.joined_other", vec![name.clone(), quest.title.clone()]).color(Color::Yellow));
+            world.tell(
+                other,
+                tr(
+                    "quest.dndclasses.joined_other",
+                    vec![name.clone(), quest.title.clone()],
+                )
+                .color(Color::Yellow),
+            );
         }
         if let Some(i) = self.instances.get_mut(&instance_id) {
             i.participants.push(player);
         }
         self.record(player).tracked = instance_id;
-        world.tell(player, tr("quest.dndclasses.joined", vec![quest.title.clone()]).color(Color::Gold));
+        world.tell(
+            player,
+            tr("quest.dndclasses.joined", vec![quest.title.clone()]).color(Color::Gold),
+        );
         self.announce_stage(world, player, &quest, instance_id);
-        self.run_actions(world, Some(instance_id), &quest, &quest.on_accept, PendingKind::Accept, 0, &[player]);
+        self.run_actions(
+            world,
+            Some(instance_id),
+            &quest,
+            &quest.on_accept,
+            PendingKind::Accept,
+            0,
+            &[player],
+        );
         let n = world.name(player);
         util::log_info("Quests", format!("#{instance_id} {}: {n} joined", quest.id));
         self.changed(instance_id);
@@ -463,7 +614,12 @@ impl QuestManager {
     }
 
     /// Leaves a quest; the others keep it. Returns the quest's title.
-    pub fn abandon(&mut self, world: &mut dyn QuestWorld, player: PlayerId, quest_id: &str) -> QuestResult<Text> {
+    pub fn abandon(
+        &mut self,
+        world: &mut dyn QuestWorld,
+        player: PlayerId,
+        quest_id: &str,
+    ) -> QuestResult<Text> {
         let Some(id) = self.instance_of(player, quest_id).map(|i| i.id) else {
             return err("quest.dndclasses.error.not_active", vec![lit(quest_id)]);
         };
@@ -473,7 +629,14 @@ impl QuestManager {
         let name = world.display_name(player);
         if self.instances.contains_key(&id) {
             for other in self.online(world, id) {
-                world.tell(other, tr("quest.dndclasses.abandoned_other", vec![name.clone(), title.clone()]).color(Color::Gray));
+                world.tell(
+                    other,
+                    tr(
+                        "quest.dndclasses.abandoned_other",
+                        vec![name.clone(), title.clone()],
+                    )
+                    .color(Color::Gray),
+                );
             }
         }
         let n = world.name(player);
@@ -515,7 +678,9 @@ impl QuestManager {
     /// progress, and the party keeps the original.
     pub fn on_party_left(&mut self, world: &mut dyn QuestWorld, player: PlayerId) {
         for id in self.ids_of(player) {
-            let Some(instance) = self.instances.get_mut(&id) else { continue };
+            let Some(instance) = self.instances.get_mut(&id) else {
+                continue;
+            };
             if instance.participants.len() < 2 {
                 continue;
             }
@@ -534,10 +699,16 @@ impl QuestManager {
                 record.tracked = fork_id;
             }
             let n = world.name(player);
-            util::log_info("Quests", format!("#{id} {quest}: {n} left the party, forked as #{fork_id}"));
+            util::log_info(
+                "Quests",
+                format!("#{id} {quest}: {n} left the party, forked as #{fork_id}"),
+            );
             if world.is_online(player) {
                 let title = Self::title(world, &quest);
-                world.tell(player, tr("quest.dndclasses.forked", vec![title]).color(Color::Gray));
+                world.tell(
+                    player,
+                    tr("quest.dndclasses.forked", vec![title]).color(Color::Gray),
+                );
             }
             self.changed(fork_id);
         }
@@ -561,14 +732,26 @@ impl QuestManager {
             return drops;
         }
         for id in self.ids_of(killer) {
-            let Some(quest) = self.instances.get(&id).and_then(|i| world.quest(&i.quest)) else { continue };
+            let Some(quest) = self.instances.get(&id).and_then(|i| world.quest(&i.quest)) else {
+                continue;
+            };
             let instance = &self.instances[&id];
             let objectives = &quest.stage(instance.stage).objectives;
             let mut counted = None;
             let mut drop: Option<&QuestDrop> = None;
             for (i, o) in objectives.iter().enumerate() {
-                let ObjectiveKind::Kill { entity, within, drop: d, count } = &o.kind else { continue };
-                if !entity.matches(kind, entity_in_tag) || within.as_ref().is_some_and(|w| !in_structure(w)) {
+                let ObjectiveKind::Kill {
+                    entity,
+                    within,
+                    drop: d,
+                    count,
+                } = &o.kind
+                else {
+                    continue;
+                };
+                if !entity.matches(kind, entity_in_tag)
+                    || within.as_ref().is_some_and(|w| !in_structure(w))
+                {
                     continue;
                 }
                 if drop.is_none() {
@@ -583,10 +766,18 @@ impl QuestManager {
                 let n = world.name(killer);
                 util::log_info(
                     "Quests",
-                    format!("#{id} {}: quest drop {} for {n}: {}", quest.id, d.item, if enough { "has enough" } else { "rolled" }),
+                    format!(
+                        "#{id} {}: quest drop {} for {n}: {}",
+                        quest.id,
+                        d.item,
+                        if enough { "has enough" } else { "rolled" }
+                    ),
                 );
                 if !enough {
-                    drops.push(DropRoll { item: d.item.clone(), chance: d.chance });
+                    drops.push(DropRoll {
+                        item: d.item.clone(),
+                        chance: d.chance,
+                    });
                 }
             }
             if let Some(i) = counted {
@@ -596,7 +787,14 @@ impl QuestManager {
         drops
     }
 
-    fn has_enough(&self, world: &mut dyn QuestWorld, killer: PlayerId, id: i32, objectives: &[Objective], drop: &QuestDrop) -> bool {
+    fn has_enough(
+        &self,
+        world: &mut dyn QuestWorld,
+        killer: PlayerId,
+        id: i32,
+        objectives: &[Objective],
+        drop: &QuestDrop,
+    ) -> bool {
         if drop.max <= 0 {
             return false;
         }
@@ -604,9 +802,10 @@ impl QuestManager {
         let mut have = world.count_items(killer, &m);
         for (i, o) in objectives.iter().enumerate() {
             if let ObjectiveKind::Deliver { item, .. } = &o.kind
-                && *item == m {
-                    have += self.instances[&id].progress(i);
-                }
+                && *item == m
+            {
+                have += self.instances[&id].progress(i);
+            }
         }
         have >= drop.max
     }
@@ -623,17 +822,30 @@ impl QuestManager {
             return;
         }
         for id in self.ids_of(player) {
-            let Some(quest) = self.instances.get(&id).and_then(|i| world.quest(&i.quest)) else { continue };
+            let Some(quest) = self.instances.get(&id).and_then(|i| world.quest(&i.quest)) else {
+                continue;
+            };
             let instance = &self.instances[&id];
-            let hit = quest.stage(instance.stage).objectives.iter().enumerate().find(|(i, o)| {
-                let ObjectiveKind::Visit { structure, dimension: dim } = &o.kind else { return false };
-                instance.progress(*i) < 1
-                    && match (dim, structure) {
-                        (Some(d), _) => d == dimension,
-                        (None, Some(s)) => in_structure(s),
-                        _ => false,
-                    }
-            });
+            let hit = quest
+                .stage(instance.stage)
+                .objectives
+                .iter()
+                .enumerate()
+                .find(|(i, o)| {
+                    let ObjectiveKind::Visit {
+                        structure,
+                        dimension: dim,
+                    } = &o.kind
+                    else {
+                        return false;
+                    };
+                    instance.progress(*i) < 1
+                        && match (dim, structure) {
+                            (Some(d), _) => d == dimension,
+                            (None, Some(s)) => in_structure(s),
+                            _ => false,
+                        }
+                });
             if let Some((i, _)) = hit {
                 self.advance(world, id, &quest, i, 1);
             }
@@ -642,7 +854,12 @@ impl QuestManager {
 
     /// `player` spoke with an NPC with `role`: counts talk objectives, hands in items, then pays out
     /// finished quests the role gives.
-    pub fn talked_to(&mut self, world: &mut dyn QuestWorld, player: PlayerId, role: &str) -> TalkResult {
+    pub fn talked_to(
+        &mut self,
+        world: &mut dyn QuestWorld,
+        player: PlayerId,
+        role: &str,
+    ) -> TalkResult {
         if world.is_ignored(player) {
             return TalkResult::default();
         }
@@ -650,25 +867,45 @@ impl QuestManager {
         while hand_ins < 32 && self.hand_in_once(world, player, role, true) {
             hand_ins += 1;
         }
-        let rewarded =
-            self.claim_where(world, player, &|q| q.giver.as_deref() == Some(role)).into_iter().map(|q| q.title.clone()).collect();
+        let rewarded = self
+            .claim_where(world, player, &|q| q.giver.as_deref() == Some(role))
+            .into_iter()
+            .map(|q| q.title.clone())
+            .collect();
         TalkResult { hand_ins, rewarded }
     }
 
     /// Whether talking to `role` would do anything right now. Changes nothing.
-    pub fn has_business_with(&mut self, world: &mut dyn QuestWorld, player: PlayerId, role: &str) -> bool {
+    pub fn has_business_with(
+        &mut self,
+        world: &mut dyn QuestWorld,
+        player: PlayerId,
+        role: &str,
+    ) -> bool {
         if world.is_ignored(player) {
             return false;
         }
         if self.hand_in_once(world, player, role, false) {
             return true;
         }
-        self.unclaimed(player).iter().any(|q| world.quest(q).is_some_and(|d| d.giver.as_deref() == Some(role)))
+        self.unclaimed(player).iter().any(|q| {
+            world
+                .quest(q)
+                .is_some_and(|d| d.giver.as_deref() == Some(role))
+        })
     }
 
-    fn hand_in_once(&mut self, world: &mut dyn QuestWorld, player: PlayerId, role: &str, apply: bool) -> bool {
+    fn hand_in_once(
+        &mut self,
+        world: &mut dyn QuestWorld,
+        player: PlayerId,
+        role: &str,
+        apply: bool,
+    ) -> bool {
         for id in self.ids_of(player) {
-            let Some(quest) = self.instances.get(&id).and_then(|i| world.quest(&i.quest)) else { continue };
+            let Some(quest) = self.instances.get(&id).and_then(|i| world.quest(&i.quest)) else {
+                continue;
+            };
             let stage = self.instances[&id].stage;
             for (i, o) in quest.stage(stage).objectives.iter().enumerate() {
                 let needed = o.count() - self.instances[&id].progress(i);
@@ -682,7 +919,9 @@ impl QuestManager {
                         }
                         return true;
                     }
-                    ObjectiveKind::Deliver { item, role: r, .. } if r == role && world.count_items(player, item) > 0 => {
+                    ObjectiveKind::Deliver { item, role: r, .. }
+                        if r == role && world.count_items(player, item) > 0 =>
+                    {
                         if apply {
                             let given = world.take_items(player, item, needed);
                             self.advance(world, id, &quest, i, given);
@@ -690,7 +929,8 @@ impl QuestManager {
                         return true;
                     }
                     ObjectiveKind::Collect { item, consume, .. }
-                        if quest.giver.as_deref() == Some(role) && world.count_items(player, item) >= needed =>
+                        if quest.giver.as_deref() == Some(role)
+                            && world.count_items(player, item) >= needed =>
                     {
                         if apply {
                             if *consume {
@@ -713,11 +953,19 @@ impl QuestManager {
             return;
         }
         for id in self.ids_of(player) {
-            let Some(quest) = self.instances.get(&id).and_then(|i| world.quest(&i.quest)) else { continue };
+            let Some(quest) = self.instances.get(&id).and_then(|i| world.quest(&i.quest)) else {
+                continue;
+            };
             let instance = &self.instances[&id];
-            let hit = quest.stage(instance.stage).objectives.iter().enumerate().position(|(i, o)| {
-                matches!(&o.kind, ObjectiveKind::Check { skill: s, .. } if s == skill) && instance.progress(i) < 1
-            });
+            let hit = quest
+                .stage(instance.stage)
+                .objectives
+                .iter()
+                .enumerate()
+                .position(|(i, o)| {
+                    matches!(&o.kind, ObjectiveKind::Check { skill: s, .. } if s == skill)
+                        && instance.progress(i) < 1
+                });
             if let Some(i) = hit {
                 self.advance(world, id, &quest, i, 1);
             }
@@ -725,7 +973,12 @@ impl QuestManager {
     }
 
     /// A goblin raid on a `settlement` kind was won; `defenders` took part.
-    pub fn on_raid_won(&mut self, world: &mut dyn QuestWorld, defenders: &[PlayerId], settlement: &str) {
+    pub fn on_raid_won(
+        &mut self,
+        world: &mut dyn QuestWorld,
+        defenders: &[PlayerId],
+        settlement: &str,
+    ) {
         let mut done = HashSet::new();
         for player in defenders {
             if world.is_ignored(*player) {
@@ -735,7 +988,10 @@ impl QuestManager {
                 if !done.insert(id) {
                     continue;
                 }
-                let Some(quest) = self.instances.get(&id).and_then(|i| world.quest(&i.quest)) else { continue };
+                let Some(quest) = self.instances.get(&id).and_then(|i| world.quest(&i.quest))
+                else {
+                    continue;
+                };
                 let instance = &self.instances[&id];
                 let hit = quest.stage(instance.stage).objectives.iter().enumerate().position(|(i, o)| {
                     matches!(&o.kind, ObjectiveKind::Defend { settlement: s } if s == settlement) && instance.progress(i) < 1
@@ -747,10 +1003,21 @@ impl QuestManager {
         }
     }
 
-    fn advance(&mut self, world: &mut dyn QuestWorld, id: i32, quest: &Arc<QuestDefinition>, index: usize, amount: i32) {
-        let Some(instance) = self.instances.get_mut(&id) else { return };
+    fn advance(
+        &mut self,
+        world: &mut dyn QuestWorld,
+        id: i32,
+        quest: &Arc<QuestDefinition>,
+        index: usize,
+        amount: i32,
+    ) {
+        let Some(instance) = self.instances.get_mut(&id) else {
+            return;
+        };
         let objectives = &quest.stage(instance.stage).objectives;
-        let Some(objective) = objectives.get(index) else { return };
+        let Some(objective) = objectives.get(index) else {
+            return;
+        };
         let before = instance.progress(index);
         let after = objective.count().min(before + amount);
         if after == before {
@@ -759,10 +1026,17 @@ impl QuestManager {
         instance.set_progress(index, after);
         let line = tr(
             "quest.dndclasses.progress",
-            vec![objective.description(), lit(after.to_string()), lit(objective.count().to_string())],
+            vec![
+                objective.description(),
+                lit(after.to_string()),
+                lit(objective.count().to_string()),
+            ],
         )
         .color(Color::Yellow);
-        let all_done = objectives.iter().enumerate().all(|(i, o)| instance.progress(i) >= o.count());
+        let all_done = objectives
+            .iter()
+            .enumerate()
+            .all(|(i, o)| instance.progress(i) >= o.count());
         self.changed(id);
         for p in self.online(world, id) {
             world.action_bar(p, line.clone());
@@ -774,33 +1048,64 @@ impl QuestManager {
 
     /// The `complete_stage` action: finishes the current stage as if its objectives were done.
     /// With `stage` (1-based) set, only when the instance is on that stage.
-    fn complete_stage_from_action(&mut self, world: &mut dyn QuestWorld, id: i32, quest: &Arc<QuestDefinition>, stage: i32) {
-        let Some(instance) = self.instances.get(&id) else { return };
+    fn complete_stage_from_action(
+        &mut self,
+        world: &mut dyn QuestWorld,
+        id: i32,
+        quest: &Arc<QuestDefinition>,
+        stage: i32,
+    ) {
+        let Some(instance) = self.instances.get(&id) else {
+            return;
+        };
         if instance.quest != quest.id {
             return;
         }
         if stage > 0 && instance.stage as i32 + 1 != stage {
             util::log_info(
                 "Quests",
-                format!("#{id} {}: complete_stage {stage} skipped, on stage {}", quest.id, instance.stage + 1),
+                format!(
+                    "#{id} {}: complete_stage {stage} skipped, on stage {}",
+                    quest.id,
+                    instance.stage + 1
+                ),
             );
             return;
         }
         self.complete_stage(world, id, quest);
     }
 
-    fn complete_stage(&mut self, world: &mut dyn QuestWorld, id: i32, quest: &Arc<QuestDefinition>) {
-        let Some(instance) = self.instances.get(&id) else { return };
+    fn complete_stage(
+        &mut self,
+        world: &mut dyn QuestWorld,
+        id: i32,
+        quest: &Arc<QuestDefinition>,
+    ) {
+        let Some(instance) = self.instances.get(&id) else {
+            return;
+        };
         let index = instance.stage;
         let participants = instance.participants.clone();
         let stage = quest.stage(index);
         let names = self.names(world, id);
-        util::log_info("Quests", format!("#{id} {}: stage {}/{} complete ({names:?})", quest.id, index + 1, quest.stages.len()));
+        util::log_info(
+            "Quests",
+            format!(
+                "#{id} {}: stage {}/{} complete ({names:?})",
+                quest.id,
+                index + 1,
+                quest.stages.len()
+            ),
+        );
         let stage_name = stage.title.clone().unwrap_or_else(|| quest.title.clone());
         let last = index + 1 >= quest.stages.len();
         if !last {
             for p in self.online(world, id) {
-                world.tell(p, tr("quest.dndclasses.stage_complete", vec![stage_name.clone()]).color(Color::Green));
+                world.tell(
+                    p,
+                    tr("quest.dndclasses.stage_complete", vec![stage_name.clone()])
+                        .color(Color::Green),
+                );
                 world.sound(p, SOUND_CHALLENGE, 0.6, 1.0);
             }
         }
@@ -816,7 +1121,15 @@ impl QuestManager {
             }
         }
         let instance = self.instances.contains_key(&id).then_some(id);
-        self.run_actions(world, instance, quest, &stage.on_complete, PendingKind::Stage, index as i32, &participants);
+        self.run_actions(
+            world,
+            instance,
+            quest,
+            &stage.on_complete,
+            PendingKind::Stage,
+            index as i32,
+            &participants,
+        );
         for p in &participants {
             self.needs_sync.insert(*p);
         }
@@ -826,15 +1139,24 @@ impl QuestManager {
     /// The quest is done: every participant gets its rewards as a pending payout.
     fn finish(&mut self, world: &mut dyn QuestWorld, id: i32, quest: &Arc<QuestDefinition>) {
         let names = self.names(world, id);
-        let Some(instance) = self.instances.remove(&id) else { return };
+        let Some(instance) = self.instances.remove(&id) else {
+            return;
+        };
         let today = world.day();
-        util::log_info("Quests", format!("#{id} {}: finished by {names:?}", quest.id));
+        util::log_info(
+            "Quests",
+            format!("#{id} {}: finished by {names:?}", quest.id),
+        );
         for p in &instance.participants {
             let newest = self.newest(*p);
             let record = self.record(*p);
             record.finished.retain(|(q, _)| *q != quest.id);
             record.finished.push((quest.id.clone(), today));
-            record.pending.push(Pending { quest: quest.id.clone(), kind: PendingKind::Reward, stage: 0 });
+            record.pending.push(Pending {
+                quest: quest.id.clone(),
+                kind: PendingKind::Reward,
+                stage: 0,
+            });
             if record.tracked == id {
                 record.tracked = newest;
             }
@@ -842,10 +1164,16 @@ impl QuestManager {
             if !world.is_online(*p) {
                 continue;
             }
-            world.tell(*p, tr("quest.dndclasses.finished", vec![quest.title.clone()]).color(Color::Gold));
+            world.tell(
+                *p,
+                tr("quest.dndclasses.finished", vec![quest.title.clone()]).color(Color::Gold),
+            );
             world.sound(*p, SOUND_CHALLENGE, 0.8, 1.0);
             match &quest.giver {
-                Some(giver) => world.tell(*p, tr("quest.dndclasses.return_to", vec![role_name(giver)]).color(Color::Yellow)),
+                Some(giver) => world.tell(
+                    *p,
+                    tr("quest.dndclasses.return_to", vec![role_name(giver)]).color(Color::Yellow),
+                ),
                 None => {
                     self.claim_where(world, *p, &|q| q.giver.is_none());
                 }
@@ -855,8 +1183,16 @@ impl QuestManager {
     }
 
     /// Pays the player's finished quests given by `role` (any role if None); returns how many paid.
-    pub fn claim(&mut self, world: &mut dyn QuestWorld, player: PlayerId, role: Option<&str>) -> usize {
-        self.claim_where(world, player, &|q| role.is_none() || q.giver.as_deref() == role).len()
+    pub fn claim(
+        &mut self,
+        world: &mut dyn QuestWorld,
+        player: PlayerId,
+        role: Option<&str>,
+    ) -> usize {
+        self.claim_where(world, player, &|q| {
+            role.is_none() || q.giver.as_deref() == role
+        })
+        .len()
     }
 
     fn claim_where(
@@ -866,25 +1202,33 @@ impl QuestManager {
         which: &dyn Fn(&QuestDefinition) -> bool,
     ) -> Vec<Arc<QuestDefinition>> {
         let mut paid = Vec::new();
-        let Some(record) = self.players.get(&player) else { return paid };
+        let Some(record) = self.players.get(&player) else {
+            return paid;
+        };
         for pending in record.pending.clone() {
             if pending.kind != PendingKind::Reward {
                 continue;
             }
-            let Some(quest) = world.quest(&pending.quest) else { continue };
+            let Some(quest) = world.quest(&pending.quest) else {
+                continue;
+            };
             if !which(&quest) {
                 continue;
             }
             if let Some(r) = self.players.get_mut(&player)
-                && let Some(pos) = r.pending.iter().position(|p| *p == pending) {
-                    r.pending.remove(pos);
-                }
+                && let Some(pos) = r.pending.iter().position(|p| *p == pending)
+            {
+                r.pending.remove(pos);
+            }
             self.mark_dirty();
             world.tell(
                 player,
                 tr(
                     "quest.dndclasses.rewarded",
-                    vec![quest.title.clone(), super::model::describe_rewards(&quest.rewards).color(Color::White)],
+                    vec![
+                        quest.title.clone(),
+                        super::model::describe_rewards(&quest.rewards).color(Color::White),
+                    ],
                 )
                 .color(Color::Gold),
             );
@@ -892,7 +1236,9 @@ impl QuestManager {
             util::log_info("Quests", format!("{}: rewards paid to {n}", quest.id));
             for action in &quest.rewards {
                 match action {
-                    Action::StartQuest { quest: next } => self.start_from_action(world, player, next),
+                    Action::StartQuest { quest: next } => {
+                        self.start_from_action(world, player, next)
+                    }
                     a if a.per_instance() => {}
                     a => world.run_action(player, &quest, a),
                 }
@@ -923,7 +1269,11 @@ impl QuestManager {
         let mut any = None;
         for p in who {
             if !world.is_online(*p) {
-                self.record(*p).pending.push(Pending { quest: quest.id.clone(), kind, stage });
+                self.record(*p).pending.push(Pending {
+                    quest: quest.id.clone(),
+                    kind,
+                    stage,
+                });
                 self.mark_dirty();
                 continue;
             }
@@ -960,8 +1310,23 @@ impl QuestManager {
 
     /// Runs actions on an instance from outside (dialogue choices): per-hero ones for `player`,
     /// per-instance ones on the instance.
-    pub fn run_dialogue_actions(&mut self, world: &mut dyn QuestWorld, player: PlayerId, instance: Option<i32>, quest: &Arc<QuestDefinition>, actions: &[Action]) {
-        self.run_actions(world, instance, quest, actions, PendingKind::Stage, 0, &[player]);
+    pub fn run_dialogue_actions(
+        &mut self,
+        world: &mut dyn QuestWorld,
+        player: PlayerId,
+        instance: Option<i32>,
+        quest: &Arc<QuestDefinition>,
+        actions: &[Action],
+    ) {
+        self.run_actions(
+            world,
+            instance,
+            quest,
+            actions,
+            PendingKind::Stage,
+            0,
+            &[player],
+        );
     }
 
     /// On join: runs actions missed while offline and pays out quests with no giver.
@@ -974,12 +1339,16 @@ impl QuestManager {
                 }
                 let quest = quest.expect("checked above");
                 if let Some(r) = self.players.get_mut(&player)
-                    && let Some(pos) = r.pending.iter().position(|p| *p == pending) {
-                        r.pending.remove(pos);
-                    }
+                    && let Some(pos) = r.pending.iter().position(|p| *p == pending)
+                {
+                    r.pending.remove(pos);
+                }
                 let actions: &[Action] = match pending.kind {
                     PendingKind::Accept => &quest.on_accept,
-                    _ => quest.stages.get(pending.stage as usize).map_or(&[], |s| &s.on_complete),
+                    _ => quest
+                        .stages
+                        .get(pending.stage as usize)
+                        .map_or(&[], |s| &s.on_complete),
                 };
                 for a in actions.iter().filter(|a| !a.per_instance()) {
                     world.run_action(player, &quest, a);
@@ -993,7 +1362,10 @@ impl QuestManager {
 
     /// Sets a flag on an instance; returns false if it was already set.
     pub fn set_flag(&mut self, id: i32, flag: &str) -> bool {
-        let added = self.instances.get_mut(&id).is_some_and(|i| i.flags.insert(flag.to_owned()));
+        let added = self
+            .instances
+            .get_mut(&id)
+            .is_some_and(|i| i.flags.insert(flag.to_owned()));
         if added {
             self.mark_dirty();
         }
@@ -1003,19 +1375,31 @@ impl QuestManager {
     // ------------------------------------------------------------ admin
 
     /// Jumps a player's instance to `stage` (1-based) with no progress.
-    pub fn set_stage(&mut self, world: &mut dyn QuestWorld, player: PlayerId, quest_id: &str, stage: i32) -> QuestResult<()> {
+    pub fn set_stage(
+        &mut self,
+        world: &mut dyn QuestWorld,
+        player: PlayerId,
+        quest_id: &str,
+        stage: i32,
+    ) -> QuestResult<()> {
         let id = self.instance_of(player, quest_id).map(|i| i.id);
         let (Some(id), Some(quest)) = (id, world.quest(quest_id)) else {
             return err("quest.dndclasses.error.not_active", vec![lit(quest_id)]);
         };
         if stage < 1 || stage as usize > quest.stages.len() {
-            return err("quest.dndclasses.error.no_stage", vec![lit(stage.to_string()), lit(quest.stages.len().to_string())]);
+            return err(
+                "quest.dndclasses.error.no_stage",
+                vec![lit(stage.to_string()), lit(quest.stages.len().to_string())],
+            );
         }
         let n = quest.stage(stage as usize - 1).objectives.len();
         if let Some(i) = self.instances.get_mut(&id) {
             i.set_stage(stage as usize - 1, n);
         }
-        util::log_info("Quests", format!("#{id} {quest_id}: set to stage {stage} by admin"));
+        util::log_info(
+            "Quests",
+            format!("#{id} {quest_id}: set to stage {stage} by admin"),
+        );
         for p in self.online(world, id) {
             self.announce_stage(world, p, &quest, id);
         }
@@ -1024,7 +1408,12 @@ impl QuestManager {
     }
 
     /// Finishes a player's instance now (for all its participants); stage actions don't run.
-    pub fn complete(&mut self, world: &mut dyn QuestWorld, player: PlayerId, quest_id: &str) -> QuestResult<()> {
+    pub fn complete(
+        &mut self,
+        world: &mut dyn QuestWorld,
+        player: PlayerId,
+        quest_id: &str,
+    ) -> QuestResult<()> {
         let id = self.instance_of(player, quest_id).map(|i| i.id);
         let (Some(id), Some(quest)) = (id, world.quest(quest_id)) else {
             return err("quest.dndclasses.error.not_active", vec![lit(quest_id)]);
@@ -1049,22 +1438,43 @@ impl QuestManager {
 
     // ------------------------------------------------------------ messages
 
-    fn announce_stage(&self, world: &mut dyn QuestWorld, player: PlayerId, quest: &QuestDefinition, id: i32) {
-        let Some(instance) = self.instances.get(&id) else { return };
+    fn announce_stage(
+        &self,
+        world: &mut dyn QuestWorld,
+        player: PlayerId,
+        quest: &QuestDefinition,
+        id: i32,
+    ) {
+        let Some(instance) = self.instances.get(&id) else {
+            return;
+        };
         let stage = quest.stage(instance.stage);
-        world.tell(player, lit("  ").append(stage.text.clone()).color(Color::Gray));
+        world.tell(
+            player,
+            lit("  ").append(stage.text.clone()).color(Color::Gray),
+        );
         for (i, o) in stage.objectives.iter().enumerate() {
             world.tell(player, objective_line(o, instance.progress(i)));
         }
     }
 
     fn online(&self, world: &mut dyn QuestWorld, id: i32) -> Vec<PlayerId> {
-        let Some(i) = self.instances.get(&id) else { return Vec::new() };
-        i.participants.clone().into_iter().filter(|p| world.is_online(*p)).collect()
+        let Some(i) = self.instances.get(&id) else {
+            return Vec::new();
+        };
+        i.participants
+            .clone()
+            .into_iter()
+            .filter(|p| world.is_online(*p))
+            .collect()
     }
 
     fn names(&self, world: &mut dyn QuestWorld, id: i32) -> Vec<String> {
-        let ps = self.instances.get(&id).map(|i| i.participants.clone()).unwrap_or_default();
+        let ps = self
+            .instances
+            .get(&id)
+            .map(|i| i.participants.clone())
+            .unwrap_or_default();
         ps.into_iter().map(|p| world.name(p)).collect()
     }
 
@@ -1093,10 +1503,23 @@ impl QuestManager {
                 n.insert("Quest".into(), Tag::String(i.quest.as_str().into()));
                 n.insert("Stage".into(), Tag::Int(i.stage as i32));
                 n.insert("Progress".into(), Tag::IntArray(i.progress.clone()));
-                n.insert("Flags".into(), Tag::List(i.flags.iter().map(|f| Tag::String(f.as_str().into())).collect()));
+                n.insert(
+                    "Flags".into(),
+                    Tag::List(
+                        i.flags
+                            .iter()
+                            .map(|f| Tag::String(f.as_str().into()))
+                            .collect(),
+                    ),
+                );
                 n.insert(
                     "Participants".into(),
-                    Tag::List(i.participants.iter().map(|p| Tag::String(util::uuid_string(*p).as_str().into())).collect()),
+                    Tag::List(
+                        i.participants
+                            .iter()
+                            .map(|p| Tag::String(util::uuid_string(*p).as_str().into()))
+                            .collect(),
+                    ),
                 );
                 n.insert("Started".into(), Tag::Long(i.started_day));
                 Tag::Compound(n)
@@ -1108,7 +1531,10 @@ impl QuestManager {
             .iter()
             .map(|(uuid, r)| {
                 let mut n = Compound::new();
-                n.insert("Id".into(), Tag::String(util::uuid_string(*uuid).as_str().into()));
+                n.insert(
+                    "Id".into(),
+                    Tag::String(util::uuid_string(*uuid).as_str().into()),
+                );
                 n.insert(
                     "Finished".into(),
                     Tag::List(
@@ -1166,8 +1592,10 @@ impl QuestManager {
         };
         for t in list(c, "Instances") {
             let Tag::Compound(n) = t else { continue };
-            let participants: Vec<PlayerId> =
-                list(&n, "Participants").iter().filter_map(|t| str_of(t).and_then(|s| util::parse_uuid(&s))).collect();
+            let participants: Vec<PlayerId> = list(&n, "Participants")
+                .iter()
+                .filter_map(|t| str_of(t).and_then(|s| util::parse_uuid(&s)))
+                .collect();
             if participants.is_empty() {
                 continue;
             }
@@ -1190,17 +1618,27 @@ impl QuestManager {
         m.next_id = int_or(c, "NextId", 1).max(max_id + 1);
         for t in list(c, "Players") {
             let Tag::Compound(n) = t else { continue };
-            let Some(uuid) = string(&n, "Id").and_then(|s| util::parse_uuid(&s)) else { continue };
+            let Some(uuid) = string(&n, "Id").and_then(|s| util::parse_uuid(&s)) else {
+                continue;
+            };
             let mut r = PlayerRecord::default();
             for f in list(&n, "Finished") {
                 if let Tag::Compound(f) = f {
-                    r.finished.push((string(&f, "Quest").unwrap_or_default(), long(&f, "Day")));
+                    r.finished
+                        .push((string(&f, "Quest").unwrap_or_default(), long(&f, "Day")));
                 }
             }
             for p in list(&n, "Pending") {
                 if let Tag::Compound(p) = p {
-                    let Some(kind) = string(&p, "Kind").and_then(|k| PendingKind::by_name(&k)) else { continue };
-                    r.pending.push(Pending { quest: string(&p, "Quest").unwrap_or_default(), kind, stage: int_or(&p, "Stage", 0) });
+                    let Some(kind) = string(&p, "Kind").and_then(|k| PendingKind::by_name(&k))
+                    else {
+                        continue;
+                    };
+                    r.pending.push(Pending {
+                        quest: string(&p, "Quest").unwrap_or_default(),
+                        kind,
+                        stage: int_or(&p, "Stage", 0),
+                    });
                 }
             }
             r.tracked = int_or(&n, "Tracked", -1);
@@ -1214,14 +1652,21 @@ pub fn objective_line(objective: &Objective, progress: i32) -> Text {
     let done = progress >= objective.count();
     let mut line = lit(if done { "  ✔ " } else { "  • " }).append(objective.description());
     if objective.count() > 1 {
-        line = line.append(lit(format!(" {}/{}", progress.min(objective.count()), objective.count())));
+        line = line.append(lit(format!(
+            " {}/{}",
+            progress.min(objective.count()),
+            objective.count()
+        )));
     }
     line.color(if done { Color::DarkGreen } else { Color::White })
 }
 
 pub fn join_link(id: i32) -> Text {
     let command = format!("/quest join {id}");
-    tr("quest.dndclasses.join_button", vec![]).color(Color::Green).on_click_run(command.clone()).hover(lit(command))
+    tr("quest.dndclasses.join_button", vec![])
+        .color(Color::Green)
+        .on_click_run(command.clone())
+        .hover(lit(command))
 }
 
 #[cfg(test)]
@@ -1261,7 +1706,10 @@ mod tests {
             lit(f)
         }
         fn count_items(&mut self, p: PlayerId, item: &IdOrTag) -> i32 {
-            self.items.get(&(p, item.id().to_owned())).copied().unwrap_or(0)
+            self.items
+                .get(&(p, item.id().to_owned()))
+                .copied()
+                .unwrap_or(0)
         }
         fn take_items(&mut self, p: PlayerId, item: &IdOrTag, amount: i32) -> i32 {
             let have = self.items.entry((p, item.id().to_owned())).or_default();
@@ -1270,7 +1718,15 @@ mod tests {
             n
         }
         fn nearby_party(&mut self, p: PlayerId) -> Vec<PlayerId> {
-            if self.party.contains(&p) { self.party.iter().copied().filter(|m| *m != p && !self.offline.contains(m)).collect() } else { vec![] }
+            if self.party.contains(&p) {
+                self.party
+                    .iter()
+                    .copied()
+                    .filter(|m| *m != p && !self.offline.contains(m))
+                    .collect()
+            } else {
+                vec![]
+            }
         }
         fn party(&mut self, p: PlayerId) -> Option<Vec<PlayerId>> {
             self.party.contains(&p).then(|| self.party.clone())
@@ -1345,7 +1801,13 @@ mod tests {
         m.on_kill(&mut w, A, "dndclasses:goblin", &goblin, &|_| true);
         assert_eq!(m.instance(id).unwrap().stage, 1);
         // on_complete ran per hero.
-        assert_eq!(w.actions.iter().filter(|(_, a)| matches!(a, Action::Xp { amount: 5 })).count(), 2);
+        assert_eq!(
+            w.actions
+                .iter()
+                .filter(|(_, a)| matches!(a, Action::Xp { amount: 5 }))
+                .count(),
+            2
+        );
         // Deliver a few at a time.
         w.items.insert((A, "minecraft:gold_ingot".into()), 2);
         assert!(m.has_business_with(&mut w, A, "dwarf_king"));
@@ -1359,7 +1821,10 @@ mod tests {
         // Finished: rewards wait at the innkeeper for both.
         assert!(m.instance(id).is_none());
         assert!(m.has_finished(A, "dndclasses:goblin_menace/1"));
-        assert_eq!(m.unclaimed(B), vec!["dndclasses:goblin_menace/1".to_owned()]);
+        assert_eq!(
+            m.unclaimed(B),
+            vec!["dndclasses:goblin_menace/1".to_owned()]
+        );
         let r = m.talked_to(&mut w, A, "innkeeper");
         assert_eq!(r.rewarded.len(), 1);
         // The reward's start_quest started the follow-up for A (and nearby B).
@@ -1418,7 +1883,13 @@ mod tests {
         assert!(m.start(&mut w, A, &q1, false).is_err());
         m.complete(&mut w, A, &q1.id).unwrap();
         let why = m.why_cant_start(&mut w, A, &q1).unwrap();
-        assert_eq!(why, tr("quest.dndclasses.error.already_done", vec![q1.title.clone()]));
+        assert_eq!(
+            why,
+            tr(
+                "quest.dndclasses.error.already_done",
+                vec![q1.title.clone()]
+            )
+        );
         m.reset(A, &q1.id);
         assert!(m.why_cant_start(&mut w, A, &q1).is_none());
     }

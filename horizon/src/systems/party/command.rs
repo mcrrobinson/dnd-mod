@@ -27,11 +27,18 @@ static LEAVE_LISTENERS: RwLock<Vec<LeaveListener>> = RwLock::new(Vec::new());
 
 /// The campaign package's quests add `onPartyLeft` here.
 pub fn add_leave_listener(f: LeaveListener) {
-    LEAVE_LISTENERS.write().unwrap_or_else(|e| e.into_inner()).push(f);
+    LEAVE_LISTENERS
+        .write()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(f);
 }
 
 fn party_left(host: &mut dyn ServerHost, player: u128) {
-    for f in LEAVE_LISTENERS.read().unwrap_or_else(|e| e.into_inner()).clone() {
+    for f in LEAVE_LISTENERS
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+    {
         f(host, player);
     }
 }
@@ -60,7 +67,9 @@ fn say(host: &mut dyn ServerHost, line: Text) {
 }
 
 fn create(host: &mut dyn ServerHost, source: &CommandSource, _: &CommandInvocation) {
-    let Some(player) = source_player(host, source) else { return };
+    let Some(player) = source_player(host, source) else {
+        return;
+    };
     let name = util::name(host, player);
     let created = with(host, |m| {
         if m.party(player.uuid()).is_some() {
@@ -72,13 +81,23 @@ fn create(host: &mut dyn ServerHost, source: &CommandSource, _: &CommandInvocati
     if !created {
         return error(host, ALREADY_IN_PARTY);
     }
-    say(host, util::colored("Party created. Invite players with /party invite <player>.", "green"));
+    say(
+        host,
+        util::colored(
+            "Party created. Invite players with /party invite <player>.",
+            "green",
+        ),
+    );
     events::sync_hud(host);
 }
 
 fn invite(host: &mut dyn ServerHost, source: &CommandSource, c: &CommandInvocation) {
-    let Some(player) = source_player(host, source) else { return };
-    let Some(target) = player_arg(c, "player") else { return };
+    let Some(player) = source_player(host, source) else {
+        return;
+    };
+    let Some(target) = player_arg(c, "player") else {
+        return;
+    };
     if target.uuid() == player.uuid() {
         return error(host, "You can't invite yourself.");
     }
@@ -123,12 +142,27 @@ fn invite(host: &mut dyn ServerHost, source: &CommandSource, c: &CommandInvocati
         s.click = Some(TextClick::RunCommand(command.clone()));
         s.hover = Some(TextHover::Text(Box::new(Text::literal(command.clone()))));
     });
-    util::tell(host, target, util::colored(format!("{name} invited you to their party. "), "gold").append(accept));
-    say(host, util::colored(format!("Invited {target_name} (expires in {}s).", INVITE_TIMEOUT_TICKS / 20), "green"));
+    util::tell(
+        host,
+        target,
+        util::colored(format!("{name} invited you to their party. "), "gold").append(accept),
+    );
+    say(
+        host,
+        util::colored(
+            format!(
+                "Invited {target_name} (expires in {}s).",
+                INVITE_TIMEOUT_TICKS / 20
+            ),
+            "green",
+        ),
+    );
 }
 
 fn accept(host: &mut dyn ServerHost, source: &CommandSource, c: &CommandInvocation) {
-    let Some(player) = source_player(host, source) else { return };
+    let Some(player) = source_player(host, source) else {
+        return;
+    };
     let inviter_name = string_arg(c, "inviter");
     let name = util::name(host, player);
     let now = now();
@@ -143,7 +177,10 @@ fn accept(host: &mut dyn ServerHost, source: &CommandSource, c: &CommandInvocati
         let inviter = match &inviter_name {
             // Most recent invite
             None => *pending.last().expect("not empty"),
-            Some(wanted) => *pending.iter().find(|u| m.name(**u).eq_ignore_ascii_case(wanted)).ok_or(NO_INVITE_FROM.to_owned())?,
+            Some(wanted) => *pending
+                .iter()
+                .find(|u| m.name(**u).eq_ignore_ascii_case(wanted))
+                .ok_or(NO_INVITE_FROM.to_owned())?,
         };
         let party = m.party(inviter).cloned().ok_or(NO_INVITES.to_owned())?;
         if party.size() >= MAX_PARTY_SIZE {
@@ -159,32 +196,53 @@ fn accept(host: &mut dyn ServerHost, source: &CommandSource, c: &CommandInvocati
         Err(e) => return error(host, e),
     };
     // The members before the join hear about it.
-    broadcast(host, &party, util::colored(format!("{name} joined the party."), "green"));
-    say(host, util::colored(format!("You joined {leader}'s party."), "green"));
+    broadcast(
+        host,
+        &party,
+        util::colored(format!("{name} joined the party."), "green"),
+    );
+    say(
+        host,
+        util::colored(format!("You joined {leader}'s party."), "green"),
+    );
     events::sync_hud(host);
 }
 
 fn leave(host: &mut dyn ServerHost, source: &CommandSource, _: &CommandInvocation) {
-    let Some(player) = source_player(host, source) else { return };
+    let Some(player) = source_player(host, source) else {
+        return;
+    };
     let result = with(host, |m| {
         let was_leader = m.party(player.uuid())?.is_leader(player.uuid());
         let party = m.leave(player.uuid())?;
         let new_leader = party.members().first().map(|l| m.name(*l));
         Some((was_leader, party, new_leader))
     });
-    let Some((was_leader, party, new_leader)) = result else { return error(host, NOT_IN_PARTY) };
+    let Some((was_leader, party, new_leader)) = result else {
+        return error(host, NOT_IN_PARTY);
+    };
     party_left(host, player.uuid());
     say(host, util::colored("You left the party.", "yellow"));
     let name = util::name(host, player);
-    broadcast(host, &party, util::colored(format!("{name} left the party."), "yellow"));
+    broadcast(
+        host,
+        &party,
+        util::colored(format!("{name} left the party."), "yellow"),
+    );
     if was_leader && let Some(leader) = new_leader {
-        broadcast(host, &party, util::colored(format!("{leader} is now the party leader."), "gold"));
+        broadcast(
+            host,
+            &party,
+            util::colored(format!("{leader} is now the party leader."), "gold"),
+        );
     }
     events::sync_hud(host);
 }
 
 fn kick(host: &mut dyn ServerHost, source: &CommandSource, c: &CommandInvocation) {
-    let Some(player) = source_player(host, source) else { return };
+    let Some(player) = source_player(host, source) else {
+        return;
+    };
     let wanted = string_arg(c, "player").unwrap_or_default();
     let result: Result<(Party, u128, String), &str> = with(host, |m| {
         let party = m.party(player.uuid()).ok_or(NOT_IN_PARTY)?;
@@ -206,33 +264,67 @@ fn kick(host: &mut dyn ServerHost, source: &CommandSource, c: &CommandInvocation
     };
     party_left(host, target);
     if let Some(kicked) = host.player(target) {
-        util::tell(host, kicked, util::colored("You were removed from the party.", "yellow"));
+        util::tell(
+            host,
+            kicked,
+            util::colored("You were removed from the party.", "yellow"),
+        );
     }
-    broadcast(host, &party, util::colored(format!("{target_name} was removed from the party."), "yellow"));
+    broadcast(
+        host,
+        &party,
+        util::colored(
+            format!("{target_name} was removed from the party."),
+            "yellow",
+        ),
+    );
     events::sync_hud(host);
 }
 
 fn list(host: &mut dyn ServerHost, source: &CommandSource, _: &CommandInvocation) {
-    let Some(player) = source_player(host, source) else { return };
+    let Some(player) = source_player(host, source) else {
+        return;
+    };
     let now = now();
     let (party, names, pending) = with(host, |m| {
         let party = m.party(player.uuid()).cloned();
-        let names: Vec<String> = party.iter().flat_map(|p| p.members().iter().map(|u| m.name(*u))).collect();
-        let pending: Vec<String> =
-            if party.is_none() { m.pending_invites(player.uuid(), now).iter().map(|u| m.name(*u)).collect() } else { Vec::new() };
+        let names: Vec<String> = party
+            .iter()
+            .flat_map(|p| p.members().iter().map(|u| m.name(*u)))
+            .collect();
+        let pending: Vec<String> = if party.is_none() {
+            m.pending_invites(player.uuid(), now)
+                .iter()
+                .map(|u| m.name(*u))
+                .collect()
+        } else {
+            Vec::new()
+        };
         (party, names, pending)
     });
     let Some(party) = party else {
         if pending.is_empty() {
             return error(host, NOT_IN_PARTY);
         }
-        return say(host, Text::literal(format!("You're not in a party. Pending invites from: {}", pending.join(", "))));
+        return say(
+            host,
+            Text::literal(format!(
+                "You're not in a party. Pending invites from: {}",
+                pending.join(", ")
+            )),
+        );
     };
-    let mut text = util::colored(format!("Party ({}/{MAX_PARTY_SIZE}):", party.size()), "gold");
+    let mut text = util::colored(
+        format!("Party ({}/{MAX_PARTY_SIZE}):", party.size()),
+        "gold",
+    );
     for (i, uuid) in party.members().iter().enumerate() {
         let member = host.player(*uuid);
         let marker = if party.is_leader(*uuid) { "★ " } else { "- " };
-        let mut line = util::colored(format!("\n {marker}{}", names[i]), if member.is_some() { "white" } else { "gray" });
+        let mut line = util::colored(
+            format!("\n {marker}{}", names[i]),
+            if member.is_some() { "white" } else { "gray" },
+        );
         match member.and_then(|m| util::living(host, m)) {
             Some(l) => {
                 let hp = l.health(host).unwrap_or(0.0);

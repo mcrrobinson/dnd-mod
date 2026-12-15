@@ -50,7 +50,10 @@ pub fn is_forest(p: &Probe) -> bool {
 
 /// In `minecraft:logs` (by id: logs, wood, stems, hyphae).
 pub fn is_log(name: &str) -> bool {
-    name.ends_with("_log") || name.ends_with("_wood") || name.ends_with("_stem") || name.ends_with("_hyphae")
+    name.ends_with("_log")
+        || name.ends_with("_wood")
+        || name.ends_with("_stem")
+        || name.ends_with("_hyphae")
 }
 
 /// In `minecraft:dirt`.
@@ -199,7 +202,8 @@ impl<'a> Eb<'a> {
     pub fn elf(&mut self, x: i32, y: i32, z: i32, id: &str) {
         let stand = self.stand_y(x, y, z);
         let home = self.b.pos(x, stand, z);
-        self.b.npc(x, stand, z, id, |nbt| home_attachment(nbt, home, None));
+        self.b
+            .npc(x, stand, z, id, |nbt| home_attachment(nbt, home, None));
     }
 
     /// The lowest local y from `y` up (at most [`MAX_STEP_UP`] up) with room to stand; `y` if none.

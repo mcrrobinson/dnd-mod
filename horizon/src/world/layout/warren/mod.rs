@@ -15,7 +15,7 @@
 
 mod bolt_hole;
 mod pieces;
-mod traps;
+pub mod traps;
 
 use super::builder::Frame;
 use super::canvas::Pos;

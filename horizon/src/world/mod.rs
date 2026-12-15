@@ -6,6 +6,7 @@ pub mod commands;
 pub mod glue;
 pub mod homes;
 pub mod spawns;
+pub mod traps;
 pub mod underdark;
 
 pub use glue::register;

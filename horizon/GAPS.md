@@ -623,6 +623,8 @@ What the converted resources and JSON declarations can't express yet. The per-id
 | No `canUsePortals` or `hurtTime` read | the veil ignores portal-proof mobs; an anchor pull breaks when the player is hurt | every living mob falls through; a rise in `invulnerable_time` stands in for `hurtTime` |
 | No hook into vanilla Nether fortress pieces | `NetherFortressStartMixin`: Goblin Warlord at the bridge crossing and a nether-brick cache vault with fire-curtain obstacles | not ported; goblin warriors join the fortress spawn list through `potential_spawns` (`world/spawns.rs`) |
 | Spawn predicates can't read a start's pieces or data | lair dragons (`LairRespawns`), orc/exile camp centres | `structures_at` in_piece / in_box approximations (`world/spawns.rs`) |
+| `BlockEntityTickEvent` names no level, and the block entity can't be read or written during its own tick | `TrapTriggerBlockEntity.tick` reads and saves its fields in place | the tick notes the position; the trap runs at the end of the server tick, finding its level by the trigger block and saving with `replace_data` (`world/traps.rs`) |
+| No `setDestroyedOnLanding` for a spawned falling block | rockfall rocks vanish on landing, the rubble is set separately | the rocks fall as one-layer rubble that lands as a block (`world/traps.rs`) |
 ## d20 (horizon/d20)
 
 | Gap | Java | Port meanwhile |

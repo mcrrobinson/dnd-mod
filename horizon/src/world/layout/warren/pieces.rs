@@ -304,6 +304,8 @@ impl W<'_, '_> {
             ladder_facing,
             covering,
             buried,
+            faction: Some("dndclasses:kobolds"),
+            drow_poison: false,
         };
         traps::setup(self.bd.canvas, trigger, &trap);
     }

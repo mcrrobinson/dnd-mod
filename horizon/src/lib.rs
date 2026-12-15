@@ -153,6 +153,7 @@ impl Hooks for DndMod {
             blocks::server_tick_end(host);
             world::underdark::travel::server_tick(host);
             world::underdark::maps::server_tick(host, event.context.tick.get());
+            world::traps::server_tick(host, event.context.tick.get());
         }
         d20::server_tick(host);
         obstacles::server_tick(host);
@@ -592,6 +593,9 @@ impl Hooks for DndMod {
         }
         if let Flow::Cancel = { enchantments::returning::projectile_impact(host, event) } {
             return Flow::Cancel;
+        }
+        if event.entity.is_none() {
+            world::traps::projectile_impact(host, event.dimension, event.projectile, event.block);
         }
         Flow::Continue
     }

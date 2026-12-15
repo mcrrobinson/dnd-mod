@@ -524,6 +524,9 @@ What the converted resources and JSON declarations can't express yet. The per-id
   disabled, so the body turns to the head over a few ticks. The rift on death checks for the lair floor's obsidian
   pupil under its home instead of `getStructureContaining(home, beholder_lair)`; spawn-override Beholders don't look
   up their cavern's home. `DragonSaves.isUnaffected` isn't exposed, so every enervation victim saves.
+- **Medusa** (`entities/medusa.rs`): her loot table (`dndclasses:entities/medusa`) is the declaration's
+  (`BossFight.lootTable`); `isTeammate` isn't checked before a mob saves against her gaze; the retreat spot is a
+  standing-room search away from the target, not `NoPenaltyTargeting`.
 ## classes
 
 | Gap | Java | Port meanwhile |

@@ -16,6 +16,7 @@ pub mod geo;
 pub mod goblins;
 pub mod kobolds;
 pub mod lich;
+pub mod medusa;
 pub mod settlement;
 pub mod interop;
 pub mod underdark;
@@ -54,6 +55,7 @@ const SPECS: &[&MobSpec] = &[
     &settlement::orcs::QUARTERMASTER_SPEC,
     &settlement::orcs::WAR_CHIEF_SPEC,
     &beholder::SPEC,
+    &medusa::SPEC,
 ];
 
 fn spec(kind: &str) -> Option<&'static MobSpec> {

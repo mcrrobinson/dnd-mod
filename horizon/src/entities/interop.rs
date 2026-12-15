@@ -266,6 +266,8 @@ pub fn register() {
     );
     lich::register_saves();
     crate::entities::beholder::register_saves();
+    crate::entities::medusa::register_saves();
+    register_weakness(crate::entities::medusa::ID, Label::tr("study.dndclasses.weakness.medusa"));
     crate::obstacles::arcane_seal::set_anti_magic(crate::entities::beholder::anti_magic_blocks);
     crate::d20::conditions::immunities::set_boss_check(|_host, c| crate::entities::boss::is_boss(c.entity.id()));
     crate::d20::feats::set_boss_fight_near(|host, player| crate::entities::boss::fight_near(host, player).is_some());

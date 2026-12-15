@@ -1,0 +1,98 @@
+//! The class system's payloads (Java `ClassPackets`, the race and character-creation ids). Class,
+//! race and mana reach the client through synced attachments; these carry the requests and the
+//! moments that aren't state.
+
+use std::sync::OnceLock;
+
+use mod_api::{IPayloadContext, PayloadCodec, PayloadId, PlayerRef, Registrar, ServerHost, ToClient, ToServer, VarInt};
+
+/// The power-up key was pressed (Java `C2S_POWERUP_EFFECTS_REQUEST_PACKET_ID`). The value is unused.
+pub const POWER_UP: &str = "dndclasses:power_up";
+/// The power fired (Java `S2C_POWERUP_EFFECTS_PACKET_ID`): client effects such as the music sting.
+pub const POWERUP_EFFECTS: &str = "dndclasses:powerup_effects";
+/// Race, ancestry and class from the character-creation / picker screen.
+pub const CHARACTER_PICK: &str = "dndclasses:character_pick";
+/// The server's answer to a join, respawn or pick (Java class/race query and approve packets).
+pub const CHARACTER_STATE: &str = "dndclasses:character_state";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PayloadCodec)]
+pub struct CharacterPick {
+    pub race: VarInt,
+    pub ancestry: VarInt,
+    pub class: VarInt,
+}
+
+/// What the client needs to decide which picker to show.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PayloadCodec)]
+pub struct CharacterState {
+    pub class: VarInt,
+    pub race: VarInt,
+    pub ancestry: VarInt,
+    /// Races are on and the player has none: open the race picker.
+    pub race_prompt: bool,
+}
+
+static POWER_UP_TOKEN: OnceLock<ToServer<bool>> = OnceLock::new();
+static POWERUP_EFFECTS_TOKEN: OnceLock<ToClient<bool>> = OnceLock::new();
+static CHARACTER_PICK_TOKEN: OnceLock<ToServer<CharacterPick>> = OnceLock::new();
+static CHARACTER_STATE_TOKEN: OnceLock<ToClient<CharacterState>> = OnceLock::new();
+
+fn on_server(cx: &mut dyn IPayloadContext, f: impl FnOnce(&mut dyn ServerHost, PlayerRef)) -> Result<(), String> {
+    let player = cx.player().map_err(|e| format!("{e:?}"))?;
+    let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
+    f(host, player);
+    Ok(())
+}
+
+pub fn register(r: &mut dyn Registrar) {
+    let mut handlers = r.payload_handlers();
+    let mut view = handlers.registrar("1");
+    let _ = POWER_UP_TOKEN.set(view.play_to_server_typed::<bool>(PayloadId(POWER_UP.into()), |_, cx| {
+        on_server(cx, |host, player| {
+            super::specials::power_up(host, player);
+        })
+    }));
+    let _ = POWERUP_EFFECTS_TOKEN.set(view.play_to_client_typed::<bool>(PayloadId(POWERUP_EFFECTS.into()), |_, _| {
+        crate::client::events::special_fired();
+        Ok(())
+    }));
+    let _ = CHARACTER_PICK_TOKEN.set(view.play_to_server_typed::<CharacterPick>(
+        PayloadId(CHARACTER_PICK.into()),
+        |pick, cx| {
+            on_server(cx, |host, player| super::lifecycle::on_character_pick(host, player, pick.race.0, pick.ancestry.0, pick.class.0))
+        },
+    ));
+    let _ = CHARACTER_STATE_TOKEN.set(view.play_to_client_typed::<CharacterState>(
+        PayloadId(CHARACTER_STATE.into()),
+        |state, _| {
+            crate::client::picker::on_state(state);
+            Ok(())
+        },
+    ));
+}
+
+/// Client: ask the server to fire the power-up.
+pub fn send_power_up(host: &mut dyn mod_api::ClientHost) {
+    if let Some(token) = POWER_UP_TOKEN.get() {
+        let _ = token.send(host, &true);
+    }
+}
+
+/// Client: send a character pick.
+pub fn send_character_pick(host: &mut dyn mod_api::ClientHost, pick: CharacterPick) {
+    if let Some(token) = CHARACTER_PICK_TOKEN.get() {
+        let _ = token.send(host, &pick);
+    }
+}
+
+pub fn send_powerup_effects(host: &mut dyn ServerHost, player: PlayerRef) {
+    if let Some(token) = POWERUP_EFFECTS_TOKEN.get() {
+        let _ = token.send(host, player, &true);
+    }
+}
+
+pub fn send_character_state(host: &mut dyn ServerHost, player: PlayerRef, state: CharacterState) {
+    if let Some(token) = CHARACTER_STATE_TOKEN.get() {
+        let _ = token.send(host, player, &state);
+    }
+}

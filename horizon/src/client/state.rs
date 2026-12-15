@@ -1,0 +1,52 @@
+//! The local player's synced mod state, copied from the attachments each client tick so draw
+//! and screen hooks (which only get `&dyn ClientHost`) can read it.
+
+use std::sync::Mutex;
+
+use mod_api::{ClientHost, Holder};
+
+use crate::core::{CHARACTER, Character, mana};
+use crate::systems::class_info::DragonAncestry;
+use crate::systems::lifecycle::ANCESTRY;
+use crate::systems::progression::{AllProgress, ClassProgress, PROGRESSION};
+
+#[derive(Clone, Debug, Default)]
+pub struct Snapshot {
+    /// None outside a world.
+    pub player: Option<u128>,
+    pub character: Character,
+    pub ancestry: DragonAncestry,
+    pub mana: i32,
+    pub progression: AllProgress,
+}
+
+impl Snapshot {
+    /// Progress in the current class (Java `ClassProgress.client`).
+    pub fn progress(&self) -> ClassProgress {
+        self.progression.get(self.character.class)
+    }
+}
+
+static STATE: Mutex<Option<Snapshot>> = Mutex::new(None);
+
+/// The last snapshot (default outside a world).
+pub fn get() -> Snapshot {
+    STATE.lock().unwrap_or_else(|e| e.into_inner()).clone().unwrap_or_default()
+}
+
+pub fn client_tick(host: &mut dyn ClientHost) {
+    let Some(player) = host.local_player() else {
+        *STATE.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        return;
+    };
+    let uuid = player.uuid();
+    let holder = Holder::Player(uuid);
+    let snapshot = Snapshot {
+        player: Some(uuid),
+        character: CHARACTER.get_existing(host, holder).ok().flatten().unwrap_or_default(),
+        ancestry: ANCESTRY.get_existing(host, holder).ok().flatten().unwrap_or_default(),
+        mana: mana::MANA.get_existing(host, holder).ok().flatten().unwrap_or(mana::MANA_ICONS),
+        progression: PROGRESSION.get_existing(host, holder).ok().flatten().unwrap_or_default(),
+    };
+    *STATE.lock().unwrap_or_else(|e| e.into_inner()) = Some(snapshot);
+}

@@ -58,3 +58,38 @@ See `STATUS.md` (one row per work package).
 - `core::mana`: `MANA_ICONS`, `get`, `set`, `has_full`, `try_spend`, `regenerate` (player ids are `u128`, `core::mana::PlayerId`).
 - `core::nbt`: compound helpers for attachment codecs.
 - New per-system state goes in that system's own `AttachmentType`s, namespace `dndclasses`.
+
+### systems (`src/systems/`)
+
+Other packages extend the systems through registries; call the `add_*`/`register` functions from your own
+`register` path (they're plain statics, so registering before the first tick is enough).
+
+| Contract | Use |
+|-|-|
+| `specials::ClassSpecial` + `specials::register(&'static dyn ClassSpecial)` | One per class (classes package). Required: `class()`, `root_special()`. Optional: `nodes()`/`subclass_ids()`/`ranks()` (skill tree; registering also indexes it in `progression::tree`), `activate` (power key, default `root_special`), `mana_cost`, `after_activate`, `power_key_override` (Druid), `kill_xp`/`on_kill`, `modify_dealt_damage`/`modify_taken_damage`, `second_tick`, `forget`, `on_class_reset`, `after_stats_applied`, bestiary (`uses_bestiary`, `learns_from`, `bestiary_rank`), rests (`recharge_group`, `short_rest_charges`, `on_short_rest`), `attribute_bonuses` (skill attribute modifiers, applied by `attribute_rules`). |
+| `specials::add_gate` / `add_late_gate(fn(host, PlayerRef) -> bool)` | Return `true` to swallow a power-key press (before / after the mana check). |
+| `specials::power_up(host, player)` | What the Z key does on the server; `payloads::POWER_UP` calls it. |
+| `progression::add_xp(host, player, amount)` / `add_xp_modifier` | XP sources and multipliers (party share, feats). `progression::get/current/save` read and write `PROGRESSION` (per class, synced). `progression::tree::*` reads skill trees. |
+| `lifecycle::add_class_change_listener` / `add_race_listener` / `add_forget_listener` | React to `/dndclass set`, a picker choice, race change, logout. |
+| `lifecycle::change_class` / `change_race` / `class_of` / `race_of` / `active_race_of` (honours the `dnd_races` rule) / `ancestry_of` (`ANCESTRY` attachment) | Character reads and writes. |
+| `lifecycle::set_respawn_hint(uuid, text)` | Shown after the next respawn (Java `DnDClasses.respawnMessage`). |
+| `attribute_rules::add(fn(host, PlayerRef))` / `add_every_tick(rule, filter)` | Attribute rules re-run every second, on respawn and class change (Java `ClassAttributeRules`). |
+| `class_stats::apply/max_health/pick_health` | Per-class base attributes (Java `ClassStats`). |
+| `class_info::class/race/subclass` | `class_info.json` / `race_info.json` (Java `ClassInfo`). |
+| `commands::add(usage, op_level, fn(host, source, invocation))` | Add a sub-command; `run_mod_command` routes by literals. Custom argument kinds `dndclasses:class`, `dndclasses:race`, `dndclasses:ancestry`. |
+| `class_events::add_bow(item_id)` | Modded bows Fighters can't draw. |
+| `rest::cancel_session`, `rest::charges::{can_afford, spend}`, `downed::{is_downed, as_healer}` | Stubs until the rest/downed parts land (same package). |
+| Payloads | `dndclasses:power_up` C2S bool, `dndclasses:powerup_effects` S2C bool, `dndclasses:character_pick` C2S, `dndclasses:character_state` S2C (`payloads.rs`). |
+| Game rule | `dndclasses:dnd_races` (bool, category `dndclasses:dnd`), was `dndRaces`. |
+
+### client (`src/client/`)
+
+| Contract | Use |
+|-|-|
+| `client::keys::on_press(id, fn(&mut dyn ClientHost))` | The key mappings in `keys::KEYS` (Z power-up, O skill tree, N feat toggle, K DM panel, V study, J journal, G instrument, B racial, Y roll) are registered here; packages attach the press. |
+| `client::hud::add_layer(name, placement, fn(&dyn ClientHost, &mut dyn DrawContext))` | HUD layers; register from `register`. |
+| `client::screens::ModScreen` + `screens::open(Box<dyn ModScreen>)` | One mod screen slot driven by the screen hooks. |
+| `client::state::get()` | Snapshot of the local player's synced attachments (character, ancestry, mana, progression), refreshed every client tick, for draw hooks that only get `&dyn ClientHost`. |
+| `client::outbox::queue(FnOnce(&mut dyn ClientHost))` | Defer work that needs `&mut ClientHost` (sending payloads, opening screens) from a `&dyn` hook. |
+| `client::events::on_special_fired(fn())` | Runs when the server confirms a special. |
+| `client::mana_hud::CHARGES` | Rest charges view the mana bar draws. |

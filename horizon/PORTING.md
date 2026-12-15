@@ -84,3 +84,35 @@ Rolls, sheets, saves and conditions. Everything takes the server host; creatures
   `register_pre_roll`, `register_result_hook`, `register_reroll`; creature listings `register_mob_save`, `mob_saves`,
   `of_entry`; `saved_this_tick`.
 - Text that crosses to the HUD is a `d20::Label` (translation key + args; `&str` converts as a key).
+- Conditions (`d20::conditions`, Java `Conditions`): `of(target, Condition)` builder (`.source(host, entity)`, `.source_name(_key)`,
+  `.key`, `.ticks`, `.save(ability, dc)`, `.transient_instance`) then `.apply(host)`; `has`, `mask`, `all`, `get`, `can_act`,
+  `can_move`, `remove`, `remove_from`, `remove_key`, `end_matching`; host-less `mask_by_entity_id`, `creature_cached`,
+  `player_uuid_cached`. Effects in `conditions::effects` (`register_mob_attack_mode`, `register_no_blind_spots`,
+  `blocked(host, player, what)`). Class hooks in `conditions::class_features` (`set_courage_source`, `set_berserker_check`,
+  `register_poison_immunity`). `/dndcondition` usages exported (`command::usages(prefix)`) so `/dm` can mount them.
+- Data-driven saves (`d20::save_rules`, Java `SaveRules`): `data/<ns>/saving_throws/*.json`, reloaded with `/reload`; feeds
+  `saves::mob_saves` for creature study.
+- Checks: `checks::Eligibility {Primary, Secondary, Untrained, None}` (`can_try`).
+- Perception (`d20::perception`): `Perceivable` + `register_provider`, `hide_block` / `hide_entity`, `register_target_handler`
+  (V key), `set_trap_sense`. Stealth: `stealth::register_concealment`, `stealth::factor`.
+- Lockpicking / traps: `lockpicking::{set_dungeon_dc, on_opened, on_spring, pick_lock}`; `traps::Trap` (world implements),
+  `traps::set_xp_sink` (systems: class XP; obstacles use it too).
+- Attacks: `attacks::{register_auto_crit, register_mode, register_damage_bonus, on_after_attack, set_weapon_bonus}`.
+  Persuasion: `persuasion::set_dc_shift` (campaign).
+- Feats (`d20::feats`): `Feat`, `has(host, uuid, feat)`; setters `set_feats_source`, `set_choose_feat`, `set_bolt`,
+  `set_boss_fight_near`, `set_rests_on`; `after_long_rest`.
+- Creature study (`d20::study`): `register_weakness`, `register_insight`; lore tags `dndclasses:lore/<id>`.
+- Grapple (`d20::grapple`): `Holder` trait (mobs implement `is_holding`, `break_free`, `entity`), `hold`, `hold_with_key`,
+  `release`, `is_held`, `escape_skill`.
+
+### obstacles (`src/obstacles/`, package d20)
+
+- `ObstacleType` trait (Java `ObstacleType`, same hooks; positions are `obstacles::At { level, pos }`), registered with
+  `obstacles::register_type(Arc<dyn ObstacleType>)` before `Hooks::blocks` runs. Blocks are declared from the type
+  (`state` = `sealed|open`, shapes/light by state, `dndclasses:obstacle` block entity).
+- `obstacles::groups`: `group`, `open`, `seal`, `reset`, `open_for`, `set_tier`, `set_reseal_ticks`, `configure`,
+  `claim_reward`, `data_int`, `set_data_int`, `fields` / `edit` (saved `Tier`, `Critical`, `ResealTicks`, `OpenedAt`,
+  `GroupSeed`, `Data`).
+- `obstacles::interactions`: `use_obstacle`, `solve`, `is_protected`, `alarm`; listeners `on_solved`, `on_alarm`;
+  `set_party(roll, assisters)` (party synergies). `obstacles::text` builds hint lines.
+- `obstacles::arcane_seal::set_anti_magic` (mobs: Beholder).

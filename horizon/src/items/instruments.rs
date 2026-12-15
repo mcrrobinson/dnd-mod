@@ -86,7 +86,7 @@ struct Particles {
 static PARTICLES: OnceLock<Particles> = OnceLock::new();
 
 // TODO(merge): systems — Java reads `PlayerEntityExt.getDndClass`; the base class is the same here.
-fn is_bard(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
+pub fn is_bard(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
     CHARACTER.get(host, Holder::Player(player.uuid())).is_ok_and(|c| c.class == DndClass::Bard)
 }
 

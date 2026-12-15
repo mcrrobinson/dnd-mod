@@ -23,7 +23,7 @@ pub mod world;
 use mod_api::{
     self, AddServerReloadListenersEvent, AnvilUpdateEvent, ArrowLooseEvent, AttackEntityEvent,
     BrewingCompleteEvent, BrewingStartEvent, ClientHost, ClientTickPostEvent,
-    ComputeFovModifierEvent, ContainerClickEvent, ContainerOpenedEvent, CriticalHitEvent,
+    ComputeFovModifierEvent, ContainerClickEvent, CustomClickActionEvent, ContainerOpenedEvent, CriticalHitEvent,
     EnchantmentLevelSetEvent, EntityInteractEvent, EntityShootBowEvent, Flow,
     FoodLevelChangedEvent, GetEnchantmentLevelEvent, GuiLayerDrawEvent,
     HearsProjectileImpactsEvent, Hooks, Host, HostSide, InteractionResult,
@@ -514,7 +514,12 @@ impl Hooks for DndMod {
         items::potions::potion_brew_post(host, event);
     }
 
+    fn custom_click_action(&self, host: &mut dyn ServerHost, event: &mut CustomClickActionEvent<'_>) -> Flow {
+        magic::wondrous::sending::custom_click_action(host, event)
+    }
+
     fn loot_function(&self, event: &mut LootFunctionEvent<'_>) {
+        magic::wondrous::sending::loot_function(event.kind, event.stack);
         magic::loot::loot_function(event.kind, event.data, event.stack);
     }
 

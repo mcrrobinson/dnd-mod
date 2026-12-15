@@ -40,6 +40,11 @@ fn boss_like(host: &dyn mod_api::Host, kind: &str) -> bool {
     BOSSES.contains(&kind) || host.entity_type_in_tag(kind, VORPAL_RESISTANT)
 }
 
+/// Java `instanceof Boss` for an entity: vanilla's bosses and `#dndclasses:vorpal_resistant`.
+pub fn boss_like_entity(host: &dyn mod_api::Host, e: mod_api::EntityRef) -> bool {
+    e.kind(host).map(|k| k.id(host)).is_some_and(|kind| boss_like(host, &kind))
+}
+
 /// Whether a natural 20 takes `target`'s head (Java `VorpalSwordItem.decapitates`).
 pub fn decapitates(host: &mut dyn ServerHost, target: mod_api::EntityRef) -> bool {
     let Some(kind) = target.kind(host).map(|k| k.id(host)) else { return false };

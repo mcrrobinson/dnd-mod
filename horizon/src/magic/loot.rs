@@ -199,41 +199,26 @@ pub fn loot_function(kind: &str, json: &Value, stack: &mut LootStack) {
     let params = parse(json);
     // Unknown items (not a def, mod armor or vanilla gear) still get a tier, as in the Java.
     let item_id = id_of(stack.item).unwrap_or("");
+    edit_custom_data(stack, |scratch| {
+        apply(item_id, scratch, params.tier, params.plus, params.identified);
+        roll_curse(item_id, scratch, params.curse_chance, params.identified, roll(), f64::from(roll()));
+    });
+}
+
+/// Runs `f` on a scratch stack carrying the loot stack's custom data, then writes that data back
+/// (loot functions see a `LootStack`, not an `ItemStack`).
+pub fn edit_custom_data(stack: &mut LootStack, f: impl FnOnce(&mut ItemStack)) {
     let mut scratch = ItemStack::of(stack.item);
-    let existing = stack
-        .components
-        .iter()
-        .rev()
-        .find(|(id, _)| id == "minecraft:custom_data")
-        .cloned();
+    let existing = stack.components.iter().rev().find(|(id, _)| id == "minecraft:custom_data").cloned();
     if let Some((_, Some(tag))) = existing {
         let mut patch = Compound::new();
         patch.insert("minecraft:custom_data".into(), tag);
         let _ = scratch.apply_components(&patch);
     }
-    apply(
-        item_id,
-        &mut scratch,
-        params.tier,
-        params.plus,
-        params.identified,
-    );
-    roll_curse(
-        item_id,
-        &mut scratch,
-        params.curse_chance,
-        params.identified,
-        roll(),
-        f64::from(roll()),
-    );
+    f(&mut scratch);
     let custom = crate::items::stack::component(&scratch, "minecraft:custom_data").cloned();
-    stack
-        .components
-        .retain(|(id, _)| id != "minecraft:custom_data");
-    stack.components.push((
-        "minecraft:custom_data".into(),
-        custom.or(Some(Tag::Compound(Compound::new()))),
-    ));
+    stack.components.retain(|(id, _)| id != "minecraft:custom_data");
+    stack.components.push(("minecraft:custom_data".into(), custom.or(Some(Tag::Compound(Compound::new())))));
 }
 
 // --- placements (design 3.7 sources and 3.8 pools) ---
@@ -568,8 +553,7 @@ fn pool_json(p: &Placement) -> Value {
             Named(item) => {
                 let mut functions = vec![];
                 if item == "dndclasses:sending_stone" {
-                    // Always a pair: a stack of 2 sharing one pair id. TODO(merge): the sending
-                    // stones themselves (magic wondrous items) register this function.
+                    // Always a pair: a stack of 2 sharing one pair id (`wondrous::sending`).
                     functions.push(json!({ "function": "dndclasses:sending_stone_pair" }));
                 }
                 functions.push(magic_function(identified));

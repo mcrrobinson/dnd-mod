@@ -41,8 +41,8 @@ pub fn near_generating(
             if !set.starts_at(seed, cx + dx, cz + dz) {
                 continue;
             }
-            // TODO(merge): the Java also asked whether the other structure's biomes allow it there; a site only
-            // answers for its own structure's biomes.
+            // TODO(horizon-api): the Java also asked whether the other structure's biomes allow it there; a site
+            // only answers for its own structure's biomes (GAPS.md).
             let mut there = ChunkSite {
                 inner: &mut *site,
                 chunk: [cx + dx, cz + dz],

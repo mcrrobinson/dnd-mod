@@ -186,8 +186,8 @@ impl UnderdarkBuilder for Builder<'_> {
             );
             nbt.put("NoAI", Nbt::Byte(1));
             nbt.put("PersistenceRequired", Nbt::Byte(1));
-            // TODO(merge): campaign — Captives (freeing, reputation, walking off) reads this attachment; the Java
-            // also crouched the mob (EntityPose.CROUCHING), which vanilla NBT can't carry.
+            // Read by `entities::underdark::drow::is_captive` (drow leave captives be). TODO(port): `Captives` freeing,
+            // reputation and walking off. The Java also crouched the mob (EntityPose.CROUCHING), which vanilla NBT can't carry.
             place::attach(
                 nbt,
                 "captive",

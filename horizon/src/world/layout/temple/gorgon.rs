@@ -116,8 +116,14 @@ pub fn decorate(c: &mut dyn Canvas, seed: i64, piece_box: &BBox, local: &Frame, 
     }
     let faces = local.pos(layout.faces[0], layout.faces[1], layout.faces[2]);
     if c.contains(boss) {
-        // TODO(merge): entities — `StructureBosses.placeMedusa` puts down a marker instead on Peaceful.
-        let nbt = place::mob_nbt("dndclasses:medusa", boss, yaw_toward(boss, faces), true);
+        // `StructureBosses.placeMedusa`: worldgen can't see the difficulty, so it always leaves the marker, and
+        // `entities::boss::structures` raises the Medusa from it when the world isn't on Peaceful.
+        let mut nbt = place::mob_nbt("minecraft:marker", boss, yaw_toward(boss, faces), false);
+        if let Nbt::Compound(entries) = &mut nbt {
+            entries.retain(|(k, _)| k != "horizon:finalize");
+        }
+        place::tag(&mut nbt, "dndclasses.pending_boss");
+        place::tag(&mut nbt, "dndclasses.pending_boss.medusa");
         c.entity(nbt);
     }
 
@@ -175,8 +181,7 @@ fn statue(c: &mut dyn Canvas, pos: Pos, yaw: f32, kind: i32, husks: bool) {
     }
     nbt.put("equipment", equipment);
     place::tag(&mut nbt, STATUE_TAG);
-    // TODO(merge): d20 — `Conditions.preset(mob, PETRIFIED)`: an indefinite Petrified condition, as the Java
-    // saved it under `dndConditions`; the d20 package reads it from this attachment.
+    // `Conditions.preset(mob, PETRIFIED)`: an indefinite Petrified condition, read by `d20::conditions::CONDITIONS`.
     place::attach(
         &mut nbt,
         "conditions",
@@ -231,7 +236,10 @@ mod tests {
         let medusa = rec
             .entities
             .iter()
-            .filter(|e| e.get("id") == Some(&Nbt::str("dndclasses:medusa")))
+            .filter(|e| {
+                e.get("Tags")
+                    .is_some_and(|t| format!("{t:?}").contains("pending_boss.medusa"))
+            })
             .count();
         assert_eq!(medusa, 1);
         let statues = rec.entities.len() - 1;

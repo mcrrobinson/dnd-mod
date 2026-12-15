@@ -167,7 +167,7 @@ fn furnish(p: &HobbitPiece, b: &mut Builder) {
     // Room Keys from this innkeeper open the beds anywhere in the inn (the loft).
     let inn_box = p.bbox;
     hobbit_with(b, 6, 1, 7, INNKEEPER, |nbt| {
-        // TODO(merge): entities/campaign — InnkeeperEntity.setInn reads this attachment.
+        // Read by `hireling::roster::INN`.
         place::attach(
             nbt,
             "inn",

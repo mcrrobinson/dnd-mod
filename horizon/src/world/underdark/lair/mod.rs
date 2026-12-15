@@ -41,9 +41,9 @@ fn lair(site: &mut dyn Site, find: fn(&mut dyn Site) -> Option<Start>) -> Option
     let start = find(site)?;
     let [cx, cz] = site.chunk();
     let seed = site.seed();
-    // TODO(merge): world — the Java asks whether a drow outpost, duergar hold or drow spire really generates
-    // nearby (`StructureProximity.nearGenerating`); until those ports land this counts every grid start. Rift
-    // landings always generate in the Underdark, so that check is exact.
+    // TODO(port): the Java asks whether a drow outpost, duergar hold or drow spire really generates nearby
+    // (`StructureProximity.nearGenerating`); these lairs check each other, so running their site checks here
+    // needs a recursion guard. Counts every grid start meanwhile. Rift landings always generate, so that's exact.
     if KEEP_CLEAR_OF
         .iter()
         .any(|set| set.near(seed, cx, cz, CLEARANCE))

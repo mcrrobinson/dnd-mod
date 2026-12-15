@@ -190,14 +190,24 @@ fn locate(site: &mut dyn Site) -> Option<Start> {
 /// Whether an orc stronghold, dragon or frost lair, dwarven fortress or dragon temple really starts within
 /// `CLEARANCE` chunks. The Java checked this before choosing the front, which only reads heights: same result.
 fn near_other_structure(site: &mut dyn Site) -> bool {
-    if site::near_generating(site, &DRAGON_LAIRS, CLEARANCE, lair::locate_storm).is_some()
+    use crate::world::layout::{fortress, spread, stronghold, temple};
+    site::near_generating(site, &DRAGON_LAIRS, CLEARANCE, lair::locate_storm).is_some()
         || site::near_generating(site, &FROST_LAIRS, CLEARANCE, lair::locate_frost).is_some()
-    {
-        return true;
-    }
-    // TODO(merge): world forks — ask the orc stronghold (ORC_STRONGHOLDS), dwarven fortress
-    // (lair::DWARVEN_FORTRESSES) and dragon temple (DRAGON_TEMPLES) locates here too.
-    false
+        || site::near_generating(
+            site,
+            &spread::ORC_STRONGHOLDS,
+            CLEARANCE,
+            stronghold::locate,
+        )
+        .is_some()
+        || site::near_generating(
+            site,
+            &spread::DWARVEN_FORTRESSES,
+            CLEARANCE,
+            fortress::locate,
+        )
+        .is_some()
+        || site::near_generating(site, &spread::DRAGON_TEMPLES, CLEARANCE, temple::locate).is_some()
 }
 
 fn load(kind: &str, f: &PieceData) -> Result<Arc<dyn Piece>, String> {
@@ -221,7 +231,7 @@ pub(super) fn is_terrain(p: &Probe) -> bool {
 }
 
 /// A kobold guard post (Java `AncientLairGuards.placePost`): a marker the lair's guards are raised at.
-// TODO(merge): campaign/entities — AncientLairGuards' runtime raises kobolds at markers tagged
+// TODO(port): `AncientLairGuards`' runtime, which raises kobolds at markers tagged
 // `dndclasses.lair_guard_post`, reading `data: {Role, Lair: {X, Y, Z}}`.
 pub(super) fn guard_post(c: &mut dyn Canvas, at: Pos, role: &str, lair: Pos) {
     if !c.contains(at) {

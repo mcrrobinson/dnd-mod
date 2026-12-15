@@ -122,8 +122,9 @@ fn locate_rift(site: &mut dyn Site) -> Option<Start> {
     }
     let [cx, cz] = site.chunk();
     let seed = site.seed();
-    // TODO(merge): world — the Java asks whether each set's structure really generates nearby
-    // (`StructureProximity.nearGenerating`); this counts every grid start, so it is stricter.
+    // TODO(port): the Java asks whether each set's structure really generates nearby
+    // (`StructureProximity.nearGenerating`, with each structure's site check); this counts every grid start, so
+    // it is stricter.
     if AVOID.iter().any(|set| set.near(seed, cx, cz, CLEARANCE)) {
         return None;
     }

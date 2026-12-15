@@ -689,7 +689,7 @@ const COVER: i32 = 12;
 /// Rooms that can open off the great hall.
 const SIDE_ROOMS: [Room; 4] = [Room::Forge, Room::Barracks, Room::Brewhall, Room::Mine];
 
-fn locate(site: &mut dyn Site) -> Option<Start> {
+pub(crate) fn locate(site: &mut dyn Site) -> Option<Start> {
     let [cx, cz] = site.center();
     let desolate = site.flag("desolate");
     let (pos, facing) = {

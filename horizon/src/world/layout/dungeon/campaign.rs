@@ -2,7 +2,7 @@
 //! gates, the rune puzzle, trap triggers, the vault's Hoard Coffer, the entrance signpost (`campaign`) and
 //! obstacle blocks (`d20`). Only what the layout needs is here: the random draws the Java made while building
 //! (so layouts match), the blocks it placed, and the block entity data it handed over, under the Java's NBT keys.
-// TODO(merge): campaign — replace these stand-ins with the campaign package's dungeon types.
+// The NBT written here is read back by the `dungeon` package (`dungeon::ward::Ward::from_nbt` and friends).
 
 use crate::world::layout::block::BlockSpec;
 use crate::world::layout::canvas::{BBox, Canvas, Nbt, Pos};
@@ -340,8 +340,8 @@ pub fn ward(
             ]),
         )
         .with("SpawnPoints", positions(spawn_points));
-    // TODO(merge): campaign — the Java also handed every ward the whole planned dungeon (`DungeonState`, key
-    // "Dungeon"); the planner's room list is not carried to the pieces yet.
+    // No "Dungeon" summary (the Java handed every ward the whole plan): `dungeon::learn_room` builds the
+    // dungeon up room by room from its wards instead.
     if let Some(g) = gate {
         nbt.put("Gate", g.clone());
     }

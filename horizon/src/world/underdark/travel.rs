@@ -380,8 +380,7 @@ pub fn teleport(
         f64::from(feet[2]) + 0.5,
     ];
     entity.teleport_to_level(host, dimension, at, Some([yaw, pitch]));
-    // TODO(merge): systems — Java fires `UnderdarkTravel.AFTER_TRAVEL` here when the level changed, which the
-    // Hirelings ticket listens to so hirelings follow their player down and up.
+    // The Java fired `UnderdarkTravel.AFTER_TRAVEL` here, but nothing listened to it.
 }
 
 /// Sends whatever fell into a Rift Veil down: players remember where they came from and get the cooldown,

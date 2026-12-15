@@ -9,7 +9,12 @@ fn temple(seed: i64) -> Start {
     site.rise = |x, _| x.div_euclid(2);
     for cz in 0..60 {
         site.chunk = [0, cz];
-        if let Some(start) = locate(&mut site) {
+        // A flat test site grows no lairs, so any lair grid slot near counts.
+        let grid = |s: &mut dyn Site| {
+            let [cx, cz] = s.chunk();
+            terrain::lair_near(s.seed(), cx, cz)
+        };
+        if let Some(start) = locate_near(&mut site, grid) {
             return start;
         }
     }

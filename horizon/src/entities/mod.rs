@@ -12,12 +12,14 @@ pub mod beasts;
 pub mod beholder;
 pub mod boss;
 pub mod common;
+pub mod deck_avatar;
 pub mod dragons;
 pub mod geo;
 pub mod goblins;
 pub mod kobolds;
 pub mod lich;
 pub mod medusa;
+pub mod sentinel;
 pub mod settlement;
 pub mod interop;
 pub mod underdark;
@@ -70,6 +72,8 @@ const SPECS: &[&MobSpec] = &[
     &dragons::FROST_SPEC,
     &dragons::ANCIENT_SPEC,
     &dragons::pikehorn::SPEC,
+    &sentinel::SPEC,
+    &deck_avatar::SPEC,
 ];
 
 fn spec(kind: &str) -> Option<&'static MobSpec> {
@@ -278,6 +282,16 @@ pub fn interact(host: mod_api::HostSide<'_>, event: &mut mod_api::EntityInteract
             && let (Some(dwarf), Some(player)) = (host.entity(event.entity as u32), host.players().acting_player())
         {
             settlement::dwarves::interact(host, dwarf, player, event.hand, event.stack);
+        }
+        return Some(mod_api::InteractionResult::Consume);
+    }
+    if event.kind == sentinel::ID {
+        // The `wandering_trader` template would open its own trades: a Sentinel's click is always consumed.
+        if let mod_api::HostSide::Server(host) = host
+            && let (Some(me), Some(player)) = (host.entity(event.entity as u32), host.players().acting_player())
+            && sentinel::interact(host, me, player, event.hand, event.stack)
+        {
+            return Some(mod_api::InteractionResult::SuccessServer);
         }
         return Some(mod_api::InteractionResult::Consume);
     }

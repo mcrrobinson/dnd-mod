@@ -129,7 +129,6 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 | `dndclasses:dark_oak_tavern_table` | declares state properties ['east', 'north', 'south', 'west'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `TavernTableBlock` (TavernFurnitureBlock < Block): needs a BlockPart |
 | `dndclasses:dart_launcher` | behaviour class `DartLauncherBlock` (HorizontalFacingBlock): needs a BlockPart |
 | `dndclasses:dragon_horn` | DragonHornBlock has 3 outline shapes (directional/state-dependent): needs `shapes` by state or a Part; behaviour class `DragonHornBlock` (RodBlock): needs a BlockPart |
-| `dndclasses:dragon_tribute_bowl` | behaviour class `TributeBowlBlock` (Block): needs a BlockPart |
 | `dndclasses:duergar_brazier` | behaviour class `DuergarBrazierBlock` (Block): needs a BlockPart |
 | `dndclasses:dungeon_ward` | DungeonWardBlock.getOutlineShape is computed in code; behaviour class `DungeonWardBlock` (BlockWithEntity): needs a BlockPart |
 | `dndclasses:ember_dragonstone_eye` | behaviour class `AncestorReliefBlock` (HorizontalFacingBlock): needs a BlockPart |
@@ -156,7 +155,7 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 | `dndclasses:immovable_rod` | behaviour class `ImmovableRodBlock` (Block): needs a BlockPart |
 | `dndclasses:infernal_script_panel` | behaviour class `CarvedPanelBlock` (HorizontalFacingBlock): needs a BlockPart |
 | `dndclasses:kobold_egg_clutch` | behaviour class `KoboldEggClutchBlock` (Block): needs a BlockPart |
-| `dndclasses:kobold_snare` | declares state properties ['waterlogged'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `KoboldSnareBlock` (BlockWithEntity): needs a BlockPart |
+| `dndclasses:kobold_snare` | Part and block entity in `entities/kobold_snare.rs`; no fluid-state hook for a mod block, so a waterlogged snare keeps the property but holds no water (`TODO(horizon-api)`) |
 | `dndclasses:kobold_tripline` | declares state properties ['axis'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `KoboldTriplineBlock` (Block): needs a BlockPart |
 | `dndclasses:larder_shelf` | declares state properties ['facing'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `LarderShelfBlock` (BlockWithEntity): needs a BlockPart |
 | `dndclasses:loose_ceiling` | behaviour class `LooseCeilingBlock` (Block): needs a BlockPart |
@@ -497,6 +496,9 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
   Its revenge goal doesn't call other Mind Flayers (`RevengeGoal(this, MindFlayerEntity.class)` exclusion).
 - **Kobold Trapmaker trades**: the Trapmaker is a `zombie` template, which `host.merchant` doesn't narrow, and no
   API opens a trade screen without a trader, so `KoboldTrades` (Friendly and up) isn't offered.
+- **Kobold Snare**: `entity_inside` can't hurt or roll saves and the block entity tick has no level, so both queue
+  the position and the snare runs at the end of the server tick; the spotter outline is the d20 perception mark
+  rather than the Java's orange dust.
 - **Kobold faction tag**: `Kobolds.isKobold` also counts anything in `#dndclasses:faction/kobolds`; only the four
   kobold types are tracked (by id, since the damage and projectile hooks can't read an entity's type).
 - **Dragonshield shield**: the 50% front block is applied at projectile impact for every projectile (no damage

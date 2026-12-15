@@ -14,9 +14,6 @@
 //! The kinds: the Kobold (spear), the Slinger (volleys of sling stones), the Trapmaker (hides
 //! snares in a fight) and the Dragonshield (a pack leader that makes kobolds near it brave).
 
-use std::collections::HashMap;
-use std::sync::Mutex;
-
 use mod_api::{
     AttachmentCodec, AttachmentType, Compound, EntityPart, EntityRef, GeneralEntityTickEvent, Goal,
     GoalContext, GoalFlags, GoalRegistrar, Hand, Holder, LevelRandomHost,
@@ -90,6 +87,14 @@ pub const SNARE_RESTRAIN_TICKS: i32 = 100;
 pub const SNARE_REPEAT_TICKS: i32 = 20;
 pub const SNARE_DC: i32 = 12;
 // Dragonshield
+/// `KoboldRearmGoal`: how far a Trapmaker looks for a trap to fix, how long it tinkers, its reach, how often it looks
+/// and when it gives up on one it can't reach.
+pub const REARM_RANGE: f64 = 24.0;
+pub const REARM_WORK_TICKS: i32 = 60;
+const REARM_REACH: f64 = 2.5;
+const REARM_SCAN_INTERVAL: i64 = 40;
+const REARM_GIVE_UP_TICKS: i32 = 600;
+
 pub const SHIELD_BLOCK_CHANCE: f32 = 0.5;
 const RALLY_INTERVAL: i64 = 20;
 // `KoboldTribute`
@@ -160,10 +165,22 @@ struct Kobold {
     // Trapmaker
     snares: Vec<[i32; 3]>,
     next_snare_at: i64,
+    /// The kobold trap it's walking over to fix (`KoboldRearmGoal`).
+    rearm: Option<Rearm>,
+    next_rearm_scan: i64,
     /// The target Pack Tactics gives advantage against, as of the last tick (the d20 attack mode reads it).
     pack_vs: Option<u32>,
     /// In bright Overworld daylight (Sunlight Sensitivity), refreshed every 10 ticks.
     sunlit: bool,
+}
+
+/// A Trapmaker's repair job: the trap, where it stands to work, ticks since it set off, ticks spent working.
+#[derive(Clone, Debug)]
+struct Rearm {
+    trap: crate::world::traps::TrapRef,
+    spot: [f64; 3],
+    ticks: i32,
+    working: i32,
 }
 
 static BRAINS: Brains<Kobold> = Brains::new();
@@ -212,22 +229,6 @@ static SLEW_AT: AttachmentType<Option<i64>> = AttachmentType {
     copy_on_death: true,
     sync: false,
 };
-
-/// A snare a kobold set: who set it and when it falls apart (Java `KoboldSnareBlockEntity`'s
-/// `Owner` and `ExpiresAt`), by dimension and position.
-#[derive(Clone, Copy, Debug)]
-struct Snare {
-    expires_at: i64,
-}
-
-type SnareMap = HashMap<(String, [i32; 3]), Snare>;
-
-static SNARES: Mutex<Option<SnareMap>> = Mutex::new(None);
-
-fn snares<R>(f: impl FnOnce(&mut SnareMap) -> R) -> R {
-    let mut guard = SNARES.lock().unwrap_or_else(|e| e.into_inner());
-    f(guard.get_or_insert_with(HashMap::new))
-}
 
 // ---- Specs ----
 
@@ -355,7 +356,7 @@ fn forget(id: u32) {
 fn clear() {
     BRAINS.clear();
     KOBOLDS.clear();
-    snares(|s| s.clear());
+    super::kobold_snare::clear();
 }
 
 macro_rules! kobold_spec {
@@ -576,6 +577,61 @@ impl Goal for KeepDistance {
     }
 }
 
+/// The walking half of `KoboldRearmGoal`: to the trap the tick picked ([`tick_rearm`] does the work).
+struct RearmWalk {
+    repath: i32,
+}
+
+impl Goal for RearmWalk {
+    fn flags(&self) -> GoalFlags {
+        GoalFlags::MOVE.union(GoalFlags::LOOK)
+    }
+    fn name(&self) -> &'static str {
+        "KoboldRearm"
+    }
+    fn can_use(&mut self, cx: &mut GoalContext<'_>) -> bool {
+        BRAINS.read(cx.mob().entity().id(), |b| b.rearm.is_some())
+    }
+    fn start(&mut self, _cx: &mut GoalContext<'_>) {
+        self.repath = 0;
+    }
+    fn stop(&mut self, cx: &mut GoalContext<'_>) {
+        cx.stop_navigation();
+    }
+    fn requires_update_every_tick(&self) -> bool {
+        true
+    }
+    fn tick(&mut self, cx: &mut GoalContext<'_>) {
+        let mob = cx.mob();
+        let Some(spot) = BRAINS.read(mob.entity().id(), |b| b.rearm.as_ref().map(|r| r.spot))
+        else {
+            return;
+        };
+        cx.look_at(spot);
+        let Some(at) = mob.entity().position(cx.host()) else {
+            return;
+        };
+        if in_reach(at, spot) {
+            cx.stop_navigation();
+            self.repath = 0;
+            return;
+        }
+        self.repath -= 1;
+        if self.repath <= 0 {
+            self.repath = 20;
+            if !cx.move_to(spot, 1.0) {
+                self.repath = 2;
+            }
+        }
+    }
+}
+
+/// Close enough to work on a trap (`KoboldRearmGoal.REACH`, and 2.5 up or down).
+fn in_reach(at: [f64; 3], spot: [f64; 3]) -> bool {
+    let (dx, dz) = (at[0] - spot[0], at[2] - spot[2]);
+    dx * dx + dz * dz <= REARM_REACH * REARM_REACH && (at[1] - spot[1]).abs() <= 2.5
+}
+
 /// A spot `distance` blocks from `from`, straight away from `threat` (the Java's
 /// `NoPenaltyTargeting.findFrom`, which picks a random reachable spot that way, and its
 /// straight-away fallback); facing `yaw` when they stand together.
@@ -619,8 +675,9 @@ impl EntityPart for KoboldPart {
                 repath: 0,
             },
         );
-        // TODO(port): the Trapmaker's `KoboldRearmGoal` (priority 4) and `KoboldTraps` (the spent-trap job list
-        // `world::traps` would mark; `TrapRef::rearm` is there).
+        if self.0 == Kind::Trapmaker {
+            goals.add_goal(4, RearmWalk { repath: 0 });
+        }
     }
 
     fn general_entity_tick(
@@ -1232,9 +1289,118 @@ fn warn_of_wyrm_killer(host: &mut dyn ServerHost, me: EntityRef, age: i64) {
     }
 }
 
-/// What tribute an item is worth in a Dragon Tribute Bowl (0 for none), for the items package's
-/// bowl. TODO(port): the Dragon Tribute Bowl's `BlockPart` (Java `TributeBowlBlock`, GAPS.md) calls
-/// `KoboldTribute.offer` with this and [`TRIBUTE_DAILY_CAP`] (`Reputation.Cap.TRIBUTE`).
+/// The Dragon Tribute Bowl's block id.
+pub const TRIBUTE_BOWL: &str = "dndclasses:dragon_tribute_bowl";
+
+/// Block parts of the kobolds' own blocks (from `entities::register`).
+pub fn register_blocks(r: &mut dyn mod_api::Registrar) {
+    crate::blocks::on_block(r, TRIBUTE_BOWL, TributeBowl);
+    super::kobold_snare::register(r);
+}
+
+/// Java `TributeBowlBlock`: using gold on the bowl is tribute ([`offer_tribute`]); anything else passes.
+struct TributeBowl;
+
+#[mod_api::horizon_part]
+impl mod_api::BlockPart for TributeBowl {
+    fn use_item_on(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut mod_api::UseItemOnEvent<'_>,
+    ) -> Option<mod_api::InteractionResult> {
+        let click = event.click;
+        let held = click.stack?;
+        let value = tribute_value(&crate::items::stack::item_id(host, held));
+        if value <= 0 {
+            return None;
+        }
+        if click.side == mod_api::LogicalSide::Server
+            && let Some(player) = host.player(click.player)
+        {
+            offer_tribute(host, player, click.hand, held, value, click.pos);
+        }
+        Some(mod_api::InteractionResult::Success)
+    }
+}
+
+/// `KoboldTribute.offer`: `player` drops one of `held` (worth `value`) in the bowl at `pos`, for Kobold Tribes
+/// standing up to [`TRIBUTE_DAILY_CAP`] a day; at the cap the bowl refuses it and the item stays.
+fn offer_tribute(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    hand: Hand,
+    held: &mod_api::ItemStack,
+    value: i32,
+    pos: [i32; 3],
+) {
+    use crate::faction::{self, Cap, Entry, Source};
+    use crate::quest::util::{Color, TextExt};
+    let Some(kobolds) = faction::get(ids::KOBOLDS) else {
+        return;
+    };
+    let uuid = player.uuid();
+    let name = player.name(host).unwrap_or_default();
+    let item = crate::items::stack::item_id(host, held);
+    let before = faction::value(host, uuid, &kobolds);
+    faction::change(
+        host,
+        uuid,
+        Source::Tribute,
+        &[Entry {
+            faction: ids::KOBOLDS.to_owned(),
+            delta: value,
+            cap: Cap::Tribute,
+            limit: TRIBUTE_DAILY_CAP,
+        }],
+    );
+    let gained = faction::value(host, uuid, &kobolds) - before;
+    if gained <= 0 && !faction::ignored(host, uuid) {
+        let line =
+            Text::translate("block.dndclasses.dragon_tribute_bowl.full", vec![]).color(Color::Gray);
+        let _ = player.action_bar(host, line);
+        log::info!(
+            "[Kobold] {name} offers {item} at the tribute bowl: the bowl is heaped (daily cap)"
+        );
+        return;
+    }
+    if !crate::blocks::is_creative(host, player)
+        && let Some(living) = host.living(player.entity())
+    {
+        let _ = living.set_hand_item(host, hand, held.clone().shrink(1));
+    }
+    let Some(level) = player.entity().level(host) else {
+        return;
+    };
+    let at = crate::blocks::centre(pos);
+    level.play_sound(
+        host,
+        "minecraft:block.chain.place",
+        at,
+        mod_api::SoundSource::Blocks,
+        1.0,
+        1.4,
+    );
+    if let Some(key) = c::particle("minecraft:wax_on") {
+        level.send_particles(
+            host,
+            &mod_api::ParticleOptions::simple(key),
+            None,
+            at,
+            [0.25, 0.1, 0.25],
+            0.0,
+            6,
+        );
+    }
+    let line = Text::translate(
+        "block.dndclasses.dragon_tribute_bowl.accepted",
+        vec![Text::literal(gained.to_string()), kobolds.display_name()],
+    )
+    .color(Color::Gold);
+    let _ = player.action_bar(host, line);
+    log::info!("[Kobold] {name} pays tribute ({item}): +{gained} Kobold Tribes");
+}
+
+/// What tribute an item is worth in a Dragon Tribute Bowl (0 for none).
 pub fn tribute_value(item: &str) -> i32 {
     match item {
         "minecraft:gold_ingot" => TRIBUTE_INGOT,
@@ -1610,6 +1776,7 @@ fn tick_trapmaker(host: &mut dyn ServerHost, me: EntityRef, target: Option<Entit
     // TODO(horizon-api): the Trapmaker is a `zombie` template, which the merchants API doesn't reach (it narrows
     // villagers and wandering traders only), and there's no way to open a trade screen without a trader. So its
     // trades (`KoboldTrades`, Friendly and up, else "entity.dndclasses.kobold_trapmaker.refuses") aren't offered.
+    tick_rearm(host, me, target.is_some(), age);
     let Some(t) = target else {
         return;
     };
@@ -1622,6 +1789,93 @@ fn tick_trapmaker(host: &mut dyn ServerHost, me: EntityRef, target: Option<Entit
         20
     };
     BRAINS.with(me.id(), |b| b.next_snare_at = age + next);
+}
+
+/// `KoboldRearmGoal`: out of a fight, a Trapmaker picks the nearest spent or disarmed kobold trap within
+/// [`REARM_RANGE`] (every [`REARM_SCAN_INTERVAL`] ticks), walks there ([`RearmWalk`]), tinkers for
+/// [`REARM_WORK_TICKS`] ("tink tink", sparks) and re-arms it. It gives up after [`REARM_GIVE_UP_TICKS`] or a fight,
+/// and then looks again three scans later.
+fn tick_rearm(host: &mut dyn ServerHost, me: EntityRef, fighting: bool, age: i64) {
+    let job = BRAINS.read(me.id(), |b| b.rearm.clone());
+    let Some(mut job) = job else {
+        if fighting || age < BRAINS.read(me.id(), |b| b.next_rearm_scan) {
+            return;
+        }
+        BRAINS.with(me.id(), |b| b.next_rearm_scan = age + REARM_SCAN_INTERVAL);
+        let Some(level) = me.level(host) else { return };
+        let at = c::pos(host, me);
+        let from = [
+            at[0].floor() as i32,
+            at[1].floor() as i32,
+            at[2].floor() as i32,
+        ];
+        let found = crate::world::traps::needing_repair(host, level, from, REARM_RANGE)
+            .into_iter()
+            .find_map(|t| t.load(host).map(|d| (t.work_spot(host, &d), t)));
+        if let Some((spot, trap)) = found {
+            BRAINS.with(me.id(), |b| {
+                b.rearm = Some(Rearm {
+                    trap,
+                    spot,
+                    ticks: 0,
+                    working: 0,
+                })
+            });
+        }
+        return;
+    };
+    if fighting || job.ticks >= REARM_GIVE_UP_TICKS || !job.trap.needs_repair(host) {
+        BRAINS.with(me.id(), |b| {
+            b.rearm = None;
+            b.next_rearm_scan = age + REARM_SCAN_INTERVAL * 3;
+        });
+        return;
+    }
+    job.ticks += 1;
+    if !in_reach(c::pos(host, me), job.spot) {
+        job.working = 0;
+        BRAINS.with(me.id(), |b| b.rearm = Some(job));
+        return;
+    }
+    let spot = job.spot;
+    if job.working % 10 == 0 {
+        job.trap.level.play_sound(
+            host,
+            "minecraft:block.anvil.land",
+            [
+                spot[0].floor() + 0.5,
+                spot[1].floor() + 0.5,
+                spot[2].floor() + 0.5,
+            ],
+            mod_api::SoundSource::Hostile,
+            0.25,
+            2.0,
+        );
+        c::particles(
+            host,
+            me,
+            "minecraft:electric_spark",
+            [spot[0], spot[1] + 0.2, spot[2]],
+            4,
+            [0.3, 0.1, 0.3],
+            0.05,
+        );
+    }
+    job.working += 1;
+    if job.working < REARM_WORK_TICKS {
+        BRAINS.with(me.id(), |b| b.rearm = Some(job));
+        return;
+    }
+    let name = me.name(host).unwrap_or_else(|| "Kobold Trapmaker".into());
+    let kind = job.trap.load(host).map(|d| d.kind.id()).unwrap_or("?");
+    log::info!("[Trap] kobold rearm {kind} at {:?} ({name})", job.trap.pos);
+    job.trap
+        .rearm_saved(host, &format!("kobold rearm by {name}"));
+    // Java's goal stops once the trap is armed again, which waits the longer rescan.
+    BRAINS.with(me.id(), |b| {
+        b.rearm = None;
+        b.next_rearm_scan = age + REARM_SCAN_INTERVAL * 3;
+    });
 }
 
 fn is_snare(host: &mut dyn ServerHost, level: mod_api::LevelRef, pos: [i32; 3]) -> bool {
@@ -1721,18 +1975,9 @@ pub fn place(
     {
         return;
     }
-    // TODO(port): the Kobold Snare's `BlockPart`/block entity (Java `KoboldSnareBlockEntity.setKoboldOwner`,
-    // GAPS.md); until then its owner and expiry are kept here and the snare is cleared in `server_tick`.
     let now = c::game_time(host, kobold);
-    if let Some(dimension) = level.dimension().id(host) {
-        snares(|s| {
-            s.insert(
-                (dimension, pos),
-                Snare {
-                    expires_at: now + SNARE_LIFETIME,
-                },
-            )
-        });
+    if let Some(uuid) = kobold.known_uuid(host) {
+        super::kobold_snare::set_kobold_owner(host, level, pos, uuid, now + SNARE_LIFETIME);
     }
     let at = [pos[0] as f64 + 0.5, pos[1] as f64, pos[2] as f64 + 0.5];
     level.play_sound(
@@ -1762,26 +2007,45 @@ pub fn place(
     );
 }
 
-/// Whether the kobold snare at `pos` spares `victim`: kobolds, and players Honored with the tribes.
-pub fn snare_spares(host: &mut dyn ServerHost, victim: EntityRef) -> bool {
-    if is_kobold(victim.id()) {
-        return true;
-    }
-    c::as_player(host, victim).is_some_and(|p| spared_by_traps(host, p))
-}
-
-/// `victim` stepped into the kobold snare at `pos` (for the items package's snare block,
-/// `KoboldSnareBlock.onEntityCollision`): trap damage and a DEX save, or Restrained.
+/// `victim` stepped into the snare at `pos` (`KoboldSnares.spring`, from the snare block's
+/// `entity_inside`): trap damage and a DEX save, or Restrained. Spared victims
+/// ([`super::kobold_snare::spares`]) leave it be.
 pub fn spring(
     host: &mut dyn ServerHost,
     level: mod_api::LevelRef,
     pos: [i32; 3],
     victim: EntityRef,
 ) {
-    if !is_snare(host, level, pos) || snare_spares(host, victim) {
+    if !is_snare(host, level, pos) {
         return;
     }
+    let Some(data) = super::kobold_snare::load(host, level, pos) else {
+        return;
+    };
+    if super::kobold_snare::spares(host, data, victim) {
+        return;
+    }
+    let state = level
+        .block_state(host, pos)
+        .and_then(|s| host.block_state_string(s));
     clear_snare(host, level, pos);
+    if let (Some(key), Some(state)) = (c::particle("minecraft:block"), state)
+        && let Some(id) = host.block_state_id(&state)
+    {
+        level.send_particles(
+            host,
+            &mod_api::ParticleOptions::simple(key),
+            Some(id),
+            [
+                pos[0] as f64 + 0.5,
+                pos[1] as f64 + 0.1,
+                pos[2] as f64 + 0.5,
+            ],
+            [0.3, 0.05, 0.3],
+            0.05,
+            12,
+        );
+    }
     let at = [
         pos[0] as f64 + 0.5,
         pos[1] as f64 + 0.1,
@@ -1840,37 +2104,7 @@ fn clear_snare(host: &mut dyn ServerHost, level: mod_api::LevelRef, pos: [i32; 3
         let _ = level.set_block(host, pos, state, crate::blocks::notify_all());
     }
     if let Some(dimension) = level.dimension().id(host) {
-        snares(|s| s.remove(&(dimension, pos)));
-    }
-}
-
-/// `Hooks::server_tick`: kobold snares fall apart after [`SNARE_LIFETIME`] ticks.
-pub fn server_tick(host: &mut dyn ServerHost) {
-    let due: Vec<(String, [i32; 3])> = snares(|s| {
-        if s.is_empty() {
-            return Vec::new();
-        }
-        s.keys().cloned().collect()
-    });
-    for (dimension, pos) in due {
-        let Some(level) = host.level(&dimension) else {
-            continue;
-        };
-        let now = level.game_time(host).unwrap_or(0);
-        if now % 20 != 0 {
-            continue;
-        }
-        let expired = snares(|s| {
-            s.get(&(dimension.clone(), pos))
-                .is_some_and(|sn| now >= sn.expires_at)
-        });
-        if expired && level.is_loaded(host, pos) {
-            if is_snare(host, level, pos) {
-                clear_snare(host, level, pos);
-            } else {
-                snares(|s| s.remove(&(dimension.clone(), pos)));
-            }
-        }
+        super::kobold_snare::forget(&dimension, pos);
     }
 }
 

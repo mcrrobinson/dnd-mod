@@ -287,8 +287,7 @@ impl W<'_, '_> {
         );
         let pos = self.bd.pos(a, y, c);
         if self.bd.canvas.contains(pos) {
-            // TODO(port): the Kobold Snare block entity (Java `KoboldSnareBlockEntity.setKoboldOwner(new UUID(0, 0), 0)`);
-            // its Java NBT keys are written for it.
+            // `KoboldSnareBlockEntity.setKoboldOwner(new UUID(0, 0), 0)` (`entities::kobold_snare`).
             self.bd.canvas.block_entity(
                 pos,
                 Nbt::compound()

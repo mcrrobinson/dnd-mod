@@ -1157,7 +1157,11 @@ impl Hooks for DndMod {
         host: &mut dyn ServerHost,
         event: &mut mod_api::EntityPlaceEvent,
     ) -> Flow {
-        cancel_if(obstacles::entity_place(host, event))
+        let cancel = obstacles::entity_place(host, event);
+        if !cancel {
+            entities::kobold_snare::entity_place(host, event);
+        }
+        cancel_if(cancel)
     }
 
     fn finalize_spawn(&self, host: &dyn Host, event: &mut mod_api::FinalizeSpawnEvent<'_>) -> Flow {

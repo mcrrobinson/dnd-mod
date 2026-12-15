@@ -17,6 +17,7 @@ pub mod dragons;
 pub mod geo;
 pub mod goblins;
 pub mod interop;
+pub mod kobold_snare;
 pub mod kobolds;
 pub mod lich;
 pub mod medusa;
@@ -101,6 +102,7 @@ pub fn register(r: &mut dyn Registrar) {
     interop::register();
     rest_seat::register();
     dragons::register();
+    kobolds::register_blocks(r);
     for f in SPECS.iter().filter_map(|s| s.register) {
         f(r);
     }
@@ -259,7 +261,7 @@ pub fn drops(host: &mut dyn ServerHost, event: &mut mod_api::LivingDropsEvent<'_
 /// `Hooks::server_tick`: pending structure bosses.
 pub fn server_tick(host: &mut dyn ServerHost) {
     boss::structures::tick(host);
-    kobolds::server_tick(host);
+    kobold_snare::server_tick(host);
     underdark::drow::server_tick(host);
     rest_seat::server_tick(host);
     dragons::server_tick(host);

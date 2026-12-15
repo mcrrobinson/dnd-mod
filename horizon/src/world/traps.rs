@@ -618,6 +618,86 @@ fn known_near(dim: &str, pos: [i32; 3], below: [i32; 3], up: [i32; 3]) -> Vec<(i
     out
 }
 
+// ---- the Trapmaker's job list (Java `KoboldTraps`) ------------------------------------------
+
+/// Spent or disarmed kobold traps outside a dungeon, by dimension: each marks itself once a second while its chunk is
+/// loaded, so a Kobold Trapmaker finds the nearest one without scanning blocks. Kept in memory only.
+static SPENT: Mutex<Option<HashMap<String, HashSet<[i32; 3]>>>> = Mutex::new(None);
+
+fn mark_spent(dim: &str, pos: [i32; 3]) {
+    SPENT
+        .lock()
+        .unwrap()
+        .get_or_insert_with(HashMap::new)
+        .entry(dim.to_string())
+        .or_default()
+        .insert(pos);
+}
+
+fn clear_spent(dim: &str, pos: [i32; 3]) {
+    if let Some(set) = SPENT.lock().unwrap().as_mut().and_then(|m| m.get_mut(dim)) {
+        set.remove(&pos);
+    }
+}
+
+/// Whether the trap at `pos` ticked lately (its chunk is loaded).
+fn loaded(dim: &str, pos: [i32; 3]) -> bool {
+    KNOWN
+        .lock()
+        .unwrap()
+        .as_ref()
+        .is_some_and(|m| m.contains_key(&(dim.to_string(), pos)))
+}
+
+/// Spent or disarmed kobold traps of `level` within `range` blocks of `from` (horizontally; 8 up or down), nearest
+/// first (`KoboldTraps.needingRepair`). Loaded positions whose trap is gone or armed again are dropped.
+pub fn needing_repair(
+    host: &dyn ServerHost,
+    level: LevelRef,
+    from: [i32; 3],
+    range: f64,
+) -> Vec<TrapRef> {
+    let Some(dim) = level.dimension().id(host) else {
+        return Vec::new();
+    };
+    let positions: Vec<[i32; 3]> = SPENT
+        .lock()
+        .unwrap()
+        .as_ref()
+        .and_then(|m| m.get(&dim))
+        .map(|s| s.iter().copied().collect())
+        .unwrap_or_default();
+    let mut found = Vec::new();
+    for pos in positions {
+        if !loaded(&dim, pos) {
+            continue;
+        }
+        let trap = TrapRef {
+            level,
+            dim: dim.clone(),
+            pos,
+        };
+        match trap.load(host) {
+            Some(d) if !d.armed && d.is_kobold_trap() => {}
+            _ => {
+                clear_spent(&dim, pos);
+                continue;
+            }
+        }
+        let (dx, dz) = (f64::from(pos[0] - from[0]), f64::from(pos[2] - from[2]));
+        if dx * dx + dz * dz <= range * range && (pos[1] - from[1]).abs() <= 8 {
+            found.push(trap);
+        }
+    }
+    let d2 = |p: [i32; 3]| {
+        (0..3)
+            .map(|i| i64::from(p[i] - from[i]).pow(2))
+            .sum::<i64>()
+    };
+    found.sort_by_key(|t| d2(t.pos));
+    found
+}
+
 // ---- one trap ------------------------------------------------------------------------------
 
 /// A trap trigger in a level.
@@ -633,6 +713,38 @@ impl TrapRef {
         host.block_entity(self.level, self.pos)?
             .data(host)
             .map(|c| TrapData::decode(&c))
+    }
+
+    /// Still a spent or disarmed kobold trap (a Trapmaker's job).
+    pub fn needs_repair(&self, host: &dyn ServerHost) -> bool {
+        self.load(host)
+            .is_some_and(|d| !d.armed && d.is_kobold_trap())
+    }
+
+    /// Where a Trapmaker stands to fix it: the middle of its rubble, else of the tiles over its spike strips, else
+    /// over the trigger (`KoboldRearmGoal.workSpot`).
+    pub fn work_spot(&self, host: &dyn ServerHost, d: &TrapData) -> [f64; 3] {
+        let mut tiles = d.rubble.clone();
+        if tiles.is_empty() {
+            tiles = d
+                .linked
+                .iter()
+                .filter(|&&p| self.block(host, p) == SPIKE_TRAP)
+                .map(|p| [p[0], p[1] + 1, p[2]])
+                .collect();
+        }
+        if tiles.is_empty() {
+            tiles.push([self.pos[0], self.pos[1] + 1, self.pos[2]]);
+        }
+        let n = tiles.len() as f64;
+        let sum = tiles.iter().fold([0.0; 3], |a, p| {
+            [
+                a[0] + f64::from(p[0]) + 0.5,
+                a[1] + f64::from(p[1]),
+                a[2] + f64::from(p[2]) + 0.5,
+            ]
+        });
+        [sum[0] / n, sum[1] / n, sum[2] / n]
     }
 
     fn save(&self, host: &mut dyn ServerHost, data: &TrapData) {
@@ -743,8 +855,7 @@ impl TrapRef {
         if !d.is_kobold_trap() {
             return;
         }
-        // TODO(port): `KoboldTraps.markSpent` — a Kobold Trapmaker walks over to fix a disarmed trap; kobolds nearby
-        // re-arm it in place instead.
+        mark_spent(&self.dim, self.pos);
         if !d.disarmed && since >= KOBOLD_REARM_TICKS && self.kobold_near(host) {
             log::info!(
                 "[Trap] kobold rearm {} at {:?} (kobolds nearby)",
@@ -885,6 +996,14 @@ impl TrapRef {
         forget_seen(&self.dim, self.pos);
     }
 
+    /// Loads it, arms it again ([`TrapRef::rearm`]) and saves it.
+    pub fn rearm_saved(&self, host: &mut dyn ServerHost, why: &str) {
+        if let Some(mut d) = self.load(host) {
+            self.rearm(host, &mut d, why);
+            self.save(host, &d);
+        }
+    }
+
     /// Arms it again: puts back a pit's floor, clears a rockfall's rubble, puts out the vents.
     pub fn rearm(&self, host: &mut dyn ServerHost, d: &mut TrapData, why: &str) {
         d.armed = true;
@@ -909,7 +1028,7 @@ impl TrapRef {
         }
         self.set_linked(host, d, FLAME_VENT, "lit", "false");
         self.set_linked(host, d, SPIKE_TRAP, "extended", "false");
-        // TODO(port): `KoboldTraps.clear` (the Trapmaker's job list).
+        clear_spent(&self.dim, self.pos);
         self.set_prop(host, self.pos, "armed", "true");
         log::info!(
             "[Trap] {} trap at {:?} re-armed ({why})",

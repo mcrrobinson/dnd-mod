@@ -93,11 +93,11 @@ const CUT: i32 = 4;
 /// A frost lair keeps this many chunks clear of dragon lairs and dwarven fortresses that really generate.
 const CLEARANCE: i32 = 6;
 
-fn locate_storm(site: &mut dyn Site) -> Option<Start> {
+pub(crate) fn locate_storm(site: &mut dyn Site) -> Option<Start> {
     locate(site, Kind::Storm)
 }
 
-fn locate_frost(site: &mut dyn Site) -> Option<Start> {
+pub(crate) fn locate_frost(site: &mut dyn Site) -> Option<Start> {
     locate(site, Kind::Frost)
 }
 

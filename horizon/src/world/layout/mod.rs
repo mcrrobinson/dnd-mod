@@ -8,6 +8,7 @@
 // The Java builders take box corners as six ints; the ports keep their shapes.
 #![allow(clippy::too_many_arguments)]
 
+pub mod ancient;
 pub mod beholder;
 pub mod block;
 pub mod builder;
@@ -140,7 +141,7 @@ pub struct StructureDef {
 
 /// Every structure type, in registration order.
 pub fn structures() -> Vec<&'static StructureDef> {
-    vec![&camp::GOBLIN_CAMP, &lair::DRAGON_LAIR, &lair::FROST_LAIR, &beholder::BEHOLDER_LAIR]
+    vec![&camp::GOBLIN_CAMP, &lair::DRAGON_LAIR, &lair::FROST_LAIR, &beholder::BEHOLDER_LAIR, &ancient::ANCIENT_LAIR]
 }
 
 #[cfg(test)]

@@ -26,6 +26,8 @@ pub fn register_parts(r: &mut dyn mod_api::Registrar) {
     super::client::register();
     crate::hireling::register(r);
     crate::raid::register(r);
+    crate::dm::wand::register(r);
+    crate::dm::panel::register(r);
     crate::systems::party::synergies::add_excluded(crate::dm::is_dm);
 }
 
@@ -59,6 +61,7 @@ pub fn player_logged_out(_host: &mut dyn ServerHost, player: PlayerId) {
     crate::faction::on_logout(player);
     crate::dialogue::manager::forget(player);
     crate::hireling::on_logout(player);
+    crate::dm::wand::on_logout(player);
 }
 
 pub fn server_tick(host: &mut dyn ServerHost, tick: u64) {
@@ -124,7 +127,8 @@ pub fn entity_interact(
     let mod_api::HostSide::Server(host) = host else {
         return None;
     };
-    crate::dialogue::manager::entity_interact(host, hand, entity, stack)
+    crate::dm::wand::on_entity_click(host, hand, stack)
+        .or_else(|| crate::dialogue::manager::entity_interact(host, hand, entity, stack))
         .or_else(|| crate::hireling::entity_interact(host, hand, entity, stack))
 }
 

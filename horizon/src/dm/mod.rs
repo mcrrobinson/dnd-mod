@@ -16,8 +16,11 @@ pub mod freeze;
 pub mod guard;
 pub mod loot;
 pub mod narration;
+pub mod panel;
+pub mod panel_client;
 pub mod rollcall;
 pub mod snbt;
+pub mod wand;
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};

@@ -340,7 +340,9 @@ pub fn rest_refusal(host: &mut dyn ServerHost, player: PlayerRef) -> Option<Text
             return Some(Text::literal(format!("You can't rest while {name} is Downed.")));
         }
     }
-    // TODO(merge): entities — "You can't rest during a boss fight." (`BossFight.inAnyFight`).
+    if crate::entities::boss::in_any_fight(host, player) {
+        return Some(Text::literal("You can't rest during a boss fight."));
+    }
     None
 }
 

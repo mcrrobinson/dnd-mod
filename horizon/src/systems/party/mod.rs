@@ -287,6 +287,12 @@ pub fn members(host: &mut dyn ServerHost, player: u128) -> Vec<u128> {
     with(host, |m| m.party(player).map(|p| p.members.clone()).unwrap_or_default())
 }
 
+/// [`members`] without a host (for callers holding only `&dyn Host`); empty before the world's
+/// parties are loaded.
+pub fn members_loaded(player: u128) -> Vec<u128> {
+    with_loaded(|m| m.party(player).map(|p| p.members.clone()).unwrap_or_default()).unwrap_or_default()
+}
+
 /// The party's leader, if the player is in one.
 pub fn leader(host: &mut dyn ServerHost, player: u128) -> Option<u128> {
     members(host, player).first().copied()

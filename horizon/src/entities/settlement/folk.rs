@@ -144,6 +144,8 @@ pub struct Npc {
     pub hobbit: hobbits::State,
     pub duergar: duergar::State,
     pub warden: elves::WardenState,
+    /// The Duergar Factor has looked for his maps' destinations this load.
+    pub maps_checked: bool,
 }
 
 pub static BRAINS: Brains<Npc> = Brains::new();
@@ -566,6 +568,11 @@ pub fn on_hit(hit: Hit<'_>) {
 
 /// `callGuards` / `defend`: every guard of `race` within [`DEFENCE_RANGE`] of `npc` turns on `player`.
 pub fn call_guards(host: &mut dyn ServerHost, npc: EntityRef, race: Race, player: PlayerRef) {
+    if race == Race::Gnome {
+        // `GnomeTinkerEntity.defend`: the Clockwork Sentinels within range.
+        crate::entities::sentinel::defend(host, npc, player);
+        return;
+    }
     let guards = race.guards();
     if guards.is_empty() {
         return;
@@ -747,6 +754,9 @@ fn tick(host: &mut dyn ServerHost, me: EntityRef, kind: &'static Kind) {
         Race::Dragonborn => dragonborn::tick(host, me, kind),
         Race::Duergar => duergar::tick(host, me, kind, age),
         Race::Gnome => {}
+    }
+    if super::merchant::is_merchant(kind.id) {
+        super::merchant::tick(host, me, kind, age);
     }
 
     if let Some(victim) = melee::take_strike(me.id()).and_then(|id| host.entity(id)) {

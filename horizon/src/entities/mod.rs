@@ -338,16 +338,18 @@ pub fn interact(
         }
         return Some(mod_api::InteractionResult::Consume);
     }
-    if let Some(answer) = settlement_interact(&host, event) {
+    if let Some(kind) = settlement::folk::kind_of(event.kind) {
         if let mod_api::HostSide::Server(host) = host
             && let (Some(npc), Some(player)) = (
                 host.entity(event.entity as u32),
                 host.players().acting_player(),
             )
         {
-            settlement_interact_server(host, npc, player, event);
+            return settlement_interact_server(host, npc, player, kind, event);
         }
-        return Some(answer);
+        // A merchant's click goes on to the template's trade screen; the server sets its offers first.
+        return (!settlement::merchant::is_merchant(kind.id))
+            .then_some(mod_api::InteractionResult::Consume);
     }
     if settlement::orcs::Kind::of(event.kind).is_some() {
         // The `wandering_trader` template would open its own trades: an orc's click is always consumed.
@@ -453,27 +455,28 @@ pub fn use_item(host: &mut dyn ServerHost, player: u128, held: Option<&mod_api::
     }
 }
 
-/// A settlement NPC's click: what the client and server both answer (the template's own trades never open).
-fn settlement_interact(
-    _host: &mod_api::HostSide<'_>,
-    event: &mod_api::EntityInteractEvent<'_>,
-) -> Option<mod_api::InteractionResult> {
-    settlement::folk::kind_of(event.kind).map(|_| mod_api::InteractionResult::Consume)
-}
-
+/// A settlement NPC's click on the server. The `wandering_trader` template's own trades never open: a merchant's
+/// offers are set for the customer first (`merchant::interact`), every other kind's click is consumed.
 fn settlement_interact_server(
     host: &mut dyn ServerHost,
     npc: mod_api::EntityRef,
     player: mod_api::PlayerRef,
+    kind: &'static settlement::folk::Kind,
     event: &mod_api::EntityInteractEvent<'_>,
-) {
+) -> Option<mod_api::InteractionResult> {
     if event.kind == settlement::hobbits::ID {
         let empty = event.stack.is_none_or(|s| s.count() == 0);
         settlement::hobbits::interact(host, npc, player, event.hand, empty);
     }
-    // TODO(merge): the merchants' trades (`NpcMerchant`: elf Fletcher and Speaker, Pactbroker, Gnome Tinker,
-    // Dragonborn Elder, Duergar Factor) aren't offered yet; the click is consumed so the `wandering_trader`
-    // template's own random trades never open.
+    if settlement::merchant::is_merchant(kind.id) {
+        return settlement::merchant::interact(host, npc, player, kind, event.hand, event.stack);
+    }
+    Some(mod_api::InteractionResult::Consume)
+}
+
+/// `Hooks::trade_with_villager`: a settlement merchant's trade.
+pub fn trade_with_villager(host: &mut dyn ServerHost, event: &mut mod_api::TradeWithVillagerEvent<'_>) {
+    settlement::merchant::traded(host, event.merchant, event.offer);
 }
 
 /// `Hooks::mob_spawned`: natural kobold packs.

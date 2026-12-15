@@ -3,9 +3,9 @@
 //! of home, swinging them into the air like an iron golem. Neutral to players: it turns on one who strikes a gnome
 //! or a Sentinel, and on anyone Hostile with the Tinkers' Guild. A copper ingot mends it by [`HEALTH_PER_INGOT`].
 //!
-//! TODO(merge): npcs — `GnomeTinkerEntity.defend` (a struck gnome calls the Sentinels within
-//! [`DEFENCE_RANGE`]) and `TinkersLaw` (a witnessed offence in the burrow) should call [`defend`] and
-//! [`provoke`]; striking a Sentinel calls the Sentinels near it here.
+//! A struck gnome calls the Sentinels within [`DEFENCE_RANGE`] through [`defend`] (`settlement::folk`), and
+//! `TinkersLaw` and the settlement forgiveness reach [`provoke`] and [`forgive`] as a settlement guard
+//! (`settlement::grudges`); striking a Sentinel calls the Sentinels near it here.
 //!
 //! TODO(horizon-api): the Java renderer draws the iron golem's model in copper at 0.75 scale with crack overlays;
 //! `bake_layer("minecraft:iron_golem#main")` needs a `ClientHost`, which renderer registration doesn't get, so the

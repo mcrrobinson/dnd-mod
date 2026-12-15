@@ -22,8 +22,8 @@ use crate::entities::goblins;
 use crate::faction::effects as tiers;
 use crate::faction::model::ids;
 
-/// The Clockwork Sentinel (ported in the dragons package); its guard hooks register through [`register_guard`].
-pub const SENTINEL: &str = "dndclasses:clockwork_sentinel";
+/// The Clockwork Sentinel (`entities::sentinel`), Cogsdeep's guard: `TinkersLaw` and [`forgive`] reach it here.
+pub const SENTINEL: &str = crate::entities::sentinel::ID;
 
 /// What a player did to a protected block (Java `SettlementGrudges.Offence`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -81,6 +81,13 @@ fn guard_hooks(kind: &str) -> Option<GuardHooks> {
             kinds: &[],
             provoke: orcs::provoke,
             forgive: |host, orc, player| orcs::forgive(host, orc, player.uuid()),
+        });
+    }
+    if kind == SENTINEL {
+        return Some(GuardHooks {
+            kinds: &[SENTINEL],
+            provoke: crate::entities::sentinel::provoke,
+            forgive: crate::entities::sentinel::forgive,
         });
     }
     if FOLK_GUARDS.contains(&kind) {

@@ -63,9 +63,9 @@ fn pos_of(p: mod_api::BlockPos) -> [i32; 3] {
 
 /// `#dndclasses:web_walkers`: spiders and the drow faction.
 /// TODO(horizon-api): entity type tags aren't readable from the level host; the drow kinds are
-/// matched by name (TODO(merge): entities — the drow ids).
+/// matched by id (`entities::underdark::drow::KINDS`).
 pub fn web_walker(kind: &str) -> bool {
-    matches!(kind, "minecraft:spider" | "minecraft:cave_spider") || kind.starts_with("dndclasses:drow")
+    matches!(kind, "minecraft:spider" | "minecraft:cave_spider") || crate::entities::underdark::drow::is_drow_kind(kind)
 }
 
 struct SpidersilkCurtain;

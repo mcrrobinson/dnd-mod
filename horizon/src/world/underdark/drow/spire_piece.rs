@@ -382,8 +382,8 @@ impl SpirePiece {
         if b.canvas.contains(matron) {
             // The Java spawned her outright unless the world was on Peaceful, when it left this marker. Worldgen
             // here can't see the difficulty, so it always leaves the marker for StructureBosses to raise.
-            // TODO(merge): entities — StructureBosses raises a drow_matron (home here, persistent) from the marker
-            // when the difficulty isn't Peaceful.
+            // `entities::boss::structures` raises a drow_matron from the marker (home here, persistent) when the
+            // difficulty isn't Peaceful.
             let mut nbt = place::mob_nbt("minecraft:marker", matron, b.dir(Dir::South).yaw(), false);
             if let Nbt::Compound(entries) = &mut nbt {
                 entries.retain(|(k, _)| k != "horizon:finalize");

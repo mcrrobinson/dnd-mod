@@ -541,7 +541,7 @@ fn volley(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef) {
 }
 
 /// `NoPenaltyTargeting.findFrom(mob, 10, 4, from)`: a spot up to 10 blocks off, away from `from`.
-fn spot_away(host: &mut dyn ServerHost, me: EntityRef, from: [f64; 3]) -> Option<[f64; 3]> {
+pub fn spot_away(host: &mut dyn ServerHost, me: EntityRef, from: [f64; 3]) -> Option<[f64; 3]> {
     let p = c::pos(host, me);
     let (mut ax, mut az) = (p[0] - from[0], p[2] - from[2]);
     if ax * ax + az * az < 1.0e-4 {

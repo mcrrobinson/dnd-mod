@@ -527,6 +527,14 @@ What the converted resources and JSON declarations can't express yet. The per-id
 - **Medusa** (`entities/medusa.rs`): her loot table (`dndclasses:entities/medusa`) is the declaration's
   (`BossFight.lootTable`); `isTeammate` isn't checked before a mob saves against her gaze; the retreat spot is a
   standing-room search away from the target, not `NoPenaltyTargeting`.
+- **Drow and the Matron Mother** (`entities/underdark/drow.rs`, `matron.rs`): no `drow_bolt` entity type, so the
+  hand crossbow fires a `minecraft:arrow` stand-in (tracked by id; 3 damage and Drow Poison in `projectile_impact`).
+  No charged crossbow, no stripped blade modifiers and no equipment drop chances (blows are dealt by the part at the
+  Java damage). Faerie Fire's +2 is tracked by server tick next to the effect (the damage hook can't read effects),
+  so milk doesn't end the bonus early. Hurt sleepers wake on the next server tick. Allies are drow and spiders by
+  entity id (`isTeammate` isn't read). `SaveRules.immune` (data-driven poison immunity) isn't checked. Captives are
+  read from the world package's `captive` attachment (campaign owns it). No racial humanoid renderer: the drow show
+  the `zombie` template's model.
 ## classes
 
 | Gap | Java | Port meanwhile |

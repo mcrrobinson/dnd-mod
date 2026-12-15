@@ -56,6 +56,11 @@ const SPECS: &[&MobSpec] = &[
     &settlement::orcs::WAR_CHIEF_SPEC,
     &beholder::SPEC,
     &medusa::SPEC,
+    &underdark::drow::WARRIOR_SPEC,
+    &underdark::drow::MAGE_SPEC,
+    &underdark::drow::PRIESTESS_SPEC,
+    &underdark::drow::ELITE_SPEC,
+    &underdark::drow::MATRON_SPEC,
 ];
 
 fn spec(kind: &str) -> Option<&'static MobSpec> {
@@ -90,6 +95,7 @@ pub fn entity_join(host: &mut dyn ServerHost, event: &mut EntityJoinLevelEvent<'
     kobolds::note_entity(event.entity, event.kind, true);
     lich::note_entity(host, event.entity, event.kind, true);
     settlement::orcs::note_entity(event.entity, event.kind, true);
+    underdark::drow::note_entity(event.entity, event.kind, true);
     if event.kind == "minecraft:marker" {
         boss::structures::note_marker(host, event.entity, true);
     }
@@ -110,6 +116,7 @@ pub fn entity_leave(host: &mut dyn ServerHost, event: &mut EntityLeaveLevelEvent
     kobolds::note_entity(event.entity, event.kind, false);
     lich::note_entity(host, event.entity, event.kind, false);
     settlement::orcs::note_entity(event.entity, event.kind, false);
+    underdark::drow::note_entity(event.entity, event.kind, false);
     if event.kind == "minecraft:marker" {
         boss::structures::note_marker(host, event.entity, false);
     }
@@ -201,6 +208,7 @@ pub fn drops(host: &mut dyn ServerHost, event: &mut mod_api::LivingDropsEvent<'_
 pub fn server_tick(host: &mut dyn ServerHost) {
     boss::structures::tick(host);
     kobolds::server_tick(host);
+    underdark::drow::server_tick(host);
 }
 
 /// `Hooks::music`: boss fight tracks.
@@ -214,6 +222,7 @@ pub fn server_stopped() {
     common::melee::clear();
     interop::d20::clear_holders();
     settlement::orcs::clear();
+    underdark::drow::clear();
     for clear in SPECS.iter().filter_map(|s| s.clear) {
         clear();
     }
@@ -267,9 +276,12 @@ pub fn grapple_holding(holder: u32, victim: u32) -> bool {
         || underdark::mind_flayer::is_holding(holder, victim)
 }
 
-/// `Hooks::projectile_impact`: sling stones, the Kobold Dragonshield's shield and Lich bolts.
+/// `Hooks::projectile_impact`: sling stones, the Kobold Dragonshield's shield, Lich bolts and drow bolts.
 pub fn projectile_impact(host: &mut dyn ServerHost, event: &mod_api::ProjectileImpactEvent<'_>) -> Flow {
-    if kobolds::projectile_impact(host, event) || lich::projectile_impact(host, event) {
+    if kobolds::projectile_impact(host, event)
+        || lich::projectile_impact(host, event)
+        || underdark::drow::projectile_impact(host, event)
+    {
         Flow::Cancel
     } else {
         Flow::Continue

@@ -147,6 +147,11 @@ fn site(s: &mut dyn Site) -> Option<Found> {
     Some(found)
 }
 
+/// Whether a hold generates at this site's chunk (for the lairs' `StructureProximity.nearGenerating`).
+pub fn generates(s: &mut dyn Site) -> bool {
+    site(s).is_some()
+}
+
 /// The site check (Java `DuergarHoldStructure.getStructurePosition`).
 fn locate(s: &mut dyn Site) -> Option<Start> {
     let found = site(s)?;

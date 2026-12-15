@@ -174,14 +174,15 @@ fn plant(host: &mut dyn ServerHost, source: &CommandSource, command: &CommandInv
 fn plant_mimic(host: &mut dyn ServerHost, source: &CommandSource, command: &CommandInvocation) {
     let table = qh::arg_string(command, "table").unwrap_or_else(|| DEFAULT_MIMIC_LOOT.to_owned());
     let Some((_, dim, pos)) = place(host, source, command) else { return };
-    // TODO(merge): entities — Java `MimicEntity.disguised(world, pos, facing, table)`; summoned here with the
-    // entities package's expected NBT (`Dormant`, `LootTable`) until that contract exists.
-    let at = [f64::from(pos[0]) + 0.5, f64::from(pos[1]), f64::from(pos[2]) + 0.5];
-    let mut nbt = mod_api::Compound::new();
-    nbt.insert("Dormant".into(), mod_api::Tag::Byte(1));
-    nbt.insert("PersistenceRequired".into(), mod_api::Tag::Byte(1));
-    nbt.insert("DeathLootTable".into(), mod_api::Tag::String(table.as_str().into()));
-    if host.summon(&dim, "dndclasses:mimic", at, nbt).is_none() {
+    // Java `MimicEntity.disguised(world, pos, facing, table)`: the chest faces the planter.
+    let yaw = match facing(host, source) {
+        "south" => 0.0,
+        "west" => 90.0,
+        "east" => -90.0,
+        _ => 180.0,
+    };
+    let placed = host.level(&dim).and_then(|level| crate::entities::beasts::mimic::place_disguised(host, level, pos, yaw, &table));
+    if placed.is_none() {
         qh::feedback_error(host, lit(format!("{}, {}, {} isn't free", pos[0], pos[1], pos[2])));
         return;
     }

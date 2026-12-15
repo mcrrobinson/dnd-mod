@@ -20,6 +20,8 @@ pub const DAMAGE_MODIFIER_ID: &str = "monk_armor_damage_penalty";
 pub const MONK_STAFF: &str = "dndclasses:monk_staff";
 /// Air jumps allowed before touching the ground again.
 pub const AIR_JUMPS: u32 = 2;
+/// Vanilla jump speed (`LivingEntity.getJumpPower`).
+pub const JUMP_POWER: f64 = 0.42;
 
 pub const FLURRY_HITS: [usize; 4] = [3, 5, 7, 10];
 pub const FLURRY_TARGETS: [usize; 4] = [1, 2, 3, 5];
@@ -106,6 +108,10 @@ pub fn on_air_jump(host: &mut dyn ServerHost, player: u128) {
     }
     *used += 1;
     drop(map);
+    // `LivingEntity.jump`: the client can't set its own motion through the API, so the server does.
+    let boost = common::effect(host, living, "minecraft:jump_boost").map_or(0.0, |j| 0.1 * f64::from(j.amplifier + 1));
+    let v = e.velocity(host).unwrap_or([0.0; 3]);
+    p.set_velocity(host, [v[0], JUMP_POWER + boost, v[2]]);
     // Fall damage counts from the top of the last jump.
     e.reset_fall_distance(host);
     super::fx::particles(host, e, "minecraft:cloud", 8, 0.3);

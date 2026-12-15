@@ -59,14 +59,14 @@ pub fn uuid_string(uuid: u128) -> String {
     format!("{}-{}-{}-{}-{}", &h[0..8], &h[8..12], &h[12..16], &h[16..20], &h[20..32])
 }
 
-pub fn companion_owner(host: &mut dyn ServerHost, entity: EntityRef) -> Option<String> {
+pub fn companion_owner(host: &dyn mod_api::Host, entity: EntityRef) -> Option<String> {
     entity
         .tags(host)?
         .into_iter()
         .find_map(|t| t.strip_prefix(TAG_PREFIX).map(str::to_owned))
 }
 
-pub fn is_companion_of(host: &mut dyn ServerHost, entity: EntityRef, player: u128) -> bool {
+pub fn is_companion_of(host: &dyn mod_api::Host, entity: EntityRef, player: u128) -> bool {
     companion_owner(host, entity).is_some_and(|o| o == uuid_string(player))
 }
 

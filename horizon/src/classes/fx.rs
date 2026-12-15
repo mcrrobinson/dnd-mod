@@ -49,6 +49,13 @@ pub fn particles_at(host: &mut dyn ServerHost, around: EntityRef, id: &str, at: 
     level.send_particles(host, &options, None, at, spread, speed, count);
 }
 
+/// Particles in a level, with no entity to place them by.
+pub fn particles_in(host: &mut dyn ServerHost, level: mod_api::LevelRef, id: &str, at: [f64; 3], count: i32, spread: [f64; 3], speed: f64) {
+    if let Some(options) = particle(id) {
+        level.send_particles(host, &options, None, at, spread, speed, count);
+    }
+}
+
 /// Particles around an entity's middle, as the Java skill `effects` helper sends them.
 pub fn particles(host: &mut dyn ServerHost, entity: EntityRef, id: &str, count: i32, spread: f64) {
     let Some(pos) = entity.position(host) else {

@@ -32,7 +32,8 @@ What the converted resources and JSON declarations can't express yet. The per-id
   drawn by gen_registry.py) tinted with the Java's two colours via `minecraft:constant` tints. Uncertain: whether
   Horizon's copied spawn egg spawns the type named in `entity_data` (vanilla 26.3 does).
 - **Armour.** All sets copy `netherite_<slot>` with the Java's `FAArmorAttributes` as `attribute_modifiers` (assuming
-  the FA config default `applyModifiers = true`, i.e. the custom modifiers replace netherite's), an `equippable`
+  the FA config default `applyModifiers = true`, i.e. the custom modifiers replace netherite's; the item data is
+  static, so `applyModifiers` is the one `FAConfig` value with no mod setting, see `items::config`), an `equippable`
   without `asset_id` (nothing vanilla is drawn), and the material's repair item. Worn armour is drawn by GeckoLib
   (`FAArmorRenderer`) or `LayeredArmorRenderer` (multi-layer textures under `textures/models/armor/<set>/`): both need
   an armour renderer; there are no 26.3 equipment assets.
@@ -743,9 +744,6 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
   `/title` (no title call on a player).
 ### DM roll calls
 
-- **Roll prompt on the d20 HUD** (Java `DiceRollHud` prompt and the roll key Y, `roll_prompt`/`roll_answer`
-  packets; `TODO(merge): d20`): d20's HUD has no prompt, so the call is a chat card with a [Roll] button running
-  `/dmroll`; the server still rolls (on the main d20 panel), and rolls for the player after 20 s.
 - **`/dm roll` options**: fixed `adv|dis`, `secret`, `auto` words in that order (no greedy option text with
   suggestions).
 
@@ -805,6 +803,12 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 - **Locket and huge hits.** `living_death` doesn't carry the hit's amount, so the Phylactery Locket only skips Downed-bypassing damage types, not Java's `amount >= Float.MAX/2` (`/kill`-sized) hits.
 - **Magic Items tab has no scroll hook.** Extra skill-tree tabs get no mouse-wheel event, so the carried-items list pages with `<`/`>` instead of scrolling. The client polls the server for its snapshot every 10 frames while the tab is drawn (Java pushed it on change).
 - **Immovable Rod collision vs entities.** No shape-vs-entity test before placing the rod block (Java refused spots an entity stood in).
+- **Mod config as settings** (Java `FAConfig`, `config/dndclasses/dndclasses.json`): `items::config` registers
+  `apply_armor_effects`, `show_descriptions`, `descriptions_length` and `save_rolls` as client mod settings. Settings
+  are client-side only, so the server reads `apply_armor_effects` raw from its own settings folder: the host's choice
+  in single player and on LAN, always on for a dedicated server (Java read the server's own file).
+  `applyModifiers` has no setting (static item data, see Armour above). Settings have no "show when" condition in
+  this SDK, so Description width shows even with descriptions off.
 ## world
 
 | Gap | Java | Port meanwhile |
@@ -857,7 +861,6 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 | No "player has a menu open" read | `Lockpicking` pending open | opens anyway |
 | Vanilla chests drop unknown NBT | `DndLockDc` | override only read if present |
 | `give_stack` refuses when full | `TrapDisarm` parts | rest not dropped |
-| No client config file | HUD `saveRolls` (compact/full/off) | compact always |
 | No logging facade | `DnDClasses.LOGGER` | `d20::log` ring buffer (`recent_log`) |
 
 ## obstacles (horizon/d20)

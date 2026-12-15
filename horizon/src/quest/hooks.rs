@@ -12,8 +12,16 @@ pub fn add_server_reload_listeners(listeners: &mut dyn ServerReloadListeners) {
     super::reload::add(listeners, "factions", super::reload::factions);
     super::reload::add(listeners, "quests", super::reload::quests);
     super::reload::add(listeners, "dialogue", crate::dialogue::reload);
-    super::reload::add(listeners, crate::dm::encounter::FOLDER, super::reload::encounters);
-    super::reload::add(listeners, crate::dungeon::encounters::FOLDER, crate::dungeon::encounters::reload);
+    super::reload::add(
+        listeners,
+        crate::dm::encounter::FOLDER,
+        super::reload::encounters,
+    );
+    super::reload::add(
+        listeners,
+        crate::dungeon::encounters::FOLDER,
+        crate::dungeon::encounters::reload,
+    );
 }
 
 /// Block, item and entity Parts, and payloads.
@@ -28,6 +36,7 @@ pub fn register_parts(r: &mut dyn mod_api::Registrar) {
     crate::raid::register(r);
     crate::dm::wand::register(r);
     crate::dm::panel::register(r);
+    crate::dm::rollcall::register_answer();
     crate::systems::party::synergies::add_excluded(crate::dm::is_dm);
 }
 
@@ -41,8 +50,20 @@ pub fn register_commands(commands: &mut Vec<Command>) {
     crate::raid::command::register(commands);
 }
 
-pub fn run_command(host: &mut dyn ServerHost, source: &CommandSource, command: &CommandInvocation) -> Flow {
-    for handler in [super::command::run, crate::faction::command::run, crate::dm::command::run, crate::dialogue::run_command, crate::dungeon::command::run, crate::hireling::command::run, crate::raid::command::run] {
+pub fn run_command(
+    host: &mut dyn ServerHost,
+    source: &CommandSource,
+    command: &CommandInvocation,
+) -> Flow {
+    for handler in [
+        super::command::run,
+        crate::faction::command::run,
+        crate::dm::command::run,
+        crate::dialogue::run_command,
+        crate::dungeon::command::run,
+        crate::hireling::command::run,
+        crate::raid::command::run,
+    ] {
         if let Flow::Cancel = handler(host, source, command) {
             return Flow::Cancel;
         }
@@ -102,8 +123,12 @@ pub fn mob_died(host: &mut dyn ServerHost, entity: u32, kind: &str, killer: u32)
     if let Some(e) = host.entity(entity) {
         crate::raid::mob_died(host, e);
     }
-    let Some(killed) = host.entity(entity) else { return };
-    let Some(killer_ref) = host.entity(killer) else { return };
+    let Some(killed) = host.entity(entity) else {
+        return;
+    };
+    let Some(killer_ref) = host.entity(killer) else {
+        return;
+    };
     let player = killer_ref
         .known_uuid(host)
         .filter(|u| host.player(*u).is_some())

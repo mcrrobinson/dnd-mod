@@ -2,20 +2,28 @@
 //! `dndclasses:d20_roll` payload per roll (save-lane rolls through the throttle in `saves`); the client keeps
 //! the big panel under the crosshair and up to three save-lane rows beside it.
 
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Mutex, OnceLock, RwLock};
 
+use mod_api::client::hud_layout::{Blend, PoseOp};
 use mod_api::{
-    ClientHost, GuiLayer, GuiLayerPlacement, PayloadCodec, PayloadId, PlayerRef, Registrar,
-    ServerHost, SoundPlay, Text, ToClient,
+    ClientHost, GuiDraw, GuiLayer, GuiLayerPlacement, PayloadCodec, PayloadId, PlayerRef,
+    Registrar, ServerHost, SoundPlay, Text, ToClient, ToServer, VarInt,
 };
 
 use crate::core::Ability;
+use crate::items::config::SaveRolls;
 
 use super::dice::{Advantage, Bonus, Display, Outcome, Roll, RollKind};
 use super::label::Label;
 use super::scores::{idx, save_translation_key, short_translation_key};
 
 pub const ROLL_PAYLOAD: &str = "dndclasses:d20_roll";
+/// S2C: a DM roll call's prompt (Java `DmRollCalls.S2C_PROMPT`); `ticks` 0 clears it.
+pub const PROMPT_PAYLOAD: &str = "dndclasses:roll_prompt";
+/// C2S, empty: "roll my pending DM call now" (Java `DmRollCalls.C2S_ANSWER`).
+pub const ANSWER_PAYLOAD: &str = "dndclasses:roll_answer";
+/// Java `ModSounds.DICE_ROLL`.
+const DICE_ROLL_SOUND: &str = "dndclasses:dice.roll";
 pub const MAIN_LAYER: &str = "dndclasses:d20_roll";
 pub const LANE_LAYER: &str = "dndclasses:save_lane";
 /// GUI sprite of the die (`assets/dndclasses/textures/gui/d20.png`, 64x64).
@@ -105,10 +113,34 @@ impl RollPacket {
     }
 }
 
+/// A DM roll call waiting for the roll key: what to roll, who called it, DC (0 hidden), mode and ticks left
+/// (0 clears the prompt).
+#[derive(PayloadCodec, Clone, Debug, PartialEq)]
+pub struct PromptPacket {
+    pub label: Vec<String>,
+    pub caller: Vec<String>,
+    pub dc: i32,
+    pub mode: i32,
+    pub ticks: i32,
+}
+
+#[derive(PayloadCodec, Clone, Debug)]
+pub struct AnswerPacket {
+    pub nothing: VarInt,
+}
+
+/// The server's answer to the roll key (the DM roll calls).
+pub type AnswerHandler = fn(&mut dyn ServerHost, PlayerRef);
+
 static ROLL_TOKEN: OnceLock<ToClient<RollPacket>> = OnceLock::new();
+static PROMPT_TOKEN: OnceLock<ToClient<PromptPacket>> = OnceLock::new();
+static ANSWER_TOKEN: OnceLock<ToServer<AnswerPacket>> = OnceLock::new();
+static ANSWER: RwLock<Option<AnswerHandler>> = RwLock::new(None);
 
 /// Rolls received, waiting for the next client tick.
 static INBOX: Mutex<Vec<RollPacket>> = Mutex::new(Vec::new());
+/// Prompts received, waiting for the next client tick.
+static PROMPT_INBOX: Mutex<Vec<PromptPacket>> = Mutex::new(Vec::new());
 
 pub(crate) fn register(r: &mut dyn Registrar) {
     let mut payloads = r.payload_handlers();
@@ -121,6 +153,27 @@ pub(crate) fn register(r: &mut dyn Registrar) {
         },
     );
     let _ = ROLL_TOKEN.set(token);
+    let prompt = view.optional().play_to_client_typed::<PromptPacket>(
+        PayloadId(PROMPT_PAYLOAD.into()),
+        |value, _| {
+            PROMPT_INBOX.lock().map_err(|e| e.to_string())?.push(value);
+            Ok(())
+        },
+    );
+    let _ = PROMPT_TOKEN.set(prompt);
+    let answer = view.optional().play_to_server_typed::<AnswerPacket>(
+        PayloadId(ANSWER_PAYLOAD.into()),
+        |_, cx| {
+            let player = cx.player().map_err(|e| format!("{e:?}"))?;
+            let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
+            if let Some(f) = *ANSWER.read().unwrap_or_else(|e| e.into_inner()) {
+                f(host, player);
+            }
+            Ok(())
+        },
+    );
+    let _ = ANSWER_TOKEN.set(answer);
+    crate::client::keys::on_press(crate::client::keys::ROLL, answer_prompt);
 }
 
 pub(crate) fn register_layers(layers: &mut Vec<GuiLayer>) {
@@ -165,7 +218,70 @@ pub(crate) fn send(
     }
 }
 
+/// What the roll key does on the server (the DM roll calls set it).
+pub fn set_answer_handler(handler: AnswerHandler) {
+    *ANSWER.write().unwrap_or_else(|e| e.into_inner()) = Some(handler);
+}
+
+/// Puts a roll call prompt on the player's d20 HUD for `ticks` (0 clears it). `dc` 0 hides the DC (secret).
+pub fn prompt(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    label: &Label,
+    caller: &Label,
+    dc: i32,
+    mode: Advantage,
+    ticks: i32,
+) {
+    if let Some(token) = PROMPT_TOKEN.get() {
+        let _ = token.send(
+            host,
+            player,
+            &PromptPacket {
+                label: label.to_wire(),
+                caller: caller.to_wire(),
+                dc,
+                mode: mode.ordinal(),
+                ticks,
+            },
+        );
+    }
+}
+
 // ---------------------------------------------------------------- client
+
+/// The roll call's timeout (Java `DmRollCalls.TIMEOUT_TICKS`), for dropping a prompt never answered.
+const PROMPT_TIMEOUT_TICKS: u32 = 400;
+const PROMPT_DIE: f32 = 24.0;
+const PROMPT_SMALL_DIE: f32 = 16.0;
+
+#[derive(Clone, Debug)]
+struct Prompt {
+    label: Label,
+    caller: Label,
+    dc: i32,
+    mode: Advantage,
+    /// Ticks left on the timer (the server rolls for us at 0).
+    ticks: u32,
+    /// The key was pressed; waiting for the server's roll.
+    answered: bool,
+    age: u32,
+    face: i32,
+}
+
+/// Roll key: answers a waiting prompt.
+fn answer_prompt(host: &mut dyn ClientHost) {
+    let answer = with_client(|s| match &mut s.prompt {
+        Some(p) if !p.answered => {
+            p.answered = true;
+            true
+        }
+        _ => false,
+    });
+    if answer && let Some(t) = ANSWER_TOKEN.get() {
+        let _ = t.send(host, &AnswerPacket { nothing: VarInt(0) });
+    }
+}
 
 const ROLL_TICKS: u32 = 14;
 const SHOW_TICKS: u32 = 60;
@@ -200,6 +316,7 @@ impl Row {
 struct ClientState {
     main: Option<Row>,
     rows: Vec<Row>,
+    prompt: Option<Prompt>,
     ticks: u64,
 }
 
@@ -226,14 +343,74 @@ pub(crate) fn client_tick(host: &mut dyn ClientHost) {
         .lock()
         .map(|mut v| std::mem::take(&mut *v))
         .unwrap_or_default();
+    let prompts: Vec<PromptPacket> = PROMPT_INBOX
+        .lock()
+        .map(|mut v| std::mem::take(&mut *v))
+        .unwrap_or_default();
+    let paused = host.is_paused();
+    let save_rolls = if incoming.is_empty() {
+        SaveRolls::Compact
+    } else {
+        crate::items::config::save_rolls(host)
+    };
     let mut sounds: Vec<(Outcome, f32)> = Vec::new();
+    let mut prompted = false;
     with_client(|s| {
         s.ticks += 1;
+        for p in prompts {
+            if p.ticks <= 0 {
+                s.prompt = None;
+                continue;
+            }
+            s.prompt = Some(Prompt {
+                label: Label::from_wire(&p.label),
+                caller: Label::from_wire(&p.caller),
+                dc: p.dc,
+                mode: Advantage::from_ordinal(p.mode),
+                ticks: p.ticks as u32,
+                answered: false,
+                age: 0,
+                face: 1,
+            });
+            prompted = true;
+        }
+        if let Some(p) = &mut s.prompt
+            && !paused
+        {
+            p.age += 1;
+            // The server rolls for us when its timer runs out; this only drives the countdown.
+            p.ticks = p.ticks.saturating_sub(1);
+            if p.answered && p.age.is_multiple_of(2) {
+                p.face = 1 + ((s.ticks as i32).wrapping_mul(7) + p.age as i32).rem_euclid(20);
+            }
+            if p.ticks == 0 && p.age > PROMPT_TIMEOUT_TICKS + 100 {
+                // Never heard back (left the server's view): drop it.
+                s.prompt = None;
+            }
+        }
         for p in incoming {
             let (roll, detail, count) = p.to_roll();
             match roll.display {
-                // TODO(horizon-api): the `saveRolls` client config (compact/full/off) needs a config file; compact
-                // is used meanwhile.
+                // The `save_rolls` setting (Java `SaveRollsMode`): full puts saves on the big panel unless it's
+                // showing a check; off shows nothing but natural 20s and 1s still sound.
+                Display::SaveLane
+                    if save_rolls == SaveRolls::Full
+                        && s.main
+                            .as_ref()
+                            .is_none_or(|m| m.roll.display == Display::SaveLane) =>
+                {
+                    s.main = Some(Row {
+                        roll,
+                        detail,
+                        count,
+                        age: 0,
+                    })
+                }
+                Display::SaveLane if save_rolls == SaveRolls::Off => {
+                    if is_natural(&roll) && !roll.secret() {
+                        sounds.push((roll.outcome, 1.0));
+                    }
+                }
                 Display::SaveLane => {
                     if let Some(row) = s.rows.iter_mut().find(|r| r.matches(&roll)) {
                         row.count += count;
@@ -289,6 +466,11 @@ pub(crate) fn client_tick(host: &mut dyn ClientHost) {
     });
     for (o, v) in sounds {
         play(host, o, v);
+    }
+    if prompted {
+        let mut sound = SoundPlay::ui(DICE_ROLL_SOUND);
+        sound.pitch = 0.7;
+        let _ = host.play_local_sound(&sound, 0);
     }
 }
 
@@ -416,9 +598,150 @@ fn alpha(fade: f32) -> u32 {
     (((fade.clamp(0.0, 1.0) * 255.0) as u32).max(8)) << 24
 }
 
+/// The roll call prompt (Java `DiceRollHud.renderPrompt`): the idle die, who calls for what, and "[Y] Roll" with
+/// the seconds left.
+fn draw_prompt(host: &dyn ClientHost, draw: &mut dyn mod_api::DrawContext, p: &Prompt) {
+    let [w, h] = draw.size();
+    let life = p.age as f32 + draw.game_time_delta_ticks();
+    let caller = p.caller.to_text();
+    let label = p.label.to_text();
+    let title = if p.dc > 0 {
+        Text::translate(
+            "dm.dndclasses.roll.prompt",
+            vec![caller, label, Text::literal(p.dc.to_string())],
+        )
+    } else {
+        Text::translate("dm.dndclasses.roll.prompt_secret", vec![caller, label])
+    };
+    let title = tr_text(host, title);
+    let mode_line = match p.mode {
+        Advantage::Normal => String::new(),
+        Advantage::Advantage => tr(host, &Label::tr("dm.dndclasses.roll.prompt_advantage")),
+        Advantage::Disadvantage => tr(host, &Label::tr("dm.dndclasses.roll.prompt_disadvantage")),
+    };
+    let mut action: Vec<(String, u32)> = Vec::new();
+    if p.answered {
+        action.push((tr(host, &Label::tr("skill.dndclasses.rolling")), 0xD0D0D0));
+    } else {
+        let key = host
+            .mod_input_glyph(crate::core::MOD_ID, crate::client::keys::ROLL)
+            .map_or_else(|| "?".to_owned(), |g| g.label().to_uppercase());
+        let seconds = p.ticks.div_ceil(20);
+        let flash = seconds <= 5 && (p.age / 5).is_multiple_of(2);
+        action.push((
+            tr_text(
+                host,
+                Text::translate("dm.dndclasses.roll.prompt_key", vec![Text::literal(key)]),
+            ),
+            0xFFFF55,
+        ));
+        action.push((
+            format!("  {seconds}s"),
+            if flash { 0xFF5555 } else { 0xAAAAAA },
+        ));
+    }
+    let action_width: f32 = action.iter().map(|(t, _)| draw.text_width(t)).sum();
+    let two_dice = p.mode != Advantage::Normal;
+    let dice_width = if two_dice {
+        PROMPT_DIE + 2.0 + PROMPT_SMALL_DIE
+    } else {
+        PROMPT_DIE
+    };
+    // Bold glyphs are a pixel wider each.
+    let title_width = draw.text_width(&title) + title.chars().count() as f32;
+    let text_width = title_width
+        .max(draw.text_width(&mode_line))
+        .max(action_width);
+    let width = dice_width + 6.0 + text_width;
+    let left = ((w - width) / 2.0).floor();
+    let top = (h / 2.0 + 20.0).floor();
+    draw.fill(
+        [left - 4.0, top - 3.0, width + 8.0, PROMPT_DIE + 6.0],
+        0x9000_0000,
+    );
+    // A soft gold edge marks it as waiting on you.
+    let edge = if p.answered { 0x60FF_FFFF } else { 0xC0FF_D23F };
+    draw.fill([left - 4.0, top - 3.0, 1.0, PROMPT_DIE + 6.0], edge);
+    let mut draws = Vec::new();
+    for die in 0..if two_dice { 2 } else { 1 } {
+        let (size, cx, cy) = if die == 0 {
+            (PROMPT_DIE, left + PROMPT_DIE / 2.0, top + PROMPT_DIE / 2.0)
+        } else {
+            (
+                PROMPT_SMALL_DIE,
+                left + PROMPT_DIE + 2.0 + PROMPT_SMALL_DIE / 2.0,
+                top + PROMPT_DIE / 2.0 + 3.0,
+            )
+        };
+        let angle = if p.answered {
+            life * 40.0
+        } else {
+            6.0 * (life * 0.15 + die as f32).sin()
+        };
+        let angle = if die == 0 { angle } else { -angle };
+        let shade: u32 = if die == 0 { 0xFF } else { 0xB3 };
+        let face = if p.answered {
+            (if die == 0 { p.face } else { 21 - p.face }).to_string()
+        } else {
+            "?".to_owned()
+        };
+        let half = (size / 2.0) as i32;
+        draws.push(GuiDraw::Push(vec![
+            PoseOp::Translate(cx, cy),
+            PoseOp::Rotate(angle.to_radians()),
+        ]));
+        draws.push(GuiDraw::Sprite {
+            sprite: D20_SPRITE.into(),
+            x: -half,
+            y: -half,
+            w: size as i32,
+            h: size as i32,
+            region: None,
+            color: 0xFF00_0000 | shade << 16 | shade << 8 | shade,
+            blend: Blend::Textured,
+        });
+        draws.push(GuiDraw::Text {
+            text: Text::literal(face.clone()),
+            x: (-draw.text_width(&face) / 2.0 + 0.5) as i32,
+            y: if die == 0 { -2 } else { -4 },
+            color: if die == 0 { 0xFFFF_FFFF } else { 0xFFB0_B0B0 },
+            shadow: true,
+        });
+        draws.push(GuiDraw::Pop);
+    }
+    let text_left = left + dice_width + 6.0;
+    draws.push(GuiDraw::Text {
+        text: crate::systems::util::style(Text::literal(title), |s| s.bold = Some(true)),
+        x: text_left as i32,
+        y: (top + 1.0) as i32,
+        color: 0xFFFF_D23F,
+        shadow: true,
+    });
+    let _ = draw.gui_paint(&draws);
+    let action_y = if mode_line.is_empty() {
+        top + 12.0
+    } else {
+        draw.text(&mode_line, [text_left, top + 12.0], 0xFFAA_AAAA, true);
+        top + 23.0
+    };
+    let mut x = text_left;
+    for (t, c) in action {
+        draw.text(&t, [x, action_y], 0xFF00_0000 | c, true);
+        x += draw.text_width(&t);
+    }
+}
+
 pub(crate) fn draw(host: &dyn ClientHost, layer: &str, draw: &mut dyn mod_api::DrawContext) {
     let [w, h] = draw.size();
-    let (main, rows, ticks) = with_client(|s| (s.main.clone(), s.rows.clone(), s.ticks));
+    let (main, rows, ticks, prompt) =
+        with_client(|s| (s.main.clone(), s.rows.clone(), s.ticks, s.prompt.clone()));
+    if layer == MAIN_LAYER
+        && let Some(p) = &prompt
+    {
+        // While a prompt is up it takes the panel over any other roll.
+        draw_prompt(host, draw, p);
+        return;
+    }
     if layer == LANE_LAYER {
         let min_x = w / 2.0 + 8.0;
         let max_right = w - 3.0;

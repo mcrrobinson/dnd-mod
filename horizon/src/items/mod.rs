@@ -4,6 +4,7 @@
 pub mod armor;
 pub mod banners;
 pub mod combat;
+pub mod config;
 pub mod gear;
 pub mod goggles;
 pub mod instruments;
@@ -33,6 +34,7 @@ pub fn tr_or(key: &str, fallback: &str) -> Text {
 }
 
 pub fn register(r: &mut dyn mod_api::Registrar) {
+    config::register(r);
     armor::register(r);
     goggles::register(r);
     instruments::register(r);

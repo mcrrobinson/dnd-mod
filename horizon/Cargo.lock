@@ -163,6 +163,7 @@ name = "mod-dndclasses"
 version = "0.1.0"
 dependencies = [
  "horizon-mod-api",
+ "log",
 ]
 
 [[package]]

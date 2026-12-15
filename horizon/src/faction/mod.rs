@@ -2,6 +2,7 @@
 //! standing comes from (kills, hits, raids, bounties, trades, theft) and `/rep`.
 
 pub mod command;
+pub mod effects;
 pub mod model;
 pub mod reputation;
 

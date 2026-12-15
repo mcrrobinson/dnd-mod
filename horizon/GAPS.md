@@ -34,3 +34,24 @@ and what the port does meanwhile. Code marks them `TODO(horizon-api)`.
 - **DM damage / interaction gates**: freeze and veil need `living_incoming_damage`, attack, use and break hooks
   that other packages also implement; exposed as `dm::blocks_damage`, `dm::blocks_interaction` and
   `dm::untargetable` for the hook owners to call.
+
+### dialogue and journal
+
+- **Run an entity's own interaction** (Java "Let's trade." falls through to the villager's trade screen): no
+  call to run an entity's default interaction for a player; a short trade pass skips the dialogue on the next
+  right-click instead.
+- **Dialogue panel** (Java `DialogueScreen`): not ported yet; pages are printed to the client's chat with
+  clickable options (`/dialogue choose <n>`) until the panel is.
+
+### tavern and hirelings
+
+- **Merchant offers on a mod mob** (innkeeper trades): no API to set a live mob's merchant offers; prices and
+  reputation deltas are computed (`tavern::innkeeper`) but not applied.
+- **Dynamic item tooltips** (bounty notice progress, room key "opens today"): no server-side dynamic tooltip;
+  the lore is rewritten when the state changes.
+- **Structure starts** (exploration bounties): `structures_at` doesn't identify a structure start, so a visit is
+  keyed by the nearest start found with `find_nearest_structure`.
+- **Item use-finish Part hook**: ale's "drank" effect uses the global `living_entity_use_item_finish` hook and
+  filters by item.
+- **Block placement source**: a block Part's `on_place` doesn't tell a player placement from worldgen, so a
+  bounty board placed by a player starts bare through a separate call.

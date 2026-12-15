@@ -9,17 +9,25 @@ use super::util::PlayerId;
 pub fn add_server_reload_listeners(listeners: &mut dyn ServerReloadListeners) {
     super::reload::add(listeners, "factions", super::reload::factions);
     super::reload::add(listeners, "quests", super::reload::quests);
+    super::reload::add(listeners, "dialogue", crate::dialogue::reload);
     super::reload::add(listeners, crate::dm::encounter::FOLDER, super::reload::encounters);
+}
+
+/// Block, item and entity Parts, and payloads.
+pub fn register_parts(r: &mut dyn mod_api::Registrar) {
+    crate::tavern::register(r);
+    crate::dialogue::net::register(r);
 }
 
 pub fn register_commands(commands: &mut Vec<Command>) {
     super::command::register(commands);
     crate::faction::command::register(commands);
     crate::dm::command::register(commands);
+    crate::dialogue::register_commands(commands);
 }
 
 pub fn run_command(host: &mut dyn ServerHost, source: &CommandSource, command: &CommandInvocation) -> Flow {
-    for handler in [super::command::run, crate::faction::command::run, crate::dm::command::run] {
+    for handler in [super::command::run, crate::faction::command::run, crate::dm::command::run, crate::dialogue::run_command] {
         if let Flow::Cancel = handler(host, source, command) {
             return Flow::Cancel;
         }
@@ -35,12 +43,15 @@ pub fn player_logged_in(host: &mut dyn ServerHost, player: PlayerId) {
 
 pub fn player_logged_out(_host: &mut dyn ServerHost, player: PlayerId) {
     crate::faction::on_logout(player);
+    crate::dialogue::manager::forget(player);
 }
 
 pub fn server_tick(host: &mut dyn ServerHost, tick: u64) {
     crate::faction::tick(host, tick);
+    crate::tavern::server_tick(host, tick);
     super::server_tick(host, tick);
     crate::dm::server_tick(host, tick);
+    crate::dialogue::manager::tick(host);
 }
 
 pub fn level_tick_post(host: &mut dyn ServerHost, level: LevelRef) {
@@ -69,4 +80,16 @@ pub fn mob_died(host: &mut dyn ServerHost, entity: u32, kind: &str, killer: u32)
     }
     crate::faction::on_kill(host, player, killed);
     super::on_kill(host, player, killed, kind);
+    crate::tavern::on_kill(host, player, killed, kind);
+}
+
+/// A player right-clicked an entity: NPC dialogue.
+pub fn entity_interact(
+    host: mod_api::HostSide,
+    hand: mod_api::Hand,
+    entity: i32,
+    stack: Option<&mod_api::ItemStack>,
+) -> Option<mod_api::InteractionResult> {
+    let mod_api::HostSide::Server(host) = host else { return None };
+    crate::dialogue::manager::entity_interact(host, hand, entity, stack)
 }

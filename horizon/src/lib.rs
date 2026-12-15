@@ -5,13 +5,16 @@
 #![allow(dead_code)]
 
 pub mod core;
+pub mod dialogue;
 pub mod dm;
 pub mod faction;
 pub mod quest;
+pub mod tavern;
 
 use mod_api::{
     self, AddServerReloadListenersEvent, Flow, Host, HostSide, Hooks, LevelTickPostEvent, MobDiedEvent,
-    PlayerLoggedInEvent, PlayerLoggedOutEvent, RegisterCommandsEvent, RunModCommandEvent, ServerHost,
+    EntityInteractEvent, InteractionResult, LivingEntityUseItemFinishEvent, PlayerLoggedInEvent, PlayerLoggedOutEvent,
+    Registrar, RegistrationContext, RegisterCommandsEvent, RunModCommandEvent, ServerHost,
     ServerStoppedEvent, ServerTickEvent,
 };
 
@@ -20,6 +23,10 @@ struct DndMod;
 
 #[mod_api::horizon_mod]
 impl Hooks for DndMod {
+    fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
+        quest::hooks::register_parts(r);
+    }
+
     fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
         // Touch the character so a first-time player gets the synced default.
         let _ = core::CHARACTER.get(host, mod_api::Holder::Player(event.player));
@@ -60,5 +67,13 @@ impl Hooks for DndMod {
 
     fn mob_died(&self, host: &mut dyn ServerHost, event: &mut MobDiedEvent<'_>) {
         quest::hooks::mob_died(host, event.entity, event.kind, event.killer);
+    }
+
+    fn living_entity_use_item_finish(&self, host: HostSide, event: &mut LivingEntityUseItemFinishEvent<'_>) {
+        tavern::ale::on_finish(host, event);
+    }
+
+    fn entity_interact(&self, host: HostSide, event: &mut EntityInteractEvent<'_>) -> Option<InteractionResult> {
+        quest::hooks::entity_interact(host, event.hand, event.entity, event.stack)
     }
 }

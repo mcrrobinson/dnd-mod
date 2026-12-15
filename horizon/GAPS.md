@@ -79,7 +79,7 @@ What the converted resources and JSON declarations can't express yet. The per-id
 
 ### Generated: per-id notes (tools/gen_registry.py)
 
-#### Blocks (133)
+#### Blocks (131)
 
 | id | needs |
 |-|-|
@@ -138,7 +138,6 @@ What the converted resources and JSON declarations can't express yet. The per-id
 | `dndclasses:glimmercap` | behaviour class `GlimmercapBlock` (PlantBlock): needs a BlockPart |
 | `dndclasses:goblin_junk_pile` | behaviour class `JunkPileBlock` (Block): needs a BlockPart |
 | `dndclasses:grave_candle_cluster` | light depends on state (`luminance(GraveCandleClusterBlock.LIGHT)`): declared 0, needs `state_light` or a Part; behaviour class `GraveCandleClusterBlock` (Block): needs a BlockPart |
-| `dndclasses:greater_arcane_seal` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `ArcaneSealType` (ObstacleType): needs a BlockPart |
 | `dndclasses:green_bedroll` | declares state properties ['occupied', 'part'] the template lacks; placement/updates of them need a Part (defaults are the first value); BedrollBlock: outline shape uses expressions the generator can't evaluate; behaviour class `BedrollBlock` (BedBlock): needs a BlockPart |
 | `dndclasses:guardian_beast` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `GuardianBeastType` (ObstacleType): needs a BlockPart |
 | `dndclasses:hanging_herbs` | behaviour class `HangingBundleBlock` (Block): needs a BlockPart |
@@ -157,7 +156,6 @@ What the converted resources and JSON declarations can't express yet. The per-id
 | `dndclasses:kobold_snare` | declares state properties ['waterlogged'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `KoboldSnareBlock` (BlockWithEntity): needs a BlockPart |
 | `dndclasses:kobold_tripline` | declares state properties ['axis'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `KoboldTriplineBlock` (Block): needs a BlockPart |
 | `dndclasses:larder_shelf` | declares state properties ['facing'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `LarderShelfBlock` (BlockWithEntity): needs a BlockPart |
-| `dndclasses:lesser_arcane_seal` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `ArcaneSealType` (ObstacleType): needs a BlockPart |
 | `dndclasses:locked_door` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `LockedDoorType` (ObstacleType): needs a BlockPart |
 | `dndclasses:loose_ceiling` | behaviour class `LooseCeilingBlock` (Block): needs a BlockPart |
 | `dndclasses:miasma_vent` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `MiasmaVentType` (ObstacleType): needs a BlockPart |
@@ -636,3 +634,55 @@ What the converted resources and JSON declarations can't express yet. The per-id
 | No placement-modifier route | `dndclasses:away_from_duergar_holds` keeps Grey Reaches dripstone out of holds | not ported: the placed features need the modifier dropped from their JSON |
 | No hook into vanilla structure pieces | `DesertTempleGenerator` mixin runs the gorgon decoration | gorgon decoration only in the mod's own temple (`layout/temple/gorgon.rs`) |
 | `structures_at` reports no start box, start chunk or pieces | `RacialHomes.homeAt` headroom, `Visit.id`, `inHearth`/`pieceAt`; `KoboldWarren.contains`/`refuge` | `homes::home_at` asks once per block of headroom; hearth and piece lookups unanswered (`world/homes.rs`, `layout/warren/mod.rs`) |
+## d20 (horizon/d20)
+
+| Gap | Java | Port meanwhile |
+|-|-|-|
+| No host in `living_incoming_damage` | `ConditionEffects` damage, `SaveRules` damage saves, Sentinel/Savage crits | in-memory mirrors (condition masks, player ids, entity types, cached sheets); damage-save lane shown next tick; Frightened "source in sight" skipped; repeat hits in a save window take full damage |
+| `mob_effect_added_detail` names no source | `SaveRules` effect saves | nearest hostile mob targeting the player within 24 blocks; halving re-adds the effect |
+| No vanilla jump-key press read | `GrappleClient`, `ConditionClient.onJumpPressed` | edge-detects `key.keyboard.space`; a rebound jump key does nothing |
+| No villager gossip / reputation | `Persuasion`, `CreatureStudy` mood line | roll, sounds and particles only; mood line left out |
+| No attack-strength set / reset | Cleave, fumbled swing (`resetLastAttackedTicks`) | charge bar not touched |
+| No crit particles, no coloured `dust` | `AttackRolls`, Sentinel marks | sound only; marks tracked without particles |
+| No item attribute reads | `Feats.isHeavy`, "has attack damage" | `dndclasses:heavy_weapons` tag and vanilla weapon tags |
+| No `stopUsingItem`, sprint/jump block, `setPersistent` | `ConditionsTrackerMixin`, statues | shields stay up; Restrained players can sprint/jump; statues may despawn |
+| No block-state particle | Prone mob dust | none |
+| `Commands::feedback` has no error variant | `/dndcondition`, `/dndclass lore` | failures sent as red feedback text |
+| No "player has a menu open" read | `Lockpicking` pending open | opens anyway |
+| Vanilla chests drop unknown NBT | `DndLockDc` | override only read if present |
+| `give_stack` refuses when full | `TrapDisarm` parts | rest not dropped |
+| No client config file | HUD `saveRolls` (compact/full/off) | compact always |
+| No logging facade | `DnDClasses.LOGGER` | `d20::log` ring buffer (`recent_log`) |
+
+## obstacles (horizon/d20)
+
+| Gap | Java | Port meanwhile |
+|-|-|-|
+| No live per-entity collision predicate | `ObstacleType.collides` (Fire Curtain lets fire-proof players through) | collision by `state` only |
+| No camera-collision shape, same-state side culling, AO override | `ObstacleBlock` render overrides | template defaults |
+| No `instanceof BlockItem` / placement-context position | protected-shell placement refusal | item id naming a block counts; placed cell = clicked cell + face |
+| Reseal timers in memory | `ObstacleBlockEntity.tick` | a group open across a restart stays open until worked again (a `BlockEntityPart` tick would fix it) |
+## systems
+
+| What | Java | Meanwhile |
+|-|-|-|
+| No logger in the mod API | everywhere (`LOGGER`) | `systems::log` macros print to stderr |
+| No server-side title/subtitle | `DnDClasses` respawn hints (`TitleS2CPacket`) | sent as a chat line (`lifecycle::send_respawn_hint`) |
+| No game-rule change notification | `dndRaces` rule callback in `DnDClasses` | `lifecycle::on_races_rule_changed` exists but nothing calls it; race reads check the rule each time |
+| Game-rule ids are namespaced | `dndRaces` | renamed `dndclasses:dnd_races` |
+| Damage hooks get no server host | `PartyEvents` friendly fire (`responsiblePlayer` pet owners), `PartySynergies.opportunist` | players/roles/targets are cached each tick; a member's pet can still hurt another member |
+| `pickup_xp` fires before Mending and can't zero the orb | `ExperienceOrbEntityMixin` | others get their share directly; the collector keeps at least 1 XP and Mending only sees the collector's share |
+| No world saved-data API | `PartyManager` (`PersistentState`) | saved in a `Holder::Level` attachment (`dndclasses:parties`) |
+| No forced pose / jump and sprint lock / stop elytra or item use | `Downed` (DataTracker bits + mixins) | Downed players get the speed penalty only; screens are closed client and server side |
+| No `die(source)` or totem check | `Downed.bleedOut` | bleeds out by hurting for f32::MAX/4 with the stored damage type (the game's hurt path pops totems); `generic_kill` if that hit is refused |
+| `living_heal` carries no cause | `Revives` / `DownedHealMixin` (Instant Health, Regeneration from others revive) | only heals inside `downed::as_healer` / `heal_from` revive; effect heals on a Downed player are blocked |
+| Brain `ATTACK_TARGET` memory not reachable | `DownedCombat.dropTargets` | goal targets are dropped via `living_change_target` and a 10-tick sweep; brain mobs may keep attacking |
+| No hurt-time read / use-action query | `Stabilise` interruptions, empty-hand check | a health drop interrupts; only an empty main hand may help |
+| Client vignette blend, heartbeat sound, outline / stranger particles | `DownedHud`, `DownedOutlineMixin` | red edge fills on the HUD; no sound, outline or particles |
+| Singleplayer host leaving can't be told from a normal logout | `DownedEvents.onLeave` | only `server_stopping` keeps the Downed state; a host leaving otherwise bleeds out |
+| No sleep start/stop hooks for players | `BedRest` (`EntitySleepEvents`) | sleep is polled every server tick; `sleep_finished_time` finishes rests when the night is skipped |
+| No client movement lock | `RestMovementLockMixin` (no moving while a rest is in progress) | moving more than 1.5 blocks interrupts the short rest instead |
+| Damage hooks get no server host (class damage modifiers) | `ProgressionEvents.modifyDamage` (`ClassSkills.modifyDealtDamage/modifyTakenDamage`, magic, feats, racial gear) | `ClassSpecial::modify_dealt_damage/modify_taken_damage` are declared but not called |
+| No vanilla book screen with custom contents | `ClassGuidebookScreen` (`BookScreen.Contents`) | drawn as a mod screen with vanilla's book texture and page buttons |
+| No confirm screen | `SkillTreeScreen.confirmSubclass` (`ConfirmScreen`) | a subclass banner needs a second click; the footer says what it will do |
+| No server boss-fight query | `RestSession.inBossFight`, `DownedCombat` boss check | `rest::add_danger` lets the entities package add it |

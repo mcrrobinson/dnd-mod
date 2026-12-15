@@ -9,11 +9,13 @@ pub mod conditions;
 pub mod dice;
 pub mod feats;
 pub mod hud;
+pub mod json;
 pub mod label;
 pub mod lockpicking;
 pub mod nbt;
 pub mod perception;
 pub mod persuasion;
+pub mod save_rules;
 pub mod saves;
 pub mod scores;
 pub mod stealth;
@@ -133,6 +135,7 @@ pub fn register(r: &mut dyn Registrar) {
     attacks::register();
     feats::register(r);
     study::register();
+    save_rules::register();
 }
 
 pub fn register_commands(out: &mut Vec<mod_api::Command>) {
@@ -149,6 +152,16 @@ pub fn register_gui_layers(layers: &mut Vec<mod_api::GuiLayer>) {
     hud::register_layers(layers);
 }
 
+/// Data-driven saving throws reload with the server's data packs.
+pub fn add_server_reload_listeners(event: &mut mod_api::AddServerReloadListenersEvent<'_>) {
+    save_rules::add_reload_listener(event);
+}
+
+/// A status effect landed: data-driven effect saves.
+pub fn mob_effect_added(host: &mut dyn ServerHost, event: &mod_api::MobEffectAddedDetailEvent<'_>) {
+    save_rules::on_effect_added(host, event.entity, event.effect, event.duration, event.amplifier, event.new);
+}
+
 pub fn server_tick(host: &mut dyn ServerHost) {
     sheet::tick();
     saves::tick(host);
@@ -157,6 +170,7 @@ pub fn server_tick(host: &mut dyn ServerHost) {
     lockpicking::tick(host);
     attacks::tick(host);
     feats::tick(host);
+    save_rules::tick(host);
 }
 
 pub fn server_stopped() {
@@ -166,6 +180,7 @@ pub fn server_stopped() {
     perception::server_stopped();
     lockpicking::server_stopped();
     feats::server_stopped();
+    save_rules::server_stopped();
 }
 
 pub fn player_logged_in(host: &mut dyn ServerHost, player: u128) {
@@ -193,6 +208,8 @@ pub fn player_respawned(host: &mut dyn ServerHost, player: u128) {
 
 /// A non-player entity joined a level: its saved conditions go live.
 pub fn entity_join_level(host: &mut dyn ServerHost, entity: u32, kind: &str) {
+    save_rules::entity_joined(entity, kind);
+    save_rules::note_enemy(host, kind);
     if kind == "minecraft:player" {
         return;
     }
@@ -204,6 +221,7 @@ pub fn entity_join_level(host: &mut dyn ServerHost, entity: u32, kind: &str) {
 }
 
 pub fn entity_leave_level(entity: u32, kind: &str) {
+    save_rules::entity_left(entity);
     if kind != "minecraft:player" {
         conditions::unload_entity(entity);
     }
@@ -292,6 +310,7 @@ pub fn living_incoming_damage(target: i32, source: &mod_api::HurtSource<'_>, vic
     let projectile = source.direct >= 0 && source.direct != source.causing;
     let distance = source.position.map(|p| (0..3).map(|i| (p[i] - victim[i]).powi(2)).sum::<f64>().sqrt());
     let mut changed = conditions::effects::modify_damage(target, attacker, melee, projectile, distance, amount);
+    changed = save_rules::on_damage(target, source.damage_type, attacker, u32::try_from(source.direct).ok(), changed);
     if let Some(a) = attacker {
         if melee {
             changed = attacks::critical_damage(a, target, changed);

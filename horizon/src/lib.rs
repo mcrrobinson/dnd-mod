@@ -8,9 +8,9 @@ pub mod core;
 pub mod d20;
 
 use mod_api::{
-    self, AttackEntityEvent, BreakBlockEvent, ClientHost, ClientTickPostEvent, EntityInteractEvent, EntityJoinLevelEvent,
+    self, AddServerReloadListenersEvent, AttackEntityEvent, BreakBlockEvent, ClientHost, ClientTickPostEvent, EntityInteractEvent, EntityJoinLevelEvent,
     EntityLeaveLevelEvent, Flow, GuiLayerDrawEvent, Host, HostSide, Hooks, InteractionResult, LevelRandomHost,
-    LivingChangeTargetEvent, LivingDeathEvent, LivingVisibilityEvent, LivingIncomingDamageEvent, PlayerLoggedInEvent, PlayerLoggedOutEvent,
+    LivingChangeTargetEvent, LivingDeathEvent, LivingVisibilityEvent, LivingIncomingDamageEvent, MobEffectAddedDetailEvent, PlayerLoggedInEvent, PlayerLoggedOutEvent,
     PlayerRespawnedEvent, RegisterCommandsEvent, RegisterGuiLayersEvent, Registrar, RegistrationContext,
     RightClickBlockEvent, RightClickItemEvent, RunModCommandEvent, ServerHost, ServerStoppedEvent, ServerTickEvent,
 };
@@ -30,6 +30,14 @@ impl Hooks for DndMod {
 
     fn register_gui_layers(&self, _cx: &RegistrationContext, event: &mut RegisterGuiLayersEvent<'_>) {
         d20::register_gui_layers(event.layers);
+    }
+
+    fn add_server_reload_listeners(&self, _host: &dyn Host, event: &mut AddServerReloadListenersEvent<'_>) {
+        d20::add_server_reload_listeners(event);
+    }
+
+    fn mob_effect_added_detail(&self, host: &mut dyn ServerHost, event: &mut MobEffectAddedDetailEvent<'_>) {
+        d20::mob_effect_added(host, event);
     }
 
     fn server_tick(&self, host: &mut dyn ServerHost, _event: &mut ServerTickEvent<'_>) {

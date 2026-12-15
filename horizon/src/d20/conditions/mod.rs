@@ -428,6 +428,11 @@ pub fn creature_cached(entity: EntityRef) -> Creature {
     Creature { entity, player }
 }
 
+/// The player uuid behind an entity id, from the ids seen this tick.
+pub fn player_uuid_cached(id: u32) -> Option<u128> {
+    with_live(|l| l.player_ids.get(&id).copied())
+}
+
 pub fn is_player_entity(id: u32) -> bool {
     with_live(|l| l.player_ids.contains_key(&id))
 }

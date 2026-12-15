@@ -319,14 +319,14 @@ fn blink_to(host: &mut dyn ServerHost, p: PlayerRef, target: LivingRef, hit: usi
     let yaw = (look[2].atan2(look[0]).to_degrees() - 90.0) as f32;
     let pitch = (-(look[1].atan2((look[0] * look[0] + look[2] * look[2]).sqrt())).to_degrees()) as f32;
     me.teleport_to(host, spot, Some([yaw, pitch]));
-    me.set_velocity(host, [0.0; 3]);
+    p.set_velocity(host, [0.0; 3]);
 }
 
 fn end_rush(host: &mut dyn ServerHost, p: PlayerRef, rush: &Rush) {
     let me = p.entity();
     let from = me.position(host).unwrap_or(rush.start);
     me.teleport_to(host, rush.start, Some(rush.rotation));
-    me.set_velocity(host, [0.0; 3]);
+    p.set_velocity(host, [0.0; 3]);
     me.reset_fall_distance(host);
     trail(host, me, from, rush.start);
     super::fx::sound_pitched(host, me, "minecraft:entity.illusioner.mirror_move", 1.0, 1.2);

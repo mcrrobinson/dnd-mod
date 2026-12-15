@@ -7,7 +7,7 @@
 //! - Weak in the Nether: half damage, half armor, 20% slower (not with Hellforged).
 //! - Divine Judgment: holy beams on the looked-at mob (and more from rank III) with shockwaves.
 
-use mod_api::{AttributeOperation, EntityRef, Flow, Host, LivingRef, MenuContainer, PlayerRef, ServerHost};
+use mod_api::{AttributeOperation, EntityRef, Flow, LivingRef, PlayerRef, ServerHost};
 
 use super::common::{self, per_rank};
 use crate::core::DndClass;
@@ -49,28 +49,29 @@ pub fn update_nether_weakness(host: &mut dyn ServerHost, p: PlayerRef, living: L
     }
 }
 
-/// Whether a slot is a crafting output a Paladin can't take (`SlotMixin.isCraftingOutput` and the
-/// smithing output).
-pub fn is_crafting_output(menu: &str, container: MenuContainer, slot: usize) -> bool {
-    match (menu, container) {
-        (_, MenuContainer::Result) => true,
-        ("minecraft:stonecutter", MenuContainer::Main) => slot == 1,
-        ("minecraft:loom", MenuContainer::Main) => slot == 3,
-        ("minecraft:smithing", MenuContainer::Main) => slot == 3,
+/// Whether menu slot `slot` of an open menu of type `menu` (None: the player's own inventory) is a
+/// crafting output a Paladin can't take (`SlotMixin.isCraftingOutput` and the smithing output).
+pub fn is_crafting_output(menu: Option<&str>, slot: i32) -> bool {
+    match menu {
+        None | Some("minecraft:crafting") => slot == 0,
+        Some("minecraft:stonecutter") => slot == 1,
+        Some("minecraft:loom" | "minecraft:smithing") => slot == 3,
         _ => false,
     }
 }
 
-/// `menu_slot_pickup`: Paladins can't take crafting results.
-pub fn on_slot_pickup(_host: &dyn Host, event: &mut mod_api::MenuSlotPickupEvent<'_>) {
-    let Some(player) = event.context.player else {
-        return;
-    };
-    if common::cached_class(player) != DndClass::Paladin || !is_crafting_output(event.menu, event.container, event.slot) {
-        return;
+/// `container_click`: Paladins can't take crafting results (any click on the output slot).
+// TODO(horizon-api): `menu_slot_pickup` is a per-menu-part query, not a global hook, so the server
+// refuses the click instead; the client's prediction is corrected by the server.
+pub fn on_container_click(host: &mut dyn ServerHost, player: u128, menu: Option<&str>, slot: i32) -> Flow {
+    if common::class_of(host, player) != DndClass::Paladin || !is_crafting_output(menu, slot) {
+        return Flow::Continue;
     }
-    event.may_pickup = false;
-    common::queue_message(player, common::msg("paladin.cannot_craft", "Paladins cannot craft items!", "red"));
+    if let Some(p) = host.player(player) {
+        let text = common::msg("paladin.cannot_craft", "Paladins cannot craft items!", "red");
+        common::action_bar(host, p, text);
+    }
+    Flow::Cancel
 }
 
 /// `container_opened`: Paladins can't brew.
@@ -179,12 +180,13 @@ mod tests {
 
     #[test]
     fn crafting_outputs() {
-        assert!(is_crafting_output("minecraft:crafting", MenuContainer::Result, 0));
-        assert!(is_crafting_output("horizon:player_inventory", MenuContainer::Result, 0));
-        assert!(is_crafting_output("minecraft:stonecutter", MenuContainer::Main, 1));
-        assert!(!is_crafting_output("minecraft:stonecutter", MenuContainer::Main, 0));
-        assert!(is_crafting_output("minecraft:loom", MenuContainer::Main, 3));
-        assert!(!is_crafting_output("minecraft:furnace", MenuContainer::Main, 2));
+        assert!(is_crafting_output(Some("minecraft:crafting"), 0));
+        assert!(is_crafting_output(None, 0));
+        assert!(!is_crafting_output(None, 5));
+        assert!(is_crafting_output(Some("minecraft:stonecutter"), 1));
+        assert!(!is_crafting_output(Some("minecraft:stonecutter"), 0));
+        assert!(is_crafting_output(Some("minecraft:loom"), 3));
+        assert!(!is_crafting_output(Some("minecraft:furnace"), 2));
     }
 
     #[test]

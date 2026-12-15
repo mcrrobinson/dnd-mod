@@ -366,6 +366,8 @@ pub struct Snapshot {
     pub flurry_invulnerable: bool,
     /// Wearing a monk staff or nothing in the main hand.
     pub monk_weapon: bool,
+    /// A Totem Warrior raging (Bear Totem Spirit).
+    pub bear_totem: bool,
 }
 
 fn snapshots() -> &'static RwLock<HashMap<u32, Snapshot>> {

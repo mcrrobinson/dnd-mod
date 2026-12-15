@@ -82,7 +82,7 @@ pub fn remove_heavy_armor(host: &mut dyn ServerHost, p: PlayerRef, living: Livin
         }
         if living.set_equipment(host, slot, None).is_ok() {
             let _ = p.give_stack(host, stack);
-            let text = common::msg("message.dndclasses.wizard.armor_too_heavy", "Wizards can't wear armor heavier than iron!", "red");
+            let text = common::msg("wizard.armor_too_heavy", "Wizards can't wear armor heavier than iron!", "red");
             common::action_bar(host, p, text);
         }
     }

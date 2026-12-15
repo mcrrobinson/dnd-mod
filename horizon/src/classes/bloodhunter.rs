@@ -40,7 +40,7 @@ pub fn activate(host: &mut dyn ServerHost, player: u128, _rank: u8) -> bool {
     // TODO(horizon-api): no player morphs (the Identity mod), so Blood Control can't take a mob's shape.
     if let Some(p) = host.player(player) {
         let text = common::msg(
-            "message.dndclasses.bloodhunter.needs_identity",
+            "bloodhunter.needs_identity",
             "Taking control of mobs needs the Identity mod.",
             "white",
         );
@@ -64,7 +64,7 @@ pub fn blocks_toss(host: &mut dyn ServerHost, player: u128, stack: &mod_api::Ite
     if common::class_of(host, player) != DndClass::BloodHunter || !common::is_sword(host, stack) || p.is_creative(host).unwrap_or(false) {
         return false;
     }
-    let text = common::msg("message.dndclasses.bloodhunter.cannot_drop_swords", "Blood Hunters cannot drop their swords!", "red");
+    let text = common::msg("bloodhunter.cannot_drop_swords", "Blood Hunters cannot drop their swords!", "red");
     common::action_bar(host, p, text);
     true
 }

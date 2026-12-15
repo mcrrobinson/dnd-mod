@@ -60,19 +60,22 @@ fn viewers() -> &'static Viewers {
 
 /// `container_opened` (any class): remember who has which station open.
 pub fn on_container_opened(host: &mut dyn ServerHost, player: u128, kind: &str, pos: Option<[i32; 3]>) {
-    let Some(pos) = pos else {
-        return;
-    };
     if let Ok(mut v) = viewers().lock() {
-        v.insert(player, (kind.to_owned(), pos));
+        // Menus with no block (villagers, mounts) are remembered too, for the Paladin's crafting ban.
+        v.insert(player, (kind.to_owned(), pos.unwrap_or([i32::MIN; 3])));
     }
     if kind == ENCHANTING_MENU
         && common::class_of(host, player) == DndClass::Alchemist
         && let Some(p) = host.player(player)
     {
-        let text = common::msg("message.dndclasses.alchemist.cannot_enchant", "Alchemists cannot enchant items.", "red");
+        let text = common::msg("alchemist.cannot_enchant", "Alchemists cannot enchant items.", "red");
         common::action_bar(host, p, text);
     }
+}
+
+/// The menu type the player has open, None for their own inventory.
+pub fn open_menu(player: u128) -> Option<String> {
+    viewers().lock().ok()?.get(&player).map(|(k, _)| k.clone())
 }
 
 pub fn on_container_closed(player: u128) {

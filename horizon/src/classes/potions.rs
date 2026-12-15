@@ -11,13 +11,13 @@ use crate::core::DndClass;
 pub fn use_ban(class: DndClass, item: &str) -> Option<(&'static str, &'static str)> {
     match (class, item) {
         (DndClass::Fighter, "minecraft:bow" | "minecraft:crossbow") => {
-            Some(("message.dndclasses.fighter.no_bows", "Fighters cannot use bows!"))
+            Some(("fighter.no_bows", "Fighters cannot use bows!"))
         }
         (DndClass::Artificer, "minecraft:potion") => {
-            Some(("message.dndclasses.artificer.potions_no_effect", "Potions have no effect on you!"))
+            Some(("artificer.potions_no_effect", "Potions have no effect on you!"))
         }
         (DndClass::Paladin | DndClass::Fighter, "minecraft:potion") => {
-            Some(("message.dndclasses.no_drinking_potions", "You are not allowed to drink potions!"))
+            Some(("no_drinking_potions", "You are not allowed to drink potions!"))
         }
         _ => None,
     }

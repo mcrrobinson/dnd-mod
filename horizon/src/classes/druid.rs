@@ -117,7 +117,8 @@ pub fn tick(host: &mut dyn ServerHost, p: PlayerRef) {
         return;
     }
     if let Some(v) = e.velocity(host) {
-        e.set_velocity(host, [v[0], SINK_SPEED, v[2]]);
+        // A player's own client moves it, so this goes through the player's velocity.
+        p.set_velocity(host, [v[0], SINK_SPEED, v[2]]);
     }
 }
 

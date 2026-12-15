@@ -561,8 +561,6 @@ What the converted resources and JSON declarations can't express yet. The per-id
 - **Run an entity's own interaction** (Java "Let's trade." falls through to the villager's trade screen): no
   call to run an entity's default interaction for a player; a short trade pass skips the dialogue on the next
   right-click instead.
-- **Dialogue panel** (Java `DialogueScreen`): not ported yet; pages are printed to the client's chat with
-  clickable options (`/dialogue choose <n>`) until the panel is.
 - **Mod toasts** (Java `QuestToasts`, `ToastManager.add`): `toast_add` only filters the game's toasts, so quest
   toasts are drawn on a HUD layer (`dndclasses:quest_toasts`) with the toast sprite, slide and 5 s life; they
   hide with F1, unlike vanilla toasts.

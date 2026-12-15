@@ -34,7 +34,7 @@ pub fn publish(dialogues: BTreeMap<String, Dialogue>) {
     }
 }
 
-/// `/dialogue choose <n>`: the chat stand-in for the panel's `dialogue_choose` payload (see `client`).
+/// `/dialogue choose <n>`: the same as the panel's `dialogue_choose` payload (see `client`), for scripts and tests.
 pub fn register_commands(commands: &mut Vec<mod_api::Command>) {
     commands.push(mod_api::Command::new("dialogue choose <index:integer>"));
 }

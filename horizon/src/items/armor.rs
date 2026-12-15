@@ -256,10 +256,6 @@ pub fn needs_refresh(existing: Option<(i32, i32)>, e: &Eff) -> bool {
     }
 }
 
-/// Java `FAConfig.applyArmorEffects`.
-// TODO(port): the mod config (Java `FAConfig`, a `register_configs` file); its default until then.
-const APPLY_ARMOR_EFFECTS: bool = true;
-
 /// The wearer's race for racial gear (Java `RaceLifecycle.activeRaceOf`, which honours the
 /// `dndRaces` game rule).
 fn active_race(host: &mut dyn ServerHost, player: PlayerRef) -> DndRace {
@@ -320,7 +316,7 @@ pub fn tick_player(host: &mut dyn ServerHost, player: PlayerRef) {
     );
 
     let Some(set) = set else { return };
-    if !APPLY_ARMOR_EFFECTS {
+    if !super::config::apply_armor_effects(host) {
         return;
     }
     let health = living.health(host).unwrap_or(0.0);
@@ -413,24 +409,47 @@ pub fn made_for_line(races: &[DndRace]) -> Option<Text> {
     ))
 }
 
-/// Each racial armor piece: the "Made for" line.
-pub struct RacialArmorPart(pub &'static [DndRace]);
+/// The sets drawn by GeckoLib (Java `FAArmorItem`), whose tooltips have no description.
+const GECKO_SETS: &[&str] = &[
+    "rogue",
+    "wizard",
+    "cleric",
+    "knight",
+    "golden_horns",
+    "assassin",
+    "blood_hunter",
+];
+
+/// Each `DndArmorItem` piece (Java `DndArmorItem.appendTooltip`): the "Made for" line of racial gear, then the
+/// description when the config shows them.
+pub struct ArmorTooltipPart {
+    pub races: &'static [DndRace],
+    /// `item.dndclasses.<set>_<piece>`.
+    pub translation_key: String,
+}
 
 #[mod_api::horizon_part]
-impl ItemPart for RacialArmorPart {
-    fn tooltip(&self, _host: &dyn mod_api::ClientHost, event: &mut TooltipEvent<'_>) {
-        if let Some(line) = made_for_line(self.0) {
+impl ItemPart for ArmorTooltipPart {
+    fn tooltip(&self, host: &dyn mod_api::ClientHost, event: &mut TooltipEvent<'_>) {
+        if let Some(line) = made_for_line(self.races) {
             event.lines.push((line, u32::MAX));
         }
+        super::config::append_description(host, &self.translation_key, event.lines);
     }
 }
 
-/// Attaches the racial armor tooltips.
+/// Attaches the armor tooltips.
 pub fn register(r: &mut dyn mod_api::Registrar) {
-    for set in SETS.iter().filter(|s| !s.races.is_empty()) {
+    for set in SETS.iter().filter(|s| !GECKO_SETS.contains(&s.id)) {
         for (piece, _) in PIECES {
             let key = r.item_key(&format!("dndclasses:{}_{piece}", set.id));
-            r.item_part(key, RacialArmorPart(set.races));
+            r.item_part(
+                key,
+                ArmorTooltipPart {
+                    races: set.races,
+                    translation_key: format!("item.dndclasses.{}_{piece}", set.id),
+                },
+            );
         }
     }
 }

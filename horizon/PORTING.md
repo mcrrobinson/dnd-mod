@@ -91,7 +91,7 @@ Rolls, sheets, saves and conditions. Everything takes the server host; creatures
     `class_features::set_aura_source` (classes: Rage, Aura of Protection).
 - Rolls (`d20::dice`, `d20::checks`): `RollBuilder` (Java `D20.Builder`), `checks::skill / ability_check / save / flat`,
   `d20::roll_d20(host, player, Advantage) -> Roll`, `dice::force` / `clear_forced` (forceroll), `dice::register_reroll`,
-  `dice::register_fumble_range`, `dice::wish_next`. Show with `d20::hud::show(host, player, &roll, Label)`.
+  `dice::register_fumble_range`, `dice::wish_next`. Show with `d20::hud::show(host, player, &roll, Label)`. A roll prompt (DM roll calls) goes on the same panel with `d20::hud::prompt(host, player, label, caller, dc, mode, ticks)` (0 ticks clears it); the roll key (Y) answers through `hud::set_answer_handler`.
 - Saves (`d20::saves`, Java `SavingThrow`): `saves::of(target, Ability, dc)` builder (`.label`, `.exposure_entity`,
   `.exposure`, `.halves_damage`, `.tags`, `.advantage`, `.bonus`, `.on_success`, `.on_failure`, `.silent`, `.secret`,
   `.main_panel`) then `.roll(host) -> SaveResult` (`succeeded`, `failed`, `damage(full)`, `duration(ticks)`,
@@ -157,7 +157,7 @@ Other packages extend the systems through registries; call the `add_*`/`register
 | `progression::add_xp(host, player, amount)` / `add_xp_modifier` | XP sources and multipliers (party share, feats). `progression::get/current/save` read and write `PROGRESSION` (per class, synced). `progression::tree::*` reads skill trees. |
 | `progression::actions::{unlock, equip, rank_up, set_rank, learn, unlock_bestiary, choose_subclass, clear_subclass, open_attunement, at_attunement_table}` | Spending progress; the blocks package's Attunement Table calls `open_attunement(host, player, pos)` (block id `dndclasses:attunement_table`). |
 | `progression::actions::{choose_feat(host, player, Feat, Option<Ability>, force), increase_ability(host, player, Ability, force), remove_feats(host, player, Option<Feat>, Option<Ability>) -> usize}` | Feats and ability score improvements (Java `Progression.chooseFeat/increaseAbility/removeFeats`); `dndclasses:ability_increase` C2S String (ability short key) calls `increase_ability`; `/dndclass feat <player> list|toggle on|off|add <feat> [ability]|remove <feat|all> [ability]` (`progression::feat_command`). `progression::save` rebuilds the d20 sheet when level, improvements or feats change. |
-| `systems::integration` | Systems' providers for the d20, obstacles and entities setters (level source, ASI contributor, XP sink, feats, rests rule, Downed, boss check, party obstacle rolls, boss danger, minion no-XP). The power key fires `classes::special_for` when no `ClassSpecial` is registered. |
+| `systems::integration` | Systems' providers for the d20, obstacles and entities setters (level source, ASI contributor, XP sink, feats, rests rule, Downed, party obstacle rolls, boss danger, minion no-XP). The power key fires `classes::special_for` when no `ClassSpecial` is registered. |
 | `progression::events::{add_kill_listener, add_second_listener, add_no_xp}` | Kill and per-second hooks (magic items, feats); `add_no_xp` for boss minions. |
 | `lifecycle::add_class_change_listener` / `add_race_listener` / `add_forget_listener` | React to `/dndclass set`, a picker choice, race change, logout. |
 | `lifecycle::change_class` / `change_race` / `class_of` / `race_of` / `active_race_of` (honours the `dnd_races` rule) / `ancestry_of` (`ANCESTRY` attachment) | Character reads and writes. |
@@ -185,6 +185,7 @@ Other packages extend the systems through registries; call the `add_*`/`register
 | `client::keys::on_press(id, fn(&mut dyn ClientHost))` | The key mappings in `keys::KEYS` (Z power-up, O skill tree, N feat toggle, K DM panel, V study, J journal, G instrument, B racial, Y roll) are registered here; packages attach the press. |
 | `client::hud::add_layer(name, placement, fn(&dyn ClientHost, &mut dyn DrawContext))` | HUD layers; register from `register`. |
 | `client::screens::ModScreen` + `screens::open(Box<dyn ModScreen>)` | One mod screen slot driven by the screen hooks. |
+| `items::config` | The mod config (Java `FAConfig`) as Options > Mods settings: `apply_armor_effects(host)` (server), `show_descriptions`, `descriptions_length`, `save_rolls` (client), `append_description(host, item_key, lines)` for the wrapped `<key>.tooltip` lines. |
 | `client::state::get()` | Snapshot of the local player's synced attachments (character, ancestry, mana, progression), refreshed every client tick, for draw hooks that only get `&dyn ClientHost`. |
 | `client::outbox::queue(FnOnce(&mut dyn ClientHost))` | Defer work that needs `&mut ClientHost` (sending payloads, opening screens) from a `&dyn` hook. |
 | `client::events::on_special_fired(fn())` | Runs when the server confirms a special. |

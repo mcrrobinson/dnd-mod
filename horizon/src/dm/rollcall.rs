@@ -10,9 +10,8 @@
 //! forged. Each result goes to the DM as it comes in, then a summary with [Passed] / [Failed] buttons that fill in
 //! `/dm apply`.
 //!
-//! TODO(port): the d20 HUD roll-call prompt (idle die, "DM calls for ...", timer) answered with the roll key (Y),
-//! Java `DmRollCalls` + `D20Hud`; d20's HUD has no prompt and Y has no handler, so the prompt is a chat card with a
-//! [Roll] button that runs `/dmroll`.
+//! Each target gets a prompt on the d20 HUD (`d20::hud::prompt`) and rolls with the roll key (Y) or `/dmroll`;
+//! the client only says "now", the server rolls.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Mutex;
@@ -25,7 +24,7 @@ use crate::d20::label::Label;
 use crate::d20::scores::{self, Skill};
 use crate::d20::{Creature, checks, hud, saves};
 use crate::quest::host as qh;
-use crate::quest::util::{Color, PlayerId, TextExt, lit, tr};
+use crate::quest::util::{Color, PlayerId, TextExt, lit};
 
 /// 20 s, then the server rolls for the player.
 pub const TIMEOUT_TICKS: u64 = 400;
@@ -176,7 +175,7 @@ pub fn run(
     true
 }
 
-/// `/dmroll`: the player rolls their pending call now.
+/// `/dmroll`: the player rolls their pending call now (the roll key's command form).
 pub fn run_answer(
     host: &mut dyn ServerHost,
     source: &CommandSource,
@@ -275,7 +274,7 @@ fn start_command(
             resolve(host, *player, number, false);
         } else {
             with(|c| c.pending.insert(player.uuid(), number));
-            prompt(host, *player, number);
+            prompt(host, *player, number, TIMEOUT_TICKS as i32);
         }
     }
     if !auto {
@@ -298,47 +297,33 @@ fn start_command(
     }
 }
 
-/// The prompt card: "<DM> calls for: <check> (DC n)", the advantage line and a [Roll] button.
-fn prompt(host: &mut dyn ServerHost, player: PlayerRef, number: i32) {
+/// The prompt on the player's d20 HUD (Java `DmRollCalls.sendPrompt`): the check, the caller, the DC (hidden when
+/// secret), the advantage mode and the ticks left; 0 ticks clears it.
+fn prompt(host: &mut dyn ServerHost, player: PlayerRef, number: i32, ticks: i32) {
     let Some(call) = with(|c| c.calls.get(&number).cloned()) else {
         return;
     };
-    let caller = lit(call.caller_name.clone());
-    let label = call.check.label().to_text();
-    let line = if call.secret {
-        tr("dm.dndclasses.roll.prompt_secret", vec![caller, label])
-    } else {
-        tr(
-            "dm.dndclasses.roll.prompt",
-            vec![caller, label, lit(call.dc.to_string())],
-        )
-    };
-    qh::tell(host, player.uuid(), line.color(Color::Gold));
-    match call.mode {
-        Advantage::Advantage => qh::tell(
-            host,
-            player.uuid(),
-            tr("dm.dndclasses.roll.prompt_advantage", vec![]).color(Color::Green),
-        ),
-        Advantage::Disadvantage => qh::tell(
-            host,
-            player.uuid(),
-            tr("dm.dndclasses.roll.prompt_disadvantage", vec![]).color(Color::Red),
-        ),
-        Advantage::Normal => {}
+    hud::prompt(
+        host,
+        player,
+        &call.check.label(),
+        &Label::literal(call.caller_name.clone()),
+        if call.secret { 0 } else { call.dc },
+        call.mode,
+        ticks,
+    );
+}
+
+/// The roll key (Y) on the d20 HUD's prompt: the player rolls their pending call now.
+fn answer(host: &mut dyn ServerHost, player: PlayerRef) {
+    if let Some(n) = with(|c| c.pending.remove(&player.uuid())) {
+        resolve(host, player, n, false);
     }
-    let button = tr(
-        "dm.dndclasses.roll.prompt_key",
-        vec![lit("/".to_owned() + ANSWER_ROOT)],
-    )
-    .color(Color::Aqua)
-    .on_click_run(format!("/{ANSWER_ROOT}"))
-    .hover(lit(format!(
-        "Roll now; after {} s the DM's roll is made for you",
-        TIMEOUT_TICKS / 20
-    )));
-    qh::tell(host, player.uuid(), button);
-    qh::sound(host, player.uuid(), "dndclasses:dice.roll", 0.7, 1.0);
+}
+
+/// Lets the d20 HUD's roll key answer calls (from `Hooks::register`).
+pub fn register_answer() {
+    hud::set_answer_handler(answer);
 }
 
 /// Rolls for one player of a call, shows it to them and reports it to the DM.
@@ -349,6 +334,7 @@ fn resolve(host: &mut dyn ServerHost, player: PlayerRef, number: i32, timed_out:
     if call.results.contains_key(&player.uuid()) {
         return;
     }
+    prompt(host, player, number, 0);
     let detail = Label::tr_args(
         if timed_out {
             "dm.dndclasses.roll.timed_out"

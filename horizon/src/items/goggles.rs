@@ -357,16 +357,15 @@ struct GogglesPart;
 
 #[mod_api::horizon_part]
 impl ItemPart for GogglesPart {
-    fn tooltip(&self, _host: &dyn mod_api::ClientHost, event: &mut TooltipEvent<'_>) {
+    fn tooltip(&self, host: &dyn mod_api::ClientHost, event: &mut TooltipEvent<'_>) {
         if let Some(line) = crate::items::armor::made_for_line(&[DndRace::Gnome]) {
             event.lines.push((line, u32::MAX));
         }
-        // TODO(port): Java shows the description only with `FAConfig.showDescriptions()` (the mod config).
-        let desc = crate::items::colored(
-            Text::translate("item.dndclasses.tinkers_goggles.tooltip", vec![]),
-            "gray",
+        crate::items::config::append_description(
+            host,
+            "item.dndclasses.tinkers_goggles",
+            event.lines,
         );
-        event.lines.push((desc, u32::MAX));
     }
 }
 

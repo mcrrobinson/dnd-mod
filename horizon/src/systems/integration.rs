@@ -44,7 +44,6 @@ pub fn register() {
     rest::add_after_rest(after_rest);
     conditions::ticker::set_downed_source(downed::is_downed);
     downed::add_after_downed(end_conditions_on_downed);
-    conditions::immunities::set_boss_check(is_boss);
 
     // Rests: Hit Dice and the camp watch read the sheet.
     rest::hit_dice::set_con_modifier(|host, player| sheet::modifier(host, player, Ability::Con));
@@ -118,10 +117,6 @@ fn end_conditions_on_downed(host: &mut dyn ServerHost, player: PlayerRef, _damag
         EndReason::Downed,
         None,
     );
-}
-
-fn is_boss(_host: &mut dyn ServerHost, creature: Creature) -> bool {
-    creature.player.is_none() && crate::entities::boss::is_boss(creature.entity.id())
 }
 
 fn boss_danger(host: &mut dyn ServerHost, player: PlayerRef) -> Option<Text> {

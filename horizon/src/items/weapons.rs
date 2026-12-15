@@ -241,17 +241,28 @@ impl ItemPart for Sling {
     fn use_item(&self, host: HostSide, event: &mut UseItemEvent<'_>) -> Option<InteractionResult> {
         sling(host, event, self.damage, self.cooldown)
     }
+    // Only the Kobold Sling (Java `KoboldSlingItem.appendTooltip`).
+    fn tooltip(&self, host: &dyn mod_api::ClientHost, event: &mut TooltipEvent<'_>) {
+        description(host, KOBOLD_SLING, event);
+    }
 }
 
-/// The "Made for ..." line on a racial weapon.
-struct RacialWeapon(&'static [DndRace]);
+/// The item's description, when the config shows them (Java `ArmorTooltips.appendDescription`).
+fn description(host: &dyn mod_api::ClientHost, item: &str, event: &mut TooltipEvent<'_>) {
+    let key = format!("item.{}", item.replacen(':', ".", 1));
+    super::config::append_description(host, &key, event.lines);
+}
+
+/// The "Made for ..." line on a racial weapon, then its description.
+struct RacialWeapon(&'static [DndRace], &'static str);
 
 #[mod_api::horizon_part]
 impl ItemPart for RacialWeapon {
-    fn tooltip(&self, _host: &dyn mod_api::ClientHost, event: &mut TooltipEvent<'_>) {
+    fn tooltip(&self, host: &dyn mod_api::ClientHost, event: &mut TooltipEvent<'_>) {
         if let Some(line) = armor::made_for_line(self.0) {
             event.lines.push((line, u32::MAX));
         }
+        description(host, self.1, event);
     }
 }
 
@@ -263,23 +274,24 @@ impl ItemPart for HalflingSling {
     fn use_item(&self, host: HostSide, event: &mut UseItemEvent<'_>) -> Option<InteractionResult> {
         sling(host, event, HALFLING_SLING_DAMAGE, HALFLING_SLING_COOLDOWN)
     }
-    fn tooltip(&self, _host: &dyn mod_api::ClientHost, event: &mut TooltipEvent<'_>) {
+    fn tooltip(&self, host: &dyn mod_api::ClientHost, event: &mut TooltipEvent<'_>) {
         if let Some(line) = armor::made_for_line(&[DndRace::Halfling]) {
             event.lines.push((line, u32::MAX));
         }
+        description(host, HALFLING_SLING, event);
     }
 }
 
 pub fn register(r: &mut dyn mod_api::Registrar) {
     let longbow = r.item_key(ELVEN_LONGBOW);
     let _ = LONGBOW_KEY.set(longbow);
-    r.item_part(longbow, RacialWeapon(&[DndRace::Elf]));
+    r.item_part(longbow, RacialWeapon(&[DndRace::Elf], ELVEN_LONGBOW));
     let waraxe = r.item_key(DWARVEN_WARAXE);
-    r.item_part(waraxe, RacialWeapon(&[DndRace::Dwarf]));
+    r.item_part(waraxe, RacialWeapon(&[DndRace::Dwarf], DWARVEN_WARAXE));
     let greataxe = r.item_key(ORCISH_GREATAXE);
-    r.item_part(greataxe, RacialWeapon(&[DndRace::HalfOrc]));
+    r.item_part(greataxe, RacialWeapon(&[DndRace::HalfOrc], ORCISH_GREATAXE));
     let repeater = r.item_key(GNOMISH_REPEATER);
-    r.item_part(repeater, RacialWeapon(&[DndRace::Gnome]));
+    r.item_part(repeater, RacialWeapon(&[DndRace::Gnome], GNOMISH_REPEATER));
     let halfling = r.item_key(HALFLING_SLING);
     r.item_part(halfling, HalflingSling);
     let kobold = r.item_key(KOBOLD_SLING);

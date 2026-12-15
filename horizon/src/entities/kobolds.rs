@@ -351,7 +351,7 @@ fn kind_of(id: u32) -> Option<Kind> {
 
 /// Kobolds never hurt each other.
 fn on_incoming(_level: &mut dyn LevelRandomHost, e: &mut LivingIncomingDamageEvent<'_>) {
-    if e.source.causing > 0 && is_kobold(e.source.causing as u32) {
+    if e.entity > 0 && is_kobold(e.entity as u32) && e.source.causing > 0 && is_kobold(e.source.causing as u32) {
         e.cancelled = true;
     }
 }

@@ -66,9 +66,8 @@ pub fn is_boss_minion(host: &dyn ServerHost, entity: EntityRef) -> bool {
 
 /// Whether a Lich death is its soul fleeing to the phylactery, not its final death
 /// (Java `LichEntity.soulFled()`).
-// TODO(merge): entities — the Lich's soul-fled state.
-pub fn lich_soul_fled(_host: &dyn ServerHost, _entity: EntityRef) -> bool {
-    false
+pub fn lich_soul_fled(_host: &dyn ServerHost, entity: EntityRef) -> bool {
+    crate::entities::lich::soul_fled(entity.id())
 }
 
 /// The owner of a tamed pet, so its kills credit the player.

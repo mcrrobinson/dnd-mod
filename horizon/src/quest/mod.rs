@@ -242,9 +242,8 @@ pub fn on_kill(host: &mut dyn ServerHost, killer: PlayerId, killed: mod_api::Ent
     let pos = killed.block_position(host).unwrap_or([0, 0, 0]);
     let mob_pos = killed.position(host).unwrap_or([0.0; 3]);
     let mut kinds = vec![kind.to_owned()];
-    // TODO(merge): entities — a phylactery smashed while its Lich reforms also counts as the Lich
-    // (`PhylacteryEntity.isReforming`).
-    if kind == "dndclasses:phylactery" && killed.tags(host).unwrap_or_default().iter().any(|t| t == "dndclasses.reforming") {
+    // A phylactery smashed while its Lich reforms also counts as the Lich (`PhylacteryEntity.isReforming`).
+    if kind == "dndclasses:phylactery" && crate::entities::lich::is_reforming(killed.id()) {
         kinds.push("dndclasses:lich".to_owned());
     }
     for as_kind in kinds {

@@ -10,7 +10,6 @@
 use mod_api::{
     AttributeModifier, AttributeOperation, BossBarColor, BossBarOverlay, Compound, EntityPart, EntityRef,
     GeneralEntityTickEvent, GoalRegistrar, Identifier, LivingRef, ModifierLifetime, ServerHost, SpawnReason,
-    Tag,
 };
 
 use crate::entities::boss::{self, BossFight, Phase};
@@ -257,24 +256,10 @@ fn spit_fire(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef) {
     for _ in 0..SPIT_VOLLEY {
         let dir = [dx + gaussian() * spread, dy, dz + gaussian() * spread];
         let at = [p[0] + dx / distance * 1.5, mouth_y, p[2] + dz / distance * 1.5];
-        summon_fireball(host, &dimension, at, dir, me);
+        // `new SmallFireballEntity(world, owner, dx, dy, dz)`
+        c::summon_hurting_projectile(host, &dimension, "minecraft:small_fireball", at, dir, me, Compound::new());
     }
     c::sound(host, me, "minecraft:entity.blaze.shoot", 2.0, 0.6);
-}
-
-/// `new SmallFireballEntity(world, owner, dx, dy, dz)`: heading along `dir` at the vanilla
-/// acceleration power (0.1).
-fn summon_fireball(host: &mut dyn ServerHost, dimension: &str, at: [f64; 3], dir: [f64; 3], owner: EntityRef) {
-    let len = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).sqrt().max(1.0e-9);
-    let motion: Vec<Tag> = dir.iter().map(|d| Tag::Double((d / len * 0.1).to_bits())).collect();
-    let mut nbt = Compound::new();
-    nbt.insert("Motion".into(), Tag::List(motion));
-    nbt.insert("acceleration_power".into(), Tag::Double(0.1f64.to_bits()));
-    if let Some(id) = host.summon(dimension, "minecraft:small_fireball", at, nbt)
-        && let Some(ball) = host.entity(id).and_then(|e| host.projectile(e))
-    {
-        ball.set_owner(host, Some(owner));
-    }
 }
 
 fn gaussian() -> f64 {

@@ -242,7 +242,7 @@ pub mod systems {
 pub fn register() {
     use crate::d20::label::Label;
     use crate::d20::study::register_weakness;
-    use crate::entities::{beasts, kobolds, underdark};
+    use crate::entities::{beasts, kobolds, lich, underdark};
 
     register_weakness(
         beasts::owlbear::ID,
@@ -256,6 +256,15 @@ pub fn register() {
         register_weakness(kind, Label::tr("study.dndclasses.weakness.kobold"));
     }
     register_weakness(kobolds::DRAGONSHIELD, Label::tr("study.dndclasses.weakness.kobold_dragonshield"));
+    register_weakness(lich::LICH, Label::tr("study.dndclasses.weakness.phylactery"));
+    register_weakness(
+        lich::LICH,
+        Label::tr_args(
+            "study.dndclasses.weakness.necromancer",
+            vec![Label::literal(((lich::NECROMANCER_DAMAGE_BONUS - 1.0) * 100.0).round().to_string())],
+        ),
+    );
+    lich::register_saves();
     crate::d20::conditions::immunities::set_boss_check(|_host, c| crate::entities::boss::is_boss(c.entity.id()));
     crate::d20::feats::set_boss_fight_near(|host, player| crate::entities::boss::fight_near(host, player).is_some());
 }

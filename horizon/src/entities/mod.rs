@@ -14,6 +14,7 @@ pub mod common;
 pub mod geo;
 pub mod goblins;
 pub mod kobolds;
+pub mod lich;
 pub mod interop;
 pub mod underdark;
 
@@ -43,6 +44,8 @@ const SPECS: &[&MobSpec] = &[
     &kobolds::SLINGER_SPEC,
     &kobolds::TRAPMAKER_SPEC,
     &kobolds::DRAGONSHIELD_SPEC,
+    &lich::LICH_SPEC,
+    &lich::PHYLACTERY_SPEC,
 ];
 
 fn spec(kind: &str) -> Option<&'static MobSpec> {
@@ -75,6 +78,7 @@ pub fn client_tick(host: &mut dyn ClientHost) {
 pub fn entity_join(host: &mut dyn ServerHost, event: &mut EntityJoinLevelEvent<'_>) {
     goblins::note_entity(event.entity, event.kind, true);
     kobolds::note_entity(event.entity, event.kind, true);
+    lich::note_entity(host, event.entity, event.kind, true);
     if event.kind == "minecraft:marker" {
         boss::structures::note_marker(host, event.entity, true);
     }
@@ -93,6 +97,7 @@ pub fn entity_leave(host: &mut dyn ServerHost, event: &mut EntityLeaveLevelEvent
     interop::d20::forget_holder(event.entity);
     goblins::note_entity(event.entity, event.kind, false);
     kobolds::note_entity(event.entity, event.kind, false);
+    lich::note_entity(host, event.entity, event.kind, false);
     if event.kind == "minecraft:marker" {
         boss::structures::note_marker(host, event.entity, false);
     }
@@ -157,7 +162,7 @@ pub fn experience_drop(host: &mut dyn ServerHost, event: &mut LivingExperienceDr
     if let Some(spec) = spec(event.kind)
         && event.original > 0
     {
-        event.amount = spec.xp;
+        event.amount = lich::experience(event.kind, event.entity).unwrap_or(spec.xp);
     }
     if no_drops(event.kind, event.entity) || host.entity(event.entity).is_some_and(|e| boss::minions::gives_nothing(host, e)) {
         event.amount = 0;
@@ -240,9 +245,13 @@ pub fn grapple_holding(holder: u32, victim: u32) -> bool {
         || underdark::mind_flayer::is_holding(holder, victim)
 }
 
-/// `Hooks::projectile_impact`: sling stones and the Kobold Dragonshield's shield.
+/// `Hooks::projectile_impact`: sling stones, the Kobold Dragonshield's shield and Lich bolts.
 pub fn projectile_impact(host: &mut dyn ServerHost, event: &mod_api::ProjectileImpactEvent<'_>) -> Flow {
-    if kobolds::projectile_impact(host, event) { Flow::Cancel } else { Flow::Continue }
+    if kobolds::projectile_impact(host, event) || lich::projectile_impact(host, event) {
+        Flow::Cancel
+    } else {
+        Flow::Continue
+    }
 }
 
 /// `Hooks::mob_spawned`: natural kobold packs.

@@ -507,6 +507,10 @@ What the converted resources and JSON declarations can't express yet. The per-id
 - **Magmamuncher**: no `SitGoal`/`FollowOwnerGoal`/owner target goals in the goal spec (inert, as the Java never
   tames one); the wolf template's bone taming is refused through `entity_interact`. The Alpha's tint
   (`getRenderColor`) has no colour multiplier in the geo draw.
+- **Lich**: no custom-name read on a live entity, so a named Lich reforms unnamed. The phylactery can't be made
+  unpushable or immune to effects (no per-entity push/effect control); it only shrugs off environmental damage. The
+  Lich's Necromancer-first target selector runs in the tick (no target predicate in the goal spec). The consecrated
+  altar (`DESECRATED_ALTAR.consecratedNear`) waits on obstacles (`TODO(merge)` in `entities/lich.rs`).
 ## classes
 
 | Gap | Java | Port meanwhile |

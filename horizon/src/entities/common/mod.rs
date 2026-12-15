@@ -400,6 +400,31 @@ pub fn blink(
     false
 }
 
+/// Vanilla's `AbstractHurtingProjectile(type, owner, dir, level)` constructor: summons `kind` at
+/// `at`, heading along `dir` at the vanilla acceleration power (0.1), owned by `owner`. `extra`
+/// is merged into the spawn NBT (e.g. a wither skull's `dangerous`).
+pub fn summon_hurting_projectile(
+    host: &mut dyn ServerHost,
+    dimension: &str,
+    kind: &str,
+    at: [f64; 3],
+    dir: [f64; 3],
+    owner: EntityRef,
+    extra: mod_api::Compound,
+) -> Option<u32> {
+    use mod_api::Tag;
+    let len = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).sqrt().max(1.0e-9);
+    let motion: Vec<Tag> = dir.iter().map(|d| Tag::Double((d / len * 0.1).to_bits())).collect();
+    let mut nbt = extra;
+    nbt.insert("Motion".into(), Tag::List(motion));
+    nbt.insert("acceleration_power".into(), Tag::Double(0.1f64.to_bits()));
+    let id = host.summon(dimension, kind, at, nbt)?;
+    if let Some(projectile) = host.entity(id).and_then(|e| host.projectile(e)) {
+        projectile.set_owner(host, Some(owner));
+    }
+    Some(id)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -16,6 +16,7 @@ pub mod freeze;
 pub mod guard;
 pub mod loot;
 pub mod narration;
+pub mod rollcall;
 pub mod snbt;
 
 use std::sync::Mutex;
@@ -361,6 +362,7 @@ pub fn overworld_tick(host: &mut dyn ServerHost) {
 
 pub fn server_stopped() {
     guard::clear();
+    rollcall::server_stopped();
     LOADED.store(false, Ordering::Relaxed);
     *STATE.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
@@ -368,6 +370,7 @@ pub fn server_stopped() {
 pub fn server_tick(host: &mut dyn ServerHost, tick: u64) {
     guard::refresh(host);
     freeze::tick(host, tick);
+    rollcall::tick(host, tick);
     if tick.is_multiple_of(20) {
         // Game mode changes reset abilities and silence; put the veil's back.
         for p in host.players().server_players() {

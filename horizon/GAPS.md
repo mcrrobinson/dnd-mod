@@ -624,6 +624,16 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 - **Selectors in free text** (Java `/dm narrate @a[distance=..20] ...`): no selector parser for a greedy text
   argument; `/dm narrate|title to <players> <text>` takes the audience as its own argument. Titles go through
   `/title` (no title call on a player).
+### DM roll calls
+
+- **Roll prompt on the d20 HUD** (Java `DiceRollHud` prompt and the roll key Y, `roll_prompt`/`roll_answer`
+  packets; `TODO(merge): d20`): d20's HUD has no prompt, so the call is a chat card with a [Roll] button running
+  `/dmroll`; the server still rolls (on the main d20 panel), and rolls for the player after 20 s.
+- **`/dm apply` permission**: the command runs through `execute as <player> at @s run ...` with the server's
+  permission rather than the DM's level.
+- **`/dm roll` options**: fixed `adv|dis`, `secret`, `auto` words in that order (no greedy option text with
+  suggestions).
+
 ### goblin raids
 
 - **Settlement bounds and pieces** (Java `Settlement.find` from `StructureStart.getBoundingBox`, piece boxes):

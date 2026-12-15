@@ -268,6 +268,9 @@ pub fn register() {
     crate::entities::beholder::register_saves();
     crate::entities::medusa::register_saves();
     register_weakness(crate::entities::medusa::ID, Label::tr("study.dndclasses.weakness.medusa"));
+    for kind in crate::entities::settlement::duergar::KINDS {
+        register_weakness(kind, Label::tr("study.dndclasses.weakness.duergar"));
+    }
     underdark::drow::register();
     crate::d20::lockpicking::on_opened(|host, player, pos| {
         let block = player
@@ -276,7 +279,7 @@ pub fn register() {
             .and_then(|l| l.block_state(host, pos))
             .and_then(|s| host.block_state_string(s))
             .unwrap_or_default();
-        crate::entities::settlement::dwarves::offence(host, player, pos, &block, crate::entities::settlement::dwarves::Offence::Open);
+        crate::entities::settlement::grudges::offence(host, player, pos, &block, crate::entities::settlement::grudges::Offence::Open);
     });
     crate::obstacles::arcane_seal::set_anti_magic(crate::entities::beholder::anti_magic_blocks);
     crate::d20::conditions::immunities::set_boss_check(|_host, c| crate::entities::boss::is_boss(c.entity.id()));

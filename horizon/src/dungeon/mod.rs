@@ -300,8 +300,10 @@ fn on_cleared(host: &mut dyn ServerHost, level: LevelRef, state: &DungeonState, 
     crate::music::dungeon_sting(host, &ids, crate::music::STING_DUNGEON_CLEARED);
     let dim = dim_of(host, level);
     crate::tavern::dungeon::on_cleared(host, &dim, state.start_key, &ids);
-    // TODO(merge): entities — `DwarfGrudges.onDungeonCleared` (a cleared Dwarven Ruin earns the dwarves'
-    // reputation and calms the nearest fortress).
+    let b = &state.bounds;
+    let centre = [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2];
+    let ruin = state.theme == Theme::DwarvenRuin;
+    crate::entities::settlement::grudges::on_dungeon_cleared(host, level, ruin, centre, participants);
     crate::raid::on_dungeon_cleared(host, level, state, participants);
 }
 

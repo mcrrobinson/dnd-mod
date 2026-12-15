@@ -225,7 +225,7 @@ impl<'a> Eb<'a> {
 }
 
 /// The `dndclasses:home` attachment settlement NPCs read (Java `SettlementNpcEntity.setHome(home[, range])`).
-// TODO(merge): entities — SettlementNpcEntity (elves, tieflings) reads `home` {pos, range?}.
+// Read by `entities::settlement::folk` (elves, Tieflings).
 pub fn home_attachment(nbt: &mut Nbt, home: Pos, range: Option<i32>) {
     let mut value = Nbt::compound().with("pos", Nbt::pos(home));
     if let Some(range) = range {

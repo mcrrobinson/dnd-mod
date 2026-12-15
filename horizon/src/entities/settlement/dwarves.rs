@@ -113,6 +113,8 @@ struct Saved {
     initialised: bool,
     variant: i32,
     anger: Anger,
+    /// Game time of the last save, for `FortressForgiveness.forgivenSince`.
+    saved_at: i64,
 }
 
 static SAVED: AttachmentType<Saved> = AttachmentType {
@@ -124,6 +126,7 @@ static SAVED: AttachmentType<Saved> = AttachmentType {
             let mut c = Compound::new();
             c.insert("Init".into(), Tag::Byte(s.initialised as i8));
             c.insert("Variant".into(), Tag::Int(s.variant));
+            c.insert("SavedAt".into(), Tag::Long(s.saved_at));
             s.anger.write(&mut c);
             Ok(c)
         },
@@ -135,6 +138,10 @@ static SAVED: AttachmentType<Saved> = AttachmentType {
                     _ => 0,
                 },
                 anger: Anger::read(c),
+                saved_at: match c.get(&"SavedAt".into()) {
+                    Some(Tag::Long(t)) => *t,
+                    _ => 0,
+                },
             })
         },
     }),
@@ -347,6 +354,13 @@ fn on_join(host: &mut dyn ServerHost, me: EntityRef, _fresh: bool) {
         mob.set_can_open_doors(host, true);
         mob.set_can_pass_doors(host, true);
     }
+    // `FortressForgiveness`: a grudge held when last saved, against a player the fortress has forgiven since.
+    if let (Some(u), Some(pos)) = (saved.anger.angry_at, me.block_position(host))
+        && super::grudges::forgiven_since(host, pos, u, saved.saved_at)
+    {
+        saved.anger.stop();
+        let _ = SAVED.set(host, Holder::Entity(me.id()), saved.clone());
+    }
     BRAINS.with(me.id(), |d| {
         d.loaded = true;
         d.anger = saved.anger;
@@ -357,6 +371,7 @@ fn on_join(host: &mut dyn ServerHost, me: EntityRef, _fresh: bool) {
 fn save(host: &mut dyn ServerHost, me: EntityRef) {
     let mut saved = SAVED.get(host, Holder::Entity(me.id())).unwrap_or_default();
     saved.anger = BRAINS.read(me.id(), |d| d.anger);
+    saved.saved_at = c::game_time(host, me);
     let _ = SAVED.set(host, Holder::Entity(me.id()), saved);
 }
 

@@ -17,6 +17,7 @@ pub mod goblins;
 pub mod kobolds;
 pub mod lich;
 pub mod medusa;
+pub mod rest_seat;
 pub mod settlement;
 pub mod interop;
 pub mod underdark;
@@ -62,6 +63,20 @@ const SPECS: &[&MobSpec] = &[
     &underdark::drow::ELITE_SPEC,
     &underdark::drow::MATRON_SPEC,
     &settlement::dwarves::SPEC,
+    &settlement::elves::WOOD_ELF_SPEC,
+    &settlement::elves::FLETCHER_SPEC,
+    &settlement::elves::SPEAKER_SPEC,
+    &settlement::elves::WARDEN_SPEC,
+    &settlement::hobbits::SPEC,
+    &settlement::tieflings::EXILE_SPEC,
+    &settlement::tieflings::PACTBROKER_SPEC,
+    &settlement::folk::GNOME_SPEC,
+    &settlement::dragonborn::ELDER_SPEC,
+    &settlement::dragonborn::TEMPLAR_SPEC,
+    &settlement::duergar::SOLDIER_SPEC,
+    &settlement::duergar::ARBALESTER_SPEC,
+    &settlement::duergar::FACTOR_SPEC,
+    &settlement::duergar::TASKMASTER_SPEC,
 ];
 
 fn spec(kind: &str) -> Option<&'static MobSpec> {
@@ -72,6 +87,7 @@ fn spec(kind: &str) -> Option<&'static MobSpec> {
 pub fn register(r: &mut dyn Registrar) {
     common::register_particles(r);
     interop::register();
+    rest_seat::register();
     for f in SPECS.iter().filter_map(|s| s.register) {
         f(r);
     }
@@ -98,6 +114,7 @@ pub fn entity_join(host: &mut dyn ServerHost, event: &mut EntityJoinLevelEvent<'
     settlement::orcs::note_entity(event.entity, event.kind, true);
     underdark::drow::note_entity(event.entity, event.kind, true);
     settlement::dwarves::note_entity(event.entity, event.kind, true);
+    settlement::folk::note_entity(event.entity, event.kind, true);
     if event.kind == "minecraft:marker" {
         boss::structures::note_marker(host, event.entity, true);
     }
@@ -120,6 +137,7 @@ pub fn entity_leave(host: &mut dyn ServerHost, event: &mut EntityLeaveLevelEvent
     settlement::orcs::note_entity(event.entity, event.kind, false);
     underdark::drow::note_entity(event.entity, event.kind, false);
     settlement::dwarves::note_entity(event.entity, event.kind, false);
+    settlement::folk::note_entity(event.entity, event.kind, false);
     if event.kind == "minecraft:marker" {
         boss::structures::note_marker(host, event.entity, false);
     }
@@ -162,6 +180,11 @@ pub fn damage_post(_level: &mut dyn LevelRandomHost, event: &mut LivingDamagePos
 /// `Hooks::living_death`.
 pub fn living_death(host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>) -> Flow {
     kobolds::on_any_death(host, event.kind, event.source.causing);
+    if event.source.causing > 0
+        && let Some(killed) = host.entity(event.entity)
+    {
+        settlement::grudges::on_kill(host, killed, event.source.causing as u32);
+    }
     if let Some(f) = spec(event.kind).and_then(|s| s.prevent_death)
         && let Some(e) = host.entity(event.entity)
         && f(host, e, event.source.damage_type)
@@ -215,6 +238,7 @@ pub fn server_tick(host: &mut dyn ServerHost) {
     boss::structures::tick(host);
     kobolds::server_tick(host);
     underdark::drow::server_tick(host);
+    rest_seat::server_tick(host);
 }
 
 /// `Hooks::music`: boss fight tracks.
@@ -228,6 +252,8 @@ pub fn server_stopped() {
     common::melee::clear();
     interop::d20::clear_holders();
     settlement::orcs::clear();
+    settlement::tieflings::clear();
+    rest_seat::clear();
     underdark::drow::clear();
     for clear in SPECS.iter().filter_map(|s| s.clear) {
         clear();
@@ -260,6 +286,14 @@ pub fn interact(host: mod_api::HostSide<'_>, event: &mut mod_api::EntityInteract
             settlement::dwarves::interact(host, dwarf, player, event.hand, event.stack);
         }
         return Some(mod_api::InteractionResult::Consume);
+    }
+    if let Some(answer) = settlement_interact(&host, event) {
+        if let mod_api::HostSide::Server(host) = host
+            && let (Some(npc), Some(player)) = (host.entity(event.entity as u32), host.players().acting_player())
+        {
+            settlement_interact_server(host, npc, player, event);
+        }
+        return Some(answer);
     }
     if settlement::orcs::Kind::of(event.kind).is_some() {
         // The `wandering_trader` template would open its own trades: an orc's click is always consumed.
@@ -310,17 +344,57 @@ pub fn player_destroyed_block(host: &mut dyn ServerHost, event: &mod_api::Player
         return;
     };
     let block = host.block_state_string(event.state).unwrap_or_default();
-    settlement::dwarves::offence(host, player, event.pos, &block, settlement::dwarves::Offence::Break);
+    settlement::grudges::offence(host, player, event.pos, &block, settlement::grudges::Offence::Break);
 }
 
-/// `Hooks::right_click_block` (server): a chest or barrel opened in sight of a dwarf.
-pub fn use_block(host: &mut dyn ServerHost, player: u128, pos: [i32; 3], sneaking_with_item: bool) {
-    if let Some(player) = host.player(player) {
-        settlement::dwarves::on_use_block(host, player, pos, sneaking_with_item);
+/// `Hooks::right_click_block` (server): a chest or barrel opened in sight of a settlement's folk, or fire set
+/// in an enclave.
+pub fn use_block(host: &mut dyn ServerHost, player: u128, pos: [i32; 3], sneaking_with_item: bool, held: Option<&mod_api::ItemStack>) {
+    let Some(player) = host.player(player) else {
+        return;
+    };
+    settlement::grudges::on_use(host, player, pos, held);
+    if !sneaking_with_item
+        && let Some(level) = player.entity().level(host)
+    {
+        let block = level.block_state(host, pos).and_then(|s| host.block_state_string(s)).unwrap_or_default();
+        settlement::grudges::offence(host, player, pos, &block, settlement::grudges::Offence::Open);
     }
+}
+
+/// `Hooks::right_click_item` (server): a lava bucket emptied in an enclave.
+pub fn use_item(host: &mut dyn ServerHost, player: u128, held: Option<&mod_api::ItemStack>) {
+    if let Some(player) = host.player(player)
+        && let Some(pos) = player.entity().block_position(host)
+    {
+        settlement::grudges::on_use(host, player, pos, held);
+    }
+}
+
+/// A settlement NPC's click: what the client and server both answer (the template's own trades never open).
+fn settlement_interact(_host: &mod_api::HostSide<'_>, event: &mod_api::EntityInteractEvent<'_>) -> Option<mod_api::InteractionResult> {
+    settlement::folk::kind_of(event.kind).map(|_| mod_api::InteractionResult::Consume)
+}
+
+fn settlement_interact_server(
+    host: &mut dyn ServerHost,
+    npc: mod_api::EntityRef,
+    player: mod_api::PlayerRef,
+    event: &mod_api::EntityInteractEvent<'_>,
+) {
+    if event.kind == settlement::hobbits::ID {
+        let empty = event.stack.is_none_or(|s| s.count() == 0);
+        settlement::hobbits::interact(host, npc, player, event.hand, empty);
+    }
+    // TODO(merge): the merchants' trades (`NpcMerchant`: elf Fletcher and Speaker, Pactbroker, Gnome Tinker,
+    // Dragonborn Elder, Duergar Factor) aren't offered yet; the click is consumed so the `wandering_trader`
+    // template's own random trades never open.
 }
 
 /// `Hooks::mob_spawned`: natural kobold packs.
 pub fn mob_spawned(host: &mut dyn ServerHost, event: &mod_api::MobSpawnedEvent<'_>) {
     kobolds::mob_spawned(host, event.dimension, event.kind, event.pos, event.natural);
+    if event.natural && settlement::duergar::KINDS.contains(&event.kind) {
+        settlement::duergar::mark_natural_at(host, event.kind, event.pos);
+    }
 }

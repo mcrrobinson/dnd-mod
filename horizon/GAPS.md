@@ -539,6 +539,36 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
   audience wait for magic/campaign. The hoard rules cover chests, barrels, gold blocks and coin piles opened,
   picked or broken in sight; kin rooms where a dwarf player may open chests freely aren't checked, and the day's
   warning is kept in memory. No `LongDoorInteractGoal`/`GoToWalkTargetGoal` (doors open through the navigation).
+- **Settlement folk** (`entities/settlement/folk.rs`: elves, hobbits, Tieflings, Gnome Tinker, Dragonborn, duergar): the
+  `wandering_trader` template has no attack damage, so guards' blows are the Java attribute plus the weapon's modifier,
+  dealt by the part (no Strength from the Taskmaster's Drive in the blow). No `Monster` target filter or entity type tags
+  (hostiles and `#dndclasses:duergar_enemies` are listed; dormant mimics aren't told apart). No `setTarget` override:
+  a refused target is dropped the next tick. `FleeEntityGoal` with a predicate (players Hostile with the faction) is a
+  mod goal fed by a 10-tick scan; no `LongDoorInteractGoal`/`GoToWalkTargetGoal`. No equipment drop chances, no
+  enchanted or dyed stacks built in code (the Warden's Power I bow and green leathers), no item-crumb particle for the
+  hobbits' nibble. No racial humanoid renderer: they draw as the template (variants are rolled and saved).
+- **Elf Warden**: no `MoveControl.strafeTo`; it steps sideways (and back when too close) between shots.
+- **Duergar**: Enlarge raises the `minecraft:scale` and knockback resistance bases and puts them back (no attribute
+  modifiers); the melee goal's reach doesn't grow with Enlarge (the reach is a plain fn of widths). Invisibility's
+  retreat is a straight run away (no `NoPenaltyTargeting`). Duergar Resilience halves a poison the tick after it lands
+  (no effect-added hook on a mod mob's part). `MobSpawnedEvent` names no entity, so a natural patrol is matched by kind
+  and position. Hold duergar chests/forge rooms aren't watched (see the laws below).
+- **Dragonborn Templar**: `DragonSaves.isUnaffected` (immunity by damage type tag) isn't readable, so every victim
+  saves and is hit; the breath's cone visuals are a line of the colour's particles (the player Breath Weapon's
+  visuals take a player).
+- **Settlement merchants** (Fletcher, Speaker, Pactbroker, Gnome Tinker, Dragonborn Elder, Duergar Factor): `NpcMerchant`
+  (offers per tier, kin stocks, daily restock, the Pactbroker's bargains, the Factor's maps) isn't ported; their click
+  is consumed so the template's random trades never open. The merchants API can set a wandering-trader template's
+  offers, so this is a port job, not an API gap.
+- **Settlement laws** (`entities/settlement/grudges.rs`): `RacialHomes.Visit.pieceAt`/`inHearth` need a start's piece
+  kinds at a position, which `structures_at` doesn't give (only `in_piece`). So `TempleLaw` (statues, breath altars,
+  reliquary) and `OrcLaw` (the Longhouse hoard) aren't enforced, Sylvan Law's tree check takes any enclave piece's
+  box and its Heart Tree chest isn't watched, the Duergar Law watches only Greysteel hold-wide, and the goblin camp's
+  chest rule takes any chest in a camp piece. The kin warnings' day is kept in memory (a restart forgets it).
+  `FortressForgiveness` is one server-wide attachment (`Holder::Level`), not per level.
+- **Rest seat** (`entities/rest_seat.rs`, Java `RestSeatEntity`): no code-registered entity types, so the seat is an
+  invisible, invulnerable marker armour stand (not saved); the rider sits at the armour stand's passenger height, and
+  vanilla's sneak-to-dismount can't be turned off (`RestSeatDismountMixin`), so any sneak gets up and ends the rest.
 - **`sling_stone`**: the SDK has no code-registered entity types (only entity parts on declared types), so the
   Halfling Sling's and kobold slingers' stone can't be registered from code yet; `TODO(horizon-api)`.
 ## classes

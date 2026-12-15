@@ -75,7 +75,7 @@ pub fn attach(nbt: &mut Nbt, name: &str, value: Nbt) {
 
 /// Gives a mob a home it keeps within `range` blocks of (Java `MobEntity.setHome` / `setPositionTarget`), as the
 /// `dndclasses:home` attachment `{pos: [x, y, z], range}`.
-// TODO(merge): entities — the mobs' AI reads this attachment to restrict their wandering.
+// Read by `entities::common::placed::home` (the settlement folk keep to it).
 pub fn home(nbt: &mut Nbt, pos: Pos, range: i32) {
     attach(
         nbt,

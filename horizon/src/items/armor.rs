@@ -180,15 +180,19 @@ const APPLY_ARMOR_EFFECTS: bool = true;
 
 /// The wearer's race for racial gear (Java `RaceLifecycle.activeRaceOf`, which honours the
 /// `dndRaces` game rule).
-// TODO(merge): classes — use the races package's active race (game rule aware).
 fn active_race(host: &mut dyn ServerHost, player: PlayerRef) -> DndRace {
-    CHARACTER.get(host, Holder::Player(player.uuid())).map(|c| c.race).unwrap_or_default()
+    crate::systems::lifecycle::active_race_of(host, player)
 }
 
 /// The Dragonborn's ancestry (Java `RaceLifecycle.ancestryOf`).
-// TODO(merge): classes — the races package owns the ancestry attachment.
-fn ancestry(_host: &mut dyn ServerHost, _player: PlayerRef) -> Ancestry {
-    Ancestry::None
+fn ancestry(host: &mut dyn ServerHost, player: PlayerRef) -> Ancestry {
+    use crate::systems::class_info::DragonAncestry as D;
+    match crate::systems::lifecycle::ancestry_of(host, player.uuid()) {
+        D::Ember => Ancestry::Ember,
+        D::Frost => Ancestry::Frost,
+        D::Storm => Ancestry::Storm,
+        D::None => Ancestry::None,
+    }
 }
 
 /// The server player tick: applies the worn set's effects and refreshes the gear cache.

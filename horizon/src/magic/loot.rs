@@ -199,41 +199,26 @@ pub fn loot_function(kind: &str, json: &Value, stack: &mut LootStack) {
     let params = parse(json);
     // Unknown items (not a def, mod armor or vanilla gear) still get a tier, as in the Java.
     let item_id = id_of(stack.item).unwrap_or("");
+    edit_custom_data(stack, |scratch| {
+        apply(item_id, scratch, params.tier, params.plus, params.identified);
+        roll_curse(item_id, scratch, params.curse_chance, params.identified, roll(), f64::from(roll()));
+    });
+}
+
+/// Runs `f` on a scratch stack carrying the loot stack's custom data, then writes that data back
+/// (loot functions see a `LootStack`, not an `ItemStack`).
+pub fn edit_custom_data(stack: &mut LootStack, f: impl FnOnce(&mut ItemStack)) {
     let mut scratch = ItemStack::of(stack.item);
-    let existing = stack
-        .components
-        .iter()
-        .rev()
-        .find(|(id, _)| id == "minecraft:custom_data")
-        .cloned();
+    let existing = stack.components.iter().rev().find(|(id, _)| id == "minecraft:custom_data").cloned();
     if let Some((_, Some(tag))) = existing {
         let mut patch = Compound::new();
         patch.insert("minecraft:custom_data".into(), tag);
         let _ = scratch.apply_components(&patch);
     }
-    apply(
-        item_id,
-        &mut scratch,
-        params.tier,
-        params.plus,
-        params.identified,
-    );
-    roll_curse(
-        item_id,
-        &mut scratch,
-        params.curse_chance,
-        params.identified,
-        roll(),
-        f64::from(roll()),
-    );
+    f(&mut scratch);
     let custom = crate::items::stack::component(&scratch, "minecraft:custom_data").cloned();
-    stack
-        .components
-        .retain(|(id, _)| id != "minecraft:custom_data");
-    stack.components.push((
-        "minecraft:custom_data".into(),
-        custom.or(Some(Tag::Compound(Compound::new()))),
-    ));
+    stack.components.retain(|(id, _)| id != "minecraft:custom_data");
+    stack.components.push(("minecraft:custom_data".into(), custom.or(Some(Tag::Compound(Compound::new())))));
 }
 
 // --- placements (design 3.7 sources and 3.8 pools) ---
@@ -568,8 +553,7 @@ fn pool_json(p: &Placement) -> Value {
             Named(item) => {
                 let mut functions = vec![];
                 if item == "dndclasses:sending_stone" {
-                    // Always a pair: a stack of 2 sharing one pair id. TODO(merge): the sending
-                    // stones themselves (magic wondrous items) register this function.
+                    // Always a pair: a stack of 2 sharing one pair id (`wondrous::sending`).
                     functions.push(json!({ "function": "dndclasses:sending_stone_pair" }));
                 }
                 functions.push(magic_function(identified));
@@ -590,6 +574,62 @@ fn pool_json(p: &Placement) -> Value {
     json!({ "rolls": 1, "conditions": conditions, "entries": entries })
 }
 
+// --- boss and monster drops (Java `BossItemDrops`) ---
+
+/// (mob, item, chance, chance per Looting level): one pool each on `dndclasses:entities/<mob>`,
+/// needing a player kill, the item unidentified.
+pub const BOSS_DROPS: &[(&str, &str, f32, f32)] = &[
+    ("goblin_warlord", "dndclasses:warlords_warhorn", 0.35, 0.0),
+    ("magmamuncher_alpha", "dndclasses:heart_of_the_furnace", 0.20, 0.05),
+    ("lightning_chaser", "dndclasses:storm_chaser_boots", 0.12, 0.03),
+    ("wyvern", "dndclasses:wyvern_scale_cloak", 0.08, 0.0),
+    ("ember_wyvern", "dndclasses:wyvern_scale_cloak", 0.08, 0.0),
+    ("owlbear", "dndclasses:belt_of_owlbear_might", 0.08, 0.02),
+    ("mind_flayer", "dndclasses:tome_of_clear_thought", 0.08, 0.02),
+    ("frost_drake", "dndclasses:frostbrand", 0.10, 0.05),
+    ("lich", "dndclasses:mace_of_disruption", 0.25, 0.0),
+    ("lich", "dndclasses:phylactery_locket", 0.20, 0.0),
+    ("beholder", "dndclasses:eye_of_the_tyrant", 0.12, 0.03),
+    ("medusa", "dndclasses:gorgons_gaze", 0.25, 0.05),
+    // The Matron Mother always drops her Scourge; the Ancient Red Dragon its Scale Mail.
+    ("drow_matron", "dndclasses:matrons_scourge", 1.0, 0.0),
+    ("ancient_red_dragon", "dndclasses:red_dragon_scale_mail", 1.0, 0.0),
+    // Troll: only on its true (burned) death, since its table only rolls then.
+    ("troll", "dndclasses:periapt_of_wound_closure", 0.06, 0.02),
+];
+
+/// Java `RandomChanceWithLootingLootCondition(chance, perLooting)`: `chance + perLooting x level`.
+fn looting_chance(chance: f32, per_looting: f32) -> Value {
+    if per_looting == 0.0 {
+        return json!({ "condition": "minecraft:random_chance", "chance": chance });
+    }
+    json!({
+        "condition": "minecraft:random_chance_with_enchanted_bonus",
+        "enchantment": "minecraft:looting",
+        "unenchanted_chance": chance,
+        "enchanted_chance": {
+            "type": "minecraft:linear",
+            "base": chance + per_looting,
+            "per_level_above_first": per_looting
+        }
+    })
+}
+
+fn boss_pools(id: &str) -> Vec<Value> {
+    let Some(mob) = id.strip_prefix("dndclasses:entities/") else { return Vec::new() };
+    BOSS_DROPS
+        .iter()
+        .filter(|d| d.0 == mob)
+        .map(|&(_, item, chance, per)| {
+            json!({
+                "rolls": 1,
+                "conditions": [{ "condition": "minecraft:killed_by_player" }, looting_chance(chance, per)],
+                "entries": [{ "type": "minecraft:item", "name": item, "functions": [magic_function(false)] }]
+            })
+        })
+        .collect()
+}
+
 /// `loot_table_load`: appends this table's magic pools. Java skips vanilla tables a datapack
 /// replaced; the hook can't tell (see GAPS.md).
 pub fn loot_table_load(id: &str, table: &mut Value) {
@@ -597,6 +637,7 @@ pub fn loot_table_load(id: &str, table: &mut Value) {
         .iter()
         .filter(|p| table_id(p) == id)
         .map(pool_json)
+        .chain(boss_pools(id))
         .collect();
     if pools.is_empty() {
         return;
@@ -615,6 +656,16 @@ pub fn loot_table_load(id: &str, table: &mut Value) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn boss_drops_need_a_player_kill_and_scale_with_looting() {
+        let mut beholder = json!({});
+        loot_table_load("dndclasses:entities/beholder", &mut beholder);
+        let pools = beholder["pools"].as_array().unwrap();
+        let pool = pools.iter().find(|p| p["entries"][0]["name"] == "dndclasses:eye_of_the_tyrant").unwrap();
+        assert_eq!(pool["conditions"][1]["enchanted_chance"]["per_level_above_first"].as_f64().unwrap() as f32, 0.03);
+        assert_eq!(boss_pools("dndclasses:entities/lich").len(), 2);
+    }
 
     #[test]
     fn placements_build_pools() {

@@ -22,7 +22,7 @@ fn id(path: &str) -> Identifier {
 }
 
 /// The slot an armor piece's own `minecraft:armor` modifier applies in, if it has one.
-fn armor_slot(modifiers: &ItemAttributeModifiers) -> Option<EquipmentSlotGroup> {
+pub(crate) fn armor_slot(modifiers: &ItemAttributeModifiers) -> Option<EquipmentSlotGroup> {
     modifiers.iter().find_map(|m| {
         let slot = matches!(
             m.slot,
@@ -32,13 +32,13 @@ fn armor_slot(modifiers: &ItemAttributeModifiers) -> Option<EquipmentSlotGroup> 
     })
 }
 
-fn is_melee(modifiers: &ItemAttributeModifiers) -> bool {
+pub(crate) fn is_melee(modifiers: &ItemAttributeModifiers) -> bool {
     modifiers
         .iter()
         .any(|m| m.slot == EquipmentSlotGroup::MainHand && m.attribute.to_string() == "minecraft:attack_damage")
 }
 
-fn slot_name(slot: EquipmentSlotGroup) -> &'static str {
+pub(crate) fn slot_name(slot: EquipmentSlotGroup) -> &'static str {
     match slot {
         EquipmentSlotGroup::Feet => "feet",
         EquipmentSlotGroup::Legs => "legs",

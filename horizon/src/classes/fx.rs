@@ -42,6 +42,10 @@ const PARTICLES: &[&str] = &[
     "minecraft:crimson_spore",
     "minecraft:damage_indicator",
     "minecraft:sculk_soul",
+    super::particles::TRANSLUCENT_FLAME,
+    super::particles::DRAGON_FLAME,
+    super::particles::DRAGON_FROST,
+    super::particles::SPEECH_BUBBLE,
 ];
 
 fn keys() -> &'static OnceLock<HashMap<&'static str, ParticleKey>> {

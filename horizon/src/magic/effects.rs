@@ -43,6 +43,8 @@ pub const RING_SAVE_BONUS: i32 = 1;
 /// Ability floors for the d20 package: Amulet of Health CON 19, Belt of Owlbear Might STR 21.
 pub const AMULET_CON: i32 = 19;
 pub const BELT_STR: i32 = 21;
+pub const PIWAFWI: &str = "dndclasses:piwafwi";
+pub const PIWAFWI_STEALTH: i32 = 2;
 pub const PERIAPT_REGEN_SECONDS: i32 = 4;
 pub const HEART_IGNITE_SECONDS: i32 = 3;
 pub const HEART_WET_INTERVAL_SECONDS: i32 = 2;
@@ -105,6 +107,7 @@ const EFFECT_ITEMS: &[&str] = &[
     BURGLARS_RING,
     RED_DRAGON_SCALE_MAIL,
     VORPAL_SWORD,
+    PIWAFWI,
 ];
 
 #[derive(Default)]
@@ -130,6 +133,54 @@ pub fn in_place(slot: u32, selected: u32, kind: MagicKind) -> bool {
         MagicKind::Weapon | MagicKind::Staff => slot == selected,
         MagicKind::Armor => (inv::MAIN_SIZE..inv::MAIN_SIZE + 4).contains(&slot),
         _ => true,
+    }
+}
+
+/// The sheet contributors and Downed listener (Java `Magic`, `WondrousItems`, `BossItems`,
+/// `RedDragonScaleMailItem` and `DrowItems` registrations). Dynamic: they follow the active cache.
+pub fn register_hooks() {
+    use crate::d20::scores::{RollFilter, Skill};
+    use crate::d20::sheet;
+    fn active(player: PlayerRef, item: &str) -> bool {
+        has(player.entity().id() as i32, item)
+    }
+    sheet::register("dndclasses:magic/cloak_of_protection", true, |_, p, c| {
+        if active(p, CLOAK_OF_PROTECTION) {
+            c.save_bonus(None, CLOAK_SAVE_BONUS, "Cloak of Protection");
+        }
+    });
+    sheet::register("dndclasses:magic/wondrous_items", true, |_, p, c| {
+        if active(p, RING_OF_PROTECTION) {
+            c.save_bonus(None, RING_SAVE_BONUS, "Ring of Protection");
+        }
+        if active(p, AMULET_OF_HEALTH) {
+            c.set_at_least(crate::core::Ability::Con, AMULET_CON, "Amulet of Health");
+        }
+    });
+    sheet::register("dndclasses:magic/boss_items", true, |_, p, c| {
+        if active(p, BELT_OF_OWLBEAR_MIGHT) {
+            c.set_at_least(crate::core::Ability::Str, BELT_STR, "Belt of Owlbear Might");
+        }
+    });
+    sheet::register("dndclasses:magic/dragon_scale_mail", true, |_, p, c| {
+        if active(p, RED_DRAGON_SCALE_MAIL) {
+            c.advantage(RollFilter::tag("dragon"), "saves against dragons", "Red Dragon Scale Mail");
+        }
+    });
+    sheet::register("dndclasses:magic/piwafwi", true, |_, p, c| {
+        if active(p, PIWAFWI) {
+            c.skill_bonus(Skill::Stealth, PIWAFWI_STEALTH, "Piwafwi");
+        }
+    });
+    crate::systems::downed::add_after_downed(periapt_stabilise);
+}
+
+/// Periapt of Wound Closure: you stabilise at once when Downed.
+fn periapt_stabilise(host: &mut dyn ServerHost, player: PlayerRef, _source: &str) {
+    if has(player.entity().id() as i32, PERIAPT_OF_WOUND_CLOSURE) {
+        let line = Text::translate("item.dndclasses.periapt_of_wound_closure.stabilise", vec![]);
+        let _ = player.tell(host, crate::items::colored(line, "light_purple"));
+        crate::systems::downed::stabilise(host, player);
     }
 }
 
@@ -257,8 +308,10 @@ fn periapt_regen(host: &mut dyn ServerHost, player: PlayerRef) {
     if !due {
         return;
     }
-    // TODO(horizon-api): the naturalRegeneration game rule isn't readable; TODO(merge): systems —
-    // no regeneration while Downed.
+    // TODO(horizon-api): the naturalRegeneration game rule isn't readable.
+    if crate::systems::downed::is_downed(host, player.uuid()) {
+        return;
+    }
     let Some(living) = host.living(player.entity()) else { return };
     let full = matches!((living.health(host), living.max_health(host)), (Some(h), Some(m)) if h >= m);
     let fed = player.food(host).is_some_and(|f| f.level >= 18);
@@ -276,7 +329,9 @@ fn heart_wet(host: &mut dyn ServerHost, player: PlayerRef) {
         l.is_raining_at(host, p).unwrap_or(false) || l.is_raining_at(host, [p[0], p[1] + 1, p[2]]).unwrap_or(false)
     });
     let wet = entity.is_in_water(host).unwrap_or(false) || rain;
-    // TODO(merge): classes — Java exempts Warlocks (`WarlockRules.isWarlock`).
+    if crate::systems::lifecycle::class_of(host, player.uuid()) == crate::core::DndClass::Warlock {
+        return;
+    }
     if !wet || player.is_creative(host).unwrap_or(false) || player.is_spectator(host).unwrap_or(false) {
         with(|s| s.heart_wet.remove(&player.uuid()));
         return;
@@ -370,9 +425,22 @@ fn lose_track(host: &mut dyn ServerHost, player: PlayerRef) {
     }
 }
 
-/// A d20 save. TODO(merge): d20 — Java `D20.roll(undead).ability(WIS).kind(SAVE)` with the roll HUD.
-fn save(bonus: i32, dc: i32) -> bool {
-    (fresh_uuid() % 20) as i32 + 1 + bonus >= dc
+/// The undead's Wisdom save against the Mace (Java `disrupt`), shown on the wielder's roll HUD.
+fn mace_save(host: &mut dyn ServerHost, player: PlayerRef, undead: mod_api::EntityRef, name: Text) -> bool {
+    use crate::d20::{Label, RollBuilder, RollKind};
+    let roll = RollBuilder::new(crate::d20::Creature::of(host, undead))
+        .label(Label::tr("item.dndclasses.mace_of_disruption.save"))
+        .ability(Some(crate::core::Ability::Wis))
+        .kind(RollKind::Save)
+        .modifier(MACE_SAVE_BONUS)
+        .dc(MACE_SAVE_DC)
+        .roll(host);
+    let crumbles = !roll.succeeded();
+    let key = if crumbles { "crumbles" } else { "resists" };
+    let detail =
+        Label::tr_args(format!("item.dndclasses.mace_of_disruption.{key}"), vec![Label::literal(name.plain())]);
+    crate::d20::hud::show(host, player, &roll, detail);
+    !crumbles
 }
 
 fn roll() -> f32 {
@@ -398,10 +466,7 @@ pub fn melee_blow(host: &mut dyn ServerHost, player: PlayerRef, target: i32) -> 
         let health = living.health(host).unwrap_or(0.0);
         if health <= MACE_DISRUPT_HEALTH {
             let name = Text::literal(target_ref.name(host).unwrap_or_default());
-            let crumbles = !save(MACE_SAVE_BONUS, MACE_SAVE_DC);
-            let key = if crumbles { "crumbles" } else { "resists" };
-            let line = Text::translate(format!("item.dndclasses.mace_of_disruption.{key}"), vec![name]);
-            let _ = player.action_bar(host, line);
+            let crumbles = !mace_save(host, player, target_ref, name);
             if crumbles {
                 let absorption = living.absorption(host).unwrap_or(0.0);
                 bonus = bonus.max((health + absorption) * 10.0 + 100.0);

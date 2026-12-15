@@ -820,6 +820,19 @@ def egg_textures():
     png(os.path.join(ASSETS, "textures", "item", "spawn_egg_spots.png"), w, h, spots)
 
 
+def code_declared_blocks():
+    """Block ids a Rust package declares itself: string constants under src/obstacles."""
+    ids = set()
+    for root, _, files in os.walk(os.path.join(HORIZON, "src", "obstacles")):
+        for f in files:
+            if f.endswith(".rs"):
+                ids |= set(re.findall(r'_ID: &str = "%s:([a-z0-9_]+)"' % NS, open(os.path.join(root, f)).read()))
+    return ids
+
+
+CODE_DECLARED_BLOCKS = code_declared_blocks()
+
+
 # --- main --------------------------------------------------------------------------------------------------------
 def main():
     java = Java()
@@ -898,6 +911,11 @@ def main():
                 extra = m.group(1)
             decl = block_decl(java, bid, kind, jcls, st, extra, props, has_item, item_components)
             block_classes[bid] = jcls
+        if bid in CODE_DECLARED_BLOCKS:
+            # Declared in code (the obstacle kinds `obstacles::register_type` adds in the blocks hook); a JSON copy
+            # would declare them twice. Re-run this tool when a package declares another block in code.
+            gaps["blocks"].pop(bid, None)
+            continue
         decl = merge(decl, BLOCK_OVERRIDES.get(bid, {}))
         write_json(os.path.join(DECL, "block", bid + ".json"), decl)
     flammable_and_strippable_gaps(java)

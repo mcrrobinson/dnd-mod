@@ -138,6 +138,18 @@ pub fn register(r: &mut dyn Registrar) {
     study::register();
     save_rules::register();
     grapple::register(r);
+    connect_packages();
+}
+
+/// The other packages' answers d20 asks for (weapon bonus, faction DC shift, bosses).
+fn connect_packages() {
+    attacks::set_weapon_bonus(|host, stack| crate::magic::gear::attack_bonus(host, stack));
+    persuasion::set_dc_shift(|host, player, npc| {
+        let faction = crate::quest::host::LiveEntity::of(host, npc).and_then(|facts| crate::faction::faction_of(&facts));
+        faction.map_or(0, |f| crate::faction::effects::dc_shift(crate::faction::tier(host, player.uuid(), &f)))
+    });
+    conditions::immunities::set_boss_check(|_, c| crate::entities::boss::is_boss(c.entity.id()));
+    feats::set_boss_fight_near(|host, player| crate::entities::boss::fight_near(host, player).is_some());
 }
 
 pub fn register_commands(out: &mut Vec<mod_api::Command>) {

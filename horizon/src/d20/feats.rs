@@ -190,7 +190,6 @@ pub type BossFightNear = fn(&mut dyn ServerHost, PlayerRef) -> bool;
 
 // TODO(merge): systems — `set_feats_source(progression::feats_of)`, `set_choose_feat(progression::choose_feat)`;
 // rests call `refill_luck` after a long rest. TODO(merge): classes — `set_bolt(magic_missiles::fire_one)`.
-// TODO(merge): entities — `set_boss_fight_near(boss_fight::near)`.
 static SOURCE: RwLock<Option<FeatsSource>> = RwLock::new(None);
 static CHOOSE: RwLock<Option<ChooseFeat>> = RwLock::new(None);
 static BOLT: RwLock<Option<BoltFn>> = RwLock::new(None);

@@ -33,7 +33,6 @@ pub type AfterAttack = fn(&mut dyn ServerHost, PlayerRef, EntityRef, bool, bool)
 
 static AUTO_CRITS: RwLock<Vec<AutoCrit>> = RwLock::new(Vec::new());
 static MODES: RwLock<Vec<Mode>> = RwLock::new(Vec::new());
-// TODO(merge): items — `d20::attacks::set_weapon_bonus(magic::gear::attack_bonus)`.
 static WEAPON_BONUS: RwLock<Option<WeaponBonus>> = RwLock::new(None);
 static AFTER: RwLock<Vec<AfterAttack>> = RwLock::new(Vec::new());
 /// Flat damage added to a full-strength swing, decided when it rolls (Power Attack's +5).

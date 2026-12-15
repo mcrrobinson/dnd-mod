@@ -100,6 +100,7 @@ pub fn compute_fov(host: &dyn ClientHost, event: &mut ComputeFovModifierEvent<'_
 
 /// `client_tick_post`: remember the local player's class, and watch for Monk air jumps.
 pub fn tick(host: &mut dyn ClientHost) {
+    crate::races::passives::client_tick(host);
     // The racial key (B): the server checks race, ancestry and cooldown.
     while host.consume_click("dndclasses", crate::races::breath::KEY_ID) {
         if let Some(token) = RACIAL_POWER.get() {

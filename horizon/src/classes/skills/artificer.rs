@@ -3,7 +3,10 @@
 //! Overclock's attack speed are attribute bonuses; Arcane Armor and Power Armor live in
 //! `classes::artificer`.
 
-use mod_api::{EquipmentSlot, LivingRef, PlayerRef, ServerHost};
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+
+use mod_api::{EquipmentSlot, LivingRef, PlayerRef, ServerHost, StatType};
 
 use super::{Post, SkillHit, SkillSnap, effects, give, post};
 use crate::classes::common;
@@ -150,12 +153,65 @@ pub fn taken(s: &SkillSnap, hit: &SkillHit<'_>, amount: f32) -> f32 {
     amount
 }
 
-/// Overclock keeps Haste on.
-// TODO(horizon-api): no player statistics, so enchanting and netherite smithing give no XP here
-// (`giveStatXp`).
+/// Overclock keeps Haste on; enchanting and netherite smithing give XP.
 pub fn second_tick(host: &mut dyn ServerHost, p: PlayerRef, living: LivingRef) {
     if super::owns(host, p.uuid(), OVERCLOCK) {
         common::add_effect_flags(host, living, "minecraft:haste", 60, 0, true, false, true);
+    }
+    give_stat_xp(host, p);
+}
+
+pub const ENCHANT_XP: i32 = 3;
+pub const SMITHING_XP: i32 = 3;
+const NETHERITE_GEAR: [&str; 9] = [
+    "minecraft:netherite_sword",
+    "minecraft:netherite_pickaxe",
+    "minecraft:netherite_axe",
+    "minecraft:netherite_shovel",
+    "minecraft:netherite_hoe",
+    "minecraft:netherite_helmet",
+    "minecraft:netherite_chestplate",
+    "minecraft:netherite_leggings",
+    "minecraft:netherite_boots",
+];
+
+/// `(enchants, smiths, game time)` when last seen.
+type StatSnap = (i32, i32, i64);
+
+/// Last seen stats per player.
+fn stat_snapshots() -> &'static Mutex<HashMap<u128, StatSnap>> {
+    static S: OnceLock<Mutex<HashMap<u128, StatSnap>>> = OnceLock::new();
+    S.get_or_init(Default::default)
+}
+
+/// XP for enchanting and smithing, from the player's statistics (Java `giveStatXp`).
+fn give_stat_xp(host: &mut dyn ServerHost, p: PlayerRef) {
+    let enchants = p
+        .stat(host, StatType::Custom, "minecraft:enchant_item")
+        .unwrap_or(0);
+    let smiths: i32 = NETHERITE_GEAR
+        .iter()
+        .map(|item| p.stat(host, StatType::Crafted, item).unwrap_or(0))
+        .sum();
+    let now = p.level(host).and_then(|l| l.game_time(host)).unwrap_or(0);
+    let last = stat_snapshots()
+        .lock()
+        .ok()
+        .and_then(|mut m| m.insert(p.uuid(), (enchants, smiths, now)));
+    let xp = stat_xp(last, (enchants, smiths, now));
+    if xp > 0 {
+        super::add_xp(host, p.uuid(), xp);
+    }
+}
+
+/// XP from the stat increase since `last`; none without a recent baseline (just joined, or was
+/// another class).
+pub fn stat_xp(last: Option<StatSnap>, now: StatSnap) -> i32 {
+    match last {
+        Some((e, s, t)) if now.2 >= t && now.2 - t <= 40 => {
+            (now.0 - e).max(0) * ENCHANT_XP + (now.1 - s).max(0) * SMITHING_XP
+        }
+        _ => 0,
     }
 }
 
@@ -173,6 +229,14 @@ pub fn tinkerer_wear(host: &mut dyn ServerHost, player: u128, is_armor: bool, am
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stat_xp_needs_a_recent_baseline() {
+        assert_eq!(stat_xp(None, (5, 1, 100)), 0);
+        assert_eq!(stat_xp(Some((4, 1, 80)), (5, 2, 100)), 6);
+        assert_eq!(stat_xp(Some((4, 1, 50)), (5, 2, 100)), 0);
+        assert_eq!(stat_xp(Some((6, 1, 80)), (5, 1, 100)), 0);
+    }
 
     #[test]
     fn repair_a_quarter() {

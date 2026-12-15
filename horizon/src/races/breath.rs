@@ -6,11 +6,15 @@
 //! - Storm: lightning damage, Glowing for 2 s, and an arc to the nearest other target within 4 blocks
 //!   of the first for half damage.
 
-use mod_api::{LivingRef, PayloadCodec, PlayerRef, ServerHost, Tag, Text};
+use mod_api::{
+    BlockFace, BlockState, BlockUpdateFlags, ClipBlock, ClipFluid, GameRuleValue, LevelRef,
+    LivingRef, PayloadCodec, PlayerRef, ServerHost, Tag, Text,
+};
 
 use super::{DragonAncestry, ancestry_of, data, get_long, now, remaining, save_data};
 use crate::classes::common;
 use crate::classes::fx;
+use crate::classes::skills;
 use crate::core::DndRace;
 
 pub const RANGE: f64 = 6.0;
@@ -20,6 +24,8 @@ pub const COOLDOWN_TICKS: i64 = 60 * 20;
 pub const BURN_TICKS: i32 = 5 * 20;
 pub const FREEZE_TICKS: i32 = 3 * 20;
 pub const ARC_RANGE: f64 = 4.0;
+/// Ember's chance per ray to light a flammable block it hits.
+pub const IGNITE_CHANCE: f32 = 0.15;
 pub const GLOW_TICKS: i32 = 2 * 20;
 pub const READY_AT_KEY: &str = "breathReadyAt";
 pub const TOTAL_KEY: &str = "breathCooldown";
@@ -148,8 +154,7 @@ pub fn breathe(host: &mut dyn ServerHost, p: PlayerRef, ancestry: DragonAncestry
         hit(host, p, ancestry, arc, damage / 2.0);
         arc_particles(host, first, arc);
     }
-    // TODO(merge): world — Ember lights flammable blocks (15% per ray) and Frost turns water in the cone
-    // to frosted ice; block edits are left for now.
+    affect_blocks(host, p, ancestry, eye, look);
     cone_particles(host, p, ancestry, eye, look);
     match ancestry {
         DragonAncestry::Frost => {
@@ -159,6 +164,223 @@ pub fn breathe(host: &mut dyn ServerHost, p: PlayerRef, ancestry: DragonAncestry
             fx::sound_pitched(host, me, "minecraft:entity.lightning_bolt.impact", 0.8, 1.4)
         }
         _ => fx::sound_pitched(host, me, "minecraft:entity.blaze.shoot", 1.0, 0.7),
+    }
+}
+
+// ---- Block effects ----
+
+/// Ember lights flammable blocks it hits (15% each, with fire spread and mob griefing on); Frost
+/// freezes water sources in the cone.
+fn affect_blocks(
+    host: &mut dyn ServerHost,
+    p: PlayerRef,
+    ancestry: DragonAncestry,
+    eye: [f64; 3],
+    look: [f64; 3],
+) {
+    let Some(level) = p.level(host) else {
+        return;
+    };
+    match ancestry {
+        DragonAncestry::Frost => freeze_water(host, level, eye, look),
+        DragonAncestry::Ember
+            if rule_on(host, level, FIRE_RULES) && rule_on(host, level, GRIEFING_RULES) =>
+        {
+            ignite_blocks(host, p, level, eye)
+        }
+        _ => {}
+    }
+}
+
+/// Fire spread's rule (`doFireTick` before the snake-case ids), first id the server knows.
+const FIRE_RULES: &[&str] = &[
+    "fire_spread_radius_around_player",
+    "spread_fire",
+    "do_fire_tick",
+];
+const GRIEFING_RULES: &[&str] = &["mob_griefing"];
+
+/// Whether the first known rule of `ids` is on (a whole-number rule counts when it isn't 0); on
+/// when none is known.
+fn rule_on(host: &mut dyn ServerHost, level: LevelRef, ids: &[&str]) -> bool {
+    ids.iter()
+        .find_map(|id| level.game_rule(host, id).ok().flatten())
+        .is_none_or(|v| match v {
+            GameRuleValue::Bool(b) => b,
+            GameRuleValue::Int(i) => i != 0,
+            _ => true,
+        })
+}
+
+/// A unit look vector from pitch and yaw in degrees (`Vec3d.fromPolar`).
+pub fn from_polar(pitch: f32, yaw: f32) -> [f64; 3] {
+    let (pitch, yaw) = (f64::from(pitch).to_radians(), f64::from(yaw).to_radians());
+    [
+        -yaw.sin() * pitch.cos(),
+        -pitch.sin(),
+        yaw.cos() * pitch.cos(),
+    ]
+}
+
+fn face_offset(face: BlockFace) -> [i32; 3] {
+    match face {
+        BlockFace::Down => [0, -1, 0],
+        BlockFace::Up => [0, 1, 0],
+        BlockFace::North => [0, 0, -1],
+        BlockFace::South => [0, 0, 1],
+        BlockFace::West => [-1, 0, 0],
+        _ => [1, 0, 0],
+    }
+}
+
+/// Blocks fire can catch on: Java's burnable materials (wood, leaves, wool, carpet, plants, TNT).
+// TODO(horizon-api): no flammability query (`FireBlock` ignite odds); these tags stand in.
+const BURNABLE_TAGS: &[&str] = &[
+    "minecraft:logs_that_burn",
+    "minecraft:planks",
+    "minecraft:wooden_slabs",
+    "minecraft:wooden_stairs",
+    "minecraft:wooden_fences",
+    "minecraft:fence_gates",
+    "minecraft:wooden_doors",
+    "minecraft:wooden_trapdoors",
+    "minecraft:leaves",
+    "minecraft:wool",
+    "minecraft:wool_carpets",
+    "minecraft:bamboo_blocks",
+    "minecraft:saplings",
+    "minecraft:flowers",
+];
+const BURNABLE_BLOCKS: &[&str] = &[
+    "minecraft:tnt",
+    "minecraft:bookshelf",
+    "minecraft:chiseled_bookshelf",
+    "minecraft:hay_block",
+    "minecraft:short_grass",
+    "minecraft:tall_grass",
+    "minecraft:fern",
+    "minecraft:large_fern",
+    "minecraft:dead_bush",
+    "minecraft:vine",
+    "minecraft:bamboo",
+    "minecraft:scaffolding",
+    "minecraft:dried_kelp_block",
+    "minecraft:target",
+];
+
+fn burnable(host: &mut dyn ServerHost, state: BlockState) -> bool {
+    skills::block_id(host, state).is_some_and(|id| BURNABLE_BLOCKS.contains(&id.as_str()))
+        || BURNABLE_TAGS
+            .iter()
+            .any(|tag| skills::block_in_tag(host, state, tag))
+}
+
+fn is_air(host: &mut dyn ServerHost, state: BlockState) -> bool {
+    skills::block_id(host, state).is_some_and(|id| id.ends_with(":air") || id.ends_with("_air"))
+}
+
+fn ignite_blocks(host: &mut dyn ServerHost, p: PlayerRef, level: LevelRef, eye: [f64; 3]) {
+    let Some([yaw, pitch]) = p.entity().rotation(host) else {
+        return;
+    };
+    let Some(fire) = host.block_state_id("minecraft:fire") else {
+        return;
+    };
+    for d_pitch in (-20..=20).step_by(10) {
+        for d_yaw in (-30..=30).step_by(10) {
+            let dir = from_polar(pitch + d_pitch as f32, yaw + d_yaw as f32);
+            let to = [
+                eye[0] + dir[0] * RANGE,
+                eye[1] + dir[1] * RANGE,
+                eye[2] + dir[2] * RANGE,
+            ];
+            // TODO(horizon-api): Java's ray stops at fluids too (`FluidHandling.ANY`); only `None` exists.
+            let Some(hit) = level.clip(host, eye, to, ClipBlock::Collider, ClipFluid::None) else {
+                continue;
+            };
+            if hit.miss || !skills::chance(IGNITE_CHANCE) {
+                continue;
+            }
+            let Some(state) = level.block_state(host, hit.block) else {
+                continue;
+            };
+            if !burnable(host, state) {
+                continue;
+            }
+            let o = face_offset(hit.face);
+            let fire_pos = [
+                hit.block[0] + o[0],
+                hit.block[1] + o[1],
+                hit.block[2] + o[2],
+            ];
+            if level
+                .block_state(host, fire_pos)
+                .is_some_and(|s| is_air(host, s))
+            {
+                let _ = level.set_block(
+                    host,
+                    fire_pos,
+                    fire,
+                    BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS,
+                );
+            }
+        }
+    }
+}
+
+/// Water sources with air above, in range and in the cone, turn to frosted ice (a bridge).
+fn freeze_water(host: &mut dyn ServerHost, level: LevelRef, eye: [f64; 3], look: [f64; 3]) {
+    let (Some(water), Some(ice)) = (
+        host.block_state_id("minecraft:water"),
+        host.block_state_id("minecraft:frosted_ice"),
+    ) else {
+        return;
+    };
+    let r = RANGE.ceil() as i32;
+    let center = eye.map(|c| c.floor() as i32);
+    for x in -r..=r {
+        for y in -r..=r {
+            for z in -r..=r {
+                let pos = [center[0] + x, center[1] + y, center[2] + z];
+                let top = [
+                    f64::from(pos[0]) + 0.5,
+                    f64::from(pos[1]) + 1.0,
+                    f64::from(pos[2]) + 0.5,
+                ];
+                let d2 = (top[0] - eye[0]).powi(2)
+                    + (top[1] - eye[1]).powi(2)
+                    + (top[2] - eye[2]).powi(2);
+                if d2 > RANGE * RANGE || !within_angle(eye, look, top) {
+                    continue;
+                }
+                if level.block_state(host, pos) != Some(water) {
+                    continue;
+                }
+                let above = [pos[0], pos[1] + 1, pos[2]];
+                if !level
+                    .block_state(host, above)
+                    .is_some_and(|s| is_air(host, s))
+                {
+                    continue;
+                }
+                // `World.canPlace`: no entity stands in the block.
+                let min = pos.map(f64::from);
+                let blocked = level
+                    .entities_in(host, min, [min[0] + 1.0, min[1] + 1.0, min[2] + 1.0])
+                    .is_some_and(|v| !v.is_empty());
+                if blocked {
+                    continue;
+                }
+                // TODO(horizon-api): Java schedules the ice's melt tick (60-120 ticks); with no
+                // block-tick scheduling here, the ice melts on its random ticks.
+                let _ = level.set_block(
+                    host,
+                    pos,
+                    ice,
+                    BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS,
+                );
+            }
+        }
     }
 }
 
@@ -312,5 +534,16 @@ mod tests {
         assert!(within_angle(eye, look, [5.0, 0.0, 1.0]));
         assert!(!within_angle(eye, look, [1.0, 0.0, 1.0]));
         assert!(!within_angle(eye, look, [-3.0, 0.0, 0.0]));
+    }
+
+    #[test]
+    fn polar() {
+        let south = from_polar(0.0, 0.0);
+        assert!((south[2] - 1.0).abs() < 1e-9 && south[0].abs() < 1e-9);
+        let west = from_polar(0.0, 90.0);
+        assert!((west[0] + 1.0).abs() < 1e-9);
+        let down = from_polar(90.0, 0.0);
+        assert!((down[1] + 1.0).abs() < 1e-9);
+        assert_eq!(face_offset(BlockFace::Up), [0, 1, 0]);
     }
 }

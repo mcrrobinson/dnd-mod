@@ -262,6 +262,7 @@ impl Hooks for DndMod {
 
     fn item_crafted(&self, host: &mut dyn ServerHost, event: &mut ItemCraftedEvent<'_>) {
         classes::artificer::on_item_crafted(host, event.player);
+        races::passives::tinker(host, event.player, event.stack);
     }
 
     fn render_fog(&self, _host: &dyn ClientHost, event: &mut RenderFogEvent<'_>) {
@@ -302,6 +303,19 @@ impl Hooks for DndMod {
         if let (HostSide::Server(host), Some(entity)) = (host, event.entity) {
             classes::skills::item_used(host, entity, event.stack);
         }
+    }
+
+    fn player_break_speed(
+        &self,
+        host: HostSide,
+        event: &mut mod_api::PlayerBreakSpeedEvent,
+    ) -> Flow {
+        races::passives::stonecunning(host, event.player, event.pos, &mut event.new_speed);
+        Flow::Continue
+    }
+
+    fn entity_outline(&self, host: &dyn ClientHost, event: &mut mod_api::EntityOutlineEvent<'_>) {
+        races::passives::keen_senses(host, event.entity_id, event.kind, event.outline);
     }
 
     fn right_click_empty(&self, host: &mut dyn ClientHost, event: &mut RightClickEmptyEvent) {

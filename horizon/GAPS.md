@@ -513,9 +513,12 @@ What the converted resources and JSON declarations can't express yet. The per-id
 | No `takeKnockback` | Ground Slam, Thunderwave, Judgment shockwave, Open Hand | A push away of the same strength |
 | Damage hooks can't read mobs' effects, fire or targets | Hunter's Mark, Hellfire, Spell Mastery, Colossus Slayer, Assassin, Blood Moon lifesteal, Purity of Spirit | `skills::MobInfo` cache of mobs within 32 blocks of players, refreshed every 10 ticks and on each melee swing; undead/hostile from the registry by entity type |
 | Hit side effects need a server host | Poisoned Blades, Crimson Rite, Hunter's Mark glow, Sacred Weapon fire, Riposte, Thorned Plating, Combat Superiority | Queued as `skills::Post` work, done at the end of the same server tick |
-| No player statistics | Artificer enchant/smithing XP (`giveStatXp`) | Not done |
 | No potion effect application hook | Alchemist Potent Brews (+50% duration), Transmuter's stronger Instant Health | Not done |
 | No `getPrimeAdversary` | Necromancer XP and Grim Harvest for wither deaths with no killer | Only kills by the Necromancer count |
 | No tameable `setOwner` / golem `setPlayerCreated` | Druid Call of the Wild wolves, Artificer Iron Defender | Wolves tamed and steered like Necromancer summons; the golem keeps its own targeting, discarded after 30 s |
 | No explosion-exposure hook per entity | Evocation's Sculpt Spells (party and pets spared) | Not done |
 | Player morphs | Druid Hardy Form, Primal Strike, form kill XP | Never transformed, so they don't apply |
+| No block flammability query (`FireBlock` ignite odds) | Ember Breath Weapon (`Material.isBurnable`) | A list of burnable block tags and ids (`breath::BURNABLE_TAGS`) |
+| Level rays only have `ClipFluid::None` | Ember Breath Weapon rays (`FluidHandling.ANY`) | Rays pass through water and lava to the block behind |
+| No block-tick scheduling | Frost Breath Weapon frosted ice (melt tick in 60-120 ticks) | The ice melts on its random ticks only |
+| No d20 sheet yet | Diplomat (+2 Persuasion/Deception/Intimidation), Stonecunning's Hidden Door checks and camp watches, Fey Ancestry | `races::passives::skill_bonus` and `immune_to_magical_sleep` for systems (`TODO(merge): systems`); secret-door outlines and checks left to the world/dungeon package |

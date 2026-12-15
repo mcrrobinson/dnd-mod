@@ -13,6 +13,7 @@
 //! - Dragonborn: Breath Weapon on the racial key (B).
 
 pub mod breath;
+pub mod passives;
 
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -227,6 +228,7 @@ pub fn player_tick(
     if tick.is_multiple_of(20) {
         update_stats(host, living, race);
         notify_recharges(host, p);
+        passives::trance(host, p, race);
     }
     let ancestry = ancestry_of(host, uuid);
     for effect in shortened_effects(race, ancestry) {

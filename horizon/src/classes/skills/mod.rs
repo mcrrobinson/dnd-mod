@@ -1350,6 +1350,7 @@ pub fn kill_xp(host: &mut dyn ServerHost, class: DndClass, kill: &Kill<'_>) -> i
 /// Progression XP for the player.
 // TODO(merge): systems — `Progression.addXp`.
 pub fn add_xp(host: &mut dyn ServerHost, player: u128, amount: i32) {
+    let amount = crate::races::passives::ambitious_xp(host, player, amount);
     let _ = (host, player, amount);
 }
 
@@ -1420,6 +1421,7 @@ pub fn item_used(host: &mut dyn ServerHost, entity: i32, stack: &mod_api::ItemSt
         return;
     };
     alchemist::on_potion_drunk(host, uuid, stack);
+    crate::races::passives::second_breakfast(host, uuid, stack);
 }
 
 #[cfg(test)]

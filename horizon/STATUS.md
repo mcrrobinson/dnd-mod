@@ -8,6 +8,6 @@
 | classes | horizon/classes | 15 classes' traits and specials, races' traits, breath weapon | todo |
 | d20 | horizon/d20 | ability scores, saves, conditions, skill checks, stealth, creature study, feats, obstacles | todo |
 | items | horizon/items | items, armor, magic items, enchantments, potions, staffs, instruments, banner patterns, block behaviour | todo |
-| entities | horizon/entities | mobs, bosses, AI, renderers, geckolib conversion | todo |
+| entities | horizon/entities | mobs, bosses, AI, renderers, geckolib conversion | in progress: geo runtime (all 19 models load), MobSpec, boss framework + structure spawns, Owlbear, Rust Monster, Goblin Warrior, Goblin Warlord; rest listed in PORTING.md |
 | world | horizon/world | structures, Underdark dimension, features | todo |
 | campaign | horizon/campaign | quests, factions, dialogue, DM, dungeons, tavern, raids, hirelings, music | todo |

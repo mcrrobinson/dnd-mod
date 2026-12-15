@@ -1,8 +1,7 @@
 //! Alchemist (Java `BrewingStandBlockEntityMixin`, `EnchantingTableMixin`, `AnvilScreenHandlerMixin`,
 //! `AlchemistSkills.transmute`).
 //!
-//! - A brew started by a non-Alchemist (with no Alchemist watching) explodes when it finishes:
-//!   power 10, terrain kept, and the stand breaks.
+//! - The brewing-stand explosion (a brew started by a non-Alchemist) is `items::potions`.
 //! - Alchemists can't enchant: no enchanting table offers, no enchanted books on an anvil.
 //! - Transmute: throws the held potion (or an unstable brew) as a lingering flask whose cloud gives
 //!   allies its buffs and mobs its harms, one to two levels stronger.
@@ -12,7 +11,7 @@ use std::sync::{Mutex, OnceLock};
 
 use mod_api::item::menu::AnvilUpdate;
 use mod_api::{
-    Compound, EffectCategory, EntityRef, ExplosionInteraction, ExplosionSettings, Hand, Identifier,
+    Compound, EffectCategory, EntityRef, Hand, Identifier,
     ItemStack, LevelRef, LivingRef, ServerHost, Tag,
 };
 
@@ -20,10 +19,6 @@ use super::common::{self, per_rank, ticks};
 use super::fx;
 use crate::core::DndClass;
 
-pub const BREW_EXPLOSION_POWER: f32 = 10.0;
-/// Damage type of the brewing explosion (declared by the assets package).
-pub const BREW_EXPLOSION_DAMAGE_TYPE: &str = "dndclasses:brewing_stand";
-pub const BREWING_MENU: &str = "minecraft:brewing_stand";
 pub const ENCHANTING_MENU: &str = "minecraft:enchantment";
 
 pub const TRANSMUTE_RADIUS: [f64; 4] = [3.0, 4.0, 5.0, 6.0];
@@ -108,86 +103,6 @@ fn viewers_of(kind: &str, pos: [i32; 3]) -> Vec<u128> {
                 .collect()
         })
         .unwrap_or_default()
-}
-
-/// Brews armed to explode, by stand position.
-fn armed() -> &'static Mutex<HashSet<[i32; 3]>> {
-    static A: OnceLock<Mutex<HashSet<[i32; 3]>>> = OnceLock::new();
-    A.get_or_init(Default::default)
-}
-
-/// Whether a brew watched by these classes is armed: a non-Alchemist with a class has it open and no
-/// Alchemist does. Brews nobody watches (hoppers) never explode.
-pub fn arms_brew(classes: &[DndClass]) -> bool {
-    !classes.contains(&DndClass::Alchemist) && classes.iter().any(|c| *c != DndClass::None)
-}
-
-/// `brewing_start`.
-pub fn on_brewing_start(host: &mut dyn ServerHost, pos: [i32; 3]) {
-    let classes: Vec<DndClass> = viewers_of(BREWING_MENU, pos)
-        .into_iter()
-        .map(|u| common::class_of(host, u))
-        .collect();
-    if let Ok(mut a) = armed().lock() {
-        if arms_brew(&classes) {
-            a.insert(pos);
-        } else {
-            a.remove(&pos);
-        }
-    }
-}
-
-/// `brewing_complete`: an armed brew blows up and the stand breaks, dropping itself and its contents.
-pub fn on_brewing_complete(host: &mut dyn ServerHost, pos: [i32; 3]) {
-    if !armed().lock().is_ok_and(|mut a| a.remove(&pos)) {
-        return;
-    }
-    // TODO(horizon-api): `brewing_complete` fires after the potions are brewed and doesn't say which level
-    // the stand is in; Java explodes before the brew finishes, so the ingredients are lost. This uses the
-    // level of a player watching the stand, or of any player near it.
-    let Some(level) = level_near(host, pos) else {
-        return;
-    };
-    let center = [
-        pos[0] as f64 + 0.5,
-        pos[1] as f64 + 0.5,
-        pos[2] as f64 + 0.5,
-    ];
-    let settings = ExplosionSettings {
-        damage_type: Some(BREW_EXPLOSION_DAMAGE_TYPE.to_owned()),
-        ..Default::default()
-    };
-    let _ = level.explode(
-        host,
-        None,
-        center,
-        BREW_EXPLOSION_POWER,
-        false,
-        ExplosionInteraction::None,
-        settings,
-    );
-    let _ = level.destroy_block(host, pos, true, None, false);
-}
-
-fn level_near(host: &mut dyn ServerHost, pos: [i32; 3]) -> Option<LevelRef> {
-    let watchers = viewers_of(BREWING_MENU, pos);
-    let players = host.players().server_players();
-    let mut best: Option<(f64, LevelRef)> = None;
-    for p in players {
-        let (Some(level), Some(at)) = (p.level(host), p.entity().position(host)) else {
-            continue;
-        };
-        if watchers.contains(&p.uuid()) {
-            return Some(level);
-        }
-        let d = (at[0] - pos[0] as f64).powi(2)
-            + (at[1] - pos[1] as f64).powi(2)
-            + (at[2] - pos[2] as f64).powi(2);
-        if best.as_ref().is_none_or(|(b, _)| d < *b) {
-            best = Some((d, level));
-        }
-    }
-    best.map(|(_, l)| l)
 }
 
 // ---- No enchanting ----
@@ -608,14 +523,6 @@ fn pulse(host: &mut dyn ServerHost, index: usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn brews_arm_only_without_alchemists() {
-        assert!(arms_brew(&[DndClass::Fighter]));
-        assert!(!arms_brew(&[DndClass::Fighter, DndClass::Alchemist]));
-        assert!(!arms_brew(&[DndClass::None]));
-        assert!(!arms_brew(&[]));
-    }
 
     #[test]
     fn potions() {

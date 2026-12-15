@@ -4,6 +4,7 @@
 
 pub mod dimension;
 pub mod drow;
+pub mod duergar;
 pub mod fungi;
 pub mod lair;
 pub mod landing;
@@ -44,5 +45,6 @@ pub fn structures() -> Vec<&'static crate::world::layout::StructureDef> {
         &lair::ILLITHID_COLONY,
         &drow::DROW_OUTPOST,
         &drow::DROW_SPIRE,
+        &duergar::DUERGAR_HOLD,
     ]
 }

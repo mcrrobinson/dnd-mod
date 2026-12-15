@@ -8,6 +8,7 @@ pub mod class_features;
 pub mod conditions;
 pub mod dice;
 pub mod feats;
+pub mod grapple;
 pub mod hud;
 pub mod json;
 pub mod label;
@@ -136,6 +137,7 @@ pub fn register(r: &mut dyn Registrar) {
     feats::register(r);
     study::register();
     save_rules::register();
+    grapple::register(r);
 }
 
 pub fn register_commands(out: &mut Vec<mod_api::Command>) {
@@ -171,6 +173,7 @@ pub fn server_tick(host: &mut dyn ServerHost) {
     attacks::tick(host);
     feats::tick(host);
     save_rules::tick(host);
+    grapple::tick(host);
 }
 
 pub fn server_stopped() {
@@ -181,6 +184,7 @@ pub fn server_stopped() {
     lockpicking::server_stopped();
     feats::server_stopped();
     save_rules::server_stopped();
+    grapple::server_stopped();
 }
 
 pub fn player_logged_in(host: &mut dyn ServerHost, player: u128) {
@@ -197,6 +201,7 @@ pub fn player_logged_out(player: u128) {
     perception::forget(player);
     feats::forget(player);
     study::forget(player);
+    grapple::forget(player);
 }
 
 pub fn player_respawned(host: &mut dyn ServerHost, player: u128) {
@@ -347,6 +352,7 @@ pub fn client_tick(host: &mut dyn ClientHost) {
     hud::client_tick(host);
     perception::client_tick(host);
     feats::client_tick(host);
+    grapple::client_tick(host);
 }
 
 pub fn gui_layer_draw(host: &dyn ClientHost, layer: &str, draw: &mut dyn mod_api::DrawContext) {

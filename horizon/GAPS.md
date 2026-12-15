@@ -154,7 +154,6 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 | `dndclasses:hoard_coffer` | declares state properties ['facing'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `HoardCofferBlock` (BlockWithEntity): needs a BlockPart |
 | `dndclasses:immovable_rod` | behaviour class `ImmovableRodBlock` (Block): needs a BlockPart |
 | `dndclasses:infernal_script_panel` | behaviour class `CarvedPanelBlock` (HorizontalFacingBlock): needs a BlockPart |
-| `dndclasses:kobold_egg_clutch` | behaviour class `KoboldEggClutchBlock` (Block): needs a BlockPart |
 | `dndclasses:kobold_snare` | Part and block entity in `entities/kobold_snare.rs`; no fluid-state hook for a mod block, so a waterlogged snare keeps the property but holds no water (`TODO(horizon-api)`) |
 | `dndclasses:kobold_tripline` | declares state properties ['axis'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `KoboldTriplineBlock` (Block): needs a BlockPart |
 | `dndclasses:larder_shelf` | declares state properties ['facing'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `LarderShelfBlock` (BlockWithEntity): needs a BlockPart |
@@ -571,7 +570,8 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
   stops and turns them instead).
 - **Settlement laws** (`entities/settlement/grudges.rs`): `RacialHomes.Visit.pieceAt`/`inHearth` need a start's piece
   kinds at a position, which `structures_at` doesn't give (only `in_piece`). So `TempleLaw` (statues, breath altars,
-  reliquary) and `OrcLaw` (the Longhouse hoard) aren't enforced, Sylvan Law's tree check takes any enclave piece's
+  reliquary), `OrcLaw` (the Longhouse hoard) and `KoboldWarrenLaw`'s hoard chest (`WarrenChiefPiece`; its egg clutch half
+  is enforced, `kobolds::egg_clutch_broken`) aren't enforced, Sylvan Law's tree check takes any enclave piece's
   box and its Heart Tree chest isn't watched, the Duergar Law watches only Greysteel hold-wide, and the goblin camp's
   chest rule takes any chest in a camp piece. The kin warnings' day is kept in memory (a restart forgets it).
   `FortressForgiveness` is one server-wide attachment (`Holder::Level`), not per level.
@@ -830,7 +830,7 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 | No entity-type tag read during worldgen | `#dndclasses:underdark/pen_beasts`, colony thralls | tag contents restated (`underdark/drow/pen.rs`, `underdark/lair/colony.rs`) |
 | No placement-modifier route | `dndclasses:away_from_duergar_holds` keeps Grey Reaches dripstone out of holds | not ported: the placed features need the modifier dropped from their JSON |
 | No hook into vanilla structure pieces | `DesertTempleGenerator` mixin runs the gorgon decoration | gorgon decoration only in the mod's own temple (`layout/temple/gorgon.rs`) |
-| `structures_at` reports no start box, start chunk or pieces | `RacialHomes.homeAt` headroom, `Visit.id`, `inHearth`/`pieceAt`; `KoboldWarren.contains`/`refuge` | `homes::home_at` asks once per block of headroom; hearth and piece lookups unanswered (`world/homes.rs`, `layout/warren/mod.rs`) |
+| `structures_at` reports no start box, start chunk or pieces | `RacialHomes.homeAt` headroom, `Visit.id`, `inHearth`/`pieceAt`; `KoboldWarren.contains`/`refuge`/`pieceAt` (the warren law's hoard chest) | `homes::home_at` asks once per block of headroom; hearth and piece lookups unanswered (`world/homes.rs`, `layout/warren/mod.rs`) |
 | No runtime read of a structure start's pieces | `/dndhome pieces`, `visit <structure> <piece>`, the per-structure spot teleports, censuses and `templeplace`; `UnderdarkRifts.nearbyPiece` (rift landing arrival, chasm ledge) | dropped from `/dndhome` (`world/commands.rs`); the rift trips find the start with `find_nearest_structure` and rebuild the spot from the layout's rules (`underdark/travel.rs`) |
 | Level block reads see loaded chunks only; no synchronous chunk load | `UnderdarkTravel` reads the target column straight away (`getChunk` generates it) | trips request the chunks round the target and finish a few ticks later in `server_tick` (`underdark/travel.rs`) |
 | No hook into `MapItem.update` (`updateColors`, `fillExplorationMap`) | `FilledMapMixin`: Underdark maps draw the cave floor at the holder's level, explorer maps sample biomes at y -180 with Darklake outlines | the mod locks unlocked Underdark maps held in the Underdark and draws them itself (`underdark/maps.rs`); explorer maps start blank, with no target marker (no server-side decorations) |

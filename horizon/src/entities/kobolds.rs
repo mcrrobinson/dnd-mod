@@ -1410,6 +1410,101 @@ pub fn tribute_value(item: &str) -> i32 {
     }
 }
 
+// ---- The warren law (Java `KoboldWarrenLaw`) ----
+
+/// `KoboldWarrenLaw.WITNESS_RANGE`: kobolds this close who can see the player witness it.
+pub const WARREN_WITNESS_RANGE: f64 = 24.0;
+/// Every kobold this close to the witness turns on the offender.
+pub const WARREN_RANGE: f64 = 48.0;
+/// A broken egg clutch, seen or not: standing with the Kobold Tribes.
+pub const EGG_PENALTY: i32 = -30;
+
+/// `KoboldWarrenLaw.witnesses`: living kobolds within [`WARREN_WITNESS_RANGE`] of `pos` that can see `player`.
+pub fn warren_witnesses(
+    host: &mut dyn ServerHost,
+    level: mod_api::LevelRef,
+    player: PlayerRef,
+    pos: [i32; 3],
+) -> Vec<EntityRef> {
+    let r = WARREN_WITNESS_RANGE;
+    let min = [pos[0] as f64 - r, pos[1] as f64 - r, pos[2] as f64 - r];
+    let max = [
+        pos[0] as f64 + 1.0 + r,
+        pos[1] as f64 + 1.0 + r,
+        pos[2] as f64 + 1.0 + r,
+    ];
+    level
+        .entities_in(host, min, max)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|e| {
+            is_kobold(e.id())
+                && c::is_alive(host, *e)
+                && LivingRef::new(*e)
+                    .has_line_of_sight(host, player.entity())
+                    .unwrap_or(false)
+        })
+        .collect()
+}
+
+/// `KoboldWarrenLaw.provoke`: every living kobold within [`WARREN_RANGE`] of `witness` goes for `player`, whatever
+/// their standing, for the fight and 30 s after.
+pub fn warren_provoke(host: &mut dyn ServerHost, witness: EntityRef, player: PlayerRef) {
+    let p = c::pos(host, witness);
+    let r = WARREN_RANGE;
+    let warren: Vec<EntityRef> = c::living_in(
+        host,
+        witness,
+        [p[0] - r, p[1] - r, p[2] - r],
+        [p[0] + r, p[1] + r, p[2] + r],
+    )
+    .into_iter()
+    .filter(|e| BRAINS.contains(e.id()) && c::is_alive(host, *e))
+    .collect();
+    for kobold in warren {
+        let age = age(host, kobold);
+        provoke(kobold.id(), player.uuid(), age);
+        if let Some(mob) = host.mob(kobold) {
+            mob.set_target(host, Some(LivingRef::new(player.entity())));
+        }
+    }
+}
+
+/// `KoboldWarrenLaw.eggClutchBroken`: [`EGG_PENALTY`] with the Kobold Tribes whether a kobold sees it or not ("the
+/// warren will know"), and if one does, the warren comes for the player. Creative, spectators and DMs are let be.
+pub fn egg_clutch_broken(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 3]) {
+    use crate::quest::util::{Color, TextExt};
+    if player.is_creative(host).unwrap_or(false)
+        || player.is_spectator(host).unwrap_or(false)
+        || crate::dm::is_dm(host, player.uuid())
+    {
+        return;
+    }
+    crate::faction::add(
+        host,
+        player.uuid(),
+        ids::KOBOLDS,
+        EGG_PENALTY,
+        crate::faction::Source::Theft,
+    );
+    let Some(level) = player.entity().level(host) else {
+        return;
+    };
+    let witnesses = warren_witnesses(host, level, player, pos);
+    log::info!(
+        "[Grudges] {} broke a kobold egg clutch at {pos:?}: {EGG_PENALTY} Kobold Tribes, {} witness(es)",
+        player.name(host).unwrap_or_default(),
+        witnesses.len()
+    );
+    let Some(&first) = witnesses.first() else {
+        return;
+    };
+    c::sound(host, first, "minecraft:entity.fox.screech", 1.5, 1.4);
+    let line = Text::translate("message.dndclasses.kobold_warren.eggs", vec![]).color(Color::Red);
+    let _ = player.action_bar(host, line);
+    warren_provoke(host, first, player);
+}
+
 // ---- Natural packs (`KoboldPacks`) ----
 
 /// `Hooks::mob_spawned`: a kobold the world spawned brings 2-4 more round it (50% Kobold, 35%

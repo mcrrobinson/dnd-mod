@@ -3,7 +3,6 @@
 //! obstacle blocks (`d20`). Only what the layout needs is here: the random draws the Java made while building
 //! (so layouts match), the blocks it placed, and the block entity data it handed over, under the Java's NBT keys.
 // TODO(merge): campaign — replace these stand-ins with the campaign package's dungeon types.
-// TODO(merge): d20 — obstacle placement (`ObstaclePlacer.place`) belongs to the d20 package.
 
 use crate::world::layout::block::BlockSpec;
 use crate::world::layout::canvas::{BBox, Canvas, Nbt, Pos};
@@ -15,39 +14,11 @@ use super::theme::RoomRole;
 // ---------------------------------------------------------------- obstacles (d20)
 
 /// Obstacle difficulty tier (Java `Obstacles.Tier`), saved by its lower-case name.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Tier {
-    Easy,
-    Medium,
-    Hard,
-    VeryHard,
-}
-
-impl Tier {
-    pub fn name(self) -> &'static str {
-        match self {
-            Tier::Easy => "easy",
-            Tier::Medium => "medium",
-            Tier::Hard => "hard",
-            Tier::VeryHard => "very_hard",
-        }
-    }
-}
+pub use crate::obstacles::Tier;
 
 /// `ObstaclePlacer.place`: the obstacle's block, configured with its tier, criticality and group seed.
 pub fn place_obstacle(c: &mut dyn Canvas, pos: Pos, block: &'static str, tier: Tier, critical: bool, group_seed: i64) {
-    if !c.contains(pos) {
-        return;
-    }
-    c.set(pos, BlockSpec::new(block));
-    c.block_entity(
-        pos,
-        Nbt::compound()
-            .with("id", Nbt::str("dndclasses:obstacle"))
-            .with("Tier", Nbt::str(tier.name()))
-            .with("Critical", Nbt::Byte(i8::from(critical)))
-            .with("GroupSeed", Nbt::Long(group_seed)),
-    );
+    crate::obstacles::placer::place(c, pos, block, tier, critical, group_seed);
 }
 
 // ---------------------------------------------------------------- class-check gates
@@ -192,7 +163,7 @@ pub fn gate_state(kind: GateKind, blocks: &[Pos], door: Option<Pos>, key_chest: 
     if let Some(k) = key_chest {
         nbt.put("KeyChest", Nbt::pos(k));
     }
-    nbt.with("GroupSeed", Nbt::Long(group_seed)).with("Tier", Nbt::str(tier.name()))
+    nbt.with("GroupSeed", Nbt::Long(group_seed)).with("Tier", Nbt::str(tier.id()))
 }
 
 // ---------------------------------------------------------------- the rune puzzle

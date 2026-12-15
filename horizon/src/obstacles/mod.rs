@@ -18,6 +18,7 @@ pub mod index;
 pub mod interactions;
 pub mod nature;
 pub mod physical;
+pub mod placer;
 pub mod text;
 
 use std::collections::BTreeMap;

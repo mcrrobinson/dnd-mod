@@ -204,10 +204,7 @@ pub fn obstacle(b: &mut Builder<'_>, a: i32, y: i32, c: i32, block: &'static str
     if !b.canvas.contains(pos) {
         return;
     }
-    b.set_world(pos, BlockSpec::new(block));
-    // TODO(merge): d20 — configure the obstacle's block entity: ObstacleBlockEntity.configure(tier, critical,
-    // groupSeed).
-    let _ = (tier, critical, group);
+    crate::obstacles::placer::place(b.canvas, pos, block, tier, critical, group);
 }
 
 /// The obstacle blocks the settlements place.

@@ -79,6 +79,7 @@ fn load(kind: &str, f: &PieceData) -> Result<Arc<dyn Piece>, String> {
 }
 
 const BLOCKS: &[&str] = &[
+    "dndclasses:greater_arcane_seal",
     "minecraft:air",
     "minecraft:deepslate",
     "minecraft:obsidian",

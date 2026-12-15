@@ -77,6 +77,7 @@ const BROWN_BEDROLL: &str = "dndclasses:brown_bedroll";
 const SCRAP_PLANKS: &str = "dndclasses:scrap_lashed_planks";
 
 const BLOCKS: &[&str] = &[
+    "dndclasses:guardian_beast",
     "minecraft:air",
     "minecraft:dirt",
     "minecraft:grass_block",

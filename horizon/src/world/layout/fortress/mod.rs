@@ -58,6 +58,9 @@ const TAVERN_BENCH: &str = "dndclasses:dark_oak_tavern_bench";
 
 /// Every block a fortress places.
 const BLOCKS: &[&str] = &[
+    "dndclasses:clockwork_door",
+    "dndclasses:alchemical_seal",
+    "dndclasses:collapsed_passage",
     "minecraft:air",
     "minecraft:polished_deepslate",
     "minecraft:cobbled_deepslate",
@@ -385,8 +388,19 @@ impl Fb<'_> {
     /// Fills a local box with one sealed obstacle group. The group seed is drawn either way.
     fn obstacle(&mut self, x1: i32, y1: i32, z1: i32, x2: i32, y2: i32, z2: i32, kind: Obstacle) {
         let group_seed = self.next_long();
-        // TODO(merge): d20 — ObstaclePlacer.place(type, tier, critical, group_seed) at every block of the box.
-        let _ = (x1, y1, z1, x2, y2, z2, kind, group_seed);
+        let (id, tier) = match kind {
+            Obstacle::ClockworkDoor => (crate::obstacles::craft::CLOCKWORK_DOOR_ID, crate::obstacles::Tier::Hard),
+            Obstacle::AlchemicalSeal => (crate::obstacles::craft::ALCHEMICAL_SEAL_ID, crate::obstacles::Tier::Medium),
+            Obstacle::CollapsedPassage => (crate::obstacles::physical::COLLAPSED_PASSAGE_ID, crate::obstacles::Tier::Medium),
+        };
+        for y in y1.min(y2)..=y1.max(y2) {
+            for x in x1.min(x2)..=x1.max(x2) {
+                for z in z1.min(z2)..=z1.max(z2) {
+                    let pos = self.pos(x, y, z);
+                    crate::obstacles::placer::place(self.b.canvas, pos, id, tier, false, group_seed);
+                }
+            }
+        }
     }
 
     /// A gold-veined pillar on a chiseled runic base, with a gold capital under a chiseled runic cap, and

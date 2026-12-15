@@ -178,6 +178,7 @@ fn load(kind: &str, f: &PieceData) -> Result<Arc<dyn Piece>, String> {
 }
 
 const BLOCKS: &[&str] = &[
+    "dndclasses:heavy_boulder",
     "minecraft:air",
     "minecraft:stone",
     "minecraft:andesite",
@@ -716,11 +717,10 @@ fn foundation(c: &mut dyn Canvas, top: Pos, r: f32, frost: bool) {
     }
 }
 
-/// `ObstaclePlacer.box`: an obstacle of `kind` filling the box between two corners.
-// TODO(merge): d20 — place the obstacle blocks (kind, tier, critical, seeded from `from` as
-// `StructureObstacles.seedAt`). Until then the opening is left open.
+/// `ObstaclePlacer.box`: an obstacle of `kind` filling the box between two corners, seeded from `from`
+/// (`StructureObstacles.seedAt`).
 pub(crate) fn obstacle_box(c: &mut dyn Canvas, from: Pos, to: Pos, kind: &str, tier: Tier, critical: bool) {
-    let _ = (c, from, to, kind, tier, critical);
+    crate::obstacles::placer::cuboid(c, from, to, kind, tier, critical, crate::obstacles::placer::seed_at(from));
 }
 
 #[cfg(test)]

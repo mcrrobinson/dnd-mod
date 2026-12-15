@@ -14,7 +14,7 @@ pub fn is(host: &dyn Host, stack: &ItemStack, id: &str) -> bool {
     item_id(host, stack) == id
 }
 
-fn component<'a>(stack: &'a ItemStack, id: &str) -> Option<&'a Tag> {
+pub fn component<'a>(stack: &'a ItemStack, id: &str) -> Option<&'a Tag> {
     stack.components()?.as_nbt().get(&id.into())
 }
 

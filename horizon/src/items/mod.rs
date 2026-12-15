@@ -2,8 +2,13 @@
 //! The item declarations themselves are data (`data/dndclasses/horizon/item/`); parts attach here.
 
 pub mod armor;
+pub mod banners;
 pub mod combat;
 pub mod gear;
+pub mod goggles;
+pub mod instruments;
+pub mod misc;
+pub mod potions;
 pub mod stack;
 pub mod staffs;
 pub mod weapons;
@@ -25,6 +30,10 @@ pub fn tr_or(key: &str, fallback: &str) -> Text {
 
 pub fn register(r: &mut dyn mod_api::Registrar) {
     armor::register(r);
+    goggles::register(r);
+    instruments::register(r);
+    misc::register(r);
+    potions::register(r);
     staffs::register(r);
     weapons::register(r);
 }
@@ -35,9 +44,12 @@ pub fn player_tick_post(host: HostSide, event: &PlayerTickPostEvent) {
     armor::tick_player(host, event.player);
     let level = gear::get(event.player.entity().id() as i32).map_or(0, |g| g.featherfall);
     crate::enchantments::featherfall::tick_player(host, event.player, level);
+    goggles::tick_player(host, event.player);
+    crate::magic::player_tick(host, event.player);
 }
 
 pub fn player_logged_out(player: u128) {
     gear::forget_uuid(player);
     crate::enchantments::featherfall::forget(player);
+    goggles::forget(player);
 }

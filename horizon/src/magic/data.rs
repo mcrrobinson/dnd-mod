@@ -138,13 +138,11 @@ pub fn set_forge_blessed(stack: &mut ItemStack, blessed: bool) {
 
 /// The stored +N, whether or not it's active; a built-in +N until the stack stores its own.
 pub fn plus(stack: &ItemStack) -> i32 {
-    if let Some(stored) = read(stack, |c| get_int(c, "plus")) {
-        return stored;
+    // A built-in +N wins over the stack's own, as in the Java.
+    if let Some(fixed) = FIXED_PLUS.get().and_then(|v| v.iter().find(|(k, _)| *k == stack.item()).map(|(_, p)| *p)) {
+        return fixed;
     }
-    FIXED_PLUS
-        .get()
-        .and_then(|v| v.iter().find(|(k, _)| *k == stack.item()).map(|(_, p)| *p))
-        .unwrap_or(0)
+    read(stack, |c| get_int(c, "plus")).unwrap_or(0)
 }
 
 pub fn set_plus(stack: &mut ItemStack, plus: i32) {

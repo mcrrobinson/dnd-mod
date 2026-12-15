@@ -616,10 +616,22 @@ What the converted resources and JSON declarations can't express yet. The per-id
 
 | Gap | Java | Port meanwhile |
 |-|-|-|
-| No live per-entity collision predicate | `ObstacleType.collides` (Fire Curtain lets fire-proof players through) | collision by `state` only |
+| No live per-entity collision predicate | `ObstacleType.collides` (Fire Curtain lets fire-proof players through) | player collision exclusions set on both sides (`craft::FireCurtain::server_tick`, `hint::client_tick`); fire-immune mobs are still stopped |
 | No camera-collision shape, same-state side culling, AO override | `ObstacleBlock` render overrides | template defaults |
-| No `instanceof BlockItem` / placement-context position | protected-shell placement refusal | item id naming a block counts; placed cell = clicked cell + face |
-| Reseal timers in memory | `ObstacleBlockEntity.tick` | a group open across a restart stays open until worked again (a `BlockEntityPart` tick would fix it) |
+| `BlockEntityPart` tick has no level, and the block entity is out of the world during it | `ObstacleBlockEntity.setWorld` / `tick` (index, reseal timers) | positions queued and resolved against every open level next server tick (`index`); reseal timers in memory (a group open across a restart stays open until worked again) |
+| No scheduled block tick for a code-declared block from a `ServerHost` hook | Thornwall burn ticks | in-memory tick queue (`fx::schedule_tick`), lost on restart |
+| No per-player particles | ranger door sense, gold outlines, lock glint, temple trap outlines | drawn for everyone, only while every player within 32 blocks is entitled to see them |
+| No potion contents at a splash | Holy Ward breaks to a thrown Healing potion | thrower's healing potion noted on `right_click_item`, matched on `projectile_impact` |
+| No structure processor registration or template placement | `dndclasses:obstacle_tier`, `/dndobstacle template` | `placer::rewrite` kept for when there is one; the command says so |
+| No hook into vanilla structure pieces | `VanillaTraps.recordGenerated` (temple mixins), stronghold/nether fortress/mineshaft obstacle mixins | temple chunks found with `structures_at` on `chunk_load(new)` and scanned between y 30 and 160; the vanilla structures get no obstacles |
+| No TNT or arrow spawn with an owner | temple trap set off on a fumble | summoned by command (no igniter, no shooter) |
+| No container clear or write | disarmed dispensers, Alchemical Seal forced open | the dispenser goes with its contents; a forced-open container's surviving stacks drop beside it |
+| No `BlockState.isFullCube`, `AbstractFireBlock.getState` / `canPlaceAt` | hidden-door search (wall test), Thornwall fire spread | a block whose collision fills the cell; plain fire on a sturdy top face |
+| Obstacle index not saved | `ObstacleIndex` level saved data | rebuilt from loaded block entities, so `/dndobstacle list` sees loaded chunks only |
+| No anger API (`Angerable.setAngryAt`, `stopAnger`) or navigation idle check | Guardian Beasts | target set or cleared; walk-back uses `move_to` |
+| Mod commands have no result value or failure | `/dm check`, `/dm save` (`execute store`) | a "Failed" line only |
+| No text styles in `DrawContext::text` | crosshair hint's bold name | plain |
+
 ## systems
 
 | What | Java | Meanwhile |

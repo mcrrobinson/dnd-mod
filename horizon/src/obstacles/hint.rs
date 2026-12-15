@@ -193,8 +193,7 @@ fn hint_for(
         color: 0xC89BFF,
     }];
     let eligibility = t.eligibility(class);
-    // TODO(horizon-api): `skill_for` needs the server (the Guardian Beast's Bard check reads the class); the
-    // client asks with its own class through `skill_for_class`.
+    // `skill_for` reads the class on the server; the client uses its own synced class.
     let skill = skill_for_class(&*t, class);
     if me.is_creative(host).unwrap_or(false) {
         out.push(Line {

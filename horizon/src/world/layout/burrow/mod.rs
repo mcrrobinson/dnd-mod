@@ -46,8 +46,7 @@ pub const GEM_LOOT: &str = "dndclasses:chests/cogsdeep_gems";
 pub const VAULT_LOOT: &str = "dndclasses:chests/cogsdeep_vault";
 /// The chest in the Commons and the observatory's. Not locked.
 pub const COMMONS_LOOT: &str = "dndclasses:chests/cogsdeep_commons";
-// TODO(merge): d20 — the Java locks the gem chest (DC 10) and the strongbox (DC 15) elsewhere (`CogsdeepLocks`);
-// the lock data isn't placed here.
+// The gem chest (DC 10) and the strongbox (DC 15) are locked by d20's lockpicking, from their loot tables.
 
 /// The burrow's floor (where you stand) lies between these heights.
 pub const MIN_FLOOR: i32 = 11;

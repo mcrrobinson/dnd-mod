@@ -128,6 +128,19 @@ Rolls, sheets, saves and conditions. Everything takes the server host; creatures
 - `obstacles::interactions`: `use_obstacle`, `solve`, `is_protected`, `alarm`; listeners `on_solved`, `on_alarm`;
   `set_party(roll, assisters)` (party synergies). `obstacles::text` builds hint lines.
 - `obstacles::arcane_seal::set_anti_magic` (mobs: Beholder).
+- Kinds: `physical` (Collapsed Passage, Heavy Boulder, Portcullis + winch, Chasm + bridge winch, Crumbling Ledge),
+  `divine` (Holy Ward, Desecrated Altar, Dread Ward, Ossuary Gate, Blood Seal), `hidden` (Hidden Doors, Locked
+  Door, search), `nature` (Thornwall, Singing Door, Guardian Beast), `craft` (Clockwork Door, Alchemical Seal,
+  Miasma Vent, Fire Curtain + brazier). Each module's `*_ID` constants are the world-placed block ids
+  (`tools/gen_registry.py` skips them).
+- Structure placement (`obstacles::placer`, Java `ObstaclePlacer` / `StructureObstacles`): `place`, `cuboid`,
+  `doorway`, `chasm`, `winch`, `guardian_post` write the block and its block entity into a `Canvas`; `seed_at`,
+  `tier_for_depth`, `mix_seed`, `rewrite` (the `obstacle_tier` processor). `world::layout::obstacles` re-exports them.
+- `obstacles::sleepers` (`is_sleeper`, `sleep`, `wake`, tag `dndclasses.sleeper`), `obstacles::traps` (vanilla temple
+  traps, `TRAPS` level attachment), `obstacles::index::within(host, level, centre, radius)`, `obstacles::codex`.
+- Hooks it needs from `lib.rs`: `player_break_speed`, `entity_place`, `finalize_spawn`, `chunk_load`,
+  `left_click_block`, plus calls in `right_click_block`, `right_click_item`, `projectile_impact`, `entity_interact`,
+  `living_death` and `living_change_target`.
 ### systems (`src/systems/`)
 
 Other packages extend the systems through registries; call the `add_*`/`register` functions from your own

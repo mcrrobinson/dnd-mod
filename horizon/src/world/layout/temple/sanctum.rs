@@ -173,7 +173,7 @@ pub fn build(b: &mut Builder) {
     altar(b, Ancestry::Storm);
 
     // The reliquary behind the Ember altar, on a gilded step.
-    // TODO(merge): d20 — the Java locks this chest at DC 15 (lockpicking); the lock belongs to the d20 package.
+    // Locked at DC 15 by d20's lockpicking, which reads the reliquary's loot table (`HARD_TABLES`).
     let rz = DEPTH - 4;
     b.set(MID, FLOOR + 1, rz, b_("minecraft:gilded_blackstone"));
     b.chest(MID, FLOOR + 2, rz, FRONT, RELIQUARY);

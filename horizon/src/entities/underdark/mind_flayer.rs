@@ -24,7 +24,7 @@ use crate::entities::common::spec::{self, GoalList, Hit, MobSpec};
 use crate::entities::common::{self as c, Brains};
 use crate::entities::geo::renderer::{AnimView, GeoVisual};
 use crate::entities::geo::sync;
-use crate::entities::stubs::d20::{self, Condition, SaveContext};
+use crate::entities::interop::d20::{self, Condition, SaveContext};
 
 pub const ID: &str = "dndclasses:mind_flayer";
 
@@ -132,6 +132,25 @@ static SAVED: AttachmentType<(i32, i32)> = AttachmentType {
             Ok(c)
         },
         decode: |c| Ok((nbt::int_or(c, "BlastCooldown", FIRST_BLAST), nbt::int_or(c, "PendingThralls", 0))),
+    }),
+    copy_on_death: false,
+    sync: false,
+};
+
+/// The world package's `pending_thralls {count}` on a placed flayer (Java `setPendingThralls`).
+static PLACED_THRALLS: AttachmentType<Option<i32>> = AttachmentType {
+    namespace: crate::core::MOD_ID,
+    name: "pending_thralls",
+    default: || None,
+    codec: Some(AttachmentCodec {
+        encode: |v| {
+            let mut c = Compound::new();
+            if let Some(n) = v {
+                nbt::put_int(&mut c, "count", *n);
+            }
+            Ok(c)
+        },
+        decode: |c| Ok(nbt::int(c, "count")),
     }),
     copy_on_death: false,
     sync: false,
@@ -263,7 +282,13 @@ fn save_state(host: &mut dyn ServerHost, me: EntityRef) {
 
 fn tick(host: &mut dyn ServerHost, me: EntityRef) {
     if !BRAINS.read(me.id(), |b| b.loaded) {
-        let (cd, pending) = SAVED.get(host, Holder::Entity(me.id())).unwrap_or((FIRST_BLAST, 0));
+        let (cd, mut pending) = SAVED.get(host, Holder::Entity(me.id())).unwrap_or((FIRST_BLAST, 0));
+        // A colony flayer the world placed calls up the count it was given (0: the colony's own).
+        if let Ok(Some(count)) = PLACED_THRALLS.get(host, Holder::Entity(me.id())) {
+            pending = count;
+            let _ = PLACED_THRALLS.set(host, Holder::Entity(me.id()), None);
+            let _ = SAVED.set(host, Holder::Entity(me.id()), (cd, pending));
+        }
         BRAINS.with(me.id(), |b| {
             b.loaded = true;
             b.blast_cooldown = cd;

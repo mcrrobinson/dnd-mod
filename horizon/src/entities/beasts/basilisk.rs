@@ -22,7 +22,7 @@ use crate::entities::common::spec::{self, GoalList, MobSpec};
 use crate::entities::common::{self as c, Brains};
 use crate::entities::geo::renderer::{AnimView, GeoVisual};
 use crate::entities::geo::sync;
-use crate::entities::stubs::d20::{self, Condition, SaveContext};
+use crate::entities::interop::d20::{self, Condition, SaveContext};
 
 pub const ID: &str = "dndclasses:basilisk";
 

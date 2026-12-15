@@ -6,7 +6,7 @@
 //! crowned warrior that guards the fortress's crossing, bellows for waves of warriors during a
 //! fight and enrages below half health ([`WARLORD_FIGHT`]).
 //!
-//! Who a goblin may go for is the faction package's call (`stubs::faction::goblin_may_target`);
+//! Who a goblin may go for is the faction package's call (`interop::faction::goblin_may_target`);
 //! orcs (the Bloodtusk Horde) are allies, never targeted and never able to hurt a goblin.
 
 use mod_api::{
@@ -20,7 +20,7 @@ use crate::entities::common::spec::{self, GoalList, Hit, MobSpec};
 use crate::entities::common::{self as c, Brains, placed};
 use crate::entities::geo::renderer::{AnimView, GeoVisual};
 use crate::entities::geo::sync;
-use crate::entities::stubs::faction;
+use crate::entities::interop::faction;
 
 pub const WARRIOR: &str = "dndclasses:goblin_warrior";
 pub const WARLORD: &str = "dndclasses:goblin_warlord";

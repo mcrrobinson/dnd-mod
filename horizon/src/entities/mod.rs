@@ -14,7 +14,7 @@ pub mod common;
 pub mod geo;
 pub mod goblins;
 pub mod kobolds;
-pub mod stubs;
+pub mod interop;
 pub mod underdark;
 
 use mod_api::{
@@ -52,6 +52,7 @@ fn spec(kind: &str) -> Option<&'static MobSpec> {
 /// `Hooks::register`: entity parts and particle keys.
 pub fn register(r: &mut dyn Registrar) {
     common::register_particles(r);
+    interop::register();
     for f in SPECS.iter().filter_map(|s| s.register) {
         f(r);
     }
@@ -89,6 +90,7 @@ pub fn entity_join(host: &mut dyn ServerHost, event: &mut EntityJoinLevelEvent<'
 pub fn entity_leave(host: &mut dyn ServerHost, event: &mut EntityLeaveLevelEvent<'_>) {
     boss::on_leave(host, event.entity);
     common::melee::forget(event.entity);
+    interop::d20::forget_holder(event.entity);
     goblins::note_entity(event.entity, event.kind, false);
     kobolds::note_entity(event.entity, event.kind, false);
     if event.kind == "minecraft:marker" {
@@ -193,6 +195,7 @@ pub fn music(host: &dyn ClientHost, event: &mut mod_api::MusicEvent<'_>) {
 pub fn server_stopped() {
     boss::clear();
     common::melee::clear();
+    interop::d20::clear_holders();
     for clear in SPECS.iter().filter_map(|s| s.clear) {
         clear();
     }

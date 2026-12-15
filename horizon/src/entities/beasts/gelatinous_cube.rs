@@ -18,7 +18,7 @@ use crate::entities::common::spec::{self, GoalList, MobSpec};
 use crate::entities::common::{self as c, Brains};
 use crate::entities::geo::renderer::{AnimView, GeoVisual};
 use crate::entities::geo::sync;
-use crate::entities::stubs::{d20, systems};
+use crate::entities::interop::{d20, systems};
 
 pub const ID: &str = "dndclasses:gelatinous_cube";
 

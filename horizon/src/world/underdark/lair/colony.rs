@@ -261,7 +261,7 @@ impl ColonyPiece {
         let flayers = 2 + i32::from(b.next_bool());
         for spot in FLAYERS.iter().take(flayers as usize) {
             b.resident(spot[0], 0, spot[1], "dndclasses:mind_flayer", FLAYER_RANGE, &mut |nbt| {
-                // TODO(merge): entities — MindFlayerEntity.setPendingThralls(0): it calls up no thralls of its own.
+                // MindFlayerEntity.setPendingThralls(0): it calls up no thralls of its own (read by the entities package).
                 place::attach(nbt, "pending_thralls", Nbt::compound().with("count", Nbt::Int(0)));
             });
         }

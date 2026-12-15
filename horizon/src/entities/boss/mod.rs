@@ -32,7 +32,7 @@ use mod_api::{
 
 use crate::core::nbt;
 use crate::entities::common::{self as c, Brains};
-use crate::entities::stubs::systems;
+use crate::entities::interop::systems;
 
 /// A health phase: entered once, when health drops below `below` of max health.
 pub struct Phase {

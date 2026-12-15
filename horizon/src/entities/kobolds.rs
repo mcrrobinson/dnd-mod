@@ -29,7 +29,7 @@ use crate::entities::common::spec::{self, GoalList, Hit, MobSpec};
 use crate::entities::common::{self as c, Brains, placed};
 use crate::entities::geo::renderer::{AnimView, GeoVisual};
 use crate::entities::geo::sync;
-use crate::entities::stubs::d20::{self, Condition, SaveContext};
+use crate::entities::interop::d20::{self, Condition, SaveContext};
 use crate::faction::model::{ReputationTier, ids};
 
 pub const KOBOLD: &str = "dndclasses:kobold";

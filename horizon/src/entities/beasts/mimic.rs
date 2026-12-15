@@ -17,7 +17,7 @@ use crate::entities::common::spec::{self, GoalList, Hit, MobSpec};
 use crate::entities::common::{self as c, Brains};
 use crate::entities::geo::renderer::{AnimView, GeoVisual};
 use crate::entities::geo::sync;
-use crate::entities::stubs::d20::{self, PerceptionMark};
+use crate::entities::interop::d20::{self, PerceptionMark};
 
 pub const ID: &str = "dndclasses:mimic";
 

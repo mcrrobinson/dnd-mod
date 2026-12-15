@@ -4,22 +4,28 @@
 //! work packages add a line here and keep their logic in their own module.
 #![allow(dead_code)]
 
+pub mod blocks;
 pub mod classes;
+pub mod client;
 pub mod core;
+pub mod d20;
+pub mod dialogue;
+pub mod dm;
+pub mod enchantments;
 pub mod entities;
+pub mod faction;
+pub mod items;
+pub mod magic;
+pub mod music;
+pub mod obstacles;
+pub mod quest;
 pub mod races;
+pub mod systems;
+pub mod tavern;
+pub mod world;
 
 use mod_api::{
-    self, AnvilUpdateEvent, ArrowLooseEvent, AttackEntityEvent, BrewingCompleteEvent,
-    BrewingStartEvent, ClientHost, ClientTickPostEvent, ComputeFovModifierEvent,
-    ContainerClickEvent, ContainerOpenedEvent, CriticalHitEvent, EnchantmentLevelSetEvent,
-    EntityShootBowEvent, Flow, FoodLevelChangedEvent, Hooks, Host, HostSide, ItemCraftedEvent,
-    ItemPickedUpEvent, ItemTossEvent, LevelRandomHost, LivingChangeTargetEvent, LivingDeathEvent,
-    LivingDropsEvent, LivingEntityUseItemStartEvent, LivingGetProjectileEvent,
-    LivingIncomingDamageEvent, MobEffectApplicableEvent, PlayerContainerCloseEvent,
-    PlayerLoggedInEvent, PlayerLoggedOutEvent, PlayerTickPostEvent, ProjectileImpactEvent,
-    Registrar, RegistrationContext, RenderFogEvent, RightClickEmptyEvent, ServerHost,
-    ServerTickEvent, ServerTickPhase,
+    self, AddServerReloadListenersEvent, AnvilUpdateEvent, ArrowLooseEvent, AttackEntityEvent, BlocksEvent, BreakBlockEvent, BrewingCompleteEvent, BrewingStartEvent, ClientHost, ClientTickPostEvent, ComputeFovModifierEvent, ContainerClickEvent, ContainerOpenedEvent, CriticalHitEvent, EnchantmentLevelSetEvent, EntityInteractEvent, EntityShootBowEvent, Flow, FoodLevelChangedEvent, GetEnchantmentLevelEvent, GuiLayerDrawEvent, HearsProjectileImpactsEvent, Hooks, Host, HostSide, InteractionResult, ItemAttributeModifierEvent, ItemCraftedEvent, ItemPickedUpEvent, ItemTooltipEvent, ItemTossEvent, LeftClickBlockEvent, LevelRandomHost, LevelTickPostEvent, LivingChangeTargetEvent, LivingDeathEvent, LivingDeathPostEvent, LivingDropsEvent, LivingEntityUseItemFinishEvent, LivingEntityUseItemStartEvent, LivingGetProjectileEvent, LivingHealEvent, LivingIncomingDamageEvent, LivingVisibilityEvent, LoopContext, LootFunctionEvent, LootTableLoadEvent, MobDiedEvent, MobEffectAddedDetailEvent, MobEffectApplicableEvent, ModifyDefaultComponentsEvent, PickupXpEvent, PlayerChangedDimensionEvent, PlayerCloneEvent, PlayerContainerCloseEvent, PlayerDestroyedBlockEvent, PlayerDiedEvent, PlayerLoggedInEvent, PlayerLoggedOutEvent, PlayerRespawnedEvent, PlayerTickPostEvent, PotionBrewPostEvent, PotionBrewPreEvent, ProjectileImpactEvent, RegisterCommandsEvent, RegisterGuiLayersEvent, Registrar, RegistrationContext, RenderFogEvent, RightClickBlockEvent, RightClickEmptyEvent, RightClickItemEvent, RunModCommandEvent, ScreenCharTypedPreEvent, ScreenClosingEvent, ScreenKeyPressedPreEvent, ScreenMouseButtonPressedPreEvent, ScreenMouseButtonReleasedPreEvent, ScreenMouseScrolledPreEvent, ScreenRenderPostEvent, ServerHost, ServerStoppedEvent, ServerStoppingEvent, ServerTickEvent, ServerTickPhase, SleepFinishedTimeEvent,
 };
 
 #[derive(Default)]
@@ -27,14 +33,218 @@ struct DndMod;
 
 #[mod_api::horizon_mod]
 impl Hooks for DndMod {
-    fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
+    fn register(&self, r: &mut dyn Registrar, cx: &RegistrationContext) {
         entities::register(r);
         classes::register(r);
+        quest::hooks::register_parts(r);
+        items::register(r);
+        enchantments::register(r);
+        magic::register(r);
+        blocks::register(r);
+        world::register(r, cx);
+        d20::register(r);
+        obstacles::register(r);
+        systems::register(r);
+        client::register(r);
     }
 
     fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
         // Touch the character so a first-time player gets the synced default.
         let _ = core::CHARACTER.get(host, mod_api::Holder::Player(event.player));
+        quest::hooks::player_logged_in(host, event.player);
+        enchantments::use_actions::player_logged_in(host, event.player);
+        if let Some(player) = host.player(event.player) {
+            magic::player_logged_in(host, player);
+        }
+        d20::player_logged_in(host, event.player);
+        systems::lifecycle::on_join(host, event.player);
+    }
+
+    fn player_logged_out(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedOutEvent<'_>) {
+        quest::hooks::player_logged_out(host, event.player);
+        classes::player_logged_out(event.player);
+        items::player_logged_out(event.player);
+        magic::player_logged_out(host, event.player);
+        d20::player_logged_out(event.player);
+        obstacles::player_logged_out(event.player);
+        systems::lifecycle::on_logout(host, event.player);
+    }
+
+    fn add_server_reload_listeners(
+        &self,
+        _host: &dyn Host,
+        event: &mut AddServerReloadListenersEvent<'_>,
+    ) {
+        quest::hooks::add_server_reload_listeners(event.listeners);
+        d20::add_server_reload_listeners(event);
+    }
+
+    fn register_commands(&self, _host: &mut dyn ServerHost, event: &mut RegisterCommandsEvent<'_>) {
+        quest::hooks::register_commands(event.commands);
+        magic::commands::register_commands(event.commands);
+        d20::register_commands(event.commands);
+        systems::commands::register_commands(event.commands);
+    }
+
+    fn run_mod_command(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut RunModCommandEvent<'_>,
+    ) -> Flow {
+        if let Flow::Cancel = {
+        if let Flow::Cancel = {
+        if let Flow::Cancel = { quest::hooks::run_command(host, event.source, event.command) } {
+            return Flow::Cancel;
+        }
+        if let Flow::Cancel = {
+            if magic::commands::run(host, event.command) {
+                Flow::Cancel
+            } else {
+                Flow::Continue
+            }
+        } {
+            return Flow::Cancel;
+        }
+        Flow::Continue
+        } {
+            return Flow::Cancel;
+        }
+        if let Flow::Cancel = {
+        cancel_if(d20::run_command(host, event.command))
+        } {
+            return Flow::Cancel;
+        }
+        Flow::Continue
+        } {
+            return Flow::Cancel;
+        }
+        if let Flow::Cancel = {
+        systems::commands::run(host, event)
+        } {
+            return Flow::Cancel;
+        }
+        Flow::Continue
+    }
+
+    fn server_tick(&self, host: &mut dyn ServerHost, event: &mut ServerTickEvent<'_>) {
+        if matches!(
+            event.phase,
+            mod_api::ServerTickPhase::ServerTickEnd {
+                world_running: true,
+                ..
+            }
+        ) {
+            quest::hooks::server_tick(host, event.context.tick.get());
+        }
+        entities::server_tick(host);
+        if let ServerTickPhase::ServerTickEnd { .. } = event.phase {
+            classes::server_tick(host, event.context.tick.get());
+        }
+        if let ServerTickPhase::ServerTickEnd { .. } = event.phase {
+            items::combat::server_tick_end(host);
+            items::staffs::server_tick_end(host);
+            enchantments::returning::server_tick_end(host);
+            magic::attunement::server_tick_end(host);
+            magic::wondrous::vorpal::server_tick_end(host);
+            blocks::server_tick_end(host);
+        }
+        d20::server_tick(host);
+        obstacles::server_tick(host);
+        if let ServerTickPhase::ServerTickEnd { world_running: true } = event.phase {
+            systems::server_tick(host, event.context.tick.get());
+        }
+    }
+
+    fn level_tick_post(&self, host: HostSide, event: &mut LevelTickPostEvent) {
+        if let HostSide::Server(host) = host {
+            quest::hooks::level_tick_post(host, event.level);
+        }
+    }
+
+    fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
+        quest::hooks::server_stopped();
+        entities::server_stopped();
+        d20::server_stopped();
+        obstacles::server_stopped();
+        systems::server_stopped();
+    }
+
+    fn mob_died(&self, host: &mut dyn ServerHost, event: &mut MobDiedEvent<'_>) {
+        quest::hooks::mob_died(host, event.entity, event.kind, event.killer);
+    }
+
+    fn living_entity_use_item_finish(
+        &self,
+        mut host: HostSide,
+        event: &mut LivingEntityUseItemFinishEvent<'_>,
+    ) {
+        if let (HostSide::Server(h), Some(entity)) = (&mut host, event.entity) {
+            classes::skills::item_used(*h, entity, event.stack);
+        }
+        tavern::ale::on_finish(host, event);
+    }
+
+    fn entity_interact(
+        &self,
+        mut host: HostSide,
+        event: &mut EntityInteractEvent<'_>,
+    ) -> Option<InteractionResult> {
+        let answer = {
+        let answer = {
+        let answer = {
+            quest::hooks::entity_interact(host.reborrow(), event.hand, event.entity, event.stack)
+        };
+        if answer.is_some() {
+            return answer;
+        }
+        let answer = { items::misc::entity_interact(host.reborrow(), event) };
+        if answer.is_some() {
+            return answer;
+        }
+        None
+        };
+        if answer.is_some() {
+            return answer;
+        }
+        let answer = {
+        let host = host.reborrow();
+        match host {
+            HostSide::Server(host) if matches!(event.hand, mod_api::Hand::Main) => {
+                d20::interact_entity(host, event.entity).then_some(InteractionResult::Fail)
+            }
+            HostSide::Server(host) => d20::player_action_blocked(host, None, "use entity").then_some(InteractionResult::Fail),
+            HostSide::Client(_) => None,
+        }
+        };
+        if answer.is_some() {
+            return answer;
+        }
+        None
+        };
+        if answer.is_some() {
+            return answer;
+        }
+        let answer = {
+        let host = host.reborrow();
+        systems::entity_interact(host, event)
+        };
+        if answer.is_some() {
+            return answer;
+        }
+        None
+    }
+
+    fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {
+        quest::hooks::client_tick(host);
+        entities::client_tick(host);
+        classes::client::tick(host);
+        d20::client_tick(host);
+        client::client_tick(host);
+    }
+
+    fn music(&self, host: &dyn mod_api::ClientHost, event: &mut mod_api::MusicEvent<'_>) {
+        music::client::music(event);
+        entities::music(host, event);
     }
 
     fn register_entity_renderers(
@@ -50,8 +260,19 @@ impl Hooks for DndMod {
         host: &mut dyn ServerHost,
         event: &mut mod_api::EntityJoinLevelEvent<'_>,
     ) -> mod_api::Flow {
+        if let Flow::Cancel = {
         entities::entity_join(host, event);
         mod_api::Flow::Continue
+        } {
+            return Flow::Cancel;
+        }
+        if let Flow::Cancel = {
+        d20::entity_join_level(host, event.entity, event.kind);
+        Flow::Continue
+        } {
+            return Flow::Cancel;
+        }
+        Flow::Continue
     }
 
     fn entity_leave_level(
@@ -60,6 +281,7 @@ impl Hooks for DndMod {
         event: &mut mod_api::EntityLeaveLevelEvent<'_>,
     ) {
         entities::entity_leave(host, event);
+        d20::entity_leave_level(event.entity, event.kind);
     }
 
     fn living_damage_post(
@@ -68,6 +290,8 @@ impl Hooks for DndMod {
         event: &mut mod_api::LivingDamagePostEvent<'_>,
     ) {
         entities::damage_post(level, event);
+        items::combat::living_damage_post(event);
+        systems::living_damage_post(event);
     }
 
     fn living_experience_drop(
@@ -79,36 +303,81 @@ impl Hooks for DndMod {
         mod_api::Flow::Continue
     }
 
-    fn music(&self, host: &dyn mod_api::ClientHost, event: &mut mod_api::MusicEvent<'_>) {
-        entities::music(host, event);
-    }
-
-    fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut mod_api::ServerStoppedEvent) {
-        entities::server_stopped();
-    }
-
-    fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {
-        entities::client_tick(host);
-        classes::client::tick(host);
-    }
-
     fn living_incoming_damage(
         &self,
         level: &mut dyn LevelRandomHost,
         event: &mut LivingIncomingDamageEvent<'_>,
     ) -> Flow {
-        if let Flow::Cancel = entities::incoming_damage(level, event) {
+        if let Flow::Cancel = {
+        if let Flow::Cancel = {
+        if let Flow::Cancel = {
+            if let Flow::Cancel = entities::incoming_damage(level, event) {
+                return Flow::Cancel;
+            }
+            classes::incoming_damage(level, event)
+        } {
             return Flow::Cancel;
         }
-        classes::incoming_damage(level, event)
+        if let Flow::Cancel = { items::combat::living_incoming_damage(event) } {
+            return Flow::Cancel;
+        }
+        Flow::Continue
+        } {
+            return Flow::Cancel;
+        }
+        if let Flow::Cancel = {
+        d20::living_incoming_damage(event.entity, event.source, event.victim.position, event.container);
+        Flow::Continue
+        } {
+            return Flow::Cancel;
+        }
+        Flow::Continue
+        } {
+            return Flow::Cancel;
+        }
+        if let Flow::Cancel = {
+        systems::living_incoming_damage(event)
+        } {
+            return Flow::Cancel;
+        }
+        Flow::Continue
     }
 
     fn living_death(&self, host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>) -> Flow {
-        let flow = classes::living_death(host, event.entity, event.source);
-        if let Flow::Cancel = flow {
-            return flow;
+        if let Flow::Cancel = {
+        if let Flow::Cancel = {
+        if let Flow::Cancel = {
+            let flow = classes::living_death(host, event.entity, event.source);
+            if let Flow::Cancel = flow {
+                return flow;
+            }
+            entities::living_death(host, event);
+            Flow::Continue
+        } {
+            return Flow::Cancel;
         }
-        entities::living_death(host, event);
+        if let Flow::Cancel = { magic::wondrous::boss::living_death(host, event) } {
+            return Flow::Cancel;
+        }
+        Flow::Continue
+        } {
+            return Flow::Cancel;
+        }
+        if let Flow::Cancel = {
+        d20::living_death(host, event.entity);
+        Flow::Continue
+        } {
+            return Flow::Cancel;
+        }
+        Flow::Continue
+        } {
+            return Flow::Cancel;
+        }
+        if let Flow::Cancel = {
+        systems::living_death(host, event)
+        } {
+            return Flow::Cancel;
+        }
         Flow::Continue
     }
 
@@ -120,25 +389,47 @@ impl Hooks for DndMod {
         Flow::Continue
     }
 
-    fn server_tick(&self, host: &mut dyn ServerHost, event: &mut ServerTickEvent<'_>) {
-        entities::server_tick(host);
-        if let ServerTickPhase::ServerTickEnd { .. } = event.phase {
-            classes::server_tick(host, event.context.tick.get());
-        }
-    }
-
-    fn player_logged_out(&self, _host: &mut dyn ServerHost, event: &mut PlayerLoggedOutEvent<'_>) {
-        classes::player_logged_out(event.player);
-    }
-
-    fn player_tick_post(&self, host: HostSide, event: &mut PlayerTickPostEvent) {
-        if let HostSide::Server(host) = host {
+    fn player_tick_post(&self, mut host: HostSide, event: &mut PlayerTickPostEvent) {
+        if let HostSide::Server(host) = host.reborrow() {
             classes::player_tick(host, event.player);
         }
+        items::player_tick_post(host.reborrow(), event);
     }
 
     fn attack_entity(&self, host: &mut dyn ServerHost, event: &mut AttackEntityEvent<'_>) -> Flow {
-        classes::attack_entity(host, event.entity)
+        if let Flow::Cancel = {
+        if let Flow::Cancel = {
+        if let Flow::Cancel = { classes::attack_entity(host, event.entity) } {
+            return Flow::Cancel;
+        }
+        if let Flow::Cancel = {
+            if items::combat::attack_entity(host, event) {
+                Flow::Continue
+            } else {
+                Flow::Cancel
+            }
+        } {
+            return Flow::Cancel;
+        }
+        Flow::Continue
+        } {
+            return Flow::Cancel;
+        }
+        if let Flow::Cancel = {
+        cancel_if(u32::try_from(event.entity).is_ok_and(|id| d20::attack_entity(host, id)))
+        } {
+            return Flow::Cancel;
+        }
+        Flow::Continue
+        } {
+            return Flow::Cancel;
+        }
+        if let Flow::Cancel = {
+        systems::attack_entity(host, event)
+        } {
+            return Flow::Cancel;
+        }
+        Flow::Continue
     }
 
     fn mob_effect_applicable(
@@ -146,7 +437,15 @@ impl Hooks for DndMod {
         host: &mut dyn ServerHost,
         event: &mut MobEffectApplicableEvent,
     ) -> Option<mod_api::EffectApplicable> {
-        classes::effect_applicable(host, event.entity, event.effect)
+        let answer = { classes::effect_applicable(host, event.entity, event.effect) };
+        if answer.is_some() {
+            return answer;
+        }
+        let answer = { magic::effects::effect_applicable(host, event.entity, event.effect) };
+        if answer.is_some() {
+            return answer;
+        }
+        None
     }
 
     fn living_change_target(
@@ -154,10 +453,32 @@ impl Hooks for DndMod {
         host: &dyn Host,
         event: &mut LivingChangeTargetEvent<'_>,
     ) -> Flow {
+        if let Flow::Cancel = {
+        if let Flow::Cancel = {
         if let Some(target) = *event.new_target
             && classes::blocks_target(host, event.mob, target)
         {
             *event.new_target = None;
+        }
+        Flow::Continue
+        } {
+            return Flow::Cancel;
+        }
+        if let Flow::Cancel = {
+        d20::living_change_target(host, event.mob.entity(), event.new_target);
+        Flow::Continue
+        } {
+            return Flow::Cancel;
+        }
+        Flow::Continue
+        } {
+            return Flow::Cancel;
+        }
+        if let Flow::Cancel = {
+        systems::living_change_target(event);
+        Flow::Continue
+        } {
+            return Flow::Cancel;
         }
         Flow::Continue
     }
@@ -196,6 +517,8 @@ impl Hooks for DndMod {
 
     fn entity_shoot_bow(&self, host: &mut dyn ServerHost, event: &mut EntityShootBowEvent<'_>) {
         classes::ranger::on_shoot_bow(host, event.player, event.projectile);
+        items::weapons::entity_shoot_bow(host, event.player, event.projectile);
+        magic::gear::entity_shoot_bow(host, event.player, event.projectile);
     }
 
     fn living_get_projectile(&self, host: HostSide, event: &mut LivingGetProjectileEvent<'_>) {
@@ -246,6 +569,7 @@ impl Hooks for DndMod {
 
     fn brewing_start(&self, host: &mut dyn ServerHost, event: &mut BrewingStartEvent<'_>) {
         classes::alchemist::on_brewing_start(host, event.pos);
+        items::potions::brewing_start(host, event);
     }
 
     fn brewing_complete(&self, host: &mut dyn ServerHost, event: &mut BrewingCompleteEvent) {
@@ -257,7 +581,14 @@ impl Hooks for DndMod {
         host: &mut dyn ServerHost,
         event: &mut ProjectileImpactEvent<'_>,
     ) -> Flow {
-        classes::projectile_impact(host, event)
+        // Danger Sense / Entropic Ward, then the Alchemist's and skills' flask impacts.
+        if let Flow::Cancel = classes::projectile_impact(host, event) {
+            return Flow::Cancel;
+        }
+        if let Flow::Cancel = { enchantments::returning::projectile_impact(host, event) } {
+            return Flow::Cancel;
+        }
+        Flow::Continue
     }
 
     fn item_crafted(&self, host: &mut dyn ServerHost, event: &mut ItemCraftedEvent<'_>) {
@@ -278,31 +609,12 @@ impl Hooks for DndMod {
         classes::skills::critical_hit(host, event.critical, &mut event.damage_multiplier);
     }
 
-    fn break_block(
-        &self,
-        host: &mut dyn ServerHost,
-        event: &mut mod_api::BreakBlockEvent<'_>,
-    ) -> Flow {
-        classes::skills::block_broken(host, event.pos, event.state);
-        Flow::Continue
-    }
-
     fn living_shield_block(
         &self,
         _level: &mut dyn LevelRandomHost,
         event: &mut mod_api::LivingShieldBlockEvent<'_>,
     ) {
         classes::skills::shield_block(event.entity, event.source, event.block.blocked);
-    }
-
-    fn living_entity_use_item_finish(
-        &self,
-        host: HostSide,
-        event: &mut mod_api::LivingEntityUseItemFinishEvent<'_>,
-    ) {
-        if let (HostSide::Server(host), Some(entity)) = (host, event.entity) {
-            classes::skills::item_used(host, entity, event.stack);
-        }
     }
 
     fn player_break_speed(
@@ -321,4 +633,249 @@ impl Hooks for DndMod {
     fn right_click_empty(&self, host: &mut dyn ClientHost, event: &mut RightClickEmptyEvent) {
         classes::client::right_click_empty(host, event.hand);
     }
+
+    fn right_click_item(&self, mut host: HostSide, event: &mut RightClickItemEvent<'_>) -> Flow {
+        if let Flow::Cancel = {
+        if let Flow::Cancel = {
+        let host = host.reborrow();
+        enchantments::use_actions::right_click_item(host, event)
+        } {
+            return Flow::Cancel;
+        }
+        if let Flow::Cancel = {
+        let host = host.reborrow();
+        match host {
+            HostSide::Server(host) => cancel_if(d20::player_action_blocked(host, Some(event.click.player), "use item")),
+            HostSide::Client(_) => Flow::Continue,
+        }
+        } {
+            return Flow::Cancel;
+        }
+        Flow::Continue
+        } {
+            return Flow::Cancel;
+        }
+        if let Flow::Cancel = {
+        let host = host.reborrow();
+        systems::right_click_item(host, event)
+        } {
+            return Flow::Cancel;
+        }
+        Flow::Continue
+    }
+
+    fn player_destroyed_block(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut PlayerDestroyedBlockEvent,
+    ) {
+        enchantments::mining::player_destroyed_block(host, event);
+    }
+
+    fn hears_projectile_impacts(
+        &self,
+        _host: &dyn mod_api::Host,
+        event: &mut HearsProjectileImpactsEvent,
+    ) {
+        event.hears = true;
+    }
+
+    fn get_enchantment_level(&self, event: &mut GetEnchantmentLevelEvent<'_>) {
+        items::weapons::get_enchantment_level(event);
+    }
+
+    fn item_attribute_modifier(&self, event: &mut ItemAttributeModifierEvent<'_>) {
+        magic::gear::item_attribute_modifier(event.stack, event.modifiers);
+    }
+
+    fn item_tooltip(&self, host: &dyn ClientHost, event: &mut ItemTooltipEvent<'_>) {
+        magic::names::item_tooltip(host, event.player, event.stack, event.lines);
+    }
+
+    fn modify_default_components(
+        &self,
+        _context: &dyn mod_api::DataLoadContext,
+        event: &mut ModifyDefaultComponentsEvent<'_>,
+    ) {
+        magic::names::modify_default_components(event.item, event.components);
+    }
+
+    fn living_death_post(&self, host: &mut dyn ServerHost, event: &mut LivingDeathPostEvent<'_>) {
+        let (Some(killed), Some(killer)) = (host.entity(event.entity), host.entity(event.attacker))
+        else {
+            return;
+        };
+        if let Some(uuid) = killer.known_uuid(host)
+            && host.player(uuid).is_some()
+        {
+            magic::curse::on_kill(host, uuid, killed);
+        }
+        systems::living_death_post(host, event);
+    }
+
+    fn potion_brew_pre(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut PotionBrewPreEvent<'_>,
+    ) -> Flow {
+        items::potions::potion_brew_pre(host, event)
+    }
+
+    fn potion_brew_post(&self, host: &mut dyn ServerHost, event: &mut PotionBrewPostEvent<'_>) {
+        items::potions::potion_brew_post(host, event);
+    }
+
+    fn loot_function(&self, event: &mut LootFunctionEvent<'_>) {
+        magic::loot::loot_function(event.kind, event.data, event.stack);
+    }
+
+    fn loot_table_load(
+        &self,
+        _context: &dyn mod_api::DataLoadContext,
+        event: &mut LootTableLoadEvent<'_>,
+    ) {
+        magic::loot::loot_table_load(event.id, event.table);
+    }
+
+    fn register_gui_layers(
+        &self,
+        _context: &RegistrationContext,
+        event: &mut RegisterGuiLayersEvent<'_>,
+    ) {
+        items::goggles::register_gui_layers(event);
+        d20::register_gui_layers(event.layers);
+        client::hud::register_gui_layers(event.layers);
+    }
+
+    fn gui_layer_draw(&self, host: &dyn ClientHost, event: &mut GuiLayerDrawEvent<'_>) {
+        items::goggles::gui_layer_draw(host, event);
+        d20::gui_layer_draw(host, event.layer, event.draw);
+        client::hud::draw(host, event.layer, event.draw);
+    }
+
+    fn blocks(&self, _cx: &RegistrationContext, event: &mut BlocksEvent<'_>) {
+        obstacles::blocks(event.blocks);
+    }
+
+    fn mob_effect_added_detail(&self, host: &mut dyn ServerHost, event: &mut MobEffectAddedDetailEvent<'_>) {
+        d20::mob_effect_added(host, event);
+    }
+
+    fn player_respawned(&self, host: &mut dyn ServerHost, event: &mut PlayerRespawnedEvent<'_>) {
+        d20::player_respawned(host, event.player);
+        systems::lifecycle::on_respawned(host, event.player);
+    }
+
+    fn break_block(&self, host: &mut dyn ServerHost, event: &mut BreakBlockEvent<'_>) -> Flow {
+        if let Flow::Cancel = {
+        cancel_if(d20::break_block(host, event.pos) || obstacles::on_break(host, event.pos))
+        } {
+            return Flow::Cancel;
+        }
+        if let Flow::Cancel = {
+        systems::break_block(host, event)
+        } {
+            return Flow::Cancel;
+        }
+        classes::skills::block_broken(host, event.pos, event.state);
+        Flow::Continue
+    }
+
+    fn right_click_block(&self, mut host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {
+        if let Flow::Cancel = {
+        let host = host.reborrow();
+        match host {
+            HostSide::Server(host) => {
+                let c = event.click;
+                let main = matches!(c.hand, mod_api::Hand::Main);
+                cancel_if(d20::use_block(host, c.player, c.pos, main, c.stack.is_some()) || obstacles::on_use(host, c.player, c.pos, c.hit.face, main, c.stack))
+            }
+            HostSide::Client(_) => Flow::Continue,
+        }
+        } {
+            return Flow::Cancel;
+        }
+        if let Flow::Cancel = {
+        let host = host.reborrow();
+        systems::right_click_block(host, event)
+        } {
+            return Flow::Cancel;
+        }
+        Flow::Continue
+    }
+
+    fn living_visibility(&self, host: &dyn Host, event: &mut LivingVisibilityEvent) {
+        d20::living_visibility(host, event.entity.entity(), &mut event.visibility);
+    }
+
+    fn player_clone(&self, host: &mut dyn ServerHost, event: &mut PlayerCloneEvent<'_>) {
+        systems::lifecycle::on_clone(host, event);
+    }
+
+    fn player_changed_dimension(&self, host: &mut dyn ServerHost, event: &mut PlayerChangedDimensionEvent<'_>) {
+        systems::lifecycle::on_changed_dimension(host, event.player);
+    }
+
+    fn left_click_block(&self, host: &mut dyn ServerHost, event: &mut LeftClickBlockEvent) -> Flow {
+        systems::left_click_block(host, event)
+    }
+
+    fn player_died(&self, host: &mut dyn ServerHost, event: &mut PlayerDiedEvent<'_>) {
+        systems::player_died(host, event);
+    }
+
+    fn living_heal(&self, _context: &dyn LoopContext, event: &mut LivingHealEvent) -> Flow {
+        systems::living_heal(event)
+    }
+
+    fn server_stopping(&self, host: &mut dyn ServerHost, _event: &mut ServerStoppingEvent) {
+        systems::server_stopping(host);
+    }
+
+    fn sleep_finished_time(&self, host: &mut dyn ServerHost, event: &mut SleepFinishedTimeEvent<'_>) -> Flow {
+        systems::sleep_finished_time(host, event.dimension);
+        Flow::Continue
+    }
+
+    fn pickup_xp(&self, host: &mut dyn ServerHost, event: &mut PickupXpEvent<'_>) -> Flow {
+        systems::pickup_xp(host, event);
+        Flow::Continue
+    }
+
+    fn screen_render_post(&self, host: &dyn ClientHost, event: &mut ScreenRenderPostEvent<'_>) {
+        client::screens::render(host, event.draw, event.screen);
+    }
+
+    fn screen_mouse_button_pressed_pre(&self, host: &dyn ClientHost, event: &mut ScreenMouseButtonPressedPreEvent<'_>) -> Flow {
+        flow(client::screens::mouse_pressed(host, event.screen, event.button, event.modifiers))
+    }
+
+    fn screen_mouse_button_released_pre(&self, host: &dyn ClientHost, event: &mut ScreenMouseButtonReleasedPreEvent<'_>) -> Flow {
+        flow(client::screens::mouse_released(host, event.screen, event.button))
+    }
+
+    fn screen_mouse_scrolled_pre(&self, host: &dyn ClientHost, event: &mut ScreenMouseScrolledPreEvent<'_>) -> Flow {
+        flow(client::screens::mouse_scrolled(host, event.screen, event.scroll))
+    }
+
+    fn screen_key_pressed_pre(&self, host: &dyn ClientHost, event: &mut ScreenKeyPressedPreEvent<'_>) -> Flow {
+        flow(client::screens::key_pressed(host, event.screen, event.key, event.modifiers))
+    }
+
+    fn screen_char_typed_pre(&self, host: &dyn ClientHost, event: &mut ScreenCharTypedPreEvent<'_>) -> Flow {
+        flow(client::screens::char_typed(host, event.screen, event.c))
+    }
+
+    fn screen_closing(&self, host: &dyn ClientHost, event: &mut ScreenClosingEvent<'_>) {
+        client::screens::closing(host, event.screen);
+    }
+}
+
+fn cancel_if(cancel: bool) -> Flow {
+    if cancel { Flow::Cancel } else { Flow::Continue }
+
+}
+
+fn flow(taken: bool) -> Flow {
+    if taken { Flow::Cancel } else { Flow::Continue }
 }

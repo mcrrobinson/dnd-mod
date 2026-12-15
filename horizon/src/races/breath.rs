@@ -30,7 +30,8 @@ pub const GLOW_TICKS: i32 = 2 * 20;
 pub const READY_AT_KEY: &str = "breathReadyAt";
 pub const TOTAL_KEY: &str = "breathCooldown";
 /// The racial key's id under this mod on Options > Controls.
-pub const KEY_ID: &str = "racial_power";
+/// Registered by the shared key list (`client::keys::RACIAL`).
+pub const KEY_ID: &str = crate::client::keys::RACIAL;
 pub const KEY_LABEL: &str = "key.dnd-classes.racial";
 pub const PAYLOAD: &str = "dndclasses:racial_power";
 

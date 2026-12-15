@@ -79,7 +79,7 @@ What the converted resources and JSON declarations can't express yet. The per-id
 
 ### Generated: per-id notes (tools/gen_registry.py)
 
-#### Blocks (133)
+#### Blocks (131)
 
 | id | needs |
 |-|-|
@@ -138,7 +138,6 @@ What the converted resources and JSON declarations can't express yet. The per-id
 | `dndclasses:glimmercap` | behaviour class `GlimmercapBlock` (PlantBlock): needs a BlockPart |
 | `dndclasses:goblin_junk_pile` | behaviour class `JunkPileBlock` (Block): needs a BlockPart |
 | `dndclasses:grave_candle_cluster` | light depends on state (`luminance(GraveCandleClusterBlock.LIGHT)`): declared 0, needs `state_light` or a Part; behaviour class `GraveCandleClusterBlock` (Block): needs a BlockPart |
-| `dndclasses:greater_arcane_seal` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `ArcaneSealType` (ObstacleType): needs a BlockPart |
 | `dndclasses:green_bedroll` | declares state properties ['occupied', 'part'] the template lacks; placement/updates of them need a Part (defaults are the first value); BedrollBlock: outline shape uses expressions the generator can't evaluate; behaviour class `BedrollBlock` (BedBlock): needs a BlockPart |
 | `dndclasses:guardian_beast` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `GuardianBeastType` (ObstacleType): needs a BlockPart |
 | `dndclasses:hanging_herbs` | behaviour class `HangingBundleBlock` (Block): needs a BlockPart |
@@ -157,7 +156,6 @@ What the converted resources and JSON declarations can't express yet. The per-id
 | `dndclasses:kobold_snare` | declares state properties ['waterlogged'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `KoboldSnareBlock` (BlockWithEntity): needs a BlockPart |
 | `dndclasses:kobold_tripline` | declares state properties ['axis'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `KoboldTriplineBlock` (Block): needs a BlockPart |
 | `dndclasses:larder_shelf` | declares state properties ['facing'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `LarderShelfBlock` (BlockWithEntity): needs a BlockPart |
-| `dndclasses:lesser_arcane_seal` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `ArcaneSealType` (ObstacleType): needs a BlockPart |
 | `dndclasses:locked_door` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `LockedDoorType` (ObstacleType): needs a BlockPart |
 | `dndclasses:loose_ceiling` | behaviour class `LooseCeilingBlock` (Block): needs a BlockPart |
 | `dndclasses:miasma_vent` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `MiasmaVentType` (ObstacleType): needs a BlockPart |
@@ -522,3 +520,165 @@ What the converted resources and JSON declarations can't express yet. The per-id
 | Level rays only have `ClipFluid::None` | Ember Breath Weapon rays (`FluidHandling.ANY`) | Rays pass through water and lava to the block behind |
 | No block-tick scheduling | Frost Breath Weapon frosted ice (melt tick in 60-120 ticks) | The ice melts on its random ticks only |
 | No d20 sheet yet | Diplomat (+2 Persuasion/Deception/Intimidation), Stonecunning's Hidden Door checks and camp watches, Fey Ancestry | `races::passives::skill_bonus` and `immune_to_magical_sleep` for systems (`TODO(merge): systems`); secret-door outlines and checks left to the world/dungeon package |
+## campaign
+
+- **World SavedData** (Java `QuestManager extends PersistentState`, `dndclasses_quests`): no world-wide saved data.
+  The quest manager lives in memory and is saved as a `Holder::Level` attachment on the overworld from
+  `level_tick_post` when the overworld is the level in place (`quest::overworld_tick`).
+- **Host-free logging**: the SDK keeps `log` private, and `console_log` needs a host. Reload listeners and pure
+  code log with `eprintln!` (`quest::util::log_info`/`log_warn`).
+- **Explorer maps** (Java `DungeonMaps.explorerMap`, `FilledMapItem.create` + `MapState.addDecorationsNbt` with
+  a `TARGET_X` icon): no map decoration API. `reveal` gives a filled map from `LevelRef::new_map` named
+  "Map to ..." and tells the coordinates in chat.
+- **Structure search radius**: `find_nearest_structure` caps one search at 100 rings; the Java searched up to 150
+  (The Eye Below) and 250 (Drow Spire) chunks.
+- **Hit reputation** (Java `ServerLivingEntityEvents.ALLOW_DAMAGE` → `FactionEvents.onHit`): the damage hooks
+  get a level host without attachment access, so `hit_member` penalties aren't applied yet (`faction::on_hit`
+  is ready for a server-host damage hook).
+- **SNBT to Compound** (Java `StringNbtReader.parse`, used by encounter `nbt`): no public parser (only
+  `item_from_snbt`); the campaign carries a small one (`dm::snbt`).
+- **Summon with spawn setup** (Java `MobEntity.initialize` after loading NBT): `summon` takes NBT the way
+  `/summon` does, which skips spawn setup. Encounters with `"initialize": true` summon with an empty compound
+  and merge the NBT afterwards; unverified that this runs `finalizeSpawn`.
+- **Block entity placement**: no call to place a block with block-entity data; encounter chests use
+  `/setblock ... minecraft:chest{LootTable:...}`. Particles (`/dm encounter clear` poof) likewise go through
+  `/particle`.
+- **DM veil tracking** (Java `DmEntityTrackerMixin`, `DmTracked`): no way to hide one player from chosen
+  clients. Veiled DMs fly, are invulnerable and silent, but other players can still see them.
+- **DM state for offline players**: DM / veil / grant flags are player attachments, so `/dm status` lists online
+  players only, and `/dm grant` can't target offline players. Resending the command tree after a grant
+  (Java `sendCommandTree`) has no API.
+- **DM damage / interaction gates**: freeze and veil need `living_incoming_damage`, attack, use and break hooks
+  that other packages also implement; exposed as `dm::blocks_damage`, `dm::blocks_interaction` and
+  `dm::untargetable` for the hook owners to call.
+
+### dialogue and journal
+
+- **Run an entity's own interaction** (Java "Let's trade." falls through to the villager's trade screen): no
+  call to run an entity's default interaction for a player; a short trade pass skips the dialogue on the next
+  right-click instead.
+- **Dialogue panel** (Java `DialogueScreen`): not ported yet; pages are printed to the client's chat with
+  clickable options (`/dialogue choose <n>`) until the panel is.
+
+### tavern and hirelings
+
+- **Merchant offers on a mod mob** (innkeeper trades): no API to set a live mob's merchant offers; prices and
+  reputation deltas are computed (`tavern::innkeeper`) but not applied.
+- **Dynamic item tooltips** (bounty notice progress, room key "opens today"): no server-side dynamic tooltip;
+  the lore is rewritten when the state changes.
+- **Structure starts** (exploration bounties): `structures_at` doesn't identify a structure start, so a visit is
+  keyed by the nearest start found with `find_nearest_structure`.
+- **Item use-finish Part hook**: ale's "drank" effect uses the global `living_entity_use_item_finish` hook and
+  filters by item.
+- **Block placement source**: a block Part's `on_place` doesn't tell a player placement from worldgen, so a
+  bounty board placed by a player starts bare through a separate call.
+
+### music
+
+- **Music tracker control** (Java `MusicTracker.stop`, `setTimeUntilNextSong`): the `music` hook only chooses the
+  track and volume. Fight, low-health and dungeon-theme tracks cut in with `replace_current_music`; the quiet gaps
+  after a fight (20 s), low health (5 s) and a themed dungeon (10 s) choose no music for that long, but can't stop
+  a track already playing.
+- **Stoppable client sting sounds** (Java `StingSoundInstance`): stings are played by the server at the player
+  (`SoundSource::Music`), so the dungeon fanfare can't cut off a ringing room sting.
+- **Structure bounds with a margin** (Java `StructureStart.getBoundingBox` grown by 16/32 for fortresses):
+  `structures_at` answers one position, so the margins are sampled at 27 points.
+- **Client mob category**: `EntityRef::classification` is documented server-side; the low-health "monster within
+  12 blocks" check calls it on the client unverified.
+- **Selectors in free text** (Java `/dm narrate @a[distance=..20] ...`): no selector parser for a greedy text
+  argument; `/dm narrate|title to <players> <text>` takes the audience as its own argument. Titles go through
+  `/title` (no title call on a player).
+## items
+
+- **Damage hooks can't read the victim or attacker.** `living_incoming_damage`/`living_damage_post` get a `LevelRandomHost` (no equipment, effects, attachments by entity id, tags or entity writes). The port keeps a per-player gear cache filled by `player_tick_post` (`items/gear.rs`), works out a player's melee multiplier in `attack_entity`, and queues Vampiric heals to the end of the server tick (`items/combat.rs`). Consequences: Featherfall's damage cut and Draconic Scale's immunity only apply to players (Java: any wearer); state can be one tick stale.
+- **No damage-type tag query.** Draconic Scale's element immunity mirrors `#minecraft:is_fire`/`is_freezing`/`is_lightning` (plus the mod's additions) as constant lists in `items/armor.rs`.
+- **No fall-distance read.** Featherfall's slow-fall threshold tracks downward movement since leaving the ground itself (`enchantments/featherfall.rs`) instead of vanilla's `fallDistance`.
+- **No enchanting-table offer filter by player.** Java's `EnchantingTableMixin` makes the mod's enchantments roll only for Artificers. `prepare_item_enchant` only exposes costs. Until a hook exists, leave the mod's enchantments out of `#minecraft:in_enchanting_table` (anvil, loot and commands still work); adding them there would let every class roll them.
+- **Sling throw inaccuracy / sound pitch.** `SlingItems.sling` used `setVelocity(..., 1.0)` divergence and a random pitch; the use hook has no level random, so the stone flies true and the sound has a fixed pitch.
+- **No stack-name hook.** Java decorates `ItemStack#getName` (tier colour, "+N ", "Unidentified <type>", "Potion of Greater Healing"). The SDK's `ItemPart` has no `item_name`; the port tints registered items' default `minecraft:item_name` (`modify_default_components`) and rewrites the tooltip's name line (`magic/names.rs`). Hotbar, chat and container names of unidentified or +N stacks show the plain name.
+- **`item_attribute_modifier` has no host.** The +N bonus can't read the item id, so the gear kind comes from the stack's own modifiers: main-hand attack damage means melee (so a pickaxe given a +N via `/dndmagic` would also get it; Java limits it to swords, axes and tridents), a body-slot armor modifier means armor.
+- **No exhaustion hook.** Gluttony (exhaustion x1.5) adds half of the exhaustion gained over the last second instead of scaling each `addExhaustion`.
+- **No follow-range read.** Beacon assumes a 16-block follow range when doubling it; Java read each mob's attribute and also doubled the range of mobs already chasing (a mixin).
+- **No random/UUID source outside level randoms.** Bond ids, curse rolls, loot curse rolls and stand-in d20 rolls use a std-hasher random (`magic::fresh_uuid`).
+- **Loot tables: no datapack-origin flag.** `loot_table_load` can't tell a datapack-replaced vanilla table from the built-in one, so magic pools are added to replacements too (Java skipped them).
+- **No naturalRegeneration game rule read.** The Periapt of Wound Closure heals regardless of the rule.
+- **Structure search radius capped at 100 chunks.** Red Dragon Scale Mail's Dragon Sense searches 1600 blocks, not 3000.
+- **No block-state particles** in `ParticleOptions::simple`: the Vorpal Sword's redstone burst is skipped.
+- **Decanter pours without the bucket logic.** No bucket-emptying call: it places a water source on a replaceable spot (no waterlogging, no Nether evaporation).
+- **Container and screen items.** Bag of Holding, Portable Hole (with its pocket dimension and passages), the Larder Shelf and the Attunement Table's Items tab need menu/screen APIs the port doesn't use yet; Deck of Many Things needs its avatar entity (entities package). Not ported.
+## world
+
+| Gap | Java | Port meanwhile |
+|-|-|-|
+| `PieceContext` has no `markBlockForPostProcessing` | `ModPiece.Builder.set` marks fences, panes, walls, stairs, chains, tavern furniture so their shapes join up once the chunk is done | blocks keep the connection properties the piece wrote (`world/glue/canvas.rs`) |
+| `PieceContext` has no block-tag test | `state.isReplaceable()` in foundation/prop-up loops | a hard-coded copy of 26.3 `minecraft:replaceable` (`world/glue/canvas.rs`) |
+| `PieceContext` has no level min y | `world.getBottomY()` bounds in downward loops | loops are already bounded by count; min y reported as -2048 |
+| No view of other structure sets' placements from a `StructureType` | `StructureProximity` asks the registry's `StructureSet` placements | the needed `random_spread` sets are restated in `world/layout/spread.rs`; keep them in step with the JSON |
+| No world random during structure placement | guardian beasts face `world.getRandom()` yaw | they face yaw 0 |
+| No way to choose a fixed time of day | Underdark `dimension_type` `"fixed_time": 18000` | `has_fixed_time` with `day_cycle = "none"`; the mod's night checks must treat the Underdark as midnight themselves |
+| No dimension-effects (client sky/fog/lightmap) route | `client/UnderdarkEffects`: no sky, darkened lightmap, the Darklake's close mist | `skybox = "none"`; biome fog only, no mist |
+| Global fluid picker puts lava below `min(-54, sea_level)` and isn't replaceable | `mixin/NoiseChunkGeneratorFluidMixin` makes the Underdark's deep basins water | none: the Underdark's lakes below y -222 generate as lava until Horizon offers a route (`horizon_world::worldgen::aquifer::GlobalFluidPicker::compute` needs `#[replaceable]` or a noise-settings switch) |
+| `FeatureContext` can't read structure references of nearby chunks | `UnderdarkSite.inSettlement` keeps giant fungi out of Underdark settlements | always false (`world/glue/features.rs`) |
+| `FeatureContext` has no block-material, tag (by name) or face-shape read | `FungusShapes.canReplace` (plant materials), `isSoil` (`#minecraft:dirt`), `RipplebarkBlock.canHang` (`isSideSolidFullSquare`) | name lists in `world/underdark/fungi.rs` and `world/glue/features.rs` |
+| No collision-shape, full-cube, opacity or `#logs` read in `PieceContext` | enclave/temple/dungeon ground tests (`isOpaque`, `isFullCube`, `getCollisionShape`, `canPlaceAt`) | id and name lists (`layout/enclave/base.rs`, `layout/temple/slope.rs`, `layout/dungeon/entrance.rs`, `layout/warren/bolt_hole.rs`) |
+| `PieceContext` can't read a waterlogged block's fluid type | Duergar Hold springs: lava becomes basalt, water cobbled deepslate | only blocks named lava count as lava (`underdark/duergar/grounds.rs`) |
+| `PieceContext` can't schedule fluid ticks | enclave pools tick placed water | water settles when next updated |
+| `GenerationContext` can't test another structure's biomes, or its own biome by key | `StructureProximity.nearGenerating` builds a `Context` with the other structure's biomes; the beholder lair refuses the deep dark | the other structure's check runs with any biome allowed (`layout/site.rs`, `underdark/drow/common.rs`); deep-dark test dropped |
+| `GenerationContext` can't tell `/place` from world generation | `DungeonStructure.placedByCommand` (void biome passes the predicate) lets `/place` skip dry-land and clearance checks | placed dungeons need dry ground like natural ones (`layout/dungeon/mod.rs`) |
+| `noise_biome` gives opaque ids | rift and landing site checks read biome keys | biome rules restated by position (`underdark/rift/mod.rs`) |
+| No entity-type tag read during worldgen | `#dndclasses:underdark/pen_beasts`, colony thralls | tag contents restated (`underdark/drow/pen.rs`, `underdark/lair/colony.rs`) |
+| No placement-modifier route | `dndclasses:away_from_duergar_holds` keeps Grey Reaches dripstone out of holds | not ported: the placed features need the modifier dropped from their JSON |
+| No hook into vanilla structure pieces | `DesertTempleGenerator` mixin runs the gorgon decoration | gorgon decoration only in the mod's own temple (`layout/temple/gorgon.rs`) |
+| `structures_at` reports no start box, start chunk or pieces | `RacialHomes.homeAt` headroom, `Visit.id`, `inHearth`/`pieceAt`; `KoboldWarren.contains`/`refuge` | `homes::home_at` asks once per block of headroom; hearth and piece lookups unanswered (`world/homes.rs`, `layout/warren/mod.rs`) |
+## d20 (horizon/d20)
+
+| Gap | Java | Port meanwhile |
+|-|-|-|
+| No host in `living_incoming_damage` | `ConditionEffects` damage, `SaveRules` damage saves, Sentinel/Savage crits | in-memory mirrors (condition masks, player ids, entity types, cached sheets); damage-save lane shown next tick; Frightened "source in sight" skipped; repeat hits in a save window take full damage |
+| `mob_effect_added_detail` names no source | `SaveRules` effect saves | nearest hostile mob targeting the player within 24 blocks; halving re-adds the effect |
+| No vanilla jump-key press read | `GrappleClient`, `ConditionClient.onJumpPressed` | edge-detects `key.keyboard.space`; a rebound jump key does nothing |
+| No villager gossip / reputation | `Persuasion`, `CreatureStudy` mood line | roll, sounds and particles only; mood line left out |
+| No attack-strength set / reset | Cleave, fumbled swing (`resetLastAttackedTicks`) | charge bar not touched |
+| No crit particles, no coloured `dust` | `AttackRolls`, Sentinel marks | sound only; marks tracked without particles |
+| No item attribute reads | `Feats.isHeavy`, "has attack damage" | `dndclasses:heavy_weapons` tag and vanilla weapon tags |
+| No `stopUsingItem`, sprint/jump block, `setPersistent` | `ConditionsTrackerMixin`, statues | shields stay up; Restrained players can sprint/jump; statues may despawn |
+| No block-state particle | Prone mob dust | none |
+| `Commands::feedback` has no error variant | `/dndcondition`, `/dndclass lore` | failures sent as red feedback text |
+| No "player has a menu open" read | `Lockpicking` pending open | opens anyway |
+| Vanilla chests drop unknown NBT | `DndLockDc` | override only read if present |
+| `give_stack` refuses when full | `TrapDisarm` parts | rest not dropped |
+| No client config file | HUD `saveRolls` (compact/full/off) | compact always |
+| No logging facade | `DnDClasses.LOGGER` | `d20::log` ring buffer (`recent_log`) |
+
+## obstacles (horizon/d20)
+
+| Gap | Java | Port meanwhile |
+|-|-|-|
+| No live per-entity collision predicate | `ObstacleType.collides` (Fire Curtain lets fire-proof players through) | collision by `state` only |
+| No camera-collision shape, same-state side culling, AO override | `ObstacleBlock` render overrides | template defaults |
+| No `instanceof BlockItem` / placement-context position | protected-shell placement refusal | item id naming a block counts; placed cell = clicked cell + face |
+| Reseal timers in memory | `ObstacleBlockEntity.tick` | a group open across a restart stays open until worked again (a `BlockEntityPart` tick would fix it) |
+## systems
+
+| What | Java | Meanwhile |
+|-|-|-|
+| No logger in the mod API | everywhere (`LOGGER`) | `systems::log` macros print to stderr |
+| No server-side title/subtitle | `DnDClasses` respawn hints (`TitleS2CPacket`) | sent as a chat line (`lifecycle::send_respawn_hint`) |
+| No game-rule change notification | `dndRaces` rule callback in `DnDClasses` | `lifecycle::on_races_rule_changed` exists but nothing calls it; race reads check the rule each time |
+| Game-rule ids are namespaced | `dndRaces` | renamed `dndclasses:dnd_races` |
+| Damage hooks get no server host | `PartyEvents` friendly fire (`responsiblePlayer` pet owners), `PartySynergies.opportunist` | players/roles/targets are cached each tick; a member's pet can still hurt another member |
+| `pickup_xp` fires before Mending and can't zero the orb | `ExperienceOrbEntityMixin` | others get their share directly; the collector keeps at least 1 XP and Mending only sees the collector's share |
+| No world saved-data API | `PartyManager` (`PersistentState`) | saved in a `Holder::Level` attachment (`dndclasses:parties`) |
+| No forced pose / jump and sprint lock / stop elytra or item use | `Downed` (DataTracker bits + mixins) | Downed players get the speed penalty only; screens are closed client and server side |
+| No `die(source)` or totem check | `Downed.bleedOut` | bleeds out by hurting for f32::MAX/4 with the stored damage type (the game's hurt path pops totems); `generic_kill` if that hit is refused |
+| `living_heal` carries no cause | `Revives` / `DownedHealMixin` (Instant Health, Regeneration from others revive) | only heals inside `downed::as_healer` / `heal_from` revive; effect heals on a Downed player are blocked |
+| Brain `ATTACK_TARGET` memory not reachable | `DownedCombat.dropTargets` | goal targets are dropped via `living_change_target` and a 10-tick sweep; brain mobs may keep attacking |
+| No hurt-time read / use-action query | `Stabilise` interruptions, empty-hand check | a health drop interrupts; only an empty main hand may help |
+| Client vignette blend, heartbeat sound, outline / stranger particles | `DownedHud`, `DownedOutlineMixin` | red edge fills on the HUD; no sound, outline or particles |
+| Singleplayer host leaving can't be told from a normal logout | `DownedEvents.onLeave` | only `server_stopping` keeps the Downed state; a host leaving otherwise bleeds out |
+| No sleep start/stop hooks for players | `BedRest` (`EntitySleepEvents`) | sleep is polled every server tick; `sleep_finished_time` finishes rests when the night is skipped |
+| No client movement lock | `RestMovementLockMixin` (no moving while a rest is in progress) | moving more than 1.5 blocks interrupts the short rest instead |
+| Damage hooks get no server host (class damage modifiers) | `ProgressionEvents.modifyDamage` (`ClassSkills.modifyDealtDamage/modifyTakenDamage`, magic, feats, racial gear) | `ClassSpecial::modify_dealt_damage/modify_taken_damage` are declared but not called |
+| No vanilla book screen with custom contents | `ClassGuidebookScreen` (`BookScreen.Contents`) | drawn as a mod screen with vanilla's book texture and page buttons |
+| No confirm screen | `SkillTreeScreen.confirmSubclass` (`ConfirmScreen`) | a subclass banner needs a second click; the footer says what it will do |
+| No server boss-fight query | `RestSession.inBossFight`, `DownedCombat` boss check | `rest::add_danger` lets the entities package add it |

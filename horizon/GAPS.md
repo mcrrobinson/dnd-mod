@@ -841,6 +841,7 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 | `PieceContext` can't read block entities, hardness, material or face shapes | `Withering` skips blocks with a block entity, unbreakable ones, judges debris by `Material.STONE` and support by `isSideSolidFullSquare`; it empties containers in place | name tests (`layout/withering.rs`); containers are written empty as desolate pieces place them (`desolation::strip_contents`, `glue/canvas.rs` `Desolate`) |
 | No configured-feature placement from a structure piece | an overgrown settlement grows oak and birch trees inside (`Withering.trees`) | none planted |
 | No forced pose; no `NoPenaltyTargeting` | `Captives`: a captive kneels (`EntityPose.CROUCHING`); a freed one walks off to `NoPenaltyTargeting.find/findFrom(16, 4)` | captives stand (NoAI only); the walk-off spot is a random standing spot up to 16 blocks off, in the half-turn away from the rescuer (`underdark/captives.rs`) |
+| `structures_at` names no piece | `TempleShrine.atAltar` (`Visit.pieceAt(pos, SANCTUM)`) | an altar counts inside any Dragon Temple piece when the clicked block is part of a whole altar: a plinth with its campfire, soul campfire or lightning rod on top, both of the same ancestry (`layout/temple/shrine.rs`) |
 ## d20 (horizon/d20)
 
 | Gap | Java | Port meanwhile |

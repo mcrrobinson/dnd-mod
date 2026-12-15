@@ -996,7 +996,8 @@ impl Hooks for DndMod {
                         dm::wand::on_block_click(host, c.player, c.hand, c.stack)
                             || obstacles::before_use(host, c.player, c.pos, main)
                             || d20::use_block(host, c.player, c.pos, main, c.stack.is_some())
-                            || obstacles::on_use(host, c.player, c.pos, c.hit.face, main, c.stack),
+                            || obstacles::on_use(host, c.player, c.pos, c.hit.face, main, c.stack)
+                            || world::layout::temple::shrine::on_use(host, c),
                     )
                 }
                 HostSide::Client(_) => Flow::Continue,

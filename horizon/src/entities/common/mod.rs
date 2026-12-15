@@ -4,6 +4,7 @@
 
 pub mod brains;
 pub mod melee;
+pub mod placed;
 pub mod spec;
 
 use std::sync::atomic::{AtomicU64, Ordering};

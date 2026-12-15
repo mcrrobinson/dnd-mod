@@ -390,6 +390,7 @@ pub fn on_leave(host: &mut dyn ServerHost, id: u32) {
 
 pub fn clear() {
     LIVE.clear();
+    structures::clear();
     if let Ok(mut m) = MUSIC.lock() {
         m.clear();
     }

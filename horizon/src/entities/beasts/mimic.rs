@@ -62,7 +62,8 @@ struct Mimic {
 
 static BRAINS: Brains<Mimic> = Brains::new();
 
-/// Java NBT `Dormant`, `RestYaw`, `MimicLoot`.
+/// Java NBT `Dormant`, `RestYaw`, `MimicLoot`, as the world package writes them (`dndclasses:mimic`
+/// `{loot, rest_yaw}`) for its chest mimics.
 #[derive(Clone, Debug, PartialEq)]
 struct Saved {
     dormant: bool,
@@ -77,19 +78,19 @@ static SAVED: AttachmentType<Saved> = AttachmentType {
     codec: Some(AttachmentCodec {
         encode: |s| {
             let mut c = Compound::new();
-            nbt::put_int(&mut c, "Dormant", s.dormant as i32);
-            c.insert("RestYaw".into(), mod_api::Tag::Float(s.rest_yaw.to_bits()));
+            nbt::put_int(&mut c, "dormant", s.dormant as i32);
+            c.insert("rest_yaw".into(), mod_api::Tag::Float(s.rest_yaw.to_bits()));
             if let Some(loot) = &s.loot {
-                nbt::put_string(&mut c, "MimicLoot", loot);
+                nbt::put_string(&mut c, "loot", loot);
             }
             Ok(c)
         },
         decode: |c| {
-            let rest_yaw = match c.get(&"RestYaw".into()) {
+            let rest_yaw = match c.get(&"rest_yaw".into()) {
                 Some(mod_api::Tag::Float(f)) => f32::from_bits(*f),
                 _ => f32::NAN,
             };
-            Ok(Saved { dormant: nbt::int_or(c, "Dormant", 1) != 0, rest_yaw, loot: nbt::string(c, "MimicLoot") })
+            Ok(Saved { dormant: nbt::int_or(c, "dormant", 1) != 0, rest_yaw, loot: nbt::string(c, "loot") })
         },
     }),
     copy_on_death: false,

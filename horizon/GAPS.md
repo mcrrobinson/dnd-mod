@@ -843,6 +843,7 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 | `BlockEntityTickEvent` names no level, and the block entity can't be read or written during its own tick | `TrapTriggerBlockEntity.tick` reads and saves its fields in place | the tick notes the position; the trap runs at the end of the server tick, finding its level by the trigger block and saving with `replace_data` (`world/traps.rs`) |
 | No `setDestroyedOnLanding` for a spawned falling block | rockfall rocks vanish on landing, the rubble is set separately | the rocks fall as one-layer rubble that lands as a block (`world/traps.rs`) |
 | `PieceContext` can't read block entities, hardness, material or face shapes | `Withering` skips blocks with a block entity, unbreakable ones, judges debris by `Material.STONE` and support by `isSideSolidFullSquare`; it empties containers in place | name tests (`layout/withering.rs`); containers are written empty as desolate pieces place them (`desolation::strip_contents`, `glue/canvas.rs` `Desolate`) |
+| `PieceContext` has no `canSurvive` (`canPlaceAt`) | `Ruinable.Ruin.tidy` takes away hanging and attached blocks left with nothing to hold them after the fortress gate's siege | name tests for torches, lanterns, banners, signs, carpets, buttons, ladders, Wanted Posters and the Waystone halves (`layout/withering.rs` `PieceRuin::held`) |
 | No configured-feature placement from a structure piece | an overgrown settlement grows oak and birch trees inside (`Withering.trees`) | none planted |
 ## d20 (horizon/d20)
 

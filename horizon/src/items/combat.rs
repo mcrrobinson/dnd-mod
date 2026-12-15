@@ -19,6 +19,8 @@ use crate::enchantments::{self, featherfall};
 struct Blow {
     target: i32,
     multiplier: f32,
+    /// Flat damage added before the multiplier (magic items' on-hit bonuses).
+    bonus: f32,
 }
 
 #[derive(Default)]
@@ -47,11 +49,14 @@ pub fn attack_entity(host: &mut dyn ServerHost, event: &AttackEntityEvent<'_>) -
     if !staffs::attack_with(host, player, &held) {
         return false;
     }
+    // Attacking breaks the Burglar's Ring's invisibility.
+    crate::magic::effects::reveal(host, player);
     let multiplier = weapons::melee_multiplier(host, &weapon, event.kind);
-    if (multiplier - 1.0).abs() > f32::EPSILON
+    let bonus = crate::magic::effects::melee_blow(host, player, event.entity);
+    if ((multiplier - 1.0).abs() > f32::EPSILON || bonus > 0.0)
         && let Ok(mut state) = STATE.lock()
     {
-        state.blows.insert(player.entity().id() as i32, Blow { target: event.entity, multiplier });
+        state.blows.insert(player.entity().id() as i32, Blow { target: event.entity, multiplier, bonus });
     }
     true
 }
@@ -71,6 +76,12 @@ pub fn living_incoming_damage(event: &mut LivingIncomingDamageEvent<'_>) -> Flow
         }
     }
 
+    match crate::magic::effects::incoming(event.entity, damage_type) {
+        None => return Flow::Cancel,
+        Some(m) if (m - 1.0).abs() > f32::EPSILON => event.container.set_new_damage(event.container.new_damage() * m),
+        Some(_) => {}
+    }
+
     let melee = MELEE.contains(&damage_type) && event.source.causing != 0 && event.source.causing == event.source.direct;
     if !melee {
         return Flow::Continue;
@@ -79,7 +90,7 @@ pub fn living_incoming_damage(event: &mut LivingIncomingDamageEvent<'_>) -> Flow
     if let Some(blow) = state.blows.get(&event.source.causing).copied()
         && blow.target == event.entity
     {
-        event.container.set_new_damage(event.container.new_damage() * blow.multiplier);
+        event.container.set_new_damage((event.container.new_damage() + blow.bonus) * blow.multiplier);
     }
     if let Some(weapon) = event.weapon {
         let level = stack::enchantment_level(weapon, enchantments::VAMPIRIC);

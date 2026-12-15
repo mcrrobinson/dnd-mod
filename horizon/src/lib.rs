@@ -12,7 +12,7 @@ pub mod magic;
 
 use mod_api::{
     self, AttackEntityEvent, BrewingStartEvent, ClientHost, EntityInteractEvent, EntityShootBowEvent, GuiLayerDrawEvent,
-    InteractionResult, ItemAttributeModifierEvent, ItemTooltipEvent, LivingDeathPostEvent, ModifyDefaultComponentsEvent,
+    EffectApplicable, InteractionResult, ItemAttributeModifierEvent, MobEffectApplicableEvent, ItemTooltipEvent, LivingDeathPostEvent, ModifyDefaultComponentsEvent,
     PotionBrewPostEvent, PotionBrewPreEvent, RegisterCommandsEvent, RegisterGuiLayersEvent, RunModCommandEvent, Flow, GetEnchantmentLevelEvent, HearsProjectileImpactsEvent, Hooks,
     HostSide, LevelRandomHost, LivingDamagePostEvent, LivingIncomingDamageEvent, PlayerDestroyedBlockEvent,
     PlayerLoggedInEvent, PlayerLoggedOutEvent, PlayerTickPostEvent, ProjectileImpactEvent, Registrar,
@@ -139,6 +139,10 @@ impl Hooks for DndMod {
 
     fn potion_brew_post(&self, host: &mut dyn ServerHost, event: &mut PotionBrewPostEvent<'_>) {
         items::potions::potion_brew_post(host, event);
+    }
+
+    fn mob_effect_applicable(&self, host: &mut dyn ServerHost, event: &mut MobEffectApplicableEvent) -> Option<EffectApplicable> {
+        magic::effects::effect_applicable(host, event.entity, event.effect)
     }
 
     fn register_gui_layers(&self, _context: &RegistrationContext, event: &mut RegisterGuiLayersEvent<'_>) {

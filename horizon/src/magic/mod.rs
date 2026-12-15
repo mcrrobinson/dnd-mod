@@ -5,6 +5,7 @@ pub mod attunement;
 pub mod commands;
 pub mod curse;
 pub mod data;
+pub mod effects;
 pub mod gear;
 pub mod identify;
 pub mod inv;
@@ -54,6 +55,7 @@ pub fn second_tick(host: &mut dyn ServerHost, player: PlayerRef) {
     attunement::second_tick(host, player);
     identify::second_tick(host, player);
     curse::second_tick(host, player);
+    effects::second_tick(host, player);
 }
 
 /// From `player_tick_post` on the server.
@@ -64,6 +66,7 @@ pub fn player_tick(host: &mut dyn ServerHost, player: PlayerRef) {
     if (tick + offset) % 20 == 0 {
         second_tick(host, player);
     }
+    effects::tick(host, player, tick);
 }
 
 pub fn player_logged_in(host: &mut dyn ServerHost, player: PlayerRef) {
@@ -71,6 +74,9 @@ pub fn player_logged_in(host: &mut dyn ServerHost, player: PlayerRef) {
 }
 
 pub fn player_logged_out(host: &mut dyn ServerHost, player: u128) {
+    if let Some(p) = host.player(player) {
+        effects::forget(host, p);
+    }
     attunement::forget(player);
     curse::forget(player);
     remove_curse::prune(host);

@@ -82,10 +82,7 @@ impl Animation {
     }
 
     pub fn sample_bone(&self, bone: &BoneAnim, time: f32) -> BoneSample {
-        let cx = Ctx {
-            anim_time: time,
-            ..Ctx::default()
-        };
+        let cx = Ctx { anim_time: time, ..Ctx::default() };
         BoneSample {
             rot: bone
                 .rotation
@@ -114,14 +111,7 @@ pub fn sample(channel: &Channel, time: f32, cx: &Ctx) -> [f32; 3] {
     };
     if keys.len() == 1 || time <= first.time {
         // Before the first keyframe GeckoLib holds its value.
-        return eval3(
-            if time < first.time {
-                &first.pre
-            } else {
-                &first.post
-            },
-            cx,
-        );
+        return eval3(if time < first.time { &first.pre } else { &first.post }, cx);
     }
     let last = &keys[keys.len() - 1];
     if time >= last.time {
@@ -130,22 +120,14 @@ pub fn sample(channel: &Channel, time: f32, cx: &Ctx) -> [f32; 3] {
     let i = keys.iter().rposition(|k| k.time <= time).unwrap_or(0);
     let (a, b) = (&keys[i], &keys[i + 1]);
     let span = b.time - a.time;
-    let t = if span > 0.0 {
-        (time - a.time) / span
-    } else {
-        1.0
-    };
+    let t = if span > 0.0 { (time - a.time) / span } else { 1.0 };
     let p1 = eval3(&a.post, cx);
     let p2 = eval3(&b.pre, cx);
     match b.lerp {
         Lerp::Step => p1,
         Lerp::Linear if a.lerp != Lerp::CatmullRom => lerp3(p1, p2, t),
         _ => {
-            let p0 = if i > 0 {
-                eval3(&keys[i - 1].post, cx)
-            } else {
-                p1
-            };
+            let p0 = if i > 0 { eval3(&keys[i - 1].post, cx) } else { p1 };
             let p3 = keys.get(i + 2).map_or(p2, |k| eval3(&k.pre, cx));
             std::array::from_fn(|k| catmull_rom(p0[k], p1[k], p2[k], p3[k], t))
         }
@@ -168,11 +150,7 @@ fn catmull_rom(p0: f32, p1: f32, p2: f32, p3: f32, t: f32) -> f32 {
 pub fn parse_animations(text: &str) -> Result<Vec<Animation>, String> {
     let root = json::parse(text)?;
     let mut out = Vec::new();
-    for (name, anim) in root
-        .get("animations")
-        .and_then(Json::as_object)
-        .unwrap_or(&[])
-    {
+    for (name, anim) in root.get("animations").and_then(Json::as_object).unwrap_or(&[]) {
         out.push(parse_animation(name, anim).map_err(|e| format!("{name}: {e}"))?);
     }
     Ok(out)
@@ -206,10 +184,7 @@ fn parse_animation(name: &str, a: &Json) -> Result<Animation, String> {
             scale: ch("scale")?,
         });
     }
-    let length = a
-        .get("animation_length")
-        .and_then(Json::as_f32)
-        .unwrap_or(max_time);
+    let length = a.get("animation_length").and_then(Json::as_f32).unwrap_or(max_time);
     Ok(Animation {
         name: name.to_owned(),
         length,
@@ -227,10 +202,7 @@ fn parse_channel(v: &Json) -> Result<Channel, String> {
             }
             let mut keys = Vec::new();
             for (time, value) in fields {
-                let time: f32 = time
-                    .trim()
-                    .parse()
-                    .map_err(|_| format!("bad keyframe time '{time}'"))?;
+                let time: f32 = time.trim().parse().map_err(|_| format!("bad keyframe time '{time}'"))?;
                 keys.push(parse_key(time, value)?);
             }
             keys.sort_by(|a, b| a.time.total_cmp(&b.time));
@@ -242,25 +214,21 @@ fn parse_channel(v: &Json) -> Result<Channel, String> {
 
 fn parse_key(time: f32, v: &Json) -> Result<Key, String> {
     if let Json::Obj(_) = v
-        && v.get("vector").is_none()
-    {
-        let lerp = match v.get("lerp_mode").and_then(Json::as_str) {
-            Some("catmullrom") => Lerp::CatmullRom,
-            Some("step") => Lerp::Step,
-            _ => Lerp::Linear,
-        };
-        let post = v
-            .get("post")
-            .or_else(|| v.get("pre"))
-            .ok_or("keyframe without post")?;
-        let pre = v.get("pre").unwrap_or(post);
-        return Ok(Key {
-            time,
-            pre: parse_vec(pre)?,
-            post: parse_vec(post)?,
-            lerp,
-        });
-    }
+        && v.get("vector").is_none() {
+            let lerp = match v.get("lerp_mode").and_then(Json::as_str) {
+                Some("catmullrom") => Lerp::CatmullRom,
+                Some("step") => Lerp::Step,
+                _ => Lerp::Linear,
+            };
+            let post = v.get("post").or_else(|| v.get("pre")).ok_or("keyframe without post")?;
+            let pre = v.get("pre").unwrap_or(post);
+            return Ok(Key {
+                time,
+                pre: parse_vec(pre)?,
+                post: parse_vec(post)?,
+                lerp,
+            });
+        }
     let value = parse_vec(v)?;
     Ok(Key {
         time,
@@ -281,11 +249,9 @@ fn parse_scalar(v: &Json) -> Result<Expr, String> {
 
 fn parse_vec(v: &Json) -> Result<[Expr; 3], String> {
     match v {
-        Json::Arr(items) if items.len() == 3 => Ok([
-            parse_scalar(&items[0])?,
-            parse_scalar(&items[1])?,
-            parse_scalar(&items[2])?,
-        ]),
+        Json::Arr(items) if items.len() == 3 => {
+            Ok([parse_scalar(&items[0])?, parse_scalar(&items[1])?, parse_scalar(&items[2])?])
+        }
         Json::Arr(items) if items.len() == 1 => {
             let e = parse_scalar(&items[0])?;
             Ok([e.clone(), e.clone(), e])

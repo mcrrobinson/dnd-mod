@@ -10,10 +10,9 @@
 //! orcs (the Bloodtusk Horde) are allies, never targeted and never able to hurt a goblin.
 
 use mod_api::{
-    AttachmentCodec, AttachmentType, AttributeModifier, AttributeOperation, BossBarColor,
-    BossBarOverlay, Compound, EntityPart, EntityRef, GeneralEntityTickEvent, Goal, GoalContext,
-    GoalFlags, GoalRegistrar, Hand, Holder, Identifier, LevelRandomHost, LivingIncomingDamageEvent,
-    LivingRef, ModifierLifetime, ServerHost, SpawnReason,
+    AttachmentCodec, AttachmentType, AttributeModifier, AttributeOperation, BossBarColor, BossBarOverlay, Compound,
+    EntityPart, EntityRef, GeneralEntityTickEvent, Goal, GoalContext, GoalFlags, GoalRegistrar, Hand, Holder,
+    Identifier, LevelRandomHost, LivingIncomingDamageEvent, LivingRef, ModifierLifetime, ServerHost, SpawnReason,
 };
 
 use crate::core::nbt;
@@ -80,11 +79,7 @@ struct Goblin {
 static BRAINS: Brains<Goblin> = Brains::new();
 
 fn fresh() -> Goblin {
-    Goblin {
-        hit_time: -1,
-        summon_time: -1,
-        ..Goblin::default()
-    }
+    Goblin { hit_time: -1, summon_time: -1, ..Goblin::default() }
 }
 
 fn brain<R>(id: u32, f: impl FnOnce(&mut Goblin) -> R) -> R {
@@ -124,12 +119,7 @@ static SAVED: AttachmentType<Saved> = AttachmentType {
             put_pos(&mut c, "GuardPos", s.guard_pos);
             Ok(c)
         },
-        decode: |c| {
-            Ok(Saved {
-                camp_center: get_pos(c, "CampCenter"),
-                guard_pos: get_pos(c, "GuardPos"),
-            })
-        },
+        decode: |c| Ok(Saved { camp_center: get_pos(c, "CampCenter"), guard_pos: get_pos(c, "GuardPos") }),
     }),
     copy_on_death: false,
     sync: false,
@@ -153,10 +143,7 @@ fn targets() -> GoalList {
         (1, spec::revenge(false)),
         // The faction predicate is applied in the tick (a player it may not target is dropped).
         (2, spec::target_players(true)),
-        (
-            3,
-            spec::target_species(&["minecraft:iron_golem"], 10, true, false),
-        ),
+        (3, spec::target_species(&["minecraft:iron_golem"], 10, true, false)),
     ]
 }
 
@@ -216,9 +203,7 @@ pub static WARRIOR_SPEC: MobSpec = MobSpec {
         #[cfg(not(target_arch = "wasm32"))]
         _r.entity_part(WARRIOR, WarriorPart);
     }),
-    renderer: Some(|e| {
-        crate::entities::geo::renderer::register(e, WARRIOR, std::sync::Arc::new(WarriorVisual))
-    }),
+    renderer: Some(|e| crate::entities::geo::renderer::register(e, WARRIOR, std::sync::Arc::new(WarriorVisual))),
     on_incoming: Some(on_incoming),
     ..MobSpec::BASE
 };
@@ -251,9 +236,7 @@ pub static WARLORD_SPEC: MobSpec = MobSpec {
         #[cfg(not(target_arch = "wasm32"))]
         _r.entity_part(WARLORD, WarlordPart);
     }),
-    renderer: Some(|e| {
-        crate::entities::geo::renderer::register(e, WARLORD, std::sync::Arc::new(WarlordVisual))
-    }),
+    renderer: Some(|e| crate::entities::geo::renderer::register(e, WARLORD, std::sync::Arc::new(WarlordVisual))),
     on_hit: Some(warlord_hit),
     on_incoming: Some(on_incoming),
     on_death: Some(|host, e| WARLORD_FIGHT.on_death(host, e)),
@@ -262,19 +245,13 @@ pub static WARLORD_SPEC: MobSpec = MobSpec {
 /// Boss bar for players near a warlord fighting a player; turns red when it enrages.
 pub static WARLORD_FIGHT: BossFight = BossFight {
     range: 48.0,
-    phases: &[Phase {
-        below: 0.5,
-        color: BossBarColor::Red,
-        on_enter: enrage,
-    }],
+    phases: &[Phase { below: 0.5, color: BossBarColor::Red, on_enter: enrage }],
     ..BossFight::new(BossBarColor::Yellow, BossBarOverlay::Notched10)
 };
 
 fn game_time_of(cx: &GoalContext<'_>) -> i64 {
     let mob = cx.mob().entity();
-    mob.level(cx.host())
-        .and_then(|l| l.game_time(cx.host()))
-        .unwrap_or(0)
+    mob.level(cx.host()).and_then(|l| l.game_time(cx.host())).unwrap_or(0)
 }
 
 /// `SlowMeleeAttackGoal`: `MeleeAttackGoal` (speed 1.0, doesn't follow unseen targets) with a
@@ -294,10 +271,7 @@ impl Goal for SlowMelee {
         let mob = cx.mob();
         let host = cx.host();
         let busy = BRAINS.read(mob.entity().id(), |b| b.summon_time >= 0);
-        !busy
-            && mob
-                .target(host)
-                .is_some_and(|t| t.alive(host).unwrap_or(false))
+        !busy && mob.target(host).is_some_and(|t| t.alive(host).unwrap_or(false))
     }
     fn start(&mut self, _cx: &mut GoalContext<'_>) {
         self.repath = 0;
@@ -381,10 +355,7 @@ impl Goal for GoHome {
     }
     fn start(&mut self, cx: &mut GoalContext<'_>) {
         if let Some((home, _)) = BRAINS.read(cx.mob().entity().id(), |b| b.home) {
-            cx.move_to(
-                [home[0] as f64 + 0.5, home[1] as f64, home[2] as f64 + 0.5],
-                1.0,
-            );
+            cx.move_to([home[0] as f64 + 0.5, home[1] as f64, home[2] as f64 + 0.5], 1.0);
         }
     }
 }
@@ -398,11 +369,7 @@ impl EntityPart for WarriorPart {
         goals.add_goal(4, GoHome);
     }
 
-    fn general_entity_tick(
-        &self,
-        host: &mut dyn ServerHost,
-        event: &mut GeneralEntityTickEvent<'_>,
-    ) {
+    fn general_entity_tick(&self, host: &mut dyn ServerHost, event: &mut GeneralEntityTickEvent<'_>) {
         warrior_tick(host, event.entity);
     }
 }
@@ -416,11 +383,7 @@ impl EntityPart for WarlordPart {
         goals.add_goal(4, GoHome);
     }
 
-    fn general_entity_tick(
-        &self,
-        host: &mut dyn ServerHost,
-        event: &mut GeneralEntityTickEvent<'_>,
-    ) {
+    fn general_entity_tick(&self, host: &mut dyn ServerHost, event: &mut GeneralEntityTickEvent<'_>) {
         let me = event.entity;
         warrior_tick(host, me);
         if !c::is_alive(host, me) {
@@ -437,13 +400,7 @@ fn load(host: &mut dyn ServerHost, me: EntityRef) {
     let saved = SAVED.get(host, Holder::Entity(me.id())).unwrap_or_default();
     let warlord = me.kind(host).is_some_and(|k| k.id(host) == WARLORD);
     // A structure warlord's guard spot (set by `structures::spawn_at`) is its post.
-    let guard = saved.guard_pos.or_else(|| {
-        if warlord {
-            structures::home(host, me)
-        } else {
-            None
-        }
-    });
+    let guard = saved.guard_pos.or_else(|| if warlord { structures::home(host, me) } else { None });
     let home = match (saved.camp_center, guard) {
         (Some(camp), _) => Some((camp, CAMP_ROAM)),
         (None, Some(g)) => Some((g, GUARD_RADIUS)),
@@ -453,14 +410,7 @@ fn load(host: &mut dyn ServerHost, me: EntityRef) {
         mob.restrict_to(host, at, radius);
     }
     if guard.is_some() && saved.guard_pos.is_none() {
-        let _ = SAVED.set(
-            host,
-            Holder::Entity(me.id()),
-            Saved {
-                guard_pos: guard,
-                ..saved
-            },
-        );
+        let _ = SAVED.set(host, Holder::Entity(me.id()), Saved { guard_pos: guard, ..saved });
     }
     // TODO(merge): world — `findOldCamp` (camps generated before `CampCenter` was saved) needs
     // `GoblinCampLaw.campCenterNear`.
@@ -518,17 +468,8 @@ fn warrior_tick(host: &mut dyn ServerHost, me: EntityRef) {
 /// Garrisons a goblin at a camp: it stays within [`CAMP_ROAM`] blocks of `center` (the fire)
 /// unless it's chasing something (for the world package's goblin camps).
 pub fn set_camp_center(host: &mut dyn ServerHost, goblin: EntityRef, center: [i32; 3]) {
-    let saved = SAVED
-        .get(host, Holder::Entity(goblin.id()))
-        .unwrap_or_default();
-    let _ = SAVED.set(
-        host,
-        Holder::Entity(goblin.id()),
-        Saved {
-            camp_center: Some(center),
-            ..saved
-        },
-    );
+    let saved = SAVED.get(host, Holder::Entity(goblin.id())).unwrap_or_default();
+    let _ = SAVED.set(host, Holder::Entity(goblin.id()), Saved { camp_center: Some(center), ..saved });
     if let Some(mob) = host.mob(goblin) {
         mob.restrict_to(host, center, CAMP_ROAM);
     }
@@ -546,9 +487,7 @@ pub fn camp_center(goblin: u32) -> Option<[i32; 3]> {
 /// their standing, for [`CAMP_GRUDGE_TICKS`] after it last had them as its target.
 pub fn provoke_by_theft(host: &mut dyn ServerHost, goblin: EntityRef, player: mod_api::PlayerRef) {
     let age = goblin.tick_count(host).unwrap_or(0) as i64;
-    brain(goblin.id(), |b| {
-        b.grudge = Some((player.uuid(), age + CAMP_GRUDGE_TICKS))
-    });
+    brain(goblin.id(), |b| b.grudge = Some((player.uuid(), age + CAMP_GRUDGE_TICKS)));
     if let Some(mob) = host.mob(goblin) {
         if let Some(eye) = player.entity().eye_position(host) {
             mob.look_at(host, eye);
@@ -560,10 +499,7 @@ pub fn provoke_by_theft(host: &mut dyn ServerHost, goblin: EntityRef, player: mo
 /// Java `Provokable.provokedBy`, for the faction package.
 pub fn provoked_by(host: &mut dyn ServerHost, goblin: EntityRef, player: u128) -> bool {
     let age = goblin.tick_count(host).unwrap_or(0) as i64;
-    BRAINS.read(goblin.id(), |b| {
-        b.grudge
-            .is_some_and(|(u, until)| u == player && age < until)
-    })
+    BRAINS.read(goblin.id(), |b| b.grudge.is_some_and(|(u, until)| u == player && age < until))
 }
 
 // ---- Warlord ----
@@ -618,27 +554,14 @@ fn warlord_tick(host: &mut dyn ServerHost, me: EntityRef) {
     }
     brain(me.id(), |b| b.next_goblin_scan = now + GOBLIN_SCAN_INTERVAL);
     let enraged = is_enraged(me.id());
-    let cap = if enraged {
-        ENRAGED_MAX_MINIONS
-    } else {
-        MAX_MINIONS
-    };
+    let cap = if enraged { ENRAGED_MAX_MINIONS } else { MAX_MINIONS };
     if nearby_goblins(host, me).len() >= cap {
         return;
     }
     brain(me.id(), |b| {
-        b.pending_wave = if enraged {
-            ENRAGED_WAVE_SIZE
-        } else {
-            WAVE_SIZE
-        };
+        b.pending_wave = if enraged { ENRAGED_WAVE_SIZE } else { WAVE_SIZE };
         b.summon_time = now + WARCRY_WIND_UP;
-        b.next_summon_time = now
-            + if enraged {
-                ENRAGED_SUMMON_COOLDOWN
-            } else {
-                SUMMON_COOLDOWN
-            };
+        b.next_summon_time = now + if enraged { ENRAGED_SUMMON_COOLDOWN } else { SUMMON_COOLDOWN };
     });
     let _ = sync::trigger(host, me, "warcry");
     c::sound(host, me, "minecraft:entity.ravager.roar", 2.0, 1.3);
@@ -649,66 +572,33 @@ fn warlord_tick(host: &mut dyn ServerHost, me: EntityRef) {
 fn nearby_goblins(host: &mut dyn ServerHost, me: EntityRef) -> Vec<EntityRef> {
     let p = c::pos(host, me);
     let r = MINION_RANGE;
-    c::living_in(
-        host,
-        me,
-        [p[0] - r, p[1] - r, p[2] - r],
-        [p[0] + r, p[1] + r, p[2] + r],
-    )
-    .into_iter()
-    .filter(|e| e.id() != me.id() && e.kind(host).is_some_and(|k| k.id(host) == WARRIOR))
-    .collect()
+    c::living_in(host, me, [p[0] - r, p[1] - r, p[2] - r], [p[0] + r, p[1] + r, p[2] + r])
+        .into_iter()
+        .filter(|e| e.id() != me.id() && e.kind(host).is_some_and(|k| k.id(host) == WARRIOR))
+        .collect()
 }
 
 /// Below half health: hits harder, moves faster and calls bigger waves.
 fn enrage(host: &mut dyn ServerHost, me: EntityRef) {
-    let target = host
-        .mob(me)
-        .and_then(|m| m.target(host))
-        .map(|t| t.entity());
+    let target = host.mob(me).and_then(|m| m.target(host)).map(|t| t.entity());
     c::log_action(host, me, "enrage", target);
     let living = LivingRef::new(me);
     for (attribute, id, amount, op) in [
-        (
-            "minecraft:movement_speed",
-            ENRAGE_SPEED_ID,
-            0.25,
-            AttributeOperation::AddMultipliedBase,
-        ),
-        (
-            "minecraft:attack_damage",
-            ENRAGE_DAMAGE_ID,
-            5.0,
-            AttributeOperation::AddValue,
-        ),
+        ("minecraft:movement_speed", ENRAGE_SPEED_ID, 0.25, AttributeOperation::AddMultipliedBase),
+        ("minecraft:attack_damage", ENRAGE_DAMAGE_ID, 5.0, AttributeOperation::AddValue),
     ] {
         let Ok(id) = Identifier::parse(id) else {
             continue;
         };
-        let has = living
-            .attribute_modifiers(host, attribute)
-            .is_some_and(|m| m.iter().any(|m| m.id == id));
+        let has = living.attribute_modifiers(host, attribute).is_some_and(|m| m.iter().any(|m| m.id == id));
         if !has {
-            living.add_attribute_modifier(
-                host,
-                attribute,
-                AttributeModifier::new(id, amount, op),
-                ModifierLifetime::Permanent,
-            );
+            living.add_attribute_modifier(host, attribute, AttributeModifier::new(id, amount, op), ModifierLifetime::Permanent);
         }
     }
     c::sound(host, me, "minecraft:entity.piglin_brute.angry", 2.0, 0.8);
     let p = c::pos(host, me);
     let y = c::body_y(host, me, 0.9);
-    c::particles(
-        host,
-        me,
-        "minecraft:angry_villager",
-        [p[0], y, p[2]],
-        6,
-        [0.6, 0.4, 0.6],
-        0.0,
-    );
+    c::particles(host, me, "minecraft:angry_villager", [p[0], y, p[2]], 6, [0.6, 0.4, 0.6], 0.0);
     // Answer the first big wound with a wave straight away.
     let now = c::game_time(host, me);
     brain(me.id(), |b| b.next_summon_time = now);
@@ -735,24 +625,8 @@ fn summon_wave(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityRe
             m.set_target(host, Some(LivingRef::new(t)));
         }
         let mid = c::body_y(host, minion, 0.5);
-        c::particles(
-            host,
-            minion,
-            "minecraft:large_smoke",
-            [spot[0], mid, spot[2]],
-            15,
-            [0.4, 0.6, 0.4],
-            0.02,
-        );
-        c::particles(
-            host,
-            minion,
-            "minecraft:flame",
-            [spot[0], spot[1] + 0.1, spot[2]],
-            10,
-            [0.4, 0.1, 0.4],
-            0.02,
-        );
+        c::particles(host, minion, "minecraft:large_smoke", [spot[0], mid, spot[2]], 15, [0.4, 0.6, 0.4], 0.02);
+        c::particles(host, minion, "minecraft:flame", [spot[0], spot[1] + 0.1, spot[2]], 10, [0.4, 0.1, 0.4], 0.02);
     }
     c::sound(host, me, "minecraft:entity.evoker.cast_spell", 1.5, 0.6);
 }

@@ -92,14 +92,8 @@ pub fn parse_geo(text: &str) -> Result<GeoModel, String> {
         .and_then(Json::as_str)
         .unwrap_or("geometry.unknown")
         .to_owned();
-    let tw = desc
-        .get("texture_width")
-        .and_then(Json::as_f32)
-        .unwrap_or(64.0);
-    let th = desc
-        .get("texture_height")
-        .and_then(Json::as_f32)
-        .unwrap_or(64.0);
+    let tw = desc.get("texture_width").and_then(Json::as_f32).unwrap_or(64.0);
+    let th = desc.get("texture_height").and_then(Json::as_f32).unwrap_or(64.0);
     let mut raw = Vec::new();
     for b in geo.get("bones").and_then(Json::as_array).unwrap_or(&[]) {
         raw.push(parse_bone(b)?);
@@ -108,27 +102,14 @@ pub fn parse_geo(text: &str) -> Result<GeoModel, String> {
 }
 
 fn parse_bone(b: &Json) -> Result<RawBone, String> {
-    let name = b
-        .get("name")
-        .and_then(Json::as_str)
-        .ok_or("bone without name")?
-        .to_owned();
+    let name = b.get("name").and_then(Json::as_str).ok_or("bone without name")?.to_owned();
     let bone_mirror = b.get("mirror").and_then(Json::as_bool).unwrap_or(false);
     let bone_inflate = b.get("inflate").and_then(Json::as_f32).unwrap_or(0.0);
     let mut cubes = Vec::new();
     for c in b.get("cubes").and_then(Json::as_array).unwrap_or(&[]) {
-        let origin = c
-            .get("origin")
-            .and_then(Json::vec3)
-            .ok_or("cube without origin")?;
-        let size = c
-            .get("size")
-            .and_then(Json::vec3)
-            .ok_or("cube without size")?;
-        let mirror = c
-            .get("mirror")
-            .and_then(Json::as_bool)
-            .unwrap_or(bone_mirror);
+        let origin = c.get("origin").and_then(Json::vec3).ok_or("cube without origin")?;
+        let size = c.get("size").and_then(Json::vec3).ok_or("cube without size")?;
+        let mirror = c.get("mirror").and_then(Json::as_bool).unwrap_or(bone_mirror);
         let faces = match c.get("uv") {
             Some(Json::Obj(_)) => per_face_uv(c.get("uv").unwrap_or(&Json::Null), size),
             Some(uv) => box_uv(uv.vec2().unwrap_or([0.0, 0.0]), size),
@@ -137,10 +118,7 @@ fn parse_bone(b: &Json) -> Result<RawBone, String> {
         cubes.push(RawCube {
             origin,
             size,
-            inflate: c
-                .get("inflate")
-                .and_then(Json::as_f32)
-                .unwrap_or(bone_inflate),
+            inflate: c.get("inflate").and_then(Json::as_f32).unwrap_or(bone_inflate),
             mirror,
             rotation: c.get("rotation").and_then(Json::vec3).unwrap_or([0.0; 3]),
             pivot: c.get("pivot").and_then(Json::vec3).unwrap_or([0.0; 3]),
@@ -206,10 +184,8 @@ fn per_face_uv(uv: &Json, size: [f32; 3]) -> [Option<[f32; 4]>; 6] {
 
 fn bake(identifier: String, texture_size: [f32; 2], raw: Vec<RawBone>) -> GeoModel {
     let index_of = |name: &str| raw.iter().position(|b| b.name == name);
-    let parents: Vec<Option<usize>> = raw
-        .iter()
-        .map(|b| b.parent.as_deref().and_then(index_of))
-        .collect();
+    let parents: Vec<Option<usize>> =
+        raw.iter().map(|b| b.parent.as_deref().and_then(index_of)).collect();
     let mut model = GeoModel {
         identifier,
         texture_size,
@@ -218,20 +194,8 @@ fn bake(identifier: String, texture_size: [f32; 2], raw: Vec<RawBone>) -> GeoMod
         root: ModelPart::new(Vec::new(), Vec::new(), PartPose::ZERO),
     };
     let mut children = Vec::new();
-    for (i, _) in raw
-        .iter()
-        .enumerate()
-        .filter(|(i, _)| parents[*i].is_none())
-    {
-        children.push(bake_bone(
-            &raw,
-            &parents,
-            i,
-            None,
-            [0.0; 3],
-            texture_size,
-            &mut model,
-        ));
+    for (i, _) in raw.iter().enumerate().filter(|(i, _)| parents[*i].is_none()) {
+        children.push(bake_bone(&raw, &parents, i, None, [0.0; 3], texture_size, &mut model));
     }
     model.root = ModelPart::new(Vec::new(), children, PartPose::ZERO);
     model
@@ -276,15 +240,7 @@ fn bake_bone(
     }
     let mut kids = Vec::new();
     for (child, _) in parents.iter().enumerate().filter(|(_, p)| **p == Some(at)) {
-        kids.push(bake_bone(
-            raw,
-            parents,
-            child,
-            Some(index),
-            pivot,
-            tex,
-            model,
-        ));
+        kids.push(bake_bone(raw, parents, child, Some(index), pivot, tex, model));
     }
     (bone.name.clone(), ModelPart::new(polygons, kids, rest))
 }
@@ -335,11 +291,7 @@ fn bake_cube(cube: &RawCube, bone_pivot: [f32; 3], tex: [f32; 2], out: &mut Vec<
         let mut vertices: [ModelVertex; 4] = std::array::from_fn(|k| {
             let p = turn.about(corner[corners[k]], pivot);
             ModelVertex::new(
-                [
-                    p[0] - bone_pivot[0],
-                    p[1] - bone_pivot[1],
-                    p[2] - bone_pivot[2],
-                ],
+                [p[0] - bone_pivot[0], p[1] - bone_pivot[1], p[2] - bone_pivot[2]],
                 uv[k].0 / tex[0],
                 uv[k].1 / tex[1],
             )
@@ -402,20 +354,13 @@ mod tests {
         ]}]}"#;
 
     fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
-        [
-            a[1] * b[2] - a[2] * b[1],
-            a[2] * b[0] - a[0] * b[2],
-            a[0] * b[1] - a[1] * b[0],
-        ]
+        [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
     }
 
     #[test]
     fn bones_nest_with_vanilla_offsets() {
         let m = parse_geo(GEO).unwrap();
-        assert_eq!(
-            m.bones.iter().map(|b| b.name.as_str()).collect::<Vec<_>>(),
-            ["root", "body", "head"]
-        );
+        assert_eq!(m.bones.iter().map(|b| b.name.as_str()).collect::<Vec<_>>(), ["root", "body", "head"]);
         let body = &m.bones[1];
         assert_eq!(body.pivot, [0.0, 12.0, 0.0]);
         // The root bone sits at the feet (24 texels below the model root); the body 12 above it.

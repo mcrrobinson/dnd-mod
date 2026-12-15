@@ -23,7 +23,5 @@ pub fn gives_nothing(host: &dyn Host, entity: EntityRef) -> bool {
 }
 
 fn has_tag(host: &dyn Host, entity: EntityRef, tag: &str) -> bool {
-    entity
-        .tags(host)
-        .is_some_and(|tags| tags.iter().any(|t| t == tag))
+    entity.tags(host).is_some_and(|tags| tags.iter().any(|t| t == tag))
 }

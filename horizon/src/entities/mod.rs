@@ -16,18 +16,16 @@ pub mod goblins;
 pub mod stubs;
 
 use mod_api::{
-    ClientHost, EntityJoinLevelEvent, EntityLeaveLevelEvent, Flow, LevelRandomHost,
-    LivingDamagePostEvent, LivingDeathEvent, LivingExperienceDropEvent, LivingIncomingDamageEvent,
-    RegisterEntityRenderersEvent, Registrar, ServerHost,
+    ClientHost, EntityJoinLevelEvent, EntityLeaveLevelEvent, Flow, LevelRandomHost, LivingDamagePostEvent,
+    LivingDeathEvent, LivingExperienceDropEvent, LivingIncomingDamageEvent, Registrar, RegisterEntityRenderersEvent,
+    ServerHost,
 };
 
 use beasts::owlbear;
 use common::spec::MobSpec;
 
 /// Every mob type this package gives behaviour to.
-const SPECS: &[&MobSpec] = &[
-    &owlbear::SPEC,
-    &beasts::rust_monster::SPEC,
+const SPECS: &[&MobSpec] = &[&owlbear::SPEC, &beasts::rust_monster::SPEC,
     &goblins::WARRIOR_SPEC,
     &goblins::WARLORD_SPEC,
 ];
@@ -77,10 +75,7 @@ pub fn entity_leave(host: &mut dyn ServerHost, event: &mut EntityLeaveLevelEvent
 }
 
 /// `Hooks::living_incoming_damage`.
-pub fn incoming_damage(
-    level: &mut dyn LevelRandomHost,
-    event: &mut LivingIncomingDamageEvent<'_>,
-) -> Flow {
+pub fn incoming_damage(level: &mut dyn LevelRandomHost, event: &mut LivingIncomingDamageEvent<'_>) -> Flow {
     for f in SPECS.iter().filter_map(|s| s.on_incoming) {
         f(level, event);
         if event.cancelled {
@@ -124,10 +119,7 @@ pub fn experience_drop(host: &mut dyn ServerHost, event: &mut LivingExperienceDr
     {
         event.amount = spec.xp;
     }
-    if host
-        .entity(event.entity)
-        .is_some_and(|e| boss::minions::gives_nothing(host, e))
-    {
+    if host.entity(event.entity).is_some_and(|e| boss::minions::gives_nothing(host, e)) {
         event.amount = 0;
     }
 }
@@ -135,10 +127,7 @@ pub fn experience_drop(host: &mut dyn ServerHost, event: &mut LivingExperienceDr
 /// `Hooks::living_drops`: boss minions and no-loot encounter mobs drop nothing (Java
 /// `BossMinionDropMixin`).
 pub fn drops(host: &mut dyn ServerHost, event: &mut mod_api::LivingDropsEvent<'_>) -> Flow {
-    if host
-        .entity(event.entity)
-        .is_some_and(|e| boss::minions::gives_nothing(host, e))
-    {
+    if host.entity(event.entity).is_some_and(|e| boss::minions::gives_nothing(host, e)) {
         event.drops.clear();
         event.cancelled = true;
         return Flow::Cancel;

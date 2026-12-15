@@ -8,10 +8,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use mod_api::{
-    BlockEntityDrawContext, EntityRenderState, EntityRenderer, LivingRenderState, ModelPart,
-    PartPose,
-};
+use mod_api::{BlockEntityDrawContext, EntityRenderState, EntityRenderer, LivingRenderState, ModelPart, PartPose};
 
 use super::controller::{BonePose, Layer};
 use super::{GeoAsset, sync};
@@ -98,18 +95,11 @@ impl GeoRenderer {
 const FULL_BRIGHT: u32 = 0x0000_F0F0;
 
 impl EntityRenderer for GeoRenderer {
-    fn submit(
-        &self,
-        entity: &EntityRenderState,
-        draw: &mut dyn BlockEntityDrawContext,
-    ) -> Result<(), String> {
+    fn submit(&self, entity: &EntityRenderState, draw: &mut dyn BlockEntityDrawContext) -> Result<(), String> {
         let Some(asset) = super::asset(self.visual.asset()) else {
             return Err(format!("geo model {} is missing", self.visual.asset()));
         };
-        let mut guard = self
-            .state
-            .lock()
-            .map_err(|_| "geo renderer state poisoned".to_owned())?;
+        let mut guard = self.state.lock().map_err(|_| "geo renderer state poisoned".to_owned())?;
         let state = &mut *guard;
         state.frame += 1;
         let frame = state.frame;
@@ -128,15 +118,12 @@ impl EntityRenderer for GeoRenderer {
         };
         let age = entity.age;
         let visual = &self.visual;
-        let anim = state
-            .entities
-            .entry(entity.id)
-            .or_insert_with(|| EntityAnim {
-                base: Layer::new(visual.base_transition()),
-                action: Layer::new(0.0),
-                seq: synced.seq,
-                seen: frame,
-            });
+        let anim = state.entities.entry(entity.id).or_insert_with(|| EntityAnim {
+            base: Layer::new(visual.base_transition()),
+            action: Layer::new(0.0),
+            seq: synced.seq,
+            seen: frame,
+        });
         anim.seen = frame;
         if synced.seq != anim.seq {
             anim.seq = synced.seq;
@@ -144,24 +131,19 @@ impl EntityRenderer for GeoRenderer {
                 anim.action.trigger(&asset, i, age);
             }
         }
-        let base = visual
-            .base_animation(&view)
-            .and_then(|n| asset.animation(n));
+        let base = visual.base_animation(&view).and_then(|n| asset.animation(n));
         anim.base.set(&asset, base, age);
 
         state.pose.clear();
-        state
-            .pose
-            .resize(asset.model.bones.len(), BonePose::default());
+        state.pose.resize(asset.model.bones.len(), BonePose::default());
         anim.base.apply(&asset, age, &mut state.pose);
         anim.action.apply(&asset, age, &mut state.pose);
         if visual.turns_head()
-            && let (Some(head), Some(l)) = (asset.model.bone("head"), living)
-        {
-            // `setCustomAnimations`: the head bone takes the look, over the animation.
-            state.pose[head].rot[0] = l.x_rot.to_radians() - asset.model.bones[head].rest.x_rot;
-            state.pose[head].rot[1] = l.y_rot.to_radians() - asset.model.bones[head].rest.y_rot;
-        }
+            && let (Some(head), Some(l)) = (asset.model.bone("head"), living) {
+                // `setCustomAnimations`: the head bone takes the look, over the animation.
+                state.pose[head].rot[0] = l.x_rot.to_radians() - asset.model.bones[head].rest.x_rot;
+                state.pose[head].rot[1] = l.y_rot.to_radians() - asset.model.bones[head].rest.y_rot;
+            }
         visual.adjust(&asset, &view, &mut state.pose);
         let mut index = 0;
         pose_tree(tree, &asset, &state.pose, &mut index);
@@ -183,11 +165,7 @@ impl EntityRenderer for GeoRenderer {
         draw.scale([s, s, s]);
         draw.scale([-1.0, -1.0, 1.0]);
         draw.translate([0.0, -1.501, 0.0]);
-        let tint = if living.is_some_and(|l| l.has_red_overlay) {
-            0xFF9999
-        } else {
-            0xFFFFFF
-        };
+        let tint = if living.is_some_and(|l| l.has_red_overlay) { 0xFF9999 } else { 0xFFFFFF };
         let texture = visual.texture(&view);
         let drawn = draw.model_part(tree, texture, tint);
         if let Some(glow) = visual.glowmask() {
@@ -230,12 +208,6 @@ fn pose_tree(part: &mut ModelPart, asset: &GeoAsset, pose: &[BonePose], index: &
 }
 
 /// Registers `visual` as the renderer of entity type `kind`.
-pub fn register(
-    event: &mut mod_api::RegisterEntityRenderersEvent<'_>,
-    kind: &str,
-    visual: Arc<dyn GeoVisual>,
-) {
-    event
-        .renderers
-        .register(kind.to_owned(), Arc::new(GeoRenderer::new(visual)));
+pub fn register(event: &mut mod_api::RegisterEntityRenderersEvent<'_>, kind: &str, visual: Arc<dyn GeoVisual>) {
+    event.renderers.register(kind.to_owned(), Arc::new(GeoRenderer::new(visual)));
 }

@@ -26,9 +26,8 @@ pub mod structures;
 use std::sync::Mutex;
 
 use mod_api::{
-    AttachmentCodec, AttachmentHolder, AttachmentQueries, AttachmentType, BossBarColor,
-    BossBarOverlay, BossBarRef, ClientHost, Compound, EntityRef, Holder, LivingRef, MobRef, Music,
-    MusicEvent, PlayerRef, ServerHost, Text,
+    AttachmentCodec, AttachmentHolder, AttachmentQueries, AttachmentType, BossBarColor, BossBarOverlay, BossBarRef, ClientHost, Compound,
+    EntityRef, Holder, LivingRef, MobRef, Music, MusicEvent, PlayerRef, ServerHost, Text,
 };
 
 use crate::core::nbt;
@@ -80,10 +79,7 @@ impl BossFight {
     pub fn tick(&'static self, host: &mut dyn ServerHost, boss: EntityRef) {
         let id = boss.id();
         if !LIVE.contains(id) {
-            let phase = PHASE
-                .get(host, Holder::Entity(id))
-                .unwrap_or(0)
-                .clamp(0, self.phases.len() as i32);
+            let phase = PHASE.get(host, Holder::Entity(id)).unwrap_or(0).clamp(0, self.phases.len() as i32);
             LIVE.with(id, |l| {
                 l.fight = Some(self);
                 l.phase = phase as usize;
@@ -115,11 +111,7 @@ impl BossFight {
     }
 
     fn current_color(&self, phase: usize) -> BossBarColor {
-        if phase == 0 {
-            self.color
-        } else {
-            self.phases[phase - 1].color
-        }
+        if phase == 0 { self.color } else { self.phases[phase - 1].color }
     }
 
     fn update_bar(&self, host: &mut dyn ServerHost, boss: EntityRef) {
@@ -148,9 +140,7 @@ impl BossFight {
             return;
         }
         for player in level.online_players(host).unwrap_or_default() {
-            if !viewers.iter().any(|v| v.uuid() == player.uuid())
-                && self.in_range(host, boss, player)
-            {
+            if !viewers.iter().any(|v| v.uuid() == player.uuid()) && self.in_range(host, boss, player) {
                 bar.add_player(host, player);
                 self.music_on(host, bar, player);
             }
@@ -165,9 +155,7 @@ impl BossFight {
         let id = bar_id(host, boss);
         let bar = match host.boss_bar(&id) {
             Some(bar) => bar,
-            None => host
-                .create_boss_bar(&id, Text::literal(boss.name(host).unwrap_or_default()))
-                .ok()??,
+            None => host.create_boss_bar(&id, Text::literal(boss.name(host).unwrap_or_default())).ok()??,
         };
         bar.set_overlay(host, self.overlay);
         bar.set_visible(host, true);
@@ -201,10 +189,7 @@ impl BossFight {
         if target.is_some_and(|t| is_fighter(host, t.entity())) {
             return true;
         }
-        if LivingRef::new(boss)
-            .last_attacker(host)
-            .is_some_and(|a| is_fighter(host, a))
-        {
+        if LivingRef::new(boss).last_attacker(host).is_some_and(|a| is_fighter(host, a)) {
             return true;
         }
         let Some(bar) = LIVE.read(boss.id(), |l| l.bar) else {
@@ -241,10 +226,7 @@ impl BossFight {
         if LIVE.with(boss.id(), |l| std::mem::replace(&mut l.killed, true)) {
             return;
         }
-        let listeners = DEATH_LISTENERS
-            .lock()
-            .map(|l| l.clone())
-            .unwrap_or_default();
+        let listeners = DEATH_LISTENERS.lock().map(|l| l.clone()).unwrap_or_default();
         if !listeners.is_empty() {
             let near: Vec<PlayerRef> = boss
                 .level(host)
@@ -258,9 +240,7 @@ impl BossFight {
             }
         }
         // The player vanilla credits with the kill (player_killed_entity).
-        let killer = LivingRef::new(boss)
-            .kill_credit(host)
-            .and_then(|k| c::as_player(host, k));
+        let killer = LivingRef::new(boss).kill_credit(host).and_then(|k| c::as_player(host, k));
         if let (Some(advancement), Some(player)) = (self.advancement, killer) {
             grant_advancement(host, player, advancement);
         }
@@ -390,8 +370,7 @@ pub fn grant_advancement(host: &mut dyn ServerHost, player: PlayerRef, id: &str)
     let Some(name) = player.name(host) else {
         return;
     };
-    host.commands()
-        .run_command(&format!("advancement grant {name} only {id}"));
+    host.commands().run_command(&format!("advancement grant {name} only {id}"));
 }
 
 /// The boss left its level (`remove(reason)`): its viewers lose the bar and its music, and the
@@ -440,12 +419,7 @@ pub static BOSS_MUSIC: AttachmentType<String> = AttachmentType {
 type MusicTable = Vec<(u128, Vec<(String, &'static str)>)>;
 static MUSIC: Mutex<MusicTable> = Mutex::new(Vec::new());
 
-fn set_music(
-    host: &mut dyn ServerHost,
-    bar: BossBarRef,
-    player: PlayerRef,
-    track: Option<&'static str>,
-) {
+fn set_music(host: &mut dyn ServerHost, bar: BossBarRef, player: PlayerRef, track: Option<&'static str>) {
     let bar_id = bar.id(host).unwrap_or_default();
     let now = {
         let Ok(mut table) = MUSIC.lock() else {

@@ -196,7 +196,10 @@ pub fn on_fireball_request(host: &mut dyn ServerHost, player: u128) {
     {
         return;
     }
-    // TODO(merge): systems — War Caster's somatic hands, anti-magic and conditions (`Conditions.canAct`).
+    if !crate::d20::conditions::can_act(crate::d20::Creature::player(p)) {
+        return;
+    }
+    // TODO(merge): items — War Caster's somatic hands and anti-magic.
     if common::main_hand(host, living).is_some_and(|s| s.count() > 0) {
         return;
     }

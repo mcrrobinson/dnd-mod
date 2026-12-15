@@ -6,12 +6,19 @@
 //! - Storm: lightning damage, Glowing for 2 s, and an arc to the nearest other target within 4 blocks
 //!   of the first for half damage.
 
-use mod_api::{LivingRef, PayloadCodec, PlayerRef, ServerHost, Tag, Text};
+use mod_api::{
+    AttachmentCodec, AttachmentError, AttachmentType, BlockFace, BlockState, BlockUpdateFlags,
+    ClientHost, ClipBlock, ClipFluid, Compound, DrawContext, GameRuleValue, Holder, LevelRef,
+    LivingRef, PayloadCodec, PlayerRef, ServerHost, Tag, Text,
+};
 
 use super::{DragonAncestry, ancestry_of, data, get_long, now, remaining, save_data};
 use crate::classes::common;
 use crate::classes::fx;
+use crate::classes::skills;
+use crate::core::Ability;
 use crate::core::DndRace;
+use crate::d20;
 
 pub const RANGE: f64 = 6.0;
 pub const HALF_ANGLE_DEG: f64 = 30.0;
@@ -20,6 +27,8 @@ pub const COOLDOWN_TICKS: i64 = 60 * 20;
 pub const BURN_TICKS: i32 = 5 * 20;
 pub const FREEZE_TICKS: i32 = 3 * 20;
 pub const ARC_RANGE: f64 = 4.0;
+/// Ember's chance per ray to light a flammable block it hits.
+pub const IGNITE_CHANCE: f32 = 0.15;
 pub const GLOW_TICKS: i32 = 2 * 20;
 pub const READY_AT_KEY: &str = "breathReadyAt";
 pub const TOTAL_KEY: &str = "breathCooldown";
@@ -66,7 +75,9 @@ pub fn use_racial_power(host: &mut dyn ServerHost, player: u128) {
     if !common::is_alive(host, living) || p.is_spectator(host).unwrap_or(false) {
         return;
     }
-    // TODO(merge): systems — conditions (`Conditions.canAct`).
+    if !d20::conditions::can_act(d20::Creature::player(p)) {
+        return;
+    }
     let ancestry = ancestry_of(host, player);
     if common::race_of(host, player) != DndRace::Dragonborn || ancestry == DragonAncestry::None {
         common::action_bar(
@@ -111,6 +122,7 @@ pub fn breathe(host: &mut dyn ServerHost, p: PlayerRef, ancestry: DragonAncestry
     d.insert(TOTAL_KEY.into(), Tag::Int(COOLDOWN_TICKS as i32));
     save_data(host, p, d);
     let damage = base_damage(common::class_level(host, p.uuid()));
+    let dc = save_dc(host, p);
 
     let r = RANGE + 1.0;
     let mut targets: Vec<(f64, LivingRef)> = common::living_in_box(
@@ -140,17 +152,16 @@ pub fn breathe(host: &mut dyn ServerHost, p: PlayerRef, ancestry: DragonAncestry
     targets.sort_by(|a, b| a.0.total_cmp(&b.0));
     let hit_list: Vec<LivingRef> = targets.iter().map(|t| t.1).collect();
     for target in &hit_list {
-        hit(host, p, ancestry, *target, damage);
+        hit(host, p, ancestry, *target, damage, dc);
     }
     if ancestry == DragonAncestry::Storm
         && let Some(first) = hit_list.first().copied()
         && let Some(arc) = arc_target(host, p, first, &hit_list)
     {
-        hit(host, p, ancestry, arc, damage / 2.0);
+        hit(host, p, ancestry, arc, damage / 2.0, dc);
         arc_particles(host, first, arc);
     }
-    // TODO(merge): world — Ember lights flammable blocks (15% per ray) and Frost turns water in the cone
-    // to frosted ice; block edits are left for now.
+    affect_blocks(host, p, ancestry, eye, look);
     cone_particles(host, p, ancestry, eye, look);
     match ancestry {
         DragonAncestry::Frost => {
@@ -163,6 +174,353 @@ pub fn breathe(host: &mut dyn ServerHost, p: PlayerRef, ancestry: DragonAncestry
     }
 }
 
+// ---- The cooldown icon (client) ----
+
+/// The owner's Breath Weapon HUD state (Java `S2C_COOLDOWN`): synced, refreshed every second.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BreathView {
+    pub usable: bool,
+    pub ancestry: DragonAncestry,
+    /// Game time the breath is ready again.
+    pub ready_at: i64,
+    /// Length of the cooldown in ticks.
+    pub total: i32,
+}
+
+fn encode_view(v: &BreathView) -> Result<Compound, AttachmentError> {
+    let mut d = Compound::new();
+    d.insert("usable".into(), Tag::Byte(i8::from(v.usable)));
+    d.insert("ancestry".into(), Tag::Int(v.ancestry.value()));
+    d.insert("readyAt".into(), Tag::Long(v.ready_at));
+    d.insert("total".into(), Tag::Int(v.total));
+    Ok(d)
+}
+
+fn decode_view(d: &Compound) -> Result<BreathView, AttachmentError> {
+    Ok(BreathView {
+        usable: matches!(d.get(&"usable".into()), Some(Tag::Byte(b)) if *b != 0),
+        ancestry: match d.get(&"ancestry".into()) {
+            Some(Tag::Int(i)) => DragonAncestry::from_value(*i).unwrap_or_default(),
+            _ => DragonAncestry::None,
+        },
+        ready_at: get_long(d, "readyAt"),
+        total: match d.get(&"total".into()) {
+            Some(Tag::Int(i)) => *i,
+            _ => COOLDOWN_TICKS as i32,
+        },
+    })
+}
+
+pub static BREATH_VIEW: AttachmentType<BreathView> = AttachmentType {
+    namespace: "dndclasses",
+    name: "breath_view",
+    default: BreathView::default,
+    codec: Some(AttachmentCodec {
+        encode: encode_view,
+        decode: decode_view,
+    }),
+    copy_on_death: false,
+    sync: true,
+};
+
+/// From the race player tick, once a second: the HUD state, written only when it changes.
+pub fn sync_view(host: &mut dyn ServerHost, p: PlayerRef, race: DndRace) {
+    let ancestry = ancestry_of(host, p.uuid());
+    let d = data(host, p);
+    let view = BreathView {
+        usable: race == DndRace::Dragonborn && ancestry != DragonAncestry::None,
+        ancestry,
+        ready_at: get_long(&d, READY_AT_KEY),
+        total: match d.get(&TOTAL_KEY.into()) {
+            Some(Tag::Int(i)) if *i > 0 => *i,
+            _ => COOLDOWN_TICKS as i32,
+        },
+    };
+    let holder = Holder::Player(p.uuid());
+    if BREATH_VIEW.get(host, holder).ok() != Some(view) {
+        let _ = BREATH_VIEW.set(host, holder, view);
+    }
+}
+
+fn client_view() -> &'static std::sync::Mutex<BreathView> {
+    static V: std::sync::OnceLock<std::sync::Mutex<BreathView>> = std::sync::OnceLock::new();
+    V.get_or_init(Default::default)
+}
+
+/// `client_tick_post`: copies the local player's synced state for the HUD draw.
+pub fn client_tick(host: &mut dyn ClientHost) {
+    let view = host
+        .local_player()
+        .and_then(|p| {
+            BREATH_VIEW
+                .get_existing(host, Holder::Player(p.uuid()))
+                .ok()
+                .flatten()
+        })
+        .unwrap_or_default();
+    if let Ok(mut v) = client_view().lock() {
+        *v = view;
+    }
+}
+
+/// The cooldown icon right of the mana bar (Java `BreathWeaponClient.renderIcon`): the ancestry's
+/// glyph, greyed from the top while recharging. `now` is the level's game time.
+pub fn draw_icon(draw: &mut dyn DrawContext, x: f32, y: f32, now: i64) {
+    let Some(v) = client_view().lock().ok().map(|v| *v) else {
+        return;
+    };
+    let sprite = match v.ancestry {
+        DragonAncestry::Ember => "dndclasses:power/breath_ember",
+        DragonAncestry::Frost => "dndclasses:power/breath_frost",
+        DragonAncestry::Storm => "dndclasses:power/breath_storm",
+        _ => return,
+    };
+    if !v.usable {
+        return;
+    }
+    draw.sprite(sprite, [0.0, 0.0, 9.0, 9.0], [x, y, 9.0, 9.0], None);
+    let covered = covered_rows(v.ready_at - now, v.total);
+    if covered > 0 {
+        draw.fill([x, y, 9.0, covered as f32], 0xB000_0000);
+    }
+}
+
+/// Rows of the 9-pixel icon greyed out with `left` ticks of `total` to go.
+pub fn covered_rows(left: i64, total: i32) -> i32 {
+    if left <= 0 {
+        return 0;
+    }
+    let total = i64::from(total.max(1));
+    ((9 * left.min(total)) as f64 / total as f64).ceil() as i32
+}
+
+// ---- Block effects ----
+
+/// Ember lights flammable blocks it hits (15% each, with fire spread and mob griefing on); Frost
+/// freezes water sources in the cone.
+fn affect_blocks(
+    host: &mut dyn ServerHost,
+    p: PlayerRef,
+    ancestry: DragonAncestry,
+    eye: [f64; 3],
+    look: [f64; 3],
+) {
+    let Some(level) = p.level(host) else {
+        return;
+    };
+    match ancestry {
+        DragonAncestry::Frost => freeze_water(host, level, eye, look),
+        DragonAncestry::Ember
+            if rule_on(host, level, FIRE_RULES) && rule_on(host, level, GRIEFING_RULES) =>
+        {
+            ignite_blocks(host, p, level, eye)
+        }
+        _ => {}
+    }
+}
+
+/// Fire spread's rule (`doFireTick` before the snake-case ids), first id the server knows.
+const FIRE_RULES: &[&str] = &[
+    "fire_spread_radius_around_player",
+    "spread_fire",
+    "do_fire_tick",
+];
+const GRIEFING_RULES: &[&str] = &["mob_griefing"];
+
+/// Whether the first known rule of `ids` is on (a whole-number rule counts when it isn't 0); on
+/// when none is known.
+fn rule_on(host: &mut dyn ServerHost, level: LevelRef, ids: &[&str]) -> bool {
+    ids.iter()
+        .find_map(|id| level.game_rule(host, id).ok().flatten())
+        .is_none_or(|v| match v {
+            GameRuleValue::Bool(b) => b,
+            GameRuleValue::Int(i) => i != 0,
+            _ => true,
+        })
+}
+
+/// A unit look vector from pitch and yaw in degrees (`Vec3d.fromPolar`).
+pub fn from_polar(pitch: f32, yaw: f32) -> [f64; 3] {
+    let (pitch, yaw) = (f64::from(pitch).to_radians(), f64::from(yaw).to_radians());
+    [
+        -yaw.sin() * pitch.cos(),
+        -pitch.sin(),
+        yaw.cos() * pitch.cos(),
+    ]
+}
+
+fn face_offset(face: BlockFace) -> [i32; 3] {
+    match face {
+        BlockFace::Down => [0, -1, 0],
+        BlockFace::Up => [0, 1, 0],
+        BlockFace::North => [0, 0, -1],
+        BlockFace::South => [0, 0, 1],
+        BlockFace::West => [-1, 0, 0],
+        _ => [1, 0, 0],
+    }
+}
+
+/// Blocks fire can catch on: Java's burnable materials (wood, leaves, wool, carpet, plants, TNT).
+// TODO(horizon-api): no flammability query (`FireBlock` ignite odds); these tags stand in.
+const BURNABLE_TAGS: &[&str] = &[
+    "minecraft:logs_that_burn",
+    "minecraft:planks",
+    "minecraft:wooden_slabs",
+    "minecraft:wooden_stairs",
+    "minecraft:wooden_fences",
+    "minecraft:fence_gates",
+    "minecraft:wooden_doors",
+    "minecraft:wooden_trapdoors",
+    "minecraft:leaves",
+    "minecraft:wool",
+    "minecraft:wool_carpets",
+    "minecraft:bamboo_blocks",
+    "minecraft:saplings",
+    "minecraft:flowers",
+];
+const BURNABLE_BLOCKS: &[&str] = &[
+    "minecraft:tnt",
+    "minecraft:bookshelf",
+    "minecraft:chiseled_bookshelf",
+    "minecraft:hay_block",
+    "minecraft:short_grass",
+    "minecraft:tall_grass",
+    "minecraft:fern",
+    "minecraft:large_fern",
+    "minecraft:dead_bush",
+    "minecraft:vine",
+    "minecraft:bamboo",
+    "minecraft:scaffolding",
+    "minecraft:dried_kelp_block",
+    "minecraft:target",
+];
+
+fn burnable(host: &mut dyn ServerHost, state: BlockState) -> bool {
+    skills::block_id(host, state).is_some_and(|id| BURNABLE_BLOCKS.contains(&id.as_str()))
+        || BURNABLE_TAGS
+            .iter()
+            .any(|tag| skills::block_in_tag(host, state, tag))
+}
+
+fn is_air(host: &mut dyn ServerHost, state: BlockState) -> bool {
+    skills::block_id(host, state).is_some_and(|id| id.ends_with(":air") || id.ends_with("_air"))
+}
+
+fn ignite_blocks(host: &mut dyn ServerHost, p: PlayerRef, level: LevelRef, eye: [f64; 3]) {
+    let Some([yaw, pitch]) = p.entity().rotation(host) else {
+        return;
+    };
+    let Some(fire) = host.block_state_id("minecraft:fire") else {
+        return;
+    };
+    for d_pitch in (-20..=20).step_by(10) {
+        for d_yaw in (-30..=30).step_by(10) {
+            let dir = from_polar(pitch + d_pitch as f32, yaw + d_yaw as f32);
+            let to = [
+                eye[0] + dir[0] * RANGE,
+                eye[1] + dir[1] * RANGE,
+                eye[2] + dir[2] * RANGE,
+            ];
+            // TODO(horizon-api): Java's ray stops at fluids too (`FluidHandling.ANY`); only `None` exists.
+            let Some(hit) = level.clip(host, eye, to, ClipBlock::Collider, ClipFluid::None) else {
+                continue;
+            };
+            if hit.miss || !skills::chance(IGNITE_CHANCE) {
+                continue;
+            }
+            let Some(state) = level.block_state(host, hit.block) else {
+                continue;
+            };
+            if !burnable(host, state) {
+                continue;
+            }
+            let o = face_offset(hit.face);
+            let fire_pos = [
+                hit.block[0] + o[0],
+                hit.block[1] + o[1],
+                hit.block[2] + o[2],
+            ];
+            if level
+                .block_state(host, fire_pos)
+                .is_some_and(|s| is_air(host, s))
+            {
+                let _ = level.set_block(
+                    host,
+                    fire_pos,
+                    fire,
+                    BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS,
+                );
+            }
+        }
+    }
+}
+
+/// Water sources with air above, in range and in the cone, turn to frosted ice (a bridge).
+fn freeze_water(host: &mut dyn ServerHost, level: LevelRef, eye: [f64; 3], look: [f64; 3]) {
+    let (Some(water), Some(ice)) = (
+        host.block_state_id("minecraft:water"),
+        host.block_state_id("minecraft:frosted_ice"),
+    ) else {
+        return;
+    };
+    let r = RANGE.ceil() as i32;
+    let center = eye.map(|c| c.floor() as i32);
+    for x in -r..=r {
+        for y in -r..=r {
+            for z in -r..=r {
+                let pos = [center[0] + x, center[1] + y, center[2] + z];
+                let top = [
+                    f64::from(pos[0]) + 0.5,
+                    f64::from(pos[1]) + 1.0,
+                    f64::from(pos[2]) + 0.5,
+                ];
+                let d2 = (top[0] - eye[0]).powi(2)
+                    + (top[1] - eye[1]).powi(2)
+                    + (top[2] - eye[2]).powi(2);
+                if d2 > RANGE * RANGE || !within_angle(eye, look, top) {
+                    continue;
+                }
+                if level.block_state(host, pos) != Some(water) {
+                    continue;
+                }
+                let above = [pos[0], pos[1] + 1, pos[2]];
+                if !level
+                    .block_state(host, above)
+                    .is_some_and(|s| is_air(host, s))
+                {
+                    continue;
+                }
+                // `World.canPlace`: no entity stands in the block.
+                let min = pos.map(f64::from);
+                let blocked = level
+                    .entities_in(host, min, [min[0] + 1.0, min[1] + 1.0, min[2] + 1.0])
+                    .is_some_and(|v| !v.is_empty());
+                if blocked {
+                    continue;
+                }
+                // TODO(horizon-api): Java schedules the ice's melt tick (60-120 ticks); with no
+                // block-tick scheduling here, the ice melts on its random ticks.
+                let _ = level.set_block(
+                    host,
+                    pos,
+                    ice,
+                    BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS,
+                );
+            }
+        }
+    }
+}
+
+pub const SAVE_TAG: &str = "racial_breath";
+pub const SAVE_LABEL: &str = "save.dndclasses.dragonborn_breath";
+pub const SAVE_EFFECT: &str = "save.dndclasses.effect.dragonborn_breath";
+
+/// 8 + CON modifier + proficiency bonus.
+pub fn save_dc(host: &mut dyn ServerHost, p: PlayerRef) -> i32 {
+    let sheet = d20::sheet::sheet(host, p);
+    8 + sheet.modifier(Ability::Con) + sheet.proficiency_bonus
+}
+
 fn is_friendly(host: &mut dyn ServerHost, player: u128, target: LivingRef) -> bool {
     common::same_party(host, player, target.entity()) || common::is_pet_of(host, target, player)
 }
@@ -173,22 +531,38 @@ fn hit(
     ancestry: DragonAncestry,
     target: LivingRef,
     damage: f32,
+    dc: i32,
 ) {
     let me = p.entity();
     let e = target.entity();
-    // TODO(merge): systems — DEX save (DC 8 + CON modifier + proficiency) for half damage and a lighter
-    // rider (`DragonSaves.save`); every target fails until the d20 package lands.
-    if e.hurt(host, damage_type(ancestry), damage, Some(me), Some(me)) != Some(true) {
+    // A DEX save for half damage and a lighter rider (Java `DragonSaves.save`), one per breath.
+    let save = d20::saves::of(d20::Creature::of(host, e), Ability::Dex, dc)
+        .label(SAVE_LABEL)
+        .exposure_entity(Some(me), SAVE_TAG, 20)
+        .tags(&[SAVE_TAG, "dragon"])
+        .halves_damage()
+        .on_success(SAVE_EFFECT)
+        .roll(host);
+    if e.hurt(
+        host,
+        damage_type(ancestry),
+        save.damage(damage),
+        Some(me),
+        Some(me),
+    ) != Some(true)
+    {
         return;
     }
     match ancestry {
         DragonAncestry::Ember => {
             let current = e.fire_ticks(host).unwrap_or(0);
-            e.set_remaining_fire_ticks(host, current.max(BURN_TICKS));
+            e.set_remaining_fire_ticks(host, current.max(save.duration(BURN_TICKS)));
         }
         DragonAncestry::Frost => {
             e.extinguish_fire(host);
-            common::add_effect(host, target, "dndclasses:freeze", FREEZE_TICKS, 0);
+            if save.failed() {
+                common::add_effect(host, target, "dndclasses:freeze", FREEZE_TICKS, 0);
+            }
         }
         DragonAncestry::Storm => {
             common::add_effect_flags(
@@ -262,7 +636,9 @@ fn arc_particles(host: &mut dyn ServerHost, from: LivingRef, to: LivingRef) {
 }
 
 /// Java draws the cone on each client (`S2C_BREATH`); here the server sends particles along it.
-// TODO(merge): client — a client-drawn cone like Java's.
+/// The cone, sent from the server to everyone near (Java draws it on each client from `S2C_BREATH`).
+// TODO(merge): assets — Java's cone uses `dndclasses:dragon_flame` / `dragon_frost`, whose particle
+// types aren't registered yet; vanilla flame, snowflake and spark particles stand in.
 fn cone_particles(
     host: &mut dyn ServerHost,
     p: PlayerRef,
@@ -313,5 +689,24 @@ mod tests {
         assert!(within_angle(eye, look, [5.0, 0.0, 1.0]));
         assert!(!within_angle(eye, look, [1.0, 0.0, 1.0]));
         assert!(!within_angle(eye, look, [-3.0, 0.0, 0.0]));
+    }
+
+    #[test]
+    fn icon_cover() {
+        assert_eq!(covered_rows(0, 1200), 0);
+        assert_eq!(covered_rows(1200, 1200), 9);
+        assert_eq!(covered_rows(1, 1200), 1);
+        assert_eq!(covered_rows(600, 1200), 5);
+    }
+
+    #[test]
+    fn polar() {
+        let south = from_polar(0.0, 0.0);
+        assert!((south[2] - 1.0).abs() < 1e-9 && south[0].abs() < 1e-9);
+        let west = from_polar(0.0, 90.0);
+        assert!((west[0] + 1.0).abs() < 1e-9);
+        let down = from_polar(90.0, 0.0);
+        assert!((down[1] + 1.0).abs() < 1e-9);
+        assert_eq!(face_offset(BlockFace::Up), [0, 1, 0]);
     }
 }

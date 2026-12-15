@@ -159,14 +159,14 @@ pub fn activate(host: &mut dyn ServerHost, player: u128, rank: u8) -> bool {
             };
             common::add_effect(host, m, MOB_REPEL, duration, 0);
             if regen >= 0 {
-                // TODO(merge): systems — `PartySynergies.triageTicks` can lengthen this.
-                common::add_effect(
-                    host,
-                    m,
-                    "minecraft:regeneration",
-                    ticks(regen_seconds),
-                    regen,
-                );
+                let base = ticks(regen_seconds);
+                let length = match host.player(player) {
+                    Some(healer) => {
+                        crate::systems::party::synergies::triage_ticks(host, healer, member, base)
+                    }
+                    None => base,
+                };
+                common::add_effect(host, m, "minecraft:regeneration", length, regen);
             }
         }
     }

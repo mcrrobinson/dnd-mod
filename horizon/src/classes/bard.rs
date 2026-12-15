@@ -9,6 +9,7 @@
 use mod_api::{EntityRef, GoalSpec, LivingRef, ServerHost, Text};
 
 use super::common::{self, per_rank};
+use crate::core::DndClass;
 
 /// Animal Friends: radius and companion cap per rank.
 pub const ANIMAL_FRIENDS_RADIUS: [f64; 4] = [10.0, 12.0, 14.0, 16.0];
@@ -54,10 +55,12 @@ pub fn can_fight(entity_type: &str) -> bool {
 }
 
 /// Animals the Bard has unlocked in the bestiary.
-// TODO(merge): systems — progression's bestiary; until then only the starter animal is unlocked.
 pub fn bestiary(host: &mut dyn ServerHost, player: u128) -> Vec<String> {
-    let _ = (host, player);
-    vec![STARTER_ANIMAL.to_owned()]
+    let mut unlocked = crate::systems::progression::get(host, player, DndClass::Bard).bestiary;
+    if !unlocked.iter().any(|e| e == STARTER_ANIMAL) {
+        unlocked.push(STARTER_ANIMAL.to_owned());
+    }
+    unlocked
 }
 
 fn tag_for(player: u128) -> String {
@@ -245,7 +248,14 @@ pub fn blocks_target(
     if target_uuid.is_some_and(|u| uuid_string(u) == owner) {
         return true;
     }
-    // TODO(merge): systems — the Bard's party members are friends too.
+    // The Bard's party members are friends too.
+    if let Some(t) = target_uuid
+        && common::cached_party(t)
+            .iter()
+            .any(|m| uuid_string(*m) == owner)
+    {
+        return true;
+    }
     target.tags(host).is_some_and(|t| {
         t.iter()
             .any(|t| t.strip_prefix(TAG_PREFIX) == Some(owner.as_str()))

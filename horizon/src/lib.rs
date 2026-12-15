@@ -175,9 +175,12 @@ impl Hooks for DndMod {
 
     fn living_entity_use_item_finish(
         &self,
-        host: HostSide,
+        mut host: HostSide,
         event: &mut LivingEntityUseItemFinishEvent<'_>,
     ) {
+        if let (HostSide::Server(h), Some(entity)) = (&mut host, event.entity) {
+            classes::skills::item_used(*h, entity, event.stack);
+        }
         tavern::ale::on_finish(host, event);
     }
 
@@ -573,10 +576,8 @@ impl Hooks for DndMod {
         host: &mut dyn ServerHost,
         event: &mut ProjectileImpactEvent<'_>,
     ) -> Flow {
-        if let Flow::Cancel = {
-            classes::alchemist::on_projectile_impact(host, event.projectile, event.at);
-            Flow::Continue
-        } {
+        // Danger Sense / Entropic Ward, then the Alchemist's and skills' flask impacts.
+        if let Flow::Cancel = classes::projectile_impact(host, event) {
             return Flow::Cancel;
         }
         if let Flow::Cancel = { enchantments::returning::projectile_impact(host, event) } {
@@ -586,7 +587,8 @@ impl Hooks for DndMod {
     }
 
     fn item_crafted(&self, host: &mut dyn ServerHost, event: &mut ItemCraftedEvent<'_>) {
-        classes::artificer::on_item_crafted(host, event.player);
+        classes::artificer::on_item_crafted(host, event.player, event.stack);
+        races::passives::tinker(host, event.player, event.stack);
     }
 
     fn render_fog(&self, _host: &dyn ClientHost, event: &mut RenderFogEvent<'_>) {
@@ -598,7 +600,32 @@ impl Hooks for DndMod {
     }
 
     fn critical_hit(&self, host: &mut dyn ServerHost, event: &mut CriticalHitEvent<'_>) {
-        races::critical_hit(host, event.critical, &mut event.damage_multiplier);
+        classes::skills::critical_hit(host, event.critical, &mut event.damage_multiplier);
+    }
+
+    fn living_shield_block(
+        &self,
+        _level: &mut dyn LevelRandomHost,
+        event: &mut mod_api::LivingShieldBlockEvent<'_>,
+    ) {
+        classes::skills::shield_block(event.entity, event.source, event.block.blocked);
+    }
+
+    fn player_break_speed(
+        &self,
+        host: HostSide,
+        event: &mut mod_api::PlayerBreakSpeedEvent,
+    ) -> Flow {
+        races::passives::stonecunning(host, event.player, event.pos, &mut event.new_speed);
+        Flow::Continue
+    }
+
+    fn render_player_post(&self, host: &dyn ClientHost, event: &mut mod_api::RenderPlayerPostEvent<'_>) {
+        races::features::render_player(host, event.player.id, event.parts, event.draw);
+    }
+
+    fn entity_outline(&self, host: &dyn ClientHost, event: &mut mod_api::EntityOutlineEvent<'_>) {
+        races::passives::keen_senses(host, event.entity_id, event.kind, event.outline);
     }
 
     fn right_click_empty(&self, host: &mut dyn ClientHost, event: &mut RightClickEmptyEvent) {
@@ -748,6 +775,7 @@ impl Hooks for DndMod {
         } {
             return Flow::Cancel;
         }
+        classes::skills::block_broken(host, event.pos, event.state);
         Flow::Continue
     }
 

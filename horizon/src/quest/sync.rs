@@ -3,8 +3,10 @@
 //! client resolves them in its own language.
 
 use mod_api::serde_json::{self, Map, Value};
-use mod_api::{AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, ServerHost, Tag, Text};
 use mod_api::text::TextContent;
+use mod_api::{
+    AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, ServerHost, Tag, Text,
+};
 
 use super::host as qh;
 use super::model::describe_rewards;
@@ -53,7 +55,10 @@ pub struct QuestView {
 impl QuestView {
     /// The tracked quest, or the newest if none is marked (Java `ClientQuests.tracked`).
     pub fn tracked(&self) -> Option<&ActiveView> {
-        self.active.iter().find(|a| a.tracked).or_else(|| self.active.iter().max_by_key(|a| a.instance))
+        self.active
+            .iter()
+            .find(|a| a.tracked)
+            .or_else(|| self.active.iter().max_by_key(|a| a.instance))
     }
 }
 
@@ -65,13 +70,20 @@ pub fn text_to_json(text: &Text) -> Value {
         TextContent::Literal(s) => {
             o.insert("text".into(), Value::String(s.clone()));
         }
-        TextContent::Translatable { key, fallback, arguments } => {
+        TextContent::Translatable {
+            key,
+            fallback,
+            arguments,
+        } => {
             o.insert("translate".into(), Value::String(key.clone()));
             if let Some(f) = fallback {
                 o.insert("fallback".into(), Value::String(f.clone()));
             }
             if !arguments.is_empty() {
-                o.insert("with".into(), Value::Array(arguments.iter().map(text_to_json).collect()));
+                o.insert(
+                    "with".into(),
+                    Value::Array(arguments.iter().map(text_to_json).collect()),
+                );
             }
         }
         TextContent::Keybind(k) => {
@@ -85,13 +97,21 @@ pub fn text_to_json(text: &Text) -> Value {
     if let Some(c) = &st.color {
         o.insert("color".into(), Value::String(c.clone()));
     }
-    for (k, v) in [("bold", st.bold), ("italic", st.italic), ("underlined", st.underlined), ("strikethrough", st.strikethrough)] {
+    for (k, v) in [
+        ("bold", st.bold),
+        ("italic", st.italic),
+        ("underlined", st.underlined),
+        ("strikethrough", st.strikethrough),
+    ] {
         if let Some(b) = v {
             o.insert(k.into(), Value::Bool(b));
         }
     }
     if !text.children.is_empty() {
-        o.insert("extra".into(), Value::Array(text.children.iter().map(text_to_json).collect()));
+        o.insert(
+            "extra".into(),
+            Value::Array(text.children.iter().map(text_to_json).collect()),
+        );
     }
     Value::Object(o)
 }
@@ -186,7 +206,16 @@ fn encode(view: &QuestView) -> Result<Compound, AttachmentError> {
 
 fn list(c: &Compound, key: &str) -> Vec<Compound> {
     match c.get(&key.into()) {
-        Some(Tag::List(l)) => l.iter().filter_map(|t| if let Tag::Compound(c) = t { Some(c.clone()) } else { None }).collect(),
+        Some(Tag::List(l)) => l
+            .iter()
+            .filter_map(|t| {
+                if let Tag::Compound(c) = t {
+                    Some(c.clone())
+                } else {
+                    None
+                }
+            })
+            .collect(),
         _ => Vec::new(),
     }
 }
@@ -252,7 +281,10 @@ pub fn send(host: &mut dyn ServerHost, player: PlayerId) {
     }
     let (active_raw, finished_raw, unclaimed, tracked) = super::read_manager(|m| {
         (
-            m.instances_of(player).into_iter().cloned().collect::<Vec<_>>(),
+            m.instances_of(player)
+                .into_iter()
+                .cloned()
+                .collect::<Vec<_>>(),
             m.finished(player),
             m.unclaimed(player),
             m.tracked(player),
@@ -260,7 +292,9 @@ pub fn send(host: &mut dyn ServerHost, player: PlayerId) {
     });
     let mut active = Vec::new();
     for i in active_raw {
-        let Some(q) = super::get(&i.quest) else { continue };
+        let Some(q) = super::get(&i.quest) else {
+            continue;
+        };
         let stage = q.stage(i.stage);
         let participants = i
             .participants
@@ -285,7 +319,11 @@ pub fn send(host: &mut dyn ServerHost, player: PlayerId) {
                 .objectives
                 .iter()
                 .enumerate()
-                .map(|(n, o)| ObjectiveView { text: o.description(), progress: i.progress(n).min(o.count()), count: o.count() })
+                .map(|(n, o)| ObjectiveView {
+                    text: o.description(),
+                    progress: i.progress(n).min(o.count()),
+                    count: o.count(),
+                })
                 .collect(),
             participants,
             description: q.description.clone().unwrap_or_default(),
@@ -297,8 +335,14 @@ pub fn send(host: &mut dyn ServerHost, player: PlayerId) {
         .map(|(id, _)| {
             let q = super::get(&id);
             FinishedView {
-                title: q.as_ref().map(|q| q.title.clone()).unwrap_or_else(|| util::lit(id.clone())),
-                chain: q.as_ref().map(|q| q.chain.clone()).unwrap_or_else(|| id.clone()),
+                title: q
+                    .as_ref()
+                    .map(|q| q.title.clone())
+                    .unwrap_or_else(|| util::lit(id.clone())),
+                chain: q
+                    .as_ref()
+                    .map(|q| q.chain.clone())
+                    .unwrap_or_else(|| id.clone()),
                 reward_waiting: unclaimed.contains(&id),
                 quest: id,
             }
@@ -319,12 +363,21 @@ mod tests {
                 instance: 3,
                 quest: "a:b".into(),
                 title: tr_or("quest.t", "T", vec![lit("x")]).color(Color::Gold),
-                objectives: vec![ObjectiveView { text: lit("Slay"), progress: 1, count: 6 }],
+                objectives: vec![ObjectiveView {
+                    text: lit("Slay"),
+                    progress: 1,
+                    count: 6,
+                }],
                 participants: vec![("Dev".into(), true)],
                 tracked: true,
                 ..Default::default()
             }],
-            finished: vec![FinishedView { quest: "a:c".into(), title: lit("C"), chain: "a:c".into(), reward_waiting: true }],
+            finished: vec![FinishedView {
+                quest: "a:c".into(),
+                title: lit("C"),
+                chain: "a:c".into(),
+                reward_waiting: true,
+            }],
         };
         let back = decode(&encode(&view).unwrap()).unwrap();
         assert_eq!(back.active[0].title.plain(), view.active[0].title.plain());

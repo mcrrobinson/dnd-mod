@@ -74,7 +74,9 @@ fn positions(list: &[Pos]) -> Nbt {
 
 /// `BlockPos.asLong`.
 fn as_long([x, y, z]: Pos) -> i64 {
-    ((i64::from(x) & 0x3FF_FFFF) << 38) | ((i64::from(z) & 0x3FF_FFFF) << 12) | (i64::from(y) & 0xFFF)
+    ((i64::from(x) & 0x3FF_FFFF) << 38)
+        | ((i64::from(z) & 0x3FF_FFFF) << 12)
+        | (i64::from(y) & 0xFFF)
 }
 
 /// `KoboldTrapRigs.setup` (`TrapTriggerBlockEntity.setup`, start key 0): puts down a trap's trigger at `trigger` (world) and records the trap in it, if the
@@ -122,7 +124,14 @@ fn offset(p: Pos, d: Dir, n: i32) -> Pos {
 /// `KoboldTrapRigs.pit`: a covered pit 3 wide and 2 long, its near row at `near` (floor level): straw-lidded
 /// crumbling floor over a 4-deep shaft lined in stone, pointed dripstone on its floor and a ladder up the far wall
 /// at `ladder`'s column. Returns the crumbling tiles. Writes outside the chunk are skipped.
-pub fn pit(c: &mut dyn Canvas, near: Pos, forward: Dir, side: Dir, ladder: Pos, ladder_facing: Dir) -> Vec<Pos> {
+pub fn pit(
+    c: &mut dyn Canvas,
+    near: Pos,
+    forward: Dir,
+    side: Dir,
+    ladder: Pos,
+    ladder_facing: Dir,
+) -> Vec<Pos> {
     let lid = BlockSpec::new("dndclasses:crumbling_floor").with("covering", "straw");
     let spike = BlockSpec::new("minecraft:pointed_dripstone")
         .with("vertical_direction", "up")

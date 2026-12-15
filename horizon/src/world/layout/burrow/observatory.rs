@@ -44,7 +44,10 @@ fn r(a: i32, c: i32) -> f64 {
 
 /// Whether a/c is a plank of the gallery's floor, the ladder's gap left out.
 fn gallery(a: i32, c: i32) -> bool {
-    a.abs() <= 2 && (-6..=GALLERY_B).contains(&c) && r(a, c) <= RADIUS - 1.0 && !(a == -1 && c == SCOPE_B - 1)
+    a.abs() <= 2
+        && (-6..=GALLERY_B).contains(&c)
+        && r(a, c) <= RADIUS - 1.0
+        && !(a == -1 && c == SCOPE_B - 1)
 }
 
 /// Whether a/y/c is a block of the dome's copper shell (the slit left out).
@@ -70,7 +73,10 @@ fn wall(a: i32, c: i32) -> bool {
 
 /// Logs, wood and stems (`#minecraft:logs`).
 fn is_log(name: &str) -> bool {
-    name.ends_with("_log") || name.ends_with("_wood") || name.ends_with("_stem") || name.ends_with("_hyphae")
+    name.ends_with("_log")
+        || name.ends_with("_wood")
+        || name.ends_with("_stem")
+        || name.ends_with("_hyphae")
 }
 
 /// `#minecraft:dirt`.
@@ -155,7 +161,8 @@ impl Cave {
         };
         for s in 0..SECTORS {
             let si = s as i32;
-            cave.rim[s] = rim_min + (cave.roll(si, 0, 0, 80) * (rim_max - rim_min + 1) as f32) as i32;
+            cave.rim[s] =
+                rim_min + (cave.roll(si, 0, 0, 80) * (rim_max - rim_min + 1) as f32) as i32;
             cave.slumped[s] = cave.roll(si, 0, 0, 81) < slump;
         }
         let forced = (cave.roll(0, 0, 0, 82) * SECTORS as f32) as usize;
@@ -172,7 +179,11 @@ impl Cave {
                 let u = sector(a, c);
                 let nearest = (u.floor() as i32).rem_euclid(SECTORS as i32) as usize;
                 // The wall top only breaks in the middle of a slumped sector, and never by the door or ladder.
-                if wall(a, c) && a.abs() > 2 && cave.slumped[nearest] && (u - u.floor() - 0.5).abs() < 0.35 {
+                if wall(a, c)
+                    && a.abs() > 2
+                    && cave.slumped[nearest]
+                    && (u - u.floor() - 0.5).abs() < 0.35
+                {
                     top -= if cave.wall_drop == 1 {
                         1
                     } else {
@@ -188,7 +199,9 @@ impl Cave {
             for side in HORIZONTAL {
                 let na = w[0] + side.dx();
                 let nc = w[1] + side.dz();
-                if wall(na, nc) && cave.wall_top[(na + 7) as usize][(nc + 7) as usize] < WALL_HEIGHT - 1 {
+                if wall(na, nc)
+                    && cave.wall_top[(na + 7) as usize][(nc + 7) as usize] < WALL_HEIGHT - 1
+                {
                     cave.wall_top[(w[0] + 7) as usize][(w[1] + 7) as usize] = 1;
                 }
             }
@@ -203,7 +216,12 @@ impl Cave {
                     } else if shell(a, y, c) {
                         let dy = y - DOME_BASE;
                         dy <= rim_here
-                            && cave.roll(a, y, c, 84) >= if dy == 0 { cave.holes * 0.4 } else { cave.holes }
+                            && cave.roll(a, y, c, 84)
+                                >= if dy == 0 {
+                                    cave.holes * 0.4
+                                } else {
+                                    cave.holes
+                                }
                     } else {
                         false
                     };
@@ -321,7 +339,8 @@ impl Cave {
             let facing = Dir::from_horizontal((self.roll(a, y, c, 87) * 4.0) as i32);
             return stairs(STAIRS[stage], facing, self.roll(a, y, c, 88) < 0.2);
         }
-        b("dndclasses:collapsed_rubble").with("layers", int_str(1 + (self.roll(a, y, c, 89) * 3.0) as i32))
+        b("dndclasses:collapsed_rubble")
+            .with("layers", int_str(1 + (self.roll(a, y, c, 89) * 3.0) as i32))
     }
 
     /// How high the copper lies at a/c on the floor: a heap against the wall under a slumped sector.
@@ -342,7 +361,11 @@ impl Cave {
             if !bd.in_chunk(a, y + i, c) || !bd.get(a, y + i, c).is_some_and(|p| p.air) {
                 return;
             }
-            let block = if i == height - 1 { self.piece(a, y + i, c) } else { b(CUT[self.stage(a, y + i, c)]) };
+            let block = if i == height - 1 {
+                self.piece(a, y + i, c)
+            } else {
+                b(CUT[self.stage(a, y + i, c)])
+            };
             bd.set(a, y + i, c, block);
         }
     }
@@ -366,15 +389,30 @@ impl Cave {
         }
         let rod_north = b("minecraft:lightning_rod").facing(Dir::North);
         if self.roll(0, 0, 0, 95) < self.askew {
-            bd.set(0, GALLERY + 1, SCOPE_B + 1, b("minecraft:end_rod").facing(Dir::South));
+            bd.set(
+                0,
+                GALLERY + 1,
+                SCOPE_B + 1,
+                b("minecraft:end_rod").facing(Dir::South),
+            );
             bd.set(0, GALLERY + 1, SCOPE_B, rod_north);
             bd.set(0, SCOPE_Y, SCOPE_B - 1, rod_north);
             bd.set(0, SCOPE_Y, SCOPE_B - 2, rod_north);
-            bd.set(0, SCOPE_Y, SCOPE_B - 3, b(TELESCOPE_LENS).facing(Dir::North));
+            bd.set(
+                0,
+                SCOPE_Y,
+                SCOPE_B - 3,
+                b(TELESCOPE_LENS).facing(Dir::North),
+            );
         } else {
             let rod_east = b("minecraft:lightning_rod").facing(Dir::East);
             bd.set(0, GALLERY + 1, SCOPE_B - 1, AIR);
-            bd.set(-1, GALLERY + 1, SCOPE_B + 1, b("minecraft:end_rod").facing(Dir::West));
+            bd.set(
+                -1,
+                GALLERY + 1,
+                SCOPE_B + 1,
+                b("minecraft:end_rod").facing(Dir::West),
+            );
             bd.set(0, GALLERY + 1, SCOPE_B + 1, rod_east);
             bd.set(1, GALLERY + 1, SCOPE_B + 1, rod_east);
             bd.set(4, 0, -2, b(TELESCOPE_LENS).facing(Dir::East));
@@ -409,7 +447,11 @@ impl Cave {
 /// Where a/c lies round the middle, in sectors from due north (0) going east.
 fn sector(a: i32, c: i32) -> f64 {
     let angle = f64::from(a).atan2(f64::from(-c));
-    let angle = if angle < 0.0 { angle + 2.0 * std::f64::consts::PI } else { angle };
+    let angle = if angle < 0.0 {
+        angle + 2.0 * std::f64::consts::PI
+    } else {
+        angle
+    };
     angle / (2.0 * std::f64::consts::PI) * SECTORS as f64
 }
 
@@ -426,7 +468,9 @@ pub fn build(bd: &mut Builder, seed: i64, level: Option<Level>) {
                 if !bd.in_chunk(a, y, c) {
                     continue;
                 }
-                let Some(probe) = bd.get(a, y, c) else { continue };
+                let Some(probe) = bd.get(a, y, c) else {
+                    continue;
+                };
                 if rr <= RADIUS
                     || is_log(&probe.name)
                     || probe.leaves
@@ -501,13 +545,28 @@ pub fn build(bd: &mut Builder, seed: i64, level: Option<Level>) {
         }
     }
     if cave.is_none() {
-        bd.set(0, DOME_BASE + 7, 0, b("minecraft:lightning_rod").facing(Dir::Up));
+        bd.set(
+            0,
+            DOME_BASE + 7,
+            0,
+            b("minecraft:lightning_rod").facing(Dir::Up),
+        );
         hanging_lantern(bd, 0, DOME_BASE + 5, 0, 2);
     }
 
     // The door, facing out to the south, and a dirt path from it.
-    bd.set(0, 0, 6, door("minecraft:spruce_door", Dir::North, false).with("hinge", "left"));
-    bd.set(0, 1, 6, door("minecraft:spruce_door", Dir::North, true).with("hinge", "left"));
+    bd.set(
+        0,
+        0,
+        6,
+        door("minecraft:spruce_door", Dir::North, false).with("hinge", "left"),
+    );
+    bd.set(
+        0,
+        1,
+        6,
+        door("minecraft:spruce_door", Dir::North, true).with("hinge", "left"),
+    );
     // On a slope the ground before the door can stand higher than the floor: cut a way through it.
     for c in 7..=12 {
         for a in -1..=1 {
@@ -526,14 +585,25 @@ pub fn build(bd: &mut Builder, seed: i64, level: Option<Level>) {
             if let Some(ground) = bd.get(a, -1, c)
                 && (is_dirt(&ground.name) || ground.air && c <= 8)
             {
-                let path = if a == 0 || rnd < 0.6 { "minecraft:dirt_path" } else { "minecraft:coarse_dirt" };
+                let path = if a == 0 || rnd < 0.6 {
+                    "minecraft:dirt_path"
+                } else {
+                    "minecraft:coarse_dirt"
+                };
                 bd.set(a, -1, c, b(path));
             }
         }
     }
 
     // The Gnome Cog banner over the door, brass on blue.
-    bd.banner(0, 4, 7, Dir::South, "blue", &[Layer(place::racial("gnome_cog"), "yellow")]);
+    bd.banner(
+        0,
+        4,
+        7,
+        Dir::South,
+        "blue",
+        &[Layer(place::racial("gnome_cog"), "yellow")],
+    );
 
     // Lanterns on gnomish brick posts either side of the door.
     bd.set(-1, 2, 7, b("minecraft:lantern"));
@@ -568,25 +638,56 @@ pub fn build(bd: &mut Builder, seed: i64, level: Option<Level>) {
     }
 
     // The telescope: an end rod eyepiece, a tube of lightning rods on a fence tripod, out through the slit.
-    bd.set(0, SCOPE_Y, SCOPE_B, b("minecraft:end_rod").facing(Dir::South));
+    bd.set(
+        0,
+        SCOPE_Y,
+        SCOPE_B,
+        b("minecraft:end_rod").facing(Dir::South),
+    );
     for i in 1..TUBE {
-        bd.set(0, SCOPE_Y, SCOPE_B - i, b("minecraft:lightning_rod").facing(Dir::North));
+        bd.set(
+            0,
+            SCOPE_Y,
+            SCOPE_B - i,
+            b("minecraft:lightning_rod").facing(Dir::North),
+        );
     }
-    bd.set(0, SCOPE_Y, SCOPE_B - TUBE, b(TELESCOPE_LENS).facing(Dir::North));
+    bd.set(
+        0,
+        SCOPE_Y,
+        SCOPE_B - TUBE,
+        b(TELESCOPE_LENS).facing(Dir::North),
+    );
     bd.set(0, GALLERY + 1, SCOPE_B - 1, b("minecraft:spruce_fence"));
-    bd.set(1, GALLERY + 1, SCOPE_B - 1, stairs("minecraft:spruce_stairs", Dir::East, false));
+    bd.set(
+        1,
+        GALLERY + 1,
+        SCOPE_B - 1,
+        stairs("minecraft:spruce_stairs", Dir::East, false),
+    );
 
     // A cartography desk with a spyglass lying on it, a lectern, bookshelves and the chest.
     bd.set(4, 0, -3, b("minecraft:cartography_table"));
     bd.item_frame(4, 1, -3, Dir::Up, item_stack("minecraft:spyglass", 1));
-    bd.set(3, 0, -4, stairs("minecraft:spruce_stairs", Dir::East, false));
+    bd.set(
+        3,
+        0,
+        -4,
+        stairs("minecraft:spruce_stairs", Dir::East, false),
+    );
     bd.set(-4, 0, -3, b("minecraft:lectern").facing(Dir::East));
     bd.set(-5, 0, 1, b("minecraft:bookshelf"));
     bd.set(-5, 1, 1, b("minecraft:bookshelf"));
     bd.set(-5, 0, 2, b("minecraft:bookshelf"));
     bd.set(-5, 1, 2, b("minecraft:bookshelf"));
     bd.set(-5, 2, 2, b("minecraft:lantern"));
-    bd.container(5, 0, 1, b("minecraft:chest").facing(Dir::West), COMMONS_LOOT);
+    bd.container(
+        5,
+        0,
+        1,
+        b("minecraft:chest").facing(Dir::West),
+        COMMONS_LOOT,
+    );
     bd.set(5, 0, 2, b("minecraft:barrel"));
     bd.set(5, 1, 2, b("minecraft:lantern"));
 

@@ -5,8 +5,10 @@
 pub mod attacks;
 pub mod checks;
 pub mod class_features;
+pub mod command;
 pub mod conditions;
 pub mod dice;
+pub mod dm_rolls;
 pub mod feats;
 pub mod grapple;
 pub mod hud;
@@ -19,10 +21,10 @@ pub mod persuasion;
 pub mod save_rules;
 pub mod saves;
 pub mod scores;
+pub mod sheet;
 pub mod stealth;
 pub mod study;
 pub mod traps;
-pub mod sheet;
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
@@ -45,12 +47,17 @@ pub struct Creature {
 
 impl Creature {
     pub fn player(p: PlayerRef) -> Creature {
-        Creature { entity: p.entity(), player: Some(p.uuid()) }
+        Creature {
+            entity: p.entity(),
+            player: Some(p.uuid()),
+        }
     }
 
     /// Any entity; finds out whether it is a player.
     pub fn of(host: &mut dyn ServerHost, entity: EntityRef) -> Creature {
-        let is_player = entity.kind(host).is_some_and(|k| k.id(host) == "minecraft:player");
+        let is_player = entity
+            .kind(host)
+            .is_some_and(|k| k.id(host) == "minecraft:player");
         let player = if is_player { entity.uuid(host) } else { None };
         Creature { entity, player }
     }
@@ -82,7 +89,10 @@ impl Creature {
 
     /// The level's game time (Java `world.getTime()`), 0 when the entity is gone.
     pub fn game_time(self, host: &dyn Host) -> i64 {
-        self.entity.level(host).and_then(|l| l.game_time(host)).unwrap_or(0)
+        self.entity
+            .level(host)
+            .and_then(|l| l.game_time(host))
+            .unwrap_or(0)
     }
 
     pub fn name(self, host: &dyn Host) -> String {
@@ -90,15 +100,23 @@ impl Creature {
     }
 
     pub fn alive(self, host: &dyn Host) -> bool {
-        host.living(self.entity).and_then(|l| l.alive(host)).unwrap_or(false)
+        host.living(self.entity)
+            .and_then(|l| l.alive(host))
+            .unwrap_or(false)
     }
 }
 
 /// Whether an item stack's item is in an item tag ("minecraft:pickaxes").
 pub fn item_in_tag(host: &dyn Host, stack: &mod_api::ItemStack, tag: &str) -> bool {
     let id = stack.item().id(host);
-    let (Ok(id), Ok(reg)) = (mod_api::Identifier::parse(&id), mod_api::Identifier::parse("minecraft:item")) else { return false };
-    host.registry_entry_in_tag(&mod_api::RegistryEntry::new(reg, id), tag).unwrap_or(false)
+    let (Ok(id), Ok(reg)) = (
+        mod_api::Identifier::parse(&id),
+        mod_api::Identifier::parse("minecraft:item"),
+    ) else {
+        return false;
+    };
+    host.registry_entry_in_tag(&mod_api::RegistryEntry::new(reg, id), tag)
+        .unwrap_or(false)
 }
 
 // ---------------------------------------------------------------- logs
@@ -119,7 +137,9 @@ pub fn log(line: String) {
 }
 
 pub fn recent_log(n: usize) -> Vec<String> {
-    LOG.lock().map(|l| l.iter().rev().take(n).rev().cloned().collect()).unwrap_or_default()
+    LOG.lock()
+        .map(|l| l.iter().rev().take(n).rev().cloned().collect())
+        .unwrap_or_default()
 }
 
 // ---------------------------------------------------------------- hook entry points (called from lib.rs)
@@ -138,20 +158,43 @@ pub fn register(r: &mut dyn Registrar) {
     study::register();
     save_rules::register();
     grapple::register(r);
+    connect_packages();
+}
+
+/// The other packages' answers d20 asks for (weapon bonus, faction DC shift, bosses).
+fn connect_packages() {
+    attacks::set_weapon_bonus(|host, stack| crate::magic::gear::attack_bonus(host, stack));
+    persuasion::set_dc_shift(|host, player, npc| {
+        let faction = crate::quest::host::LiveEntity::of(host, npc)
+            .and_then(|facts| crate::faction::faction_of(&facts));
+        faction.map_or(0, |f| {
+            crate::faction::effects::dc_shift(crate::faction::tier(host, player.uuid(), &f))
+        })
+    });
+    conditions::immunities::set_boss_check(|_, c| crate::entities::boss::is_boss(c.entity.id()));
+    feats::set_boss_fight_near(|host, player| {
+        crate::entities::boss::fight_near(host, player).is_some()
+    });
 }
 
 pub fn register_commands(out: &mut Vec<mod_api::Command>) {
     conditions::command::commands(out);
     study::commands(out);
+    command::commands(out);
+    crate::obstacles::command::commands(out);
 }
 
 /// True when a d20 command handled it.
 pub fn run_command(host: &mut dyn ServerHost, cmd: &mod_api::CommandInvocation) -> bool {
-    conditions::command::run_root(host, cmd) || study::run(host, cmd)
+    conditions::command::run_root(host, cmd)
+        || study::run(host, cmd)
+        || command::run(host, cmd)
+        || crate::obstacles::command::run(host, cmd)
 }
 
 pub fn register_gui_layers(layers: &mut Vec<mod_api::GuiLayer>) {
     hud::register_layers(layers);
+    crate::obstacles::hint::register_gui_layers(layers);
 }
 
 /// Data-driven saving throws reload with the server's data packs.
@@ -161,7 +204,14 @@ pub fn add_server_reload_listeners(event: &mut mod_api::AddServerReloadListeners
 
 /// A status effect landed: data-driven effect saves.
 pub fn mob_effect_added(host: &mut dyn ServerHost, event: &mod_api::MobEffectAddedDetailEvent<'_>) {
-    save_rules::on_effect_added(host, event.entity, event.effect, event.duration, event.amplifier, event.new);
+    save_rules::on_effect_added(
+        host,
+        event.entity,
+        event.effect,
+        event.duration,
+        event.amplifier,
+        event.new,
+    );
 }
 
 pub fn server_tick(host: &mut dyn ServerHost) {
@@ -221,7 +271,13 @@ pub fn entity_join_level(host: &mut dyn ServerHost, entity: u32, kind: &str) {
     if let Some(e) = host.entity(entity)
         && host.living(e).is_some()
     {
-        conditions::load(host, Creature { entity: e, player: None });
+        conditions::load(
+            host,
+            Creature {
+                entity: e,
+                player: None,
+            },
+        );
     }
 }
 
@@ -240,12 +296,16 @@ pub fn living_death(host: &mut dyn ServerHost, entity: u32) {
 
 /// The acting player's attack on an entity; true cancels it.
 pub fn attack_entity(host: &mut dyn ServerHost, target: u32) -> bool {
-    let Some(p) = host.players().acting_player() else { return false };
+    let Some(p) = host.players().acting_player() else {
+        return false;
+    };
     let me = Creature::player(p);
     if conditions::effects::blocked(host, me, "attack") {
         return true;
     }
-    let Some(t) = Creature::by_id(host, target) else { return false };
+    let Some(t) = Creature::by_id(host, target) else {
+        return false;
+    };
     if conditions::effects::charm_refuses(host, me, t) {
         return true;
     }
@@ -265,8 +325,12 @@ pub fn interact_entity(host: &mut dyn ServerHost, target: i32) -> bool {
     if player_action_blocked(host, None, "use entity") {
         return true;
     }
-    let (Some(p), Ok(id)) = (host.players().acting_player(), u32::try_from(target)) else { return false };
-    let Some(t) = host.entity(id) else { return false };
+    let (Some(p), Ok(id)) = (host.players().acting_player(), u32::try_from(target)) else {
+        return false;
+    };
+    let Some(t) = host.entity(id) else {
+        return false;
+    };
     persuasion::on_interact(host, p, t)
 }
 
@@ -280,12 +344,22 @@ pub fn player_action_blocked(host: &mut dyn ServerHost, player: Option<u128>, wh
 }
 
 /// A server-side right click on a block (locked chests). True cancels it.
-pub fn use_block(host: &mut dyn ServerHost, player: u128, pos: [i32; 3], main_hand: bool, holding: bool) -> bool {
+pub fn use_block(
+    host: &mut dyn ServerHost,
+    player: u128,
+    pos: [i32; 3],
+    main_hand: bool,
+    holding: bool,
+) -> bool {
     if player_action_blocked(host, Some(player), "use block") {
         return true;
     }
-    let Some(p) = host.player(player) else { return false };
-    let Some(level) = p.entity().level(host) else { return false };
+    let Some(p) = host.player(player) else {
+        return false;
+    };
+    let Some(level) = p.entity().level(host) else {
+        return false;
+    };
     let sneaking = p.entity().is_crouching(host) == Some(true);
     lockpicking::on_use(host, p, level, pos, main_hand, sneaking && holding)
 }
@@ -308,14 +382,34 @@ fn is_player_id(id: u32) -> bool {
 }
 
 /// Condition damage multipliers in the host-less damage hook.
-pub fn living_incoming_damage(target: i32, source: &mod_api::HurtSource<'_>, victim: [f64; 3], container: &mut mod_api::DamageContainer) {
-    let (Ok(target), amount) = (u32::try_from(target), container.new_damage()) else { return };
+pub fn living_incoming_damage(
+    target: i32,
+    source: &mod_api::HurtSource<'_>,
+    victim: [f64; 3],
+    container: &mut mod_api::DamageContainer,
+) {
+    crate::obstacles::sleepers::note_damage(target, source.causing);
+    let (Ok(target), amount) = (u32::try_from(target), container.new_damage()) else {
+        return;
+    };
     let attacker = u32::try_from(source.causing).ok();
     let melee = source.direct >= 0 && source.direct == source.causing;
     let projectile = source.direct >= 0 && source.direct != source.causing;
-    let distance = source.position.map(|p| (0..3).map(|i| (p[i] - victim[i]).powi(2)).sum::<f64>().sqrt());
-    let mut changed = conditions::effects::modify_damage(target, attacker, melee, projectile, distance, amount);
-    changed = save_rules::on_damage(target, source.damage_type, attacker, u32::try_from(source.direct).ok(), changed);
+    let distance = source.position.map(|p| {
+        (0..3)
+            .map(|i| (p[i] - victim[i]).powi(2))
+            .sum::<f64>()
+            .sqrt()
+    });
+    let mut changed =
+        conditions::effects::modify_damage(target, attacker, melee, projectile, distance, amount);
+    changed = save_rules::on_damage(
+        target,
+        source.damage_type,
+        attacker,
+        u32::try_from(source.direct).ok(),
+        changed,
+    );
     if let Some(a) = attacker {
         if melee {
             changed = attacks::critical_damage(a, target, changed);
@@ -330,11 +424,17 @@ pub fn living_incoming_damage(target: i32, source: &mod_api::HurtSource<'_>, vic
 }
 
 /// A mob picking a target; clears it when conditions forbid it.
-pub fn living_change_target(host: &dyn Host, mob: EntityRef, new_target: &mut Option<mod_api::LivingRef>) {
+pub fn living_change_target(
+    host: &dyn Host,
+    mob: EntityRef,
+    new_target: &mut Option<mod_api::LivingRef>,
+) {
     let Some(t) = *new_target else { return };
     let target = conditions::creature_cached(t.entity());
     let attacker = conditions::creature_cached(mob);
-    let hidden = target.player.is_some_and(|u| stealth::concealed(host, mob, u, t.entity()));
+    let hidden = target
+        .player
+        .is_some_and(|u| stealth::concealed(host, mob, u, t.entity()));
     if hidden || conditions::effects::blocks_target(host, attacker, target) {
         *new_target = None;
     }
@@ -353,8 +453,10 @@ pub fn client_tick(host: &mut dyn ClientHost) {
     perception::client_tick(host);
     feats::client_tick(host);
     grapple::client_tick(host);
+    crate::obstacles::hint::client_tick(host);
 }
 
 pub fn gui_layer_draw(host: &dyn ClientHost, layer: &str, draw: &mut dyn mod_api::DrawContext) {
     hud::draw(host, layer, draw);
+    crate::obstacles::hint::draw(host, layer, draw);
 }

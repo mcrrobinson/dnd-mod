@@ -7,8 +7,8 @@
 use super::common::{BARREL_UP, LESSER_ARCANE_SEAL, Oriented, round};
 use super::tower::{climb, step_cell};
 use super::{
-    CELLS_LOOT, DROW_ELITE, DROW_MAGE, DROW_PRIESTESS, DROW_WARRIOR, FAERIE_LANTERN, LOFT_LOOT, SPIDER_SIGIL_STONE,
-    SPIDERSILK_BLOCK, SPIDERSILK_CARPET, SPIDERSILK_CURTAIN,
+    CELLS_LOOT, DROW_ELITE, DROW_MAGE, DROW_PRIESTESS, DROW_WARRIOR, FAERIE_LANTERN, LOFT_LOOT,
+    SPIDER_SIGIL_STONE, SPIDERSILK_BLOCK, SPIDERSILK_CARPET, SPIDERSILK_CURTAIN,
 };
 use crate::world::layout::block::{AIR, BlockSpec};
 use crate::world::layout::builder::{Builder, item_stack};
@@ -73,7 +73,11 @@ fn room_level(y: i32) -> bool {
 }
 
 fn floor_at(y: i32) -> BlockSpec {
-    if y == LIBRARY || y == SANCTUM { POLISHED_FAERZRESS.base() } else { DROWSTONE_BRICKS.base() }
+    if y == LIBRARY || y == SANCTUM {
+        POLISHED_FAERZRESS.base()
+    } else {
+        DROWSTONE_BRICKS.base()
+    }
 }
 
 fn polar(degrees: f64, r: f64) -> [i32; 2] {
@@ -91,7 +95,10 @@ pub fn letters_to_the_mother() -> Nbt {
         .map(|i| {
             Nbt::compound().with(
                 "raw",
-                Nbt::compound().with("translate", Nbt::str(&format!("book.dndclasses.letters_to_the_mother.page{i}"))),
+                Nbt::compound().with(
+                    "translate",
+                    Nbt::str(&format!("book.dndclasses.letters_to_the_mother.page{i}")),
+                ),
             )
         })
         .collect();
@@ -101,18 +108,26 @@ pub fn letters_to_the_mother() -> Nbt {
             .with(
                 "minecraft:written_book_content",
                 Nbt::compound()
-                    .with("title", Nbt::compound().with("raw", Nbt::str("Letters to the Mother")))
+                    .with(
+                        "title",
+                        Nbt::compound().with("raw", Nbt::str("Letters to the Mother")),
+                    )
                     .with("author", Nbt::str("Your Faithful Eyes Above"))
                     .with("resolved", Nbt::Byte(0))
                     .with("pages", Nbt::List(pages)),
             )
-            .with("minecraft:custom_data", Nbt::compound().with(LETTERS_TAG, Nbt::Byte(1))),
+            .with(
+                "minecraft:custom_data",
+                Nbt::compound().with(LETTERS_TAG, Nbt::Byte(1)),
+            ),
     )
 }
 
 impl SpirePiece {
     pub fn new(center: Pos, front: Dir, seed: i64) -> Self {
-        Self { base: Oriented::new(center, front, seed) }
+        Self {
+            base: Oriented::new(center, front, seed),
+        }
     }
 
     pub fn at(&self, a: i32, y: i32, b: i32) -> Pos {
@@ -125,7 +140,9 @@ impl SpirePiece {
 
     /// The loft seal's blocks.
     pub fn seal(&self) -> Vec<Pos> {
-        (4..=6).map(|i| self.at(LOFT_STAIR_A - i, LOFT, LOFT_STAIR_B)).collect()
+        (4..=6)
+            .map(|i| self.at(LOFT_STAIR_A - i, LOFT, LOFT_STAIR_B))
+            .collect()
     }
 
     fn body(&self, b: &mut Builder<'_>, bricks: BlockSpec) {
@@ -146,7 +163,8 @@ impl SpirePiece {
                         b.clear(a, y, c);
                     } else if d <= inn && floor {
                         b.set(a, y, c, floor_at(y));
-                    } else if (d <= out - 0.5 && y < LOFT_TOP) || noise(seed ^ 0x2F, a, y, c) < 0.22 {
+                    } else if (d <= out - 0.5 && y < LOFT_TOP) || noise(seed ^ 0x2F, a, y, c) < 0.22
+                    {
                         b.set(a, y, c, bricks);
                     } else {
                         let r = rock(b);
@@ -159,7 +177,14 @@ impl SpirePiece {
         for a in -HALF..=HALF {
             for c in -HALF..=HALF {
                 if f64::from(a * a + c * c).sqrt() <= outer(0) + 0.4 {
-                    b.prop_up(a, -1, c, BlockSpec::new("minecraft:cobbled_deepslate"), 6, false);
+                    b.prop_up(
+                        a,
+                        -1,
+                        c,
+                        BlockSpec::new("minecraft:cobbled_deepslate"),
+                        6,
+                        false,
+                    );
                 }
             }
         }
@@ -215,7 +240,12 @@ impl SpirePiece {
         let mut t = 0;
         for c in 4..=5 {
             for a in -1..=1 {
-                b.set(a, -1, c, BlockSpec::new(SPIDER_SIGIL_STONE).facing(super::shrine::TURNS[t % 4]));
+                b.set(
+                    a,
+                    -1,
+                    c,
+                    BlockSpec::new(SPIDER_SIGIL_STONE).facing(super::shrine::TURNS[t % 4]),
+                );
                 t += 1;
             }
         }
@@ -224,7 +254,12 @@ impl SpirePiece {
     fn stair(&self, b: &mut Builder<'_>, bricks: BlockSpec) {
         for k in 0..=SANCTUM {
             let cell = step_cell(k);
-            b.set(cell[0], k, cell[1], DROWSTONE_BRICKS.stairs(climb(k), false));
+            b.set(
+                cell[0],
+                k,
+                cell[1],
+                DROWSTONE_BRICKS.stairs(climb(k), false),
+            );
             if k >= 1 {
                 b.set(cell[0], k - 1, cell[1], bricks);
             }
@@ -295,7 +330,14 @@ impl SpirePiece {
                 }
             }
         }
-        b.set(0, y, 4, BlockSpec::new("minecraft:lectern").facing(Dir::North).flag("has_book", true));
+        b.set(
+            0,
+            y,
+            4,
+            BlockSpec::new("minecraft:lectern")
+                .facing(Dir::North)
+                .flag("has_book", true),
+        );
         let lectern = b.pos(0, y, 4);
         if b.canvas.contains(lectern) {
             b.canvas.block_entity(
@@ -343,7 +385,12 @@ impl SpirePiece {
         b.set(-1, y, -6, DROWSTONE_BRICKS.wall());
         b.set(0, y, -7, polished);
         b.set(0, y + 1, -7, polished);
-        b.set(0, y + 2, -7, BlockSpec::new(SPIDER_SIGIL_STONE).facing(Dir::South));
+        b.set(
+            0,
+            y + 2,
+            -7,
+            BlockSpec::new(SPIDER_SIGIL_STONE).facing(Dir::South),
+        );
         b.set(-1, y + 2, -7, BlockSpec::new("minecraft:crying_obsidian"));
         b.set(1, y + 2, -7, BlockSpec::new("minecraft:crying_obsidian"));
         b.set(0, y + 3, -7, bricks);
@@ -354,7 +401,16 @@ impl SpirePiece {
             for foot in [-6, -4, -2, 0] {
                 let knee = f64::from(foot - 7) / 2.0;
                 limb(b, wall, s, yf + 3.0, -7.0, s * 3.5, yf + 6.0, knee);
-                limb(b, wall, s * 3.5, yf + 6.0, knee, s * 6.0, yf, f64::from(foot));
+                limb(
+                    b,
+                    wall,
+                    s * 3.5,
+                    yf + 6.0,
+                    knee,
+                    s * 6.0,
+                    yf,
+                    f64::from(foot),
+                );
             }
         }
         for [a, c] in [[4, 4], [-4, 4], [4, -4], [-4, -4]] {
@@ -363,7 +419,12 @@ impl SpirePiece {
         // The side stair to the loft, along the front wall; the Arcane Seal shuts its way through the ceiling.
         for i in 0..LOFT_STEPS {
             let a = LOFT_STAIR_A - i;
-            b.set(a, y + i, LOFT_STAIR_B, DROWSTONE_BRICKS.stairs(Dir::West, false));
+            b.set(
+                a,
+                y + i,
+                LOFT_STAIR_B,
+                DROWSTONE_BRICKS.stairs(Dir::West, false),
+            );
             for below in y..y + i {
                 b.set(a, below, LOFT_STAIR_B, bricks);
             }
@@ -375,7 +436,16 @@ impl SpirePiece {
         }
         let group = seed ^ SEAL_SALT;
         for i in 4..=6 {
-            super::common::obstacle(b, LOFT_STAIR_A - i, LOFT, LOFT_STAIR_B, LESSER_ARCANE_SEAL, Tier::Hard, false, group);
+            super::common::obstacle(
+                b,
+                LOFT_STAIR_A - i,
+                LOFT,
+                LOFT_STAIR_B,
+                LESSER_ARCANE_SEAL,
+                Tier::Hard,
+                false,
+                group,
+            );
         }
         // The Matron Mother, before her throne, facing the stair.
         let matron = b.pos(0, y, -3);
@@ -384,7 +454,8 @@ impl SpirePiece {
             // here can't see the difficulty, so it always leaves the marker for StructureBosses to raise.
             // TODO(merge): entities — StructureBosses raises a drow_matron (home here, persistent) from the marker
             // when the difficulty isn't Peaceful.
-            let mut nbt = place::mob_nbt("minecraft:marker", matron, b.dir(Dir::South).yaw(), false);
+            let mut nbt =
+                place::mob_nbt("minecraft:marker", matron, b.dir(Dir::South).yaw(), false);
             if let Nbt::Compound(entries) = &mut nbt {
                 entries.retain(|(k, _)| k != "horizon:finalize");
             }
@@ -407,7 +478,16 @@ impl SpirePiece {
     }
 }
 
-fn limb(b: &mut Builder<'_>, wall: BlockSpec, a0: f64, y0: f64, c0: f64, a1: f64, y1: f64, c1: f64) {
+fn limb(
+    b: &mut Builder<'_>,
+    wall: BlockSpec,
+    a0: f64,
+    y0: f64,
+    c0: f64,
+    a1: f64,
+    y1: f64,
+    c1: f64,
+) {
     let steps = 12;
     for i in 0..=steps {
         let f = f64::from(i) / f64::from(steps);

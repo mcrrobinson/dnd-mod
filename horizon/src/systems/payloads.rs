@@ -4,7 +4,10 @@
 
 use std::sync::OnceLock;
 
-use mod_api::{IPayloadContext, PayloadCodec, PayloadId, PlayerRef, Registrar, ServerHost, ToClient, ToServer, VarInt};
+use mod_api::{
+    IPayloadContext, PayloadCodec, PayloadId, PlayerRef, Registrar, ServerHost, ToClient, ToServer,
+    VarInt,
+};
 
 /// The power-up key was pressed (Java `C2S_POWERUP_EFFECTS_REQUEST_PACKET_ID`). The value is unused.
 pub const POWER_UP: &str = "dndclasses:power_up";
@@ -98,7 +101,10 @@ static HELP_HOLD_TOKEN: OnceLock<ToServer<VarInt>> = OnceLock::new();
 static OPEN_ATTUNEMENT_TOKEN: OnceLock<ToClient<bool>> = OnceLock::new();
 static SKILL_TOKENS: OnceLock<Vec<(SkillAction, ToServer<String>)>> = OnceLock::new();
 
-fn on_server(cx: &mut dyn IPayloadContext, f: impl FnOnce(&mut dyn ServerHost, PlayerRef)) -> Result<(), String> {
+fn on_server(
+    cx: &mut dyn IPayloadContext,
+    f: impl FnOnce(&mut dyn ServerHost, PlayerRef),
+) -> Result<(), String> {
     let player = cx.player().map_err(|e| format!("{e:?}"))?;
     let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
     f(host, player);
@@ -108,19 +114,33 @@ fn on_server(cx: &mut dyn IPayloadContext, f: impl FnOnce(&mut dyn ServerHost, P
 pub fn register(r: &mut dyn Registrar) {
     let mut handlers = r.payload_handlers();
     let mut view = handlers.registrar("1");
-    let _ = POWER_UP_TOKEN.set(view.play_to_server_typed::<bool>(PayloadId(POWER_UP.into()), |_, cx| {
-        on_server(cx, |host, player| {
-            super::specials::power_up(host, player);
-        })
-    }));
-    let _ = POWERUP_EFFECTS_TOKEN.set(view.play_to_client_typed::<bool>(PayloadId(POWERUP_EFFECTS.into()), |_, _| {
-        crate::client::events::special_fired();
-        Ok(())
-    }));
+    let _ = POWER_UP_TOKEN.set(view.play_to_server_typed::<bool>(
+        PayloadId(POWER_UP.into()),
+        |_, cx| {
+            on_server(cx, |host, player| {
+                super::specials::power_up(host, player);
+            })
+        },
+    ));
+    let _ = POWERUP_EFFECTS_TOKEN.set(view.play_to_client_typed::<bool>(
+        PayloadId(POWERUP_EFFECTS.into()),
+        |_, _| {
+            crate::client::events::special_fired();
+            Ok(())
+        },
+    ));
     let _ = CHARACTER_PICK_TOKEN.set(view.play_to_server_typed::<CharacterPick>(
         PayloadId(CHARACTER_PICK.into()),
         |pick, cx| {
-            on_server(cx, |host, player| super::lifecycle::on_character_pick(host, player, pick.race.0, pick.ancestry.0, pick.class.0))
+            on_server(cx, |host, player| {
+                super::lifecycle::on_character_pick(
+                    host,
+                    player,
+                    pick.race.0,
+                    pick.ancestry.0,
+                    pick.class.0,
+                )
+            })
         },
     ));
     let _ = CHARACTER_STATE_TOKEN.set(view.play_to_client_typed::<CharacterState>(
@@ -130,21 +150,35 @@ pub fn register(r: &mut dyn Registrar) {
             Ok(())
         },
     ));
-    let _ = GIVE_UP_TOKEN.set(view.play_to_server_typed::<bool>(PayloadId(DOWNED_GIVE_UP.into()), |holding, cx| {
-        on_server(cx, |_, player| super::downed::set_giving_up(player.uuid(), holding))
-    }));
-    let _ = HELP_HOLD_TOKEN.set(view.play_to_server_typed::<VarInt>(PayloadId(DOWNED_HELP_HOLD.into()), |target, cx| {
-        on_server(cx, |host, player| super::downed::stabilise::set_holding(host, player, target.0))
-    }));
-    let _ = OPEN_ATTUNEMENT_TOKEN.set(view.play_to_client_typed::<bool>(PayloadId(OPEN_ATTUNEMENT.into()), |_, _| {
-        crate::client::events::open_attunement();
-        Ok(())
-    }));
+    let _ = GIVE_UP_TOKEN.set(view.play_to_server_typed::<bool>(
+        PayloadId(DOWNED_GIVE_UP.into()),
+        |holding, cx| {
+            on_server(cx, |_, player| {
+                super::downed::set_giving_up(player.uuid(), holding)
+            })
+        },
+    ));
+    let _ = HELP_HOLD_TOKEN.set(view.play_to_server_typed::<VarInt>(
+        PayloadId(DOWNED_HELP_HOLD.into()),
+        |target, cx| {
+            on_server(cx, |host, player| {
+                super::downed::stabilise::set_holding(host, player, target.0)
+            })
+        },
+    ));
+    let _ = OPEN_ATTUNEMENT_TOKEN.set(view.play_to_client_typed::<bool>(
+        PayloadId(OPEN_ATTUNEMENT.into()),
+        |_, _| {
+            crate::client::events::open_attunement();
+            Ok(())
+        },
+    ));
     let mut skill_tokens = Vec::new();
     for action in SkillAction::ALL {
-        let token = view.play_to_server_typed::<String>(PayloadId(action.id().into()), move |id, cx| {
-            on_server(cx, |host, player| action.run(host, player, &id))
-        });
+        let token = view
+            .play_to_server_typed::<String>(PayloadId(action.id().into()), move |id, cx| {
+                on_server(cx, |host, player| action.run(host, player, &id))
+            });
         skill_tokens.push((action, token));
     }
     let _ = SKILL_TOKENS.set(skill_tokens);
@@ -159,7 +193,10 @@ pub fn send_open_attunement(host: &mut dyn ServerHost, player: PlayerRef) {
 
 /// Client: ask the server to unlock, equip, rank up... `id`.
 pub fn send_skill_action(host: &mut dyn mod_api::ClientHost, action: SkillAction, id: &str) {
-    if let Some((_, token)) = SKILL_TOKENS.get().and_then(|t| t.iter().find(|(a, _)| *a == action)) {
+    if let Some((_, token)) = SKILL_TOKENS
+        .get()
+        .and_then(|t| t.iter().find(|(a, _)| *a == action))
+    {
         let _ = token.send(host, &id.to_owned());
     }
 }

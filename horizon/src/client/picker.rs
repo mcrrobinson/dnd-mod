@@ -104,7 +104,10 @@ pub fn on_state(state: CharacterState) {
             }
         }
         Some(mode) => {
-            let showing = PICKER_MODE.lock().unwrap_or_else(|e| e.into_inner()).filter(|_| screens::is_open(SCREEN_ID));
+            let showing = PICKER_MODE
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .filter(|_| screens::is_open(SCREEN_ID));
             if showing != Some(mode) {
                 screens::open(Box::new(Picker::new(mode)));
             } else {
@@ -136,7 +139,8 @@ pub struct Choice {
 
 impl Choice {
     pub fn complete(&self, mode: Mode) -> bool {
-        let race_ok = self.race != DndRace::None && self.race.has_ancestry() == (self.ancestry != DragonAncestry::None);
+        let race_ok = self.race != DndRace::None
+            && self.race.has_ancestry() == (self.ancestry != DragonAncestry::None);
         let class_ok = self.class != DndClass::None;
         match mode {
             Mode::Both => race_ok && class_ok,
@@ -165,7 +169,11 @@ struct Picker {
 impl Picker {
     fn new(mode: Mode) -> Self {
         *PICKER_MODE.lock().unwrap_or_else(|e| e.into_inner()) = Some(mode);
-        Self { mode, choice: Choice::default(), buttons: Vec::new() }
+        Self {
+            mode,
+            choice: Choice::default(),
+            buttons: Vec::new(),
+        }
     }
 
     fn click(&mut self, target: Target) {
@@ -187,9 +195,21 @@ impl Picker {
                         flow.awaiting = true;
                     }
                     let pick = CharacterPick {
-                        race: VarInt(if self.mode == Mode::ClassOnly { 0 } else { self.choice.race.value() }),
-                        ancestry: VarInt(if self.mode == Mode::ClassOnly { 0 } else { self.choice.ancestry.value() }),
-                        class: VarInt(if self.mode == Mode::RaceOnly { 0 } else { self.choice.class.value() }),
+                        race: VarInt(if self.mode == Mode::ClassOnly {
+                            0
+                        } else {
+                            self.choice.race.value()
+                        }),
+                        ancestry: VarInt(if self.mode == Mode::ClassOnly {
+                            0
+                        } else {
+                            self.choice.ancestry.value()
+                        }),
+                        class: VarInt(if self.mode == Mode::RaceOnly {
+                            0
+                        } else {
+                            self.choice.class.value()
+                        }),
                     };
                     super::outbox::queue(move |host| payloads::send_character_pick(host, pick));
                 }
@@ -207,7 +227,11 @@ fn item_icon(host: &dyn ClientHost, draw: &mut dyn DrawContext, id: &str, at: [f
 /// `minecraft:textures/item/wheat.png` -> `minecraft:wheat` (race_info.json icons).
 pub fn icon_item(texture: &str) -> String {
     let (ns, path) = texture.split_once(':').unwrap_or(("minecraft", texture));
-    let name = path.rsplit('/').next().unwrap_or(path).trim_end_matches(".png");
+    let name = path
+        .rsplit('/')
+        .next()
+        .unwrap_or(path)
+        .trim_end_matches(".png");
     let name = name.strip_suffix("_front").unwrap_or(name);
     format!("{ns}:{name}")
 }
@@ -274,7 +298,11 @@ impl ModScreen for Picker {
                 for (i, (a, icon)) in ANCESTRIES.iter().enumerate() {
                     let r = [x0 + i as f32 * (w + GAP), race_y, w, 20.0];
                     let key = format!("race.dndclasses.ancestry.{}", a.id());
-                    let label = if wide { Text::translate(&key, vec![]) } else { Text::literal("") };
+                    let label = if wide {
+                        Text::translate(&key, vec![])
+                    } else {
+                        Text::literal("")
+                    };
                     let _ = draw.widget_button(r, &label, true, over(r, mouse));
                     item_icon(host, draw, icon, [r[0] + 2.0, r[1] + 2.0]);
                     if self.choice.ancestry == *a {
@@ -288,8 +316,18 @@ impl ModScreen for Picker {
                     }
                     self.buttons.push((r, Target::Ancestry(*a)));
                 }
-                let r = [x0, race_y + ROW, if wide { button_w } else { 2.0 * button_w + GAP }, 20.0];
-                let _ = draw.widget_button(r, &Text::translate("gui.back", vec![]), true, over(r, mouse));
+                let r = [
+                    x0,
+                    race_y + ROW,
+                    if wide { button_w } else { 2.0 * button_w + GAP },
+                    20.0,
+                ];
+                let _ = draw.widget_button(
+                    r,
+                    &Text::translate("gui.back", vec![]),
+                    true,
+                    over(r, mouse),
+                );
                 self.buttons.push((r, Target::Back));
             } else {
                 for (i, info) in class_info::races().iter().enumerate() {
@@ -318,7 +356,12 @@ impl ModScreen for Picker {
             y = race_y + 2.0 * ROW + 4.0;
         }
         if show_class {
-            draw.text(&tr(host, "gui.dndclasses.character_picker.class"), [x0, y], 0xFFE0_E0E0, false);
+            draw.text(
+                &tr(host, "gui.dndclasses.character_picker.class"),
+                [x0, y],
+                0xFFE0_E0E0,
+                false,
+            );
             let class_y = y + 12.0;
             for (i, (class, icon)) in CLASSES.iter().enumerate() {
                 let r = [
@@ -352,7 +395,10 @@ impl ModScreen for Picker {
         let top = y0 + 14.0;
         let panel = [sx, top, summary_w, y - top];
         draw.fill(panel, 0xFF8B_8B8B);
-        draw.fill([sx + 1.0, top + 1.0, summary_w - 2.0, y - top - 2.0], 0xFF1E_1E1E);
+        draw.fill(
+            [sx + 1.0, top + 1.0, summary_w - 2.0, y - top - 2.0],
+            0xFF1E_1E1E,
+        );
         let mut lines = summary(&self.choice, true);
         let wrap = (summary_w - 8.0) as i32;
         let mut wrapped = wrap_all(host, &lines, wrap);
@@ -365,20 +411,38 @@ impl ModScreen for Picker {
             if ly + 9.0 > top + panel[3] - 4.0 {
                 break;
             }
-            let _ = draw.gui_paint(&[mod_api::GuiDraw::Text { text: line, x: (sx + 4.0) as i32, y: ly as i32, color: 0xFFFF_FFFF, shadow: true }]);
+            let _ = draw.gui_paint(&[mod_api::GuiDraw::Text {
+                text: line,
+                x: (sx + 4.0) as i32,
+                y: ly as i32,
+                color: 0xFFFF_FFFF,
+                shadow: true,
+            }]);
             ly += 10.0;
         }
-        if over(panel, mouse) && (self.choice.race != DndRace::None || self.choice.class != DndClass::None) {
+        if over(panel, mouse)
+            && (self.choice.race != DndRace::None || self.choice.class != DndClass::None)
+        {
             tooltip = Some(summary(&self.choice, true));
         }
         let confirm = [sx, y + 4.0, summary_w, 20.0];
         let active = self.choice.complete(self.mode) && !self.choice.sent;
-        let _ = draw.widget_button(confirm, &Text::translate("gui.dndclasses.character_picker.confirm", vec![]), active, active && over(confirm, mouse));
+        let _ = draw.widget_button(
+            confirm,
+            &Text::translate("gui.dndclasses.character_picker.confirm", vec![]),
+            active,
+            active && over(confirm, mouse),
+        );
         if active {
             self.buttons.push((confirm, Target::Confirm));
         }
         if wide && self.mode == Mode::Both {
-            draw.text(&tr(host, "gui.dndclasses.character_picker.hint"), [x0, y + 10.0], 0xFFA0_A0A0, false);
+            draw.text(
+                &tr(host, "gui.dndclasses.character_picker.hint"),
+                [x0, y + 10.0],
+                0xFFA0_A0A0,
+                false,
+            );
         }
         if let Some(lines) = tooltip {
             let lines = wrap_all(host, &lines, 200);
@@ -386,7 +450,13 @@ impl ModScreen for Picker {
         }
     }
 
-    fn mouse_pressed(&mut self, _host: &dyn ClientHost, mouse: [f32; 2], button: i32, _modifiers: u32) -> bool {
+    fn mouse_pressed(
+        &mut self,
+        _host: &dyn ClientHost,
+        mouse: [f32; 2],
+        button: i32,
+        _modifiers: u32,
+    ) -> bool {
         if button != 0 {
             return false;
         }
@@ -403,13 +473,24 @@ impl ModScreen for Picker {
 }
 
 fn wrap_all(host: &dyn ClientHost, lines: &[Text], width: i32) -> Vec<Text> {
-    lines.iter().flat_map(|l| host.text_split(l, width).unwrap_or_else(|_| vec![l.clone()])).collect()
+    lines
+        .iter()
+        .flat_map(|l| {
+            host.text_split(l, width)
+                .unwrap_or_else(|_| vec![l.clone()])
+        })
+        .collect()
 }
 
 /// Role icons: 7x7 cells of `textures/gui/roles.png` (see the assets contract in the report).
 pub(crate) fn role_icon(draw: &mut dyn DrawContext, role: PartyRole, at: [f32; 2]) {
     let s = PartyRole::ICON_SIZE as f32;
-    draw.sprite("dndclasses:gui/roles", [role.icon_u() as f32, 0.0, s, s], [at[0], at[1], s, s], None);
+    draw.sprite(
+        "dndclasses:gui/roles",
+        [role.icon_u() as f32, 0.0, s, s],
+        [at[0], at[1], s, s],
+        None,
+    );
 }
 
 fn styled(text: Text, color: &str) -> Text {
@@ -417,19 +498,35 @@ fn styled(text: Text, color: &str) -> Text {
 }
 
 pub fn role_text(role: PartyRole) -> Text {
-    styled(Text::translate(role.translation_key(), vec![]), &format!("#{:06X}", role.color()))
+    styled(
+        Text::translate(role.translation_key(), vec![]),
+        &format!("#{:06X}", role.color()),
+    )
 }
 
 fn race_tooltip(info: &class_info::RaceInfo) -> Vec<Text> {
     let mut lines = vec![
-        crate::systems::util::style(styled(Text::literal(&info.name), "gold"), |s| s.bold = Some(true)),
-        crate::systems::util::style(styled(Text::literal(&info.summary), "gray"), |s| s.italic = Some(true)),
-        styled(Text::translate("gui.dndclasses.race_picker.abilities", vec![Text::literal(info.ability_text())]), "aqua"),
+        crate::systems::util::style(styled(Text::literal(&info.name), "gold"), |s| {
+            s.bold = Some(true)
+        }),
+        crate::systems::util::style(styled(Text::literal(&info.summary), "gray"), |s| {
+            s.italic = Some(true)
+        }),
+        styled(
+            Text::translate(
+                "gui.dndclasses.race_picker.abilities",
+                vec![Text::literal(info.ability_text())],
+            ),
+            "aqua",
+        ),
     ];
     for stat in info.stats.describe() {
         lines.push(styled(Text::literal(stat), "green"));
     }
-    lines.push(styled(Text::translate("gui.dndclasses.race_picker.traits", vec![]), "dark_purple"));
+    lines.push(styled(
+        Text::translate("gui.dndclasses.race_picker.traits", vec![]),
+        "dark_purple",
+    ));
     for t in info.traits_for_game() {
         lines.push(styled(Text::literal(format!("• {t}")), "light_purple"));
     }
@@ -439,37 +536,61 @@ fn race_tooltip(info: &class_info::RaceInfo) -> Vec<Text> {
 /// The class picker's tooltip (Java `RoleButton`): name, roles, pros, cons, special.
 fn class_tooltip(info: &class_info::ClassInfo) -> Vec<Text> {
     let mut lines = vec![
-        crate::systems::util::style(styled(Text::literal(&info.name), "gold"), |s| s.bold = Some(true)),
+        crate::systems::util::style(styled(Text::literal(&info.name), "gold"), |s| {
+            s.bold = Some(true)
+        }),
         styled(
-            Text::translate("gui.dndclasses.class_picker.role", vec![role_text(info.role), role_text(info.secondary_role)]),
+            Text::translate(
+                "gui.dndclasses.class_picker.role",
+                vec![role_text(info.role), role_text(info.secondary_role)],
+            ),
             "gray",
         ),
     ];
     if !info.role_blurb.is_empty() {
-        lines.push(crate::systems::util::style(styled(Text::literal(&info.role_blurb), "gray"), |s| s.italic = Some(true)));
+        lines.push(crate::systems::util::style(
+            styled(Text::literal(&info.role_blurb), "gray"),
+            |s| s.italic = Some(true),
+        ));
     }
     for p in &info.pros {
-        lines.push(styled(Text::literal(format!("+ {}", class_info::for_game(p))), "green"));
+        lines.push(styled(
+            Text::literal(format!("+ {}", class_info::for_game(p))),
+            "green",
+        ));
     }
     for c in &info.cons {
-        lines.push(styled(Text::literal(format!("- {}", class_info::for_game(c))), "red"));
+        lines.push(styled(
+            Text::literal(format!("- {}", class_info::for_game(c))),
+            "red",
+        ));
     }
     for s in &info.special {
-        lines.push(styled(Text::literal(format!("★ {}", class_info::for_game(s))), "yellow"));
+        lines.push(styled(
+            Text::literal(format!("★ {}", class_info::for_game(s))),
+            "yellow",
+        ));
     }
     lines
 }
 
 /// "**Darkvision**: caves are dim" -> "Darkvision".
 pub fn trait_name(t: &str) -> String {
-    match t.find("**").and_then(|s| t[s + 2..].find("**").map(|e| (s, s + 2 + e))) {
+    match t
+        .find("**")
+        .and_then(|s| t[s + 2..].find("**").map(|e| (s, s + 2 + e)))
+    {
         Some((s, e)) => t[s + 2..e].to_owned(),
         None => class_info::for_game(t),
     }
 }
 
 fn number(v: f64) -> String {
-    if v == v.floor() { format!("{}", v as i64) } else { format!("{v}") }
+    if v == v.floor() {
+        format!("{}", v as i64)
+    } else {
+        format!("{v}")
+    }
 }
 
 /// D&D ability modifier.
@@ -483,27 +604,44 @@ pub fn summary(choice: &Choice, full: bool) -> Vec<Text> {
     let race = class_info::race(choice.race);
     let class = class_info::class(choice.class);
     if race.is_none() && class.is_none() {
-        lines.push(styled(Text::translate("gui.dndclasses.character_picker.empty", vec![]), "gray"));
+        lines.push(styled(
+            Text::translate("gui.dndclasses.character_picker.empty", vec![]),
+            "gray",
+        ));
     } else {
-        let race_name = race.map_or_else(|| "?".to_owned(), |r| class_info::race_display_name(r, choice.ancestry));
+        let race_name = race.map_or_else(
+            || "?".to_owned(),
+            |r| class_info::race_display_name(r, choice.ancestry),
+        );
         let class_name = class.map_or_else(|| "?".to_owned(), |c| c.name.clone());
-        lines.push(crate::systems::util::style(styled(Text::literal(format!("{race_name} {class_name}")), "gold"), |s| s.bold = Some(true)));
+        lines.push(crate::systems::util::style(
+            styled(Text::literal(format!("{race_name} {class_name}")), "gold"),
+            |s| s.bold = Some(true),
+        ));
     }
     if let Some(c) = class {
         lines.push(styled(
-            Text::translate("gui.dndclasses.class_picker.role", vec![role_text(c.role), role_text(c.secondary_role)]),
+            Text::translate(
+                "gui.dndclasses.class_picker.role",
+                vec![role_text(c.role), role_text(c.secondary_role)],
+            ),
             "gray",
         ));
     }
     let stats = race.map(|r| r.stats).unwrap_or_default();
     let hearts = (class_stats::max_health(choice.class) + stats.max_health) / 2.0;
-    let speed = (class_stats::movement_speed(choice.class) * (1.0 + stats.speed) / class_stats::movement_speed(DndClass::None) * 100.0)
+    let speed = (class_stats::movement_speed(choice.class) * (1.0 + stats.speed)
+        / class_stats::movement_speed(DndClass::None)
+        * 100.0)
         .round() as i64
         - 100;
     lines.push(styled(
         Text::translate(
             "gui.dndclasses.character_picker.body",
-            vec![Text::literal(number(hearts)), Text::literal(format!("{}{speed}", if speed >= 0 { "+" } else { "" }))],
+            vec![
+                Text::literal(number(hearts)),
+                Text::literal(format!("{}{speed}", if speed >= 0 { "+" } else { "" })),
+            ],
         ),
         "green",
     ));
@@ -512,19 +650,33 @@ pub fn summary(choice: &Choice, full: bool) -> Vec<Text> {
             lines.push(styled(Text::literal(extra), "green"));
         }
     }
-    lines.push(styled(Text::translate("gui.dndclasses.character_picker.abilities", vec![]), "white"));
+    lines.push(styled(
+        Text::translate("gui.dndclasses.character_picker.abilities", vec![]),
+        "white",
+    ));
     let mut row = Text::literal("");
     for (n, ability) in Ability::ALL.iter().enumerate() {
         let bonus = race
-            .and_then(|r| r.ability_bonuses.iter().find(|(a, _)| a == ability.short_key()).map(|(_, b)| *b))
+            .and_then(|r| {
+                r.ability_bonuses
+                    .iter()
+                    .find(|(a, _)| a == ability.short_key())
+                    .map(|(_, b)| *b)
+            })
             .unwrap_or(0);
         // TODO(merge): d20 — the Java reads `ClassAbilities.of(class).score`, which defaults the
         // array for a classless pick; this uses class_info.json's array, 10 when absent.
-        let base = class.and_then(|c| c.abilities.get(ability.short_key()).copied()).unwrap_or(10);
+        let base = class
+            .and_then(|c| c.abilities.get(ability.short_key()).copied())
+            .unwrap_or(10);
         let score = base + bonus;
         let m = modifier(score);
         row = row.append(styled(
-            Text::literal(format!("{} {score} ({}{m})", ability.short_key(), if m >= 0 { "+" } else { "" })),
+            Text::literal(format!(
+                "{} {score} ({}{m})",
+                ability.short_key(),
+                if m >= 0 { "+" } else { "" }
+            )),
             if bonus > 0 { "aqua" } else { "gray" },
         ));
         if (n + 1) % 3 == 0 {
@@ -535,16 +687,27 @@ pub fn summary(choice: &Choice, full: bool) -> Vec<Text> {
         }
     }
     if let Some(r) = race {
-        lines.push(styled(Text::translate("gui.dndclasses.race_picker.traits", vec![]), "dark_purple"));
+        lines.push(styled(
+            Text::translate("gui.dndclasses.race_picker.traits", vec![]),
+            "dark_purple",
+        ));
         for t in &r.traits {
-            let text = if full { class_info::for_game(t) } else { trait_name(t) };
+            let text = if full {
+                class_info::for_game(t)
+            } else {
+                trait_name(t)
+            };
             lines.push(styled(Text::literal(format!("• {text}")), "light_purple"));
         }
     }
     if let Some(c) = class
         && let Some(first) = c.special.first()
     {
-        let text = if full { class_info::for_game(first) } else { trait_name(first) };
+        let text = if full {
+            class_info::for_game(first)
+        } else {
+            trait_name(first)
+        };
         lines.push(styled(Text::literal(format!("★ {text}")), "yellow"));
     }
     lines
@@ -566,7 +729,11 @@ mod tests {
 
     #[test]
     fn choice_completion() {
-        let mut c = Choice { race: DndRace::Dragonborn, class: DndClass::Bard, ..Default::default() };
+        let mut c = Choice {
+            race: DndRace::Dragonborn,
+            class: DndClass::Bard,
+            ..Default::default()
+        };
         assert!(!c.complete(Mode::Both));
         assert!(c.complete(Mode::ClassOnly));
         c.ancestry = DragonAncestry::Storm;
@@ -575,17 +742,31 @@ mod tests {
 
     #[test]
     fn summary_numbers() {
-        let c = Choice { race: DndRace::Elf, class: DndClass::Barbarian, ..Default::default() };
+        let c = Choice {
+            race: DndRace::Elf,
+            class: DndClass::Barbarian,
+            ..Default::default()
+        };
         let lines: Vec<String> = summary(&c, false).iter().map(Text::plain).collect();
         assert_eq!(lines[0], "Elf Barbarian");
         // Barbarian STR 15, Elf DEX 13+2.
-        assert!(lines.iter().any(|l| l.contains("STR 15 (+2)") && l.contains("DEX 15 (+2)")));
+        assert!(
+            lines
+                .iter()
+                .any(|l| l.contains("STR 15 (+2)") && l.contains("DEX 15 (+2)"))
+        );
     }
 
     #[test]
     fn helpers() {
-        assert_eq!(icon_item("minecraft:textures/item/wheat.png"), "minecraft:wheat");
-        assert_eq!(icon_item("minecraft:textures/block/crafting_table_front.png"), "minecraft:crafting_table");
+        assert_eq!(
+            icon_item("minecraft:textures/item/wheat.png"),
+            "minecraft:wheat"
+        );
+        assert_eq!(
+            icon_item("minecraft:textures/block/crafting_table_front.png"),
+            "minecraft:crafting_table"
+        );
         assert_eq!(trait_name("**Darkvision**: caves are dim"), "Darkvision");
         assert_eq!(modifier(9), -1);
         assert_eq!(modifier(15), 2);

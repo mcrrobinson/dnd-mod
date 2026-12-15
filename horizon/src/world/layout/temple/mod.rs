@@ -147,14 +147,22 @@ impl TempleSite {
         let right = lateral(self.facing);
         add(
             self.foot,
-            [right.dx() * sx + self.facing.dx() * sz, sy, right.dz() * sx + self.facing.dz() * sz],
+            [
+                right.dx() * sx + self.facing.dx() * sz,
+                sy,
+                right.dz() * sx + self.facing.dz() * sz,
+            ],
         )
     }
 }
 
 /// The direction "to the right" of a piece facing `facing`, as vanilla lays out local x.
 pub fn lateral(facing: Dir) -> Dir {
-    if matches!(facing, Dir::North | Dir::South) { Dir::East } else { Dir::South }
+    if matches!(facing, Dir::North | Dir::South) {
+        Dir::East
+    } else {
+        Dir::South
+    }
 }
 
 /// The site check (Java `DragonTempleStructure.getStructurePosition`).
@@ -168,7 +176,9 @@ fn locate(site: &mut dyn Site) -> Option<Start> {
         return None;
     }
     let s = t.find_site(x, z)?;
-    if !terrain::lair_generating_near(seed, cx, cz) || terrain::fortress_generating_near(seed, cx, cz) {
+    if !terrain::lair_generating_near(seed, cx, cz)
+        || terrain::fortress_generating_near(seed, cx, cz)
+    {
         return None;
     }
     Some(Start {
@@ -196,14 +206,39 @@ fn plan(site: &mut dyn Site, s: &TempleSite) -> Vec<Arc<dyn Piece>> {
     );
     add(Kind::Terrace, s.at(0, rise, terrace_z), 0, site.next_long());
     add(Kind::Stair, s.at(0, 0, 0), rise, site.next_long());
-    add(Kind::Courtyard, s.at(0, rise, terrace_z), 0, site.next_long());
+    add(
+        Kind::Courtyard,
+        s.at(0, rise, terrace_z),
+        0,
+        site.next_long(),
+    );
     for kind in Ancestry::ALL {
         let [sx, sz] = grounds::statue_spot(kind);
-        add(Kind::Statue, s.at(sx, rise + 1, terrace_z + sz), kind as i32, site.next_long());
+        add(
+            Kind::Statue,
+            s.at(sx, rise + 1, terrace_z + sz),
+            kind as i32,
+            site.next_long(),
+        );
     }
-    add(Kind::Sanctum, s.at(0, rise, terrace_z + COURT_DEPTH), 0, site.next_long());
-    add(Kind::Cloister, s.at(side, rise, terrace_z), 0, site.next_long());
-    add(Kind::Yard, s.at(-side, rise, terrace_z), 0, site.next_long());
+    add(
+        Kind::Sanctum,
+        s.at(0, rise, terrace_z + COURT_DEPTH),
+        0,
+        site.next_long(),
+    );
+    add(
+        Kind::Cloister,
+        s.at(side, rise, terrace_z),
+        0,
+        site.next_long(),
+    );
+    add(
+        Kind::Yard,
+        s.at(-side, rise, terrace_z),
+        0,
+        site.next_long(),
+    );
     pieces
 }
 
@@ -262,7 +297,11 @@ impl TemplePart {
         let [w, h, d] = match kind {
             Kind::Slope => [slope::WIDTH, slope::DOWN + slope::UP + 1, slope::DEPTH],
             Kind::Terrace => [WIDTH, grounds::TERRACE_CLEAR + 1, DEPTH],
-            Kind::Stair => [grounds::STAIR_WIDTH, extra + grounds::STAIR_HEADROOM + 1, extra + 1],
+            Kind::Stair => [
+                grounds::STAIR_WIDTH,
+                extra + grounds::STAIR_HEADROOM + 1,
+                extra + 1,
+            ],
             Kind::Courtyard => [COURT_WIDTH, 5, COURT_DEPTH],
             Kind::Statue => {
                 let m = statue::model(Ancestry::from_value(extra));

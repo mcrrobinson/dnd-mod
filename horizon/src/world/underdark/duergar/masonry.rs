@@ -8,7 +8,7 @@
 //!
 //! Everything is placed from the footprint and the piece's own random, so every chunk builds the same piece.
 
-use crate::world::layout::block::{AIR, BlockSpec, pillar as pillar_of, stairs, slab};
+use crate::world::layout::block::{AIR, BlockSpec, pillar as pillar_of, slab, stairs};
 use crate::world::layout::builder::Builder;
 use crate::world::layout::dir::{Axis, Dir};
 use crate::world::layout::families::{BASALT_FORGE_BRICKS, GREYSTEEL_PLATE};
@@ -29,7 +29,11 @@ impl Style {
 
     pub fn of(bits: i32) -> Style {
         let b = bits.rem_euclid(Self::COUNT);
-        Style { roof: b % 3, crest: (b / 3) % 2, course: (b / 6) % 2 }
+        Style {
+            roof: b % 3,
+            crest: (b / 3) % 2,
+            course: (b / 6) % 2,
+        }
     }
 
     pub fn roof_block(&self) -> BlockSpec {
@@ -54,7 +58,11 @@ impl Style {
 
     /// What runs along a roof's ridge: a crest of forge-brick or blackstone wall.
     pub fn ridge(&self) -> BlockSpec {
-        if self.crest == 0 { BASALT_FORGE_BRICKS.wall() } else { BlockSpec::new("minecraft:polished_blackstone_wall") }
+        if self.crest == 0 {
+            BASALT_FORGE_BRICKS.wall()
+        } else {
+            BlockSpec::new("minecraft:polished_blackstone_wall")
+        }
     }
 
     /// The course of stone round the walls at [`TRIM`] high.
@@ -87,7 +95,11 @@ pub fn base() -> BlockSpec {
 }
 
 pub fn base_stairs(facing: Dir, upside_down: bool) -> BlockSpec {
-    stairs("minecraft:polished_blackstone_brick_stairs", facing, upside_down)
+    stairs(
+        "minecraft:polished_blackstone_brick_stairs",
+        facing,
+        upside_down,
+    )
 }
 
 pub fn base_slab(top: bool) -> BlockSpec {
@@ -124,7 +136,16 @@ pub fn dir(da: i32, dc: i32) -> Dir {
 }
 
 const N4: [[i32; 2]; 4] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-const N8: [[i32; 2]; 8] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+const N8: [[i32; 2]; 8] = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+    [1, 1],
+    [1, -1],
+    [-1, 1],
+    [-1, -1],
+];
 
 /// A footprint: cells of a box of local a/b, each with the y of its walls' top course ([`NONE`] if empty).
 #[derive(Clone, Debug)]
@@ -140,7 +161,14 @@ pub struct Mass {
 impl Mass {
     pub fn new(a1: i32, a2: i32, c1: i32, c2: i32) -> Mass {
         let n = ((a2 - a1 + 1) * (c2 - c1 + 1)) as usize;
-        Mass { a1, a2, c1, c2, top: vec![NONE; n], depth: None }
+        Mass {
+            a1,
+            a2,
+            c1,
+            c2,
+            top: vec![NONE; n],
+            depth: None,
+        }
     }
 
     fn index(&self, a: i32, c: i32) -> Option<usize> {
@@ -230,7 +258,11 @@ impl Mass {
 
     fn depths(&mut self) {
         let big = 1000;
-        let mut d: Vec<i32> = self.top.iter().map(|&t| if t == NONE { 0 } else { big }).collect();
+        let mut d: Vec<i32> = self
+            .top
+            .iter()
+            .map(|&t| if t == NONE { 0 } else { big })
+            .collect();
         let mut changed = true;
         while changed {
             changed = false;
@@ -264,7 +296,13 @@ impl Mass {
 
 /// Raises `m`: foundation and floor, walls and the air inside them, the plinth and the eaves round it, and the
 /// roof, at most `layers` steps high before it flattens. `open` names ring cells left without a plinth.
-pub fn build(b: &mut Builder<'_>, m: &mut Mass, s: Style, layers: i32, open: &dyn Fn(i32, i32) -> bool) {
+pub fn build(
+    b: &mut Builder<'_>,
+    m: &mut Mass,
+    s: Style,
+    layers: i32,
+    open: &dyn Fn(i32, i32) -> bool,
+) {
     let floor_a = BlockSpec::new("minecraft:polished_deepslate");
     let floor_b = BlockSpec::new("minecraft:deepslate_tiles");
     for a in m.a1 - 1..=m.a2 + 1 {
@@ -328,7 +366,11 @@ fn roof(b: &mut Builder<'_>, m: &mut Mass, s: Style, layers: i32, a: i32, c: i32
         if up.is_none() {
             // On a hip the slope rises diagonally: a stair turned to one side.
             for n in N8 {
-                if n[0] != 0 && n[1] != 0 && m.top(a + n[0], c + n[1]) == top && m.depth(a + n[0], c + n[1]) > d {
+                if n[0] != 0
+                    && n[1] != 0
+                    && m.top(a + n[0], c + n[1]) == top
+                    && m.depth(a + n[0], c + n[1]) > d
+                {
                     up = Some(dir(n[0], 0));
                     break;
                 }
@@ -434,8 +476,26 @@ pub fn portal(b: &mut Builder<'_>, a0: i32, half: i32, height: i32, c: i32) {
                 b.set(a, y, c + 1, if y < 0 { base() } else { pillar() });
             }
         }
-        b.set(a, height, c + 1, if post { base() } else { base_stairs(Dir::North, true) });
-        b.set(a, height + 1, c + 1, if post { greysteel_slab(false) } else { base_stairs(Dir::North, false) });
+        b.set(
+            a,
+            height,
+            c + 1,
+            if post {
+                base()
+            } else {
+                base_stairs(Dir::North, true)
+            },
+        );
+        b.set(
+            a,
+            height + 1,
+            c + 1,
+            if post {
+                greysteel_slab(false)
+            } else {
+                base_stairs(Dir::North, false)
+            },
+        );
     }
 }
 
@@ -494,7 +554,12 @@ pub fn chimney(b: &mut Builder<'_>, a1: i32, a2: i32, c1: i32, c2: i32, y1: i32,
                 b.set(a, y, c, state);
             }
             if single || !edge {
-                b.set(a, y2 + 1, c, BlockSpec::new("minecraft:campfire").flag("lit", true));
+                b.set(
+                    a,
+                    y2 + 1,
+                    c,
+                    BlockSpec::new("minecraft:campfire").flag("lit", true),
+                );
             } else {
                 b.set(a, y2 + 1, c, if corner { brick_wall() } else { AIR });
             }

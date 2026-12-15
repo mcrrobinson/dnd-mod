@@ -11,7 +11,7 @@ use crate::world::layout::canvas::Pos;
 use crate::world::layout::dir::Dir;
 use crate::world::layout::site::Site;
 use crate::world::layout::spread::{self, RandomSpread};
-use crate::world::layout::{PieceData, Piece, Start, StructureDef};
+use crate::world::layout::{Piece, PieceData, Start, StructureDef};
 use crate::world::underdark::BOTTOM_Y;
 use std::sync::Arc;
 
@@ -23,7 +23,12 @@ pub const TOLL_LOOT: &str = "dndclasses:chests/troll_toll";
 pub const COLONY_LOOT: &str = "dndclasses:chests/illithid_colony";
 
 /// `rift_landings`, `drow_outposts`, `duergar_holds`, `drow_spires`.
-const KEEP_CLEAR_OF: [RandomSpread; 4] = [spread::RIFTS, spread::DROW_OUTPOSTS, spread::DUERGAR_HOLDS, spread::DROW_SPIRES];
+const KEEP_CLEAR_OF: [RandomSpread; 4] = [
+    spread::RIFTS,
+    spread::DROW_OUTPOSTS,
+    spread::DUERGAR_HOLDS,
+    spread::DROW_SPIRES,
+];
 
 /// `Direction.Type.HORIZONTAL` order, for `Direction.Type.HORIZONTAL.random(random)`.
 pub const HORIZONTAL: [Dir; 4] = [Dir::North, Dir::East, Dir::South, Dir::West];
@@ -39,7 +44,10 @@ fn lair(site: &mut dyn Site, find: fn(&mut dyn Site) -> Option<Start>) -> Option
     // TODO(merge): world — the Java asks whether a drow outpost, duergar hold or drow spire really generates
     // nearby (`StructureProximity.nearGenerating`); until those ports land this counts every grid start. Rift
     // landings always generate in the Underdark, so that check is exact.
-    if KEEP_CLEAR_OF.iter().any(|set| set.near(seed, cx, cz, CLEARANCE)) {
+    if KEEP_CLEAR_OF
+        .iter()
+        .any(|set| set.near(seed, cx, cz, CLEARANCE))
+    {
         return None;
     }
     Some(start)
@@ -47,7 +55,9 @@ fn lair(site: &mut dyn Site, find: fn(&mut dyn Site) -> Option<Start>) -> Option
 
 /// Saved `Center`, `Front`, `Seed` of an Underdark piece.
 pub(crate) fn save_oriented(out: &mut PieceData, center: Pos, front: Dir, seed: i64) {
-    out.pos("Center", center).int("Front", front.horizontal()).long("Seed", seed);
+    out.pos("Center", center)
+        .int("Front", front.horizontal())
+        .long("Seed", seed);
 }
 
 pub(crate) fn frame(center: Pos, front: Dir) -> Frame {
@@ -92,8 +102,16 @@ fn load(kind: &str, f: &PieceData) -> Result<Arc<dyn Piece>, String> {
     let front = Dir::from_horizontal(f.get_int("Front")?);
     let seed = f.get_long("Seed")?;
     Ok(match kind {
-        "basilisk_den" => Arc::new(den::DenPiece { center, front, seed }),
-        "illithid_colony" => Arc::new(colony::ColonyPiece { center, front, seed }),
+        "basilisk_den" => Arc::new(den::DenPiece {
+            center,
+            front,
+            seed,
+        }),
+        "illithid_colony" => Arc::new(colony::ColonyPiece {
+            center,
+            front,
+            seed,
+        }),
         "troll_bridge" => Arc::new(bridge::BridgePiece {
             center,
             front,

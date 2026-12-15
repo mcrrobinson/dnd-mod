@@ -3,9 +3,9 @@
 //! cobweb railings and tufts hanging under it and two lanterns.
 
 use super::FAERIE_LANTERN;
+use super::WEB_BRIDGE;
 use super::common::Oriented;
 use super::tower::HALF as TOWER_HALF;
-use super::WEB_BRIDGE;
 use crate::world::layout::block::BlockSpec;
 use crate::world::layout::canvas::{BBox, Canvas, Pos};
 use crate::world::layout::dir::Dir;
@@ -88,7 +88,9 @@ impl Piece for BridgePiece {
 
     fn save(&self, out: &mut PieceData) {
         self.base.save(out);
-        out.int("DX", self.dx).int("DZ", self.dz).int("Platform", self.platform);
+        out.int("DX", self.dx)
+            .int("DZ", self.dz)
+            .int("Platform", self.platform);
     }
 
     fn build(&self, c: &mut dyn Canvas) {

@@ -7,7 +7,6 @@ use crate::world::layout::builder::Builder;
 use crate::world::layout::dir::{Axis, Dir};
 use crate::world::layout::site::Site;
 
-
 pub const RADIUS: i32 = 10;
 const SIZE: i32 = 2 * RADIUS + 1;
 const HEIGHT: i32 = 16;
@@ -44,7 +43,11 @@ pub fn build(_p: &HobbitPiece, b: &mut Builder) {
             }
             let ring = d >= f64::from(RADIUS) - 1.5 && d < f64::from(RADIUS) - 0.4;
             let top = if ring {
-                if b.chance(0.85) { "minecraft:dirt_path" } else { "minecraft:coarse_dirt" }
+                if b.chance(0.85) {
+                    "minecraft:dirt_path"
+                } else {
+                    "minecraft:coarse_dirt"
+                }
             } else {
                 "minecraft:grass_block"
             };
@@ -79,7 +82,12 @@ pub fn build(_p: &HobbitPiece, b: &mut Builder) {
     b.set(5, 1, 15, id("minecraft:campfire"));
     b.set(4, 1, 15, id("minecraft:hay_block"));
     b.set(6, 1, 16, id("minecraft:hay_block"));
-    b.set(5, 1, 14, stairs("minecraft:spruce_stairs", Dir::South, false));
+    b.set(
+        5,
+        1,
+        14,
+        stairs("minecraft:spruce_stairs", Dir::South, false),
+    );
     b.barrel(15, 1, 5, Dir::Up, HARVEST);
     b.set(15, 2, 5, id("minecraft:pumpkin"));
     b.set(16, 1, 6, id("minecraft:melon"));
@@ -116,7 +124,11 @@ fn party_tree(b: &mut Builder) {
                 let e = fx * fx + fy * fy + fz * fz;
                 let keep = e <= 1.0 && (dy <= 0 || f64::from(b.next_float()) > (e - 0.6) * 1.5);
                 if keep {
-                    let l = if b.chance(0.15) { "minecraft:flowering_azalea_leaves" } else { "minecraft:oak_leaves" };
+                    let l = if b.chance(0.15) {
+                        "minecraft:flowering_azalea_leaves"
+                    } else {
+                        "minecraft:oak_leaves"
+                    };
                     b.set(C + dx, 10 + dy, C + dz, leaves(l));
                 }
             }
@@ -173,8 +185,18 @@ fn table_along_z(b: &mut Builder, x: i32, z0: i32, z1: i32) {
         b.set(x, 2, z, air());
         table_food(b, x, 2, z);
         if (z - z0) % 2 == 0 {
-            b.set(x - 1, 1, z, stairs("minecraft:oak_stairs", Dir::West, false));
-            b.set(x + 1, 1, z, stairs("minecraft:oak_stairs", Dir::East, false));
+            b.set(
+                x - 1,
+                1,
+                z,
+                stairs("minecraft:oak_stairs", Dir::West, false),
+            );
+            b.set(
+                x + 1,
+                1,
+                z,
+                stairs("minecraft:oak_stairs", Dir::East, false),
+            );
         } else {
             b.set(x - 1, 1, z, air());
             b.set(x + 1, 1, z, air());
@@ -186,7 +208,11 @@ fn table_along_z(b: &mut Builder, x: i32, z0: i32, z1: i32) {
 fn pavilion(b: &mut Builder) {
     let stripe = b.pick(AWNINGS);
     for x in 6..=14 {
-        let wool = BlockSpec::new(if x % 2 == 0 { "minecraft:white_wool" } else { stripe });
+        let wool = BlockSpec::new(if x % 2 == 0 {
+            "minecraft:white_wool"
+        } else {
+            stripe
+        });
         for z in 2..=6 {
             b.set(x, 4, z, wool);
         }
@@ -198,4 +224,3 @@ fn pavilion(b: &mut Builder) {
     lantern_hung(b, 8, 3, 4);
     lantern_hung(b, 12, 3, 4);
 }
-

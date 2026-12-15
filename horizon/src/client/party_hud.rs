@@ -24,7 +24,11 @@ const MIN_WIDTH: f32 = 50.0;
 const BOSS_BAR_GAP: f32 = 8.0;
 
 pub fn register() {
-    super::hud::add_layer("party", GuiLayerPlacement::Above("minecraft:boss_overlay".into()), draw);
+    super::hud::add_layer(
+        "party",
+        GuiLayerPlacement::Above("minecraft:boss_overlay".into()),
+        draw,
+    );
 }
 
 /// The first free line below the party rows (where the hireling HUD starts).
@@ -39,7 +43,11 @@ pub fn in_party() -> bool {
 
 /// Class of another party member (other players' classes aren't otherwise synced).
 pub fn member_class(uuid: u128) -> Option<DndClass> {
-    state::get().party.iter().find(|m| m.uuid == uuid).and_then(|m| class_of(m.class))
+    state::get()
+        .party
+        .iter()
+        .find(|m| m.uuid == uuid)
+        .and_then(|m| class_of(m.class))
 }
 
 /// Primary role of another party member.
@@ -67,7 +75,11 @@ fn name_of(m: &MemberView) -> String {
 /// The status text and its colour.
 fn status_of(host: &dyn ClientHost, m: &MemberView) -> (String, u32) {
     if is_downed(m) {
-        let (key, color) = if m.stable { ("hud.dndclasses.party.stable", 0xFFFF_FF55) } else { ("hud.dndclasses.party.downed", 0xFFFF_5555) };
+        let (key, color) = if m.stable {
+            ("hud.dndclasses.party.stable", 0xFFFF_FF55)
+        } else {
+            ("hud.dndclasses.party.downed", 0xFFFF_5555)
+        };
         return (super::hud::tr(host, key), color);
     }
     let text = if !m.online {
@@ -75,7 +87,11 @@ fn status_of(host: &dyn ClientHost, m: &MemberView) -> (String, u32) {
     } else if m.health <= 0.0 {
         "dead".to_owned()
     } else {
-        format!("{}/{}", m.health.round() as i32, m.max_health.round() as i32)
+        format!(
+            "{}/{}",
+            m.health.round() as i32,
+            m.max_health.round() as i32
+        )
     };
     (text, if m.online { 0xFFFF_5555 } else { 0xFF55_5555 })
 }
@@ -84,7 +100,10 @@ fn status_of(host: &dyn ClientHost, m: &MemberView) -> (String, u32) {
 pub fn saves_of(m: &MemberView) -> (String, String) {
     let passes = m.passes.clamp(0, 3) as usize;
     let fails = m.fails.clamp(0, 3) as usize;
-    ("●".repeat(passes) + &"○".repeat(3 - passes), format!(" {}{}", "✕".repeat(fails), "○".repeat(3 - fails)))
+    (
+        "●".repeat(passes) + &"○".repeat(3 - passes),
+        format!(" {}{}", "✕".repeat(fails), "○".repeat(3 - fails)),
+    )
 }
 
 fn health_color(fraction: f32) -> u32 {
@@ -128,12 +147,20 @@ fn draw(host: &dyn ClientHost, draw: &mut dyn DrawContext) {
             let role = class_of(m.class).and_then(class_role);
             let (status, status_color) = status_of(host, m);
             let name = name_of(m);
-            let natural = if role.is_some() { icon } else { 0.0 } + draw.text_width(&name) + 6.0 + draw.text_width(&status) - 2.0;
+            let natural = if role.is_some() { icon } else { 0.0 }
+                + draw.text_width(&name)
+                + 6.0
+                + draw.text_width(&status)
+                - 2.0;
             (m, role, name, status, status_color, natural)
         })
         .collect();
     let mut width = rows.iter().map(|r| r.5).fold(BAR_WIDTH, f32::max);
-    if host.client_session().client_boss_bars().is_some_and(|b| !b.is_empty()) {
+    if host
+        .client_session()
+        .client_boss_bars()
+        .is_some_and(|b| !b.is_empty())
+    {
         let boss_left = draw.size()[0] / 2.0 - BOSS_BAR_HALF_WIDTH;
         width = MIN_WIDTH.max(width.min(boss_left - BOSS_BAR_GAP - X));
     }
@@ -155,10 +182,18 @@ fn draw(host: &dyn ClientHost, draw: &mut dyn DrawContext) {
             name_x += icon;
         }
         draw.text(&name, [name_x, y], name_color, true);
-        draw.text(&status, [X + width + 2.0 - status_width, y], status_color, true);
+        draw.text(
+            &status,
+            [X + width + 2.0 - status_width, y],
+            status_color,
+            true,
+        );
 
         let bar_y = y + 10.0;
-        draw.fill([X - 1.0, bar_y - 1.0, width + 2.0, BAR_HEIGHT + 2.0], 0xC000_0000);
+        draw.fill(
+            [X - 1.0, bar_y - 1.0, width + 2.0, BAR_HEIGHT + 2.0],
+            0xC000_0000,
+        );
         if m.online && m.max_health > 0.0 {
             let fraction = (m.health / m.max_health).clamp(0.0, 1.0);
             if is_downed(m) {
@@ -167,19 +202,33 @@ fn draw(host: &dyn ClientHost, draw: &mut dyn DrawContext) {
                 if !m.stable {
                     let (passes, fails) = saves_of(m);
                     let saves_width = draw.text_width(&passes) + draw.text_width(&fails);
-                    draw.fill([X - 1.0, bar_y - 2.0, saves_width + 2.0, BAR_HEIGHT + 4.0], 0xE000_0000);
+                    draw.fill(
+                        [X - 1.0, bar_y - 2.0, saves_width + 2.0, BAR_HEIGHT + 4.0],
+                        0xE000_0000,
+                    );
                     draw.text(&passes, [X, bar_y - 1.0], 0xFF55_FF55, true);
-                    draw.text(&fails, [X + draw.text_width(&passes), bar_y - 1.0], 0xFFFF_5555, true);
+                    draw.text(
+                        &fails,
+                        [X + draw.text_width(&passes), bar_y - 1.0],
+                        0xFFFF_5555,
+                        true,
+                    );
                     bar_start = X + saves_width + 3.0;
                 }
                 let pulse = 0.5 + 0.5 * (snapshot.ticks as f32 * 0.3).sin();
                 let alpha = 0x60 + (0x9F as f32 * pulse) as u32;
                 let rgb = if m.stable { 0xE0C030 } else { 0xC02020 };
-                draw.fill([bar_start, bar_y, X + width - bar_start, BAR_HEIGHT], alpha << 24 | rgb);
+                draw.fill(
+                    [bar_start, bar_y, X + width - bar_start, BAR_HEIGHT],
+                    alpha << 24 | rgb,
+                );
                 y += ROW_HEIGHT;
                 continue;
             }
-            draw.fill([X, bar_y, (width * fraction).round(), BAR_HEIGHT], health_color(fraction));
+            draw.fill(
+                [X, bar_y, (width * fraction).round(), BAR_HEIGHT],
+                health_color(fraction),
+            );
             if m.absorption > 0.0 {
                 let extra = (width * (m.absorption / m.max_health).min(1.0)).round();
                 draw.fill([X, bar_y + BAR_HEIGHT - 2.0, extra, 2.0], 0xFFFF_CC33);
@@ -195,7 +244,11 @@ mod tests {
 
     #[test]
     fn saves_text() {
-        let m = MemberView { passes: 2, fails: 1, ..MemberView::default() };
+        let m = MemberView {
+            passes: 2,
+            fails: 1,
+            ..MemberView::default()
+        };
         assert_eq!(saves_of(&m), ("●●○".to_owned(), " ✕○○".to_owned()));
         assert_eq!(health_color(0.6), 0xFF3F_BF3F);
         assert_eq!(health_color(0.3), 0xFFE0_C030);

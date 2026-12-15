@@ -103,7 +103,10 @@ impl Expr {
 
 pub fn parse(text: &str) -> Result<Expr, String> {
     let lower = text.trim().to_ascii_lowercase();
-    let mut p = Parser { s: lower.as_bytes(), i: 0 };
+    let mut p = Parser {
+        s: lower.as_bytes(),
+        i: 0,
+    };
     let e = p.expr()?;
     p.ws();
     // A trailing `;` ends a Molang statement.
@@ -293,7 +296,10 @@ mod tests {
     use super::*;
 
     fn at(text: &str, t: f32) -> f32 {
-        parse(text).unwrap().eval(&Ctx { anim_time: t, ..Ctx::default() })
+        parse(text).unwrap().eval(&Ctx {
+            anim_time: t,
+            ..Ctx::default()
+        })
     }
 
     #[test]

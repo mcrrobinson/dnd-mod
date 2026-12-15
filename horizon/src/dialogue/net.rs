@@ -35,22 +35,31 @@ pub static CHOOSE: OnceLock<ToServer<DialogueChoose>> = OnceLock::new();
 pub fn register(r: &mut dyn Registrar) {
     let mut payloads = r.payload_handlers();
     let mut view = payloads.registrar("1");
-    let open = view.play_to_client_typed::<DialogueOpen>(PayloadId("dndclasses:dialogue_open".into()), |value, cx| {
-        let host = cx.client_host().map_err(|e| format!("{e:?}"))?;
-        super::client::opened(host, &value);
-        Ok(())
-    });
-    let close = view.play_to_client_typed::<DialogueClose>(PayloadId("dndclasses:dialogue_close".into()), |_, cx| {
-        let host = cx.client_host().map_err(|e| format!("{e:?}"))?;
-        super::client::closed(host);
-        Ok(())
-    });
-    let choose = view.play_to_server_typed::<DialogueChoose>(PayloadId("dndclasses:dialogue_choose".into()), |value, cx| {
-        let player = cx.player().map_err(|e| format!("{e:?}"))?.uuid();
-        let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
-        super::manager::choose(host, player, value.index.0);
-        Ok(())
-    });
+    let open = view.play_to_client_typed::<DialogueOpen>(
+        PayloadId("dndclasses:dialogue_open".into()),
+        |value, cx| {
+            let host = cx.client_host().map_err(|e| format!("{e:?}"))?;
+            super::client::opened(host, &value);
+            Ok(())
+        },
+    );
+    let close = view.play_to_client_typed::<DialogueClose>(
+        PayloadId("dndclasses:dialogue_close".into()),
+        |_, cx| {
+            let host = cx.client_host().map_err(|e| format!("{e:?}"))?;
+            super::client::closed(host);
+            Ok(())
+        },
+    );
+    let choose = view.play_to_server_typed::<DialogueChoose>(
+        PayloadId("dndclasses:dialogue_choose".into()),
+        |value, cx| {
+            let player = cx.player().map_err(|e| format!("{e:?}"))?.uuid();
+            let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
+            super::manager::choose(host, player, value.index.0);
+            Ok(())
+        },
+    );
     let _ = OPEN.set(open);
     let _ = CLOSE.set(close);
     let _ = CHOOSE.set(choose);
@@ -74,7 +83,11 @@ mod tests {
 
     #[test]
     fn texts_round_trip() {
-        let t = util::tr("dialogue.dndclasses.option.offer", vec![util::lit("Trouble")]).color(Color::Gold);
+        let t = util::tr(
+            "dialogue.dndclasses.option.offer",
+            vec![util::lit("Trouble")],
+        )
+        .color(Color::Gold);
         let back = text_in(&text_out(&t));
         assert_eq!(back.style.color.as_deref(), Some("gold"));
         assert_eq!(text_in("not json").plain(), "not json");

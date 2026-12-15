@@ -8,9 +8,9 @@
 use std::sync::OnceLock;
 
 use mod_api::{
-    AttachmentCodec, AttachmentError, AttachmentType, Compound, EquipmentSlot, GetEnchantmentLevelEvent, Hand,
-    Holder, HostSide, Identifier, InteractionResult, ItemKey, ItemPart, ItemStack, ServerHost, Tag, Text,
-    TooltipEvent, UseItemEvent,
+    AttachmentCodec, AttachmentError, AttachmentType, Compound, EquipmentSlot,
+    GetEnchantmentLevelEvent, Hand, Holder, HostSide, Identifier, InteractionResult, ItemKey,
+    ItemPart, ItemStack, ServerHost, Tag, Text, TooltipEvent, UseItemEvent,
 };
 
 use super::{armor, stack};
@@ -60,7 +60,10 @@ pub static SLING_DAMAGE: AttachmentType<f32> = AttachmentType {
     namespace: "dndclasses",
     name: "sling_damage",
     default: || HALFLING_SLING_DAMAGE,
-    codec: Some(AttachmentCodec { encode: encode_damage, decode: decode_damage }),
+    codec: Some(AttachmentCodec {
+        encode: encode_damage,
+        decode: decode_damage,
+    }),
     copy_on_death: false,
     sync: false,
 };
@@ -68,7 +71,9 @@ pub static SLING_DAMAGE: AttachmentType<f32> = AttachmentType {
 /// The multiplier for a player's melee blow with `weapon` on an entity of type `kind`
 /// (Java `RacialGear.modifyDealtDamage`).
 pub fn melee_multiplier(host: &mut dyn ServerHost, weapon: &ItemStack, kind: &str) -> f32 {
-    if stack::is(host, weapon, DWARVEN_WARAXE) && host.entity_type_in_tag(kind, "dndclasses:goblins") {
+    if stack::is(host, weapon, DWARVEN_WARAXE)
+        && host.entity_type_in_tag(kind, "dndclasses:goblins")
+    {
         WARAXE_GOBLIN_MULTIPLIER
     } else {
         1.0
@@ -82,24 +87,32 @@ pub fn get_enchantment_level(event: &mut GetEnchantmentLevelEvent<'_>) {
     if event.stack.item() != *key {
         return;
     }
-    let Ok(power) = Identifier::parse("minecraft:power") else { return };
+    let Ok(power) = Identifier::parse("minecraft:power") else {
+        return;
+    };
     if event.target.is_some_and(|t| *t != power) {
         return;
     }
     let level = event.enchantments.level(&power);
-    event.enchantments.set(power, level + LONGBOW_BUILT_IN_POWER);
+    event
+        .enchantments
+        .set(power, level + LONGBOW_BUILT_IN_POWER);
 }
 
 /// Elven Longbow: arrows fly 20% faster (and so hit harder).
 pub fn entity_shoot_bow(host: &mut dyn ServerHost, player: u128, projectile: u32) {
     let Some(p) = host.player(player) else { return };
-    let Some(living) = host.living(p.entity()) else { return };
+    let Some(living) = host.living(p.entity()) else {
+        return;
+    };
     let hand = living.used_item_hand(host).unwrap_or(Hand::Main);
     let bow = living.hand_item(host, hand);
     if !bow.is_some_and(|b| stack::is(host, &b, ELVEN_LONGBOW)) {
         return;
     }
-    let Some(arrow) = host.entity(projectile) else { return };
+    let Some(arrow) = host.entity(projectile) else {
+        return;
+    };
     if let Some(v) = arrow.velocity(host) {
         arrow.set_velocity(host, v.map(|c| c * LONGBOW_ARROW_SPEED));
     }
@@ -107,7 +120,10 @@ pub fn entity_shoot_bow(host: &mut dyn ServerHost, player: u128, projectile: u32
 
 /// The first cobblestone: offhand, then the inventory (Java `SlingItems.findAmmo`). The slot is the
 /// player inventory index; `None` for the offhand.
-fn find_ammo(host: &mut dyn ServerHost, player: mod_api::PlayerRef) -> Option<(Option<u32>, ItemStack)> {
+fn find_ammo(
+    host: &mut dyn ServerHost,
+    player: mod_api::PlayerRef,
+) -> Option<(Option<u32>, ItemStack)> {
     let living = host.living(player.entity())?;
     if let Some(off) = living.hand_item(host, Hand::Off)
         && stack::is(host, &off, "minecraft:cobblestone")
@@ -123,23 +139,44 @@ fn find_ammo(host: &mut dyn ServerHost, player: mod_api::PlayerRef) -> Option<(O
 
 /// Slings a stone doing `damage`, then puts the sling on a `cooldown`-tick cooldown (Java
 /// `SlingItems.sling`).
-pub fn sling(host: HostSide, event: &UseItemEvent<'_>, damage: f32, cooldown: i32) -> Option<InteractionResult> {
-    let HostSide::Server(host) = host else { return Some(InteractionResult::Success) };
+pub fn sling(
+    host: HostSide,
+    event: &UseItemEvent<'_>,
+    damage: f32,
+    cooldown: i32,
+) -> Option<InteractionResult> {
+    let HostSide::Server(host) = host else {
+        return Some(InteractionResult::Success);
+    };
     let player = host.player(event.player)?;
     let creative = player.abilities(host).is_some_and(|a| a.instabuild);
     let ammo = find_ammo(host, player);
     if ammo.is_none() && !creative {
-        let line = super::colored(Text::translate("item.dndclasses.halfling_sling.no_ammo", vec![]), "gray");
+        let line = super::colored(
+            Text::translate("item.dndclasses.halfling_sling.no_ammo", vec![]),
+            "gray",
+        );
         let _ = player.action_bar(host, line);
         return Some(InteractionResult::Fail);
     }
     let entity = player.entity();
-    let (Some(level), Some(eye), Some(look)) = (entity.level(host), entity.eye_position(host), entity.view_vector(host)) else {
+    let (Some(level), Some(eye), Some(look)) = (
+        entity.level(host),
+        entity.eye_position(host),
+        entity.view_vector(host),
+    ) else {
         return Some(InteractionResult::Fail);
     };
     let pos = entity.position(host).unwrap_or(eye);
     // TODO(horizon-api): vanilla's 1/(rand*0.4+0.8) pitch jitter needs the level random here.
-    level.play_sound(host, "minecraft:entity.snowball.throw", pos, mod_api::SoundSource::Players, 0.6, 0.6);
+    level.play_sound(
+        host,
+        "minecraft:entity.snowball.throw",
+        pos,
+        mod_api::SoundSource::Players,
+        0.6,
+        0.6,
+    );
 
     // Java `setVelocity(user, pitch, yaw, 0, SPEED, 1.0)`: along the look, plus the thrower's motion.
     let own = entity.velocity(host).unwrap_or([0.0; 3]);
@@ -157,7 +194,10 @@ pub fn sling(host: HostSide, event: &UseItemEvent<'_>, damage: f32, cooldown: i3
     let mut owner = Compound::new();
     stack::put_uuid(&mut owner, "Owner", player.uuid());
     nbt.extend(owner);
-    let dimension = player.dimension(host).map(|d| d.to_string()).unwrap_or_default();
+    let dimension = player
+        .dimension(host)
+        .map(|d| d.to_string())
+        .unwrap_or_default();
     let spawn = [eye[0], eye[1] - 0.1, eye[2]];
     if let Some(id) = host.summon(&dimension, SLING_STONE, spawn, nbt) {
         let _ = SLING_DAMAGE.set(host, Holder::Entity(id), damage);
@@ -178,7 +218,11 @@ pub fn sling(host: HostSide, event: &UseItemEvent<'_>, damage: f32, cooldown: i3
             }
         }
         if let Some(living) = host.living(entity) {
-            let slot = if event.hand == Hand::Main { EquipmentSlot::MainHand } else { EquipmentSlot::OffHand };
+            let slot = if event.hand == Hand::Main {
+                EquipmentSlot::MainHand
+            } else {
+                EquipmentSlot::OffHand
+            };
             living.hurt_and_break(host, slot, 1);
         }
     }
@@ -239,5 +283,11 @@ pub fn register(r: &mut dyn mod_api::Registrar) {
     let halfling = r.item_key(HALFLING_SLING);
     r.item_part(halfling, HalflingSling);
     let kobold = r.item_key(KOBOLD_SLING);
-    r.item_part(kobold, Sling { damage: KOBOLD_SLING_DAMAGE, cooldown: KOBOLD_SLING_COOLDOWN });
+    r.item_part(
+        kobold,
+        Sling {
+            damage: KOBOLD_SLING_DAMAGE,
+            cooldown: KOBOLD_SLING_COOLDOWN,
+        },
+    );
 }

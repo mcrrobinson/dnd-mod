@@ -63,7 +63,18 @@ impl SkillNode {
         row: i32,
         requires: &[&str],
     ) -> Self {
-        Self::new(id, name, description, icon, Kind::Active, mana_cost, point_cost, col, row, requires)
+        Self::new(
+            id,
+            name,
+            description,
+            icon,
+            Kind::Active,
+            mana_cost,
+            point_cost,
+            col,
+            row,
+            requires,
+        )
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -77,7 +88,18 @@ impl SkillNode {
         row: i32,
         requires: &[&str],
     ) -> Self {
-        Self::new(id, name, description, icon, Kind::Passive, 0, point_cost, col, row, requires)
+        Self::new(
+            id,
+            name,
+            description,
+            icon,
+            Kind::Passive,
+            0,
+            point_cost,
+            col,
+            row,
+            requires,
+        )
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -153,8 +175,9 @@ pub struct Subclass {
 
 impl Subclass {
     pub fn info(&self) -> crate::systems::class_info::SubclassInfo {
-        crate::systems::class_info::subclass(&self.id).cloned().unwrap_or_else(|| {
-            crate::systems::class_info::SubclassInfo {
+        crate::systems::class_info::subclass(&self.id)
+            .cloned()
+            .unwrap_or_else(|| crate::systems::class_info::SubclassInfo {
                 id: self.id.clone(),
                 name: self.id.clone(),
                 title: String::new(),
@@ -162,8 +185,7 @@ impl Subclass {
                 feature_name: String::new(),
                 feature_description: String::new(),
                 feature_ready: false,
-            }
-        })
+            })
     }
 }
 
@@ -205,28 +227,51 @@ pub fn insert(class: DndClass, nodes: Vec<SkillNode>, subclass_ids: &[&str], ran
         }
     }
     for node in &nodes {
-        if index.nodes.insert(node.id.clone(), (class, node.clone())).is_some() {
+        if index
+            .nodes
+            .insert(node.id.clone(), (class, node.clone()))
+            .is_some()
+        {
             panic!("Duplicate skill id {}", node.id);
         }
     }
     for r in ranks {
-        assert!(index.nodes.contains_key(r.skill()), "Ranks declared for unknown skill {}", r.skill());
+        assert!(
+            index.nodes.contains_key(r.skill()),
+            "Ranks declared for unknown skill {}",
+            r.skill()
+        );
         if let Err(e) = r.validate() {
             panic!("{e}");
         }
-        assert!(index.ranks.insert(r.skill().to_owned(), Arc::new(r.clone())).is_none(), "Ranks declared twice for {}", r.skill());
+        assert!(
+            index
+                .ranks
+                .insert(r.skill().to_owned(), Arc::new(r.clone()))
+                .is_none(),
+            "Ranks declared twice for {}",
+            r.skill()
+        );
     }
     let subclasses = match build_subclasses(class, &nodes, subclass_ids) {
         Ok(s) => s,
         Err(e) => panic!("{e}"),
     };
-    index.trees.insert(class, Arc::new(Tree { nodes, subclasses }));
+    index
+        .trees
+        .insert(class, Arc::new(Tree { nodes, subclasses }));
 }
 
 /// Works out each subclass's nodes from the tree's shape: its column, plus any middle-column node
 /// that only hangs off that column. A middle node that only needs the root is shared.
-pub fn build_subclasses(class: DndClass, nodes: &[SkillNode], ids: &[&str]) -> Result<Vec<Subclass>, String> {
-    let Some(root) = nodes.first() else { return Ok(Vec::new()) };
+pub fn build_subclasses(
+    class: DndClass,
+    nodes: &[SkillNode],
+    ids: &[&str],
+) -> Result<Vec<Subclass>, String> {
+    let Some(root) = nodes.first() else {
+        return Ok(Vec::new());
+    };
     if ids.len() != 2 {
         return Err(format!("{class:?} needs exactly 2 subclasses, has {ids:?}"));
     }
@@ -236,7 +281,9 @@ pub fn build_subclasses(class: DndClass, nodes: &[SkillNode], ids: &[&str]) -> R
     for (i, col) in [2, 0].into_iter().enumerate() {
         let id = ids[i];
         if !id.starts_with(prefix) {
-            return Err(format!("Subclass {id} should start with its class's skill prefix"));
+            return Err(format!(
+                "Subclass {id} should start with its class's skill prefix"
+            ));
         }
         let firsts: Vec<&SkillNode> = nodes
             .iter()
@@ -246,8 +293,11 @@ pub fn build_subclasses(class: DndClass, nodes: &[SkillNode], ids: &[&str]) -> R
             return Err(format!("{id} needs one first (row 3) node in column {col}"));
         }
         let dabble = firsts[0].id.clone();
-        let mut branch: Vec<String> =
-            nodes.iter().filter(|n| n.col == col && !n.is_root() && n.row != 0).map(|n| n.id.clone()).collect();
+        let mut branch: Vec<String> = nodes
+            .iter()
+            .filter(|n| n.col == col && !n.is_root() && n.row != 0)
+            .map(|n| n.id.clone())
+            .collect();
         let mut grew = true;
         while grew {
             grew = false;
@@ -268,10 +318,17 @@ pub fn build_subclasses(class: DndClass, nodes: &[SkillNode], ids: &[&str]) -> R
                 return Err(format!("{node_id} is in both of {class:?}'s subclasses"));
             }
         }
-        subclasses.push(Subclass { id: id.to_owned(), class, col, dabble, nodes: branch.into_iter().collect() });
+        subclasses.push(Subclass {
+            id: id.to_owned(),
+            class,
+            col,
+            dabble,
+            nodes: branch.into_iter().collect(),
+        });
     }
     for node in nodes {
-        let branch_node = claimed.contains(&node.id) || subclasses.iter().any(|s| s.dabble == node.id);
+        let branch_node =
+            claimed.contains(&node.id) || subclasses.iter().any(|s| s.dabble == node.id);
         if !node.is_root() && node.row != 0 && !branch_node && node.requires != [root.id.clone()] {
             return Err(format!(
                 "{} is in neither of {class:?}'s subclasses and isn't a shared node off the root",
@@ -309,12 +366,24 @@ pub fn subclasses(class: DndClass) -> Vec<Subclass> {
 }
 
 pub fn subclass(id: &str) -> Option<Subclass> {
-    read(|i| i.trees.values().flat_map(|t| t.subclasses.iter()).find(|s| s.id == id).cloned())
+    read(|i| {
+        i.trees
+            .values()
+            .flat_map(|t| t.subclasses.iter())
+            .find(|s| s.id == id)
+            .cloned()
+    })
 }
 
 /// The subclass that alone can unlock this node, or `None` if anyone can.
 pub fn subclass_of(node_id: &str) -> Option<Subclass> {
-    read(|i| i.trees.values().flat_map(|t| t.subclasses.iter()).find(|s| s.nodes.contains(node_id)).cloned())
+    read(|i| {
+        i.trees
+            .values()
+            .flat_map(|t| t.subclasses.iter())
+            .find(|s| s.nodes.contains(node_id))
+            .cloned()
+    })
 }
 
 /// A node in neither branch that still needs some subclass: the middle column off the root.
@@ -360,7 +429,8 @@ pub(crate) mod tests {
 
     #[test]
     fn subclasses_from_shape() {
-        let subs = build_subclasses(DndClass::None, &sample_nodes(), &["t.right", "t.left"]).unwrap();
+        let subs =
+            build_subclasses(DndClass::None, &sample_nodes(), &["t.right", "t.left"]).unwrap();
         assert_eq!(subs[0].dabble, "t.a1");
         assert_eq!(subs[0].nodes, ["t.a2".to_owned(), "t.a3".to_owned()].into());
         assert_eq!(subs[1].col, 0);

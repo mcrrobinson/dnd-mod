@@ -182,11 +182,17 @@ fn path(name: &str) -> &str {
 }
 
 pub fn is_air(name: &str) -> bool {
-    matches!(name, "minecraft:air" | "minecraft:cave_air" | "minecraft:void_air")
+    matches!(
+        name,
+        "minecraft:air" | "minecraft:cave_air" | "minecraft:void_air"
+    )
 }
 
 fn liquid(name: &str) -> bool {
-    matches!(name, "minecraft:water" | "minecraft:lava" | "minecraft:bubble_column")
+    matches!(
+        name,
+        "minecraft:water" | "minecraft:lava" | "minecraft:bubble_column"
+    )
 }
 
 fn replaceable(name: &str) -> bool {
@@ -384,7 +390,13 @@ fn crop(name: &str) -> bool {
     let p = path(name);
     matches!(
         p,
-        "wheat" | "carrots" | "potatoes" | "beetroots" | "torchflower_crop" | "pitcher_crop" | "sweet_berry_bush"
+        "wheat"
+            | "carrots"
+            | "potatoes"
+            | "beetroots"
+            | "torchflower_crop"
+            | "pitcher_crop"
+            | "sweet_berry_bush"
     ) || p.ends_with("_stem") && !log(name)
         || p.ends_with("_crop")
         || p.ends_with("_crops")
@@ -436,7 +448,8 @@ fn lantern(name: &str) -> bool {
 
 fn glass(name: &str) -> bool {
     let p = path(name);
-    name.starts_with("minecraft:") && (p == "glass" || p.ends_with("stained_glass") || p.ends_with("glass_pane"))
+    name.starts_with("minecraft:")
+        && (p == "glass" || p.ends_with("stained_glass") || p.ends_with("glass_pane"))
 }
 
 fn door(name: &str) -> bool {
@@ -482,7 +495,11 @@ pub fn slab_candidates(name: &str) -> Vec<String> {
         out.push(format!("{ns}:{b}_slab"));
     }
     if let Some(b) = p.strip_suffix("bricks").or_else(|| p.strip_suffix("tiles")) {
-        let tail = if p.ends_with("bricks") { "brick" } else { "tile" };
+        let tail = if p.ends_with("bricks") {
+            "brick"
+        } else {
+            "tile"
+        };
         out.push(format!("{ns}:{b}{tail}_slab"));
     }
     out.push(format!("{ns}:{p}_slab"));
@@ -554,7 +571,13 @@ pub struct Withering<'a> {
 
 impl<'a> Withering<'a> {
     /// `start` is the start's chunk (its `ChunkPos.toLong` salts every roll); `bbox` the start's box.
-    pub fn new(r: &'a mut dyn Region, start: [i32; 2], bbox: BBox, pieces: &'a [PieceBox], level: Level) -> Self {
+    pub fn new(
+        r: &'a mut dyn Region,
+        start: [i32; 2],
+        bbox: BBox,
+        pieces: &'a [PieceBox],
+        level: Level,
+    ) -> Self {
         let chunk = r.chunk_box();
         let min = [
             bbox.min[0].max(chunk.min[0]),
@@ -612,7 +635,9 @@ impl<'a> Withering<'a> {
     /// Whether column x/z is left alone, near the edge of the structure's box.
     fn faded(&self, x: i32, z: i32) -> bool {
         let b = &self.bbox;
-        let edge = (x - b.min[0]).min(b.max[0] - x).min((z - b.min[2]).min(b.max[2] - z));
+        let edge = (x - b.min[0])
+            .min(b.max[0] - x)
+            .min((z - b.min[2]).min(b.max[2] - z));
         self.roll(x, 0, z, 0) >= (edge + 1) as f32 / (FADE + 1) as f32
     }
 
@@ -632,7 +657,8 @@ impl<'a> Withering<'a> {
 
     fn still_fluid(&mut self, pos: Pos, name: &str) -> bool {
         if liquid(name) {
-            return name != "minecraft:bubble_column" && self.r.prop(pos, "level").as_deref() == Some("0");
+            return name != "minecraft:bubble_column"
+                && self.r.prop(pos, "level").as_deref() == Some("0");
         }
         self.r.prop(pos, "waterlogged").as_deref() == Some("true")
     }
@@ -687,7 +713,10 @@ impl<'a> Withering<'a> {
     }
 
     fn layers(&mut self, pos: Pos) -> i32 {
-        self.r.prop(pos, "layers").and_then(|l| l.parse().ok()).unwrap_or(1)
+        self.r
+            .prop(pos, "layers")
+            .and_then(|l| l.parse().ok())
+            .unwrap_or(1)
     }
 
     fn cell(&mut self, pos: Pos, name: String) -> Cell {
@@ -727,7 +756,9 @@ impl<'a> Withering<'a> {
 
     fn wither_block(&mut self, pos: Pos) {
         let name = self.r.name(pos);
-        if matches!(path(&name), "beehive" | "bee_nest") && self.r.prop(pos, "honey_level").as_deref() != Some("0") {
+        if matches!(path(&name), "beehive" | "bee_nest")
+            && self.r.prop(pos, "honey_level").as_deref() != Some("0")
+        {
             // A fresh hive: no honey (its bees went as the pieces wrote it).
             self.r.put_prop(pos, "honey_level", "0");
             return;
@@ -787,7 +818,10 @@ impl<'a> Withering<'a> {
         }
         if matches!(
             name,
-            "minecraft:dirt" | "minecraft:coarse_dirt" | "minecraft:dirt_path" | "minecraft:farmland"
+            "minecraft:dirt"
+                | "minecraft:coarse_dirt"
+                | "minecraft:dirt_path"
+                | "minecraft:farmland"
         ) {
             let open = self.open([x, y + 1, z]);
             if open && l.regrowth > 0.0 && patches(self.salt, x, z, 5, 3) < l.regrowth {
@@ -835,7 +869,11 @@ impl<'a> Withering<'a> {
             });
         }
         if leaves(name) {
-            return if roll < l.leaves_kept { Change::Keep } else { set(empty) };
+            return if roll < l.leaves_kept {
+                Change::Keep
+            } else {
+                set(empty)
+            };
         }
         if matches!(name, "minecraft:fire" | "minecraft:soul_fire") {
             return set("minecraft:air");
@@ -861,8 +899,10 @@ impl<'a> Withering<'a> {
             });
         }
         // Lights.
-        if matches!(p.as_str(), "torch" | "wall_torch" | "soul_torch" | "soul_wall_torch")
-            && name.starts_with("minecraft:")
+        if matches!(
+            p.as_str(),
+            "torch" | "wall_torch" | "soul_torch" | "soul_wall_torch"
+        ) && name.starts_with("minecraft:")
         {
             return if roll < l.torches_kept {
                 Change::Keep
@@ -900,7 +940,9 @@ impl<'a> Withering<'a> {
             if roll < l.carpets_gone {
                 return set("minecraft:air");
             }
-            let dye = DYES.iter().find(|d| name == format!("minecraft:{d}_carpet"));
+            let dye = DYES
+                .iter()
+                .find(|d| name == format!("minecraft:{d}_carpet"));
             if let Some(dye) = dye
                 && roll < l.carpets_gone + l.carpets_tattered
             {
@@ -922,7 +964,11 @@ impl<'a> Withering<'a> {
         }
         let wear = self.roll(x, y, z, 10);
         if wear < l.cracked + l.mossy {
-            let worn = if wear < l.cracked { cracked(name) } else { mossy(name) };
+            let worn = if wear < l.cracked {
+                cracked(name)
+            } else {
+                mossy(name)
+            };
             if let Some(worn) = worn {
                 return set(worn);
             }
@@ -979,7 +1025,11 @@ impl<'a> Withering<'a> {
                         continue;
                     }
                     let name = self.r.name(at);
-                    let chance = if dy == 2 { LINTEL_FALLS } else { LINTEL_TOP_FALLS };
+                    let chance = if dy == 2 {
+                        LINTEL_FALLS
+                    } else {
+                        LINTEL_TOP_FALLS
+                    };
                     if self.knockable(at, &name) && self.roll(at[0], at[1], at[2], 71) < chance {
                         let cell = self.cell(at, name);
                         self.air(at);
@@ -1054,7 +1104,8 @@ impl<'a> Withering<'a> {
                 y = b.max[1] - (h * 3.0) as i32;
             }
         }
-        let radius = self.p.breach_min + (self.p.breach_max - self.p.breach_min) * self.roll(index, j, 5, 64);
+        let radius = self.p.breach_min
+            + (self.p.breach_max - self.p.breach_min) * self.roll(index, j, 5, 64);
         self.planned.push(Breach {
             piece: index as usize,
             x,
@@ -1082,7 +1133,8 @@ impl<'a> Withering<'a> {
                     }
                     // Ragged: each block's own reach, between 0.75 and 1.25 of the radius.
                     let d = f64::from(dx * dx + dy * dy + dz * dz).sqrt();
-                    if d > f64::from(radius * (0.75 + 0.5 * self.roll(pos[0], pos[1], pos[2], 13))) {
+                    if d > f64::from(radius * (0.75 + 0.5 * self.roll(pos[0], pos[1], pos[2], 13)))
+                    {
                         continue;
                     }
                     let name = self.r.name(pos);
@@ -1101,8 +1153,10 @@ impl<'a> Withering<'a> {
     /// Hole `j` of piece `index`: a ragged shaft down through its roof and floors, taking the top block of each of
     /// the first `HOLE_FLOORS` floors in each column, and half the time the one under it too.
     fn hole(&mut self, b: &BBox, index: i32, j: i32) {
-        let cx = b.min[0] + 1 + (self.roll(index, j, 6, 66) * (size(b, 0) - 2).max(1) as f32) as i32;
-        let cz = b.min[2] + 1 + (self.roll(index, j, 7, 66) * (size(b, 2) - 2).max(1) as f32) as i32;
+        let cx =
+            b.min[0] + 1 + (self.roll(index, j, 6, 66) * (size(b, 0) - 2).max(1) as f32) as i32;
+        let cz =
+            b.min[2] + 1 + (self.roll(index, j, 7, 66) * (size(b, 2) - 2).max(1) as f32) as i32;
         let radius = 1.0 + 1.5 * self.roll(index, j, 8, 66);
         let r = (radius * 1.3).ceil() as i32;
         if !self.near_chunk(cx, cz, r) {
@@ -1114,7 +1168,9 @@ impl<'a> Withering<'a> {
         for x in cx - r..=cx + r {
             for z in cz - r..=cz + r {
                 let d = f64::from((x - cx) * (x - cx) + (z - cz) * (z - cz)).sqrt();
-                if !self.chunk.contains([x, top, z]) || d > f64::from(radius * (0.7 + 0.6 * self.roll(x, 0, z, 67))) {
+                if !self.chunk.contains([x, top, z])
+                    || d > f64::from(radius * (0.7 + 0.6 * self.roll(x, 0, z, 67)))
+                {
                     continue;
                 }
                 let mut floors = 0;
@@ -1225,7 +1281,10 @@ impl<'a> Withering<'a> {
         }
         if stony(&cell.name) && roll < 0.85 {
             let layers = 1 + (roll * 10.0) as i32 % 3 + if heap { 2 } else { 0 };
-            return Some((COLLAPSED_RUBBLE.into(), vec![("layers", layers.to_string())]));
+            return Some((
+                COLLAPSED_RUBBLE.into(),
+                vec![("layers", layers.to_string())],
+            ));
         }
         cell.solid.then(|| laid(&cell.name))
     }
@@ -1240,7 +1299,11 @@ impl<'a> Withering<'a> {
             let index = i + 1;
             let b = piece.bbox;
             let c = self.chunk;
-            if b.max[0] < c.min[0] || b.min[0] > c.max[0] || b.max[2] < c.min[2] || b.min[2] > c.max[2] {
+            if b.max[0] < c.min[0]
+                || b.min[0] > c.max[0]
+                || b.max[2] < c.min[2]
+                || b.min[2] > c.max[2]
+            {
                 continue;
             }
             let breaches: Vec<Breach> = self
@@ -1343,7 +1406,10 @@ impl<'a> Withering<'a> {
             lo.max(b.min[1] + 2 + i32::from(self.roll(x, 0, z, 81) < 0.5))
         } else if shadow != i32::MAX {
             lo.max(shadow + 1)
-        } else if ceiling && (self.roll(x, 0, z, 82) < sag || caved > 0.0 && patches(self.salt, x, z, 4, 83) < caved) {
+        } else if ceiling
+            && (self.roll(x, 0, z, 82) < sag
+                || caved > 0.0 && patches(self.salt, x, z, 4, 83) < caved)
+        {
             lo
         } else {
             return;
@@ -1373,9 +1439,15 @@ impl<'a> Withering<'a> {
         }
         let at = |i: usize| -> Pos {
             let i = i as i32;
-            [min[0] + i % sx, min[1] + i / (sx * sz), min[2] + i / sx % sz]
+            [
+                min[0] + i % sx,
+                min[1] + i / (sx * sz),
+                min[2] + i / sx % sz,
+            ]
         };
-        let idx = |p: Pos| -> usize { (((p[1] - min[1]) * sz + (p[2] - min[2])) * sx + (p[0] - min[0])) as usize };
+        let idx = |p: Pos| -> usize {
+            (((p[1] - min[1]) * sz + (p[2] - min[2])) * sx + (p[0] - min[0])) as usize
+        };
         let mut seen = vec![false; (sx * sy * sz) as usize];
         let mut fallen = Vec::new();
         let mut queue = Vec::new();
@@ -1462,7 +1534,10 @@ impl<'a> Withering<'a> {
             return;
         }
         let mut i = 0;
-        while i < RUBBLE_FALL && pos[1] > self.chunk.min[1] && clear(&self.r.name([pos[0], pos[1] - 1, pos[2]])) {
+        while i < RUBBLE_FALL
+            && pos[1] > self.chunk.min[1]
+            && clear(&self.r.name([pos[0], pos[1] - 1, pos[2]]))
+        {
             pos[1] -= 1;
             i += 1;
         }
@@ -1476,7 +1551,10 @@ impl<'a> Withering<'a> {
             return;
         }
         let slab = self.slab(&cell.name);
-        if heap && slab.as_deref() == Some(below.as_str()) && self.r.prop(down, "type").as_deref() == Some("bottom") {
+        if heap
+            && slab.as_deref() == Some(below.as_str())
+            && self.r.prop(down, "type").as_deref() == Some("bottom")
+        {
             self.r.put_prop(down, "type", "double");
             self.counts[0] += 1;
             return;
@@ -1568,7 +1646,11 @@ impl<'a> Withering<'a> {
             }
             let hanging = above_vine && self.r.prop(up, side).as_deref() == Some("true");
             let roll = self.roll(x, y, z, 22 + horizontal);
-            if if hanging { roll < 0.75 } else { roll < self.p.vines } {
+            if if hanging {
+                roll < 0.75
+            } else {
+                roll < self.p.vines
+            } {
                 faces.push((side, "true"));
             }
         }
@@ -1577,7 +1659,10 @@ impl<'a> Withering<'a> {
             return;
         }
         let down = [x, y - 1, z];
-        if self.p.floor_moss > 0.0 && self.chunk.contains(down) && self.roll(x, y, z, 26) < self.p.floor_moss {
+        if self.p.floor_moss > 0.0
+            && self.chunk.contains(down)
+            && self.roll(x, y, z, 26) < self.p.floor_moss
+        {
             let floor = self.r.name(down);
             if self.built(down, &floor) && self.solid_top(down) {
                 self.set(pos, "minecraft:moss_carpet", &[]);
@@ -1614,7 +1699,9 @@ fn wall_damage(b: &BBox, breaches: &[Breach]) -> f32 {
     let mut total = 0;
     for x in b.min[0]..=b.max[0] {
         for z in b.min[2]..=b.max[2] {
-            let edge = (x - b.min[0]).min(b.max[0] - x).min((z - b.min[2]).min(b.max[2] - z));
+            let edge = (x - b.min[0])
+                .min(b.max[0] - x)
+                .min((z - b.min[2]).min(b.max[2] - z));
             if edge >= WALL_BAND {
                 continue;
             }
@@ -1627,7 +1714,11 @@ fn wall_damage(b: &BBox, breaches: &[Breach]) -> f32 {
             }
         }
     }
-    if total == 0 { 0.0 } else { covered as f32 / total as f32 }
+    if total == 0 {
+        0.0
+    } else {
+        covered as f32 / total as f32
+    }
 }
 
 // ---- the piece ------------------------------------------------------------------------------------------------
@@ -1748,7 +1839,9 @@ mod tests {
             self.chunk
         }
         fn name(&mut self, pos: Pos) -> String {
-            self.blocks.get(&pos).map_or("minecraft:air".into(), |b| b.0.clone())
+            self.blocks
+                .get(&pos)
+                .map_or("minecraft:air".into(), |b| b.0.clone())
         }
         fn prop(&mut self, pos: Pos, key: &str) -> Option<String> {
             self.blocks
@@ -1760,13 +1853,20 @@ mod tests {
         }
         fn solid(&mut self, pos: Pos) -> bool {
             let n = self.name(pos);
-            !is_air(&n) && !replaceable(&n) && !n.ends_with("_slab") && !n.ends_with("_door") && n != COLLAPSED_RUBBLE
+            !is_air(&n)
+                && !replaceable(&n)
+                && !n.ends_with("_slab")
+                && !n.ends_with("_door")
+                && n != COLLAPSED_RUBBLE
         }
         fn put(&mut self, pos: Pos, name: &str, props: &[(&str, &str)]) -> bool {
             if is_air(name) {
                 self.blocks.remove(&pos);
             } else {
-                let props = props.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+                let props = props
+                    .iter()
+                    .map(|(k, v)| (k.to_string(), v.to_string()))
+                    .collect();
                 self.blocks.insert(pos, (name.into(), props));
             }
             true
@@ -1789,7 +1889,8 @@ mod tests {
         g.fill([3, 5, 3], [12, 10, 12], "minecraft:stone_bricks");
         g.fill([4, 5, 4], [11, 9, 11], "minecraft:air");
         g.blocks.retain(|_, b| b.0 != "minecraft:air");
-        g.blocks.insert([7, 5, 7], ("minecraft:gold_block".into(), Vec::new()));
+        g.blocks
+            .insert([7, 5, 7], ("minecraft:gold_block".into(), Vec::new()));
         g
     }
 
@@ -1798,7 +1899,13 @@ mod tests {
             bbox: BBox::new([3, 5, 3], [12, 10, 12]),
             own_ruin: false,
         }];
-        let mut w = Withering::new(g, [0, 0], BBox::new([-20, 0, -20], [35, 12, 35]), &pieces, level);
+        let mut w = Withering::new(
+            g,
+            [0, 0],
+            BBox::new([-20, 0, -20], [35, 12, 35]),
+            &pieces,
+            level,
+        );
         w.run();
         w.counts
     }
@@ -1842,10 +1949,20 @@ mod tests {
 
     #[test]
     fn slab_names() {
-        assert!(slab_candidates("minecraft:stone_bricks").contains(&"minecraft:stone_brick_slab".to_string()));
-        assert!(slab_candidates("minecraft:oak_planks").contains(&"minecraft:oak_slab".to_string()));
-        assert!(slab_candidates("minecraft:cobblestone_stairs").contains(&"minecraft:cobblestone_slab".to_string()));
-        assert!(slab_candidates("dndclasses:thatch").contains(&"dndclasses:thatch_slab".to_string()));
+        assert!(
+            slab_candidates("minecraft:stone_bricks")
+                .contains(&"minecraft:stone_brick_slab".to_string())
+        );
+        assert!(
+            slab_candidates("minecraft:oak_planks").contains(&"minecraft:oak_slab".to_string())
+        );
+        assert!(
+            slab_candidates("minecraft:cobblestone_stairs")
+                .contains(&"minecraft:cobblestone_slab".to_string())
+        );
+        assert!(
+            slab_candidates("dndclasses:thatch").contains(&"dndclasses:thatch_slab".to_string())
+        );
     }
 
     #[test]
@@ -1854,7 +1971,10 @@ mod tests {
             [2, -3],
             &[
                 ("a", BBox::new([0, 60, 0], [10, 70, 10])),
-                ("cogsdeep_observatory", BBox::new([20, 60, 20], [30, 90, 30])),
+                (
+                    "cogsdeep_observatory",
+                    BBox::new([20, 60, 20], [30, 90, 30]),
+                ),
             ],
         )
         .unwrap();
@@ -1867,7 +1987,11 @@ mod tests {
 
     #[test]
     fn names() {
-        assert!(natural("minecraft:deepslate") && natural("minecraft:oak_log") && !natural("minecraft:stone_bricks"));
+        assert!(
+            natural("minecraft:deepslate")
+                && natural("minecraft:oak_log")
+                && !natural("minecraft:stone_bricks")
+        );
         assert!(has_block_entity("minecraft:chest") && has_block_entity("minecraft:oak_sign"));
         assert!(!has_block_entity("minecraft:stone_bricks"));
         assert!(crop("minecraft:wheat") && !crop("minecraft:crimson_stem"));

@@ -6,9 +6,9 @@ use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex, OnceLock};
 
 use mod_api::{
-    ActiveEffect, BlockState, EntityInsideEvent, EntityWrite, InsideEffect, InteractionResult, LevelHost,
-    LevelRandomHost, LevelRef, ParticleKey, ParticleOptions, ServerHost, SoundSource, StateForPlacementEvent,
-    UseWithoutItemEvent,
+    ActiveEffect, BlockState, EntityInsideEvent, EntityWrite, InsideEffect, InteractionResult,
+    LevelHost, LevelRandomHost, LevelRef, ParticleKey, ParticleOptions, ServerHost, SoundSource,
+    StateForPlacementEvent, UseWithoutItemEvent,
 };
 
 use super::{dir_name, horizontal_facing, offset, parse_dir, prop, with};
@@ -36,7 +36,8 @@ pub const GOBLIN_WARRIOR: &str = "dndclasses:goblin_warrior";
 
 static NOTE: OnceLock<ParticleKey> = OnceLock::new();
 /// Last rally per drum, `dimension@x,y,z` -> game time (Java `WarDrumBlock.LAST_RALLY`, not saved).
-static LAST_RALLY: LazyLock<Mutex<HashMap<String, i64>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static LAST_RALLY: LazyLock<Mutex<HashMap<String, i64>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 
 pub fn register(r: &mut dyn mod_api::Registrar) {
     let _ = NOTE.set(r.particle_key("minecraft:note"));
@@ -55,12 +56,29 @@ pub fn rally_ready(last: Option<i64>, now: i64) -> bool {
 /// to every orc and half-orc player within 16 blocks. Returns how many were rallied.
 pub fn beat(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], drummer: u128) -> usize {
     let centre = super::centre(pos);
-    level.play_sound(host, "minecraft:block.note_block.basedrum", centre, SoundSource::Blocks, 3.0, 0.5);
+    level.play_sound(
+        host,
+        "minecraft:block.note_block.basedrum",
+        centre,
+        SoundSource::Blocks,
+        3.0,
+        0.5,
+    );
     if let Some(note) = NOTE.get() {
         let at = [centre[0], pos[1] as f64 + 1.2, centre[2]];
-        level.send_particles(host, &ParticleOptions::simple(*note), None, at, [0.0; 3], 0.0, 1);
+        level.send_particles(
+            host,
+            &ParticleOptions::simple(*note),
+            None,
+            at,
+            [0.0; 3],
+            0.0,
+            1,
+        );
     }
-    let Some(dimension) = level.dimension().id(host) else { return 0 };
+    let Some(dimension) = level.dimension().id(host) else {
+        return 0;
+    };
     let now = level.game_time(host).unwrap_or(0);
     let key = format!("{dimension}@{},{},{}", pos[0], pos[1], pos[2]);
     {
@@ -75,29 +93,46 @@ pub fn beat(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], drummer: 
     let strength = host.effect_key("minecraft:strength");
     let mut rallied = 0;
     for entity in level.entities_in(host, min, max).unwrap_or_default() {
-        let Some(at) = entity.position(host) else { continue };
-        let d2 = (at[0] - centre[0]).powi(2) + (at[1] - centre[1]).powi(2) + (at[2] - centre[2]).powi(2);
+        let Some(at) = entity.position(host) else {
+            continue;
+        };
+        let d2 =
+            (at[0] - centre[0]).powi(2) + (at[1] - centre[1]).powi(2) + (at[2] - centre[2]).powi(2);
         if d2 > RANGE * RANGE {
             continue;
         }
-        let Some(living) = host.living(entity) else { continue };
+        let Some(living) = host.living(entity) else {
+            continue;
+        };
         if !living.alive(host).unwrap_or(false) {
             continue;
         }
         let kind = entity.kind(host).map(|k| k.id(host)).unwrap_or_default();
-        let player = if kind == "minecraft:player" { entity.uuid(host) } else { None };
+        let player = if kind == "minecraft:player" {
+            entity.uuid(host)
+        } else {
+            None
+        };
         let half_orc = player.is_some_and(|uuid| {
-            CHARACTER.get(host, mod_api::Holder::Player(uuid)).is_ok_and(|c| c.race == DndRace::HalfOrc)
+            CHARACTER
+                .get(host, mod_api::Holder::Player(uuid))
+                .is_ok_and(|c| c.race == DndRace::HalfOrc)
         });
         if !ORCS.contains(&kind.as_str()) && !half_orc {
             continue;
         }
         if let Some(strength) = strength {
-            living.add_effect(host, &ActiveEffect::new(strength, RALLY_TICKS, 0, false, true, true));
+            living.add_effect(
+                host,
+                &ActiveEffect::new(strength, RALLY_TICKS, 0, false, true, true),
+            );
         }
         rallied += 1;
         if half_orc && let Some(uuid) = player {
-            let line = colored(mod_api::Text::translate("message.dndclasses.war_drum.rally", vec![]), "dark_red");
+            let line = colored(
+                mod_api::Text::translate("message.dndclasses.war_drum.rally", vec![]),
+                "dark_red",
+            );
             super::action_bar(host, uuid, line);
             // TODO(merge): campaign — `WarDrumBlock.onRally(drummer, rallied)`.
             let _ = drummer;
@@ -112,7 +147,11 @@ struct WarDrum;
 impl mod_api::BlockPart for WarDrum {
     /// Right click beats it. Java also beats on left click (`onBlockBreakStart`).
     /// TODO(horizon-api): a block attack-start hook for the left-click beat.
-    fn use_without_item(&self, host: &mut dyn ServerHost, event: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
         let level = host.level(&super::dim_id(event.click.dimension))?;
         beat(host, level, event.click.pos, event.click.player);
         Some(InteractionResult::Success)
@@ -135,7 +174,11 @@ struct StakeWall;
 #[mod_api::horizon_part]
 impl mod_api::BlockPart for StakeWall {
     /// The stakes point the way the player looks (Java `getPlacementState`).
-    fn state_for_placement(&self, level: &dyn LevelHost, event: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
+    fn state_for_placement(
+        &self,
+        level: &dyn LevelHost,
+        event: &mut StateForPlacementEvent<'_>,
+    ) -> Option<Option<BlockState>> {
         let facing = horizontal_facing(event.context.yaw);
         with(level, event.state, "facing", dir_name(facing)).map(Some)
     }
@@ -148,14 +191,24 @@ impl mod_api::BlockPart for StakeWall {
         if level.is_client_side() || ORCS.contains(&event.kind) || event.kind == GOBLIN_WARRIOR {
             return;
         }
-        let Some(entity) = level.swept_entity() else { return };
+        let Some(entity) = level.swept_entity() else {
+            return;
+        };
         if !entity.living {
             return;
         }
-        let Some(facing) = prop(level, event.state, "facing").and_then(|f| parse_dir(&f)) else { return };
+        let Some(facing) = prop(level, event.state, "facing").and_then(|f| parse_dir(&f)) else {
+            return;
+        };
         let pos = [event.pos.x, event.pos.y, event.pos.z];
         if outside(facing, pos, entity.position) {
-            event.effects.run_after(InsideEffect::Extinguish, EntityWrite::Hurt { source: None, amount: STAKE_DAMAGE });
+            event.effects.run_after(
+                InsideEffect::Extinguish,
+                EntityWrite::Hurt {
+                    source: None,
+                    amount: STAKE_DAMAGE,
+                },
+            );
         }
     }
 }

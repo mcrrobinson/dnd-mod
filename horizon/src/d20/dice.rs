@@ -12,8 +12,8 @@ use mod_api::ServerHost;
 
 use crate::core::Ability;
 
-use super::label::Label;
 use super::Creature;
+use super::label::Label;
 
 /// What a d20 roll is for. Decides which sheet bonuses and advantage filters apply.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -31,15 +31,24 @@ pub enum RollKind {
 }
 
 impl RollKind {
-    pub const ALL: [RollKind; 6] =
-        [RollKind::Check, RollKind::Save, RollKind::Attack, RollKind::Death, RollKind::Study, RollKind::Flat];
+    pub const ALL: [RollKind; 6] = [
+        RollKind::Check,
+        RollKind::Save,
+        RollKind::Attack,
+        RollKind::Death,
+        RollKind::Study,
+        RollKind::Flat,
+    ];
 
     pub fn ordinal(self) -> i32 {
         Self::ALL.iter().position(|k| *k == self).unwrap_or(0) as i32
     }
 
     pub fn from_ordinal(n: i32) -> RollKind {
-        Self::ALL.get(n as usize).copied().unwrap_or(RollKind::Check)
+        Self::ALL
+            .get(n as usize)
+            .copied()
+            .unwrap_or(RollKind::Check)
     }
 }
 
@@ -238,9 +247,18 @@ impl Roll {
 
     /// `[D20] <name> <label> <natural>[ (<other> adv|dis)][ [rerolled 1]] <+mod> = <total>[ vs DC <dc>] -> <OUTCOME>`.
     pub fn log_line(&self, name: &str) -> String {
-        let mut line = format!("[D20] {} {} {}", name, self.label.key_or_text(), self.natural);
+        let mut line = format!(
+            "[D20] {} {} {}",
+            name,
+            self.label.key_or_text(),
+            self.natural
+        );
         if self.natural2 > 0 {
-            let word = if self.mode == Advantage::Advantage { "adv" } else { "dis" };
+            let word = if self.mode == Advantage::Advantage {
+                "adv"
+            } else {
+                "dis"
+            };
             line.push_str(&format!(" ({} {})", self.natural2, word));
         }
         if self.rerolled > 0 {
@@ -269,7 +287,9 @@ fn next_u64() -> u64 {
             .unwrap_or(0x9E37_79B9_7F4A_7C15);
         let _ = RNG.compare_exchange(0, seed | 1, Ordering::Relaxed, Ordering::Relaxed);
     }
-    let mut z = RNG.fetch_add(0x9E37_79B9_7F4A_7C15, Ordering::Relaxed).wrapping_add(0x9E37_79B9_7F4A_7C15);
+    let mut z = RNG
+        .fetch_add(0x9E37_79B9_7F4A_7C15, Ordering::Relaxed)
+        .wrapping_add(0x9E37_79B9_7F4A_7C15);
     z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
     z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
     z ^ (z >> 31)
@@ -307,7 +327,11 @@ pub fn d20(roller: u128) -> i32 {
 /// Rigs the creature's next naturals (each 1-20), in order.
 pub fn force(roller: u128, naturals: &[i32]) {
     if let Ok(mut forced) = FORCED.lock() {
-        forced.get_or_insert_with(HashMap::new).entry(roller).or_default().extend(naturals.iter().copied());
+        forced
+            .get_or_insert_with(HashMap::new)
+            .entry(roller)
+            .or_default()
+            .extend(naturals.iter().copied());
     }
 }
 
@@ -348,12 +372,21 @@ pub fn register_fumble_range(f: FumbleRangeFn) {
 /// The highest natural that fumbles for this roller on this kind of roll: 1 unless a source widens it.
 pub fn fumble_range(host: &mut dyn ServerHost, roller: Creature, kind: RollKind) -> i32 {
     let sources = FUMBLE_RANGES.read().map(|v| v.clone()).unwrap_or_default();
-    sources.into_iter().fold(1, |range, f| range.max(f(host, roller, kind)))
+    sources
+        .into_iter()
+        .fold(1, |range, f| range.max(f(host, roller, kind)))
 }
 
-fn claim_reroll(host: &mut dyn ServerHost, player: u128, kind: RollKind, outcome: Outcome) -> Option<String> {
+fn claim_reroll(
+    host: &mut dyn ServerHost,
+    player: u128,
+    kind: RollKind,
+    outcome: Outcome,
+) -> Option<String> {
     let rerolls = REROLLS.read().map(|v| v.clone()).unwrap_or_default();
-    rerolls.into_iter().find_map(|f| f(host, player, kind, outcome))
+    rerolls
+        .into_iter()
+        .find_map(|f| f(host, player, kind, outcome))
 }
 
 /// Players whose next roll is a wished natural 20 (the Deck of Many Things' Moon).
@@ -370,10 +403,17 @@ pub fn wish_next(player: u128) {
 }
 
 fn consume_wish(host: &mut dyn ServerHost, roller: Creature) -> bool {
-    let Some(uuid) = roller.uuid(host) else { return false };
-    let had = WISH_NEXT.lock().ok().and_then(|mut w| w.as_mut().map(|s| s.remove(&uuid))).unwrap_or(false);
+    let Some(uuid) = roller.uuid(host) else {
+        return false;
+    };
+    let had = WISH_NEXT
+        .lock()
+        .ok()
+        .and_then(|mut w| w.as_mut().map(|s| s.remove(&uuid)))
+        .unwrap_or(false);
     if had && let Ok(mut last) = LAST_WISH.lock() {
-        last.get_or_insert_with(HashMap::new).insert(uuid, roller.game_time(host));
+        last.get_or_insert_with(HashMap::new)
+            .insert(uuid, roller.game_time(host));
     }
     had
 }
@@ -381,9 +421,15 @@ fn consume_wish(host: &mut dyn ServerHost, roller: Creature) -> bool {
 /// Whether the roller's d20 roll this tick was a wish rather than a real die (the Vorpal Sword's natural 20
 /// checks it).
 pub fn wished_this_tick(host: &mut dyn ServerHost, roller: Creature) -> bool {
-    let Some(uuid) = roller.uuid(host) else { return false };
+    let Some(uuid) = roller.uuid(host) else {
+        return false;
+    };
     let now = roller.game_time(host);
-    LAST_WISH.lock().ok().and_then(|l| l.as_ref().and_then(|m| m.get(&uuid).copied())) == Some(now)
+    LAST_WISH
+        .lock()
+        .ok()
+        .and_then(|l| l.as_ref().and_then(|m| m.get(&uuid).copied()))
+        == Some(now)
 }
 
 // ---------------------------------------------------------------- the builder
@@ -454,7 +500,10 @@ impl RollBuilder {
 
     /// Adds a named bonus on top of the modifier ("+2 assist").
     pub fn bonus(mut self, label: impl Into<Label>, amount: i32) -> Self {
-        self.bonuses.push(Bonus { label: label.into(), amount });
+        self.bonuses.push(Bonus {
+            label: label.into(),
+            amount,
+        });
         self
     }
 
@@ -527,7 +576,14 @@ impl RollBuilder {
         self.modifier + self.bonuses.iter().map(|b| b.amount).sum::<i32>()
     }
 
-    fn make(&self, natural: i32, natural2: i32, mode: Advantage, rerolled: i32, outcome: Outcome) -> Roll {
+    fn make(
+        &self,
+        natural: i32,
+        natural2: i32,
+        mode: Advantage,
+        rerolled: i32,
+        outcome: Outcome,
+    ) -> Roll {
         Roll {
             label: self.label.clone(),
             ability: self.ability,
@@ -562,13 +618,20 @@ impl RollBuilder {
 
     fn roll_once(&self, host: &mut dyn ServerHost) -> Roll {
         if self.taken > 0 {
-            let outcome =
-                if self.dc <= 0 || self.taken + self.total() >= self.dc { Outcome::Success } else { Outcome::Failure };
+            let outcome = if self.dc <= 0 || self.taken + self.total() >= self.dc {
+                Outcome::Success
+            } else {
+                Outcome::Failure
+            };
             return self.make(self.taken, 0, Advantage::Normal, 0, outcome);
         }
         let fumble = fumble_range(host, self.roller, self.kind);
         if consume_wish(host, self.roller) {
-            let outcome = if 20 <= fumble { Outcome::Fumble } else { Outcome::Critical };
+            let outcome = if 20 <= fumble {
+                Outcome::Fumble
+            } else {
+                Outcome::Critical
+            };
             return self.make(20, 0, Advantage::Normal, 0, outcome);
         }
         let key = self.roller.uuid(host).unwrap_or(0);
@@ -600,12 +663,24 @@ impl DiceResult {
         };
         let a = one();
         if mode == Advantage::Normal {
-            return DiceResult { natural: a, natural2: 0, rerolled };
+            return DiceResult {
+                natural: a,
+                natural2: 0,
+                rerolled,
+            };
         }
         let b = one();
-        let natural = if mode == Advantage::Advantage { a.max(b) } else { a.min(b) };
+        let natural = if mode == Advantage::Advantage {
+            a.max(b)
+        } else {
+            a.min(b)
+        };
         let natural2 = if natural == a { b } else { a };
-        DiceResult { natural, natural2, rerolled }
+        DiceResult {
+            natural,
+            natural2,
+            rerolled,
+        }
     }
 }
 
@@ -616,7 +691,11 @@ pub fn judge(natural: i32, modifier: i32, dc: i32, crit_range: i32, fumble_range
     } else if natural >= crit_range {
         Outcome::Critical
     } else if dc > 0 {
-        if natural + modifier >= dc { Outcome::Success } else { Outcome::Failure }
+        if natural + modifier >= dc {
+            Outcome::Success
+        } else {
+            Outcome::Failure
+        }
     } else {
         Outcome::Success
     }
@@ -649,17 +728,38 @@ mod tests {
     fn dice_advantage_keeps_higher() {
         let mut seq = [5, 17].into_iter();
         let r = DiceResult::roll(|| seq.next().unwrap(), Advantage::Advantage, false);
-        assert_eq!(r, DiceResult { natural: 17, natural2: 5, rerolled: 0 });
+        assert_eq!(
+            r,
+            DiceResult {
+                natural: 17,
+                natural2: 5,
+                rerolled: 0
+            }
+        );
         let mut seq = [5, 17].into_iter();
         let r = DiceResult::roll(|| seq.next().unwrap(), Advantage::Disadvantage, false);
-        assert_eq!(r, DiceResult { natural: 5, natural2: 17, rerolled: 0 });
+        assert_eq!(
+            r,
+            DiceResult {
+                natural: 5,
+                natural2: 17,
+                rerolled: 0
+            }
+        );
     }
 
     #[test]
     fn lucky_rerolls_each_die_once() {
         let mut seq = [1, 1, 1, 9].into_iter();
         let r = DiceResult::roll(|| seq.next().unwrap(), Advantage::Advantage, true);
-        assert_eq!(r, DiceResult { natural: 9, natural2: 1, rerolled: 2 });
+        assert_eq!(
+            r,
+            DiceResult {
+                natural: 9,
+                natural2: 1,
+                rerolled: 2
+            }
+        );
     }
 
     #[test]

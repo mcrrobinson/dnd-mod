@@ -75,7 +75,11 @@ pub fn use_altar(
 /// Ticks of blessing left, 0 if none (longer than a blessing can be means the clock went back).
 pub fn blessing_ticks_left(state: &ShrineState, now: i64) -> i64 {
     let left = state.blessed_until - now;
-    if left <= 0 || left > BLESSING_TICKS { 0 } else { left }
+    if left <= 0 || left > BLESSING_TICKS {
+        0
+    } else {
+        left
+    }
 }
 
 /// The breath weapon's damage and cooldown under the blessing.
@@ -90,11 +94,23 @@ mod tests {
     #[test]
     fn blessing_once_a_day_and_rebirth_costs_diamonds() {
         let mut s = ShrineState::default();
-        assert_eq!(use_altar(&mut s, Ancestry::Ember, None, 64, 1, 100), AltarUse::NotKin);
-        assert_eq!(use_altar(&mut s, Ancestry::Ember, Some(Ancestry::Ember), 0, 1, 100), AltarUse::Blessed);
+        assert_eq!(
+            use_altar(&mut s, Ancestry::Ember, None, 64, 1, 100),
+            AltarUse::NotKin
+        );
+        assert_eq!(
+            use_altar(&mut s, Ancestry::Ember, Some(Ancestry::Ember), 0, 1, 100),
+            AltarUse::Blessed
+        );
         assert_eq!(blessing_ticks_left(&s, 100), BLESSING_TICKS);
-        assert_eq!(use_altar(&mut s, Ancestry::Ember, Some(Ancestry::Ember), 0, 1, 200), AltarUse::BlessedToday);
-        assert_eq!(use_altar(&mut s, Ancestry::Frost, Some(Ancestry::Ember), 9, 1, 300), AltarUse::RebirthCost);
+        assert_eq!(
+            use_altar(&mut s, Ancestry::Ember, Some(Ancestry::Ember), 0, 1, 200),
+            AltarUse::BlessedToday
+        );
+        assert_eq!(
+            use_altar(&mut s, Ancestry::Frost, Some(Ancestry::Ember), 9, 1, 300),
+            AltarUse::RebirthCost
+        );
         assert_eq!(
             use_altar(&mut s, Ancestry::Frost, Some(Ancestry::Ember), 10, 1, 300),
             AltarUse::Reborn(Ancestry::Frost)

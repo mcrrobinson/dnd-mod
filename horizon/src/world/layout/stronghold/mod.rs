@@ -149,7 +149,14 @@ pub enum Part {
 }
 
 impl Part {
-    const ALL: [Part; 6] = [Part::Grounds, Part::Pit, Part::Longhouse, Part::Smithy, Part::Yurt, Part::Gatehouse];
+    const ALL: [Part; 6] = [
+        Part::Grounds,
+        Part::Pit,
+        Part::Longhouse,
+        Part::Smithy,
+        Part::Yurt,
+        Part::Gatehouse,
+    ];
 
     fn name(self) -> &'static str {
         match self {
@@ -189,7 +196,10 @@ impl StrongholdPiece {
             Part::Grounds => ([-CLEAR, 0, -CLEAR], [CLEAR, pieces::HEADROOM, CLEAR]),
             Part::Pit => {
                 let (r, d) = (pieces::PIT_RADIUS, pieces::PIT_DEPTH);
-                ([PIT_A - r - 2, -d - 1, PIT_B - r - 2], [PIT_A + r + 2, 4, PIT_B + r + 2])
+                (
+                    [PIT_A - r - 2, -d - 1, PIT_B - r - 2],
+                    [PIT_A + r + 2, 4, PIT_B + r + 2],
+                )
             }
             Part::Longhouse => (
                 [-pieces::LONG_A - 1, 0, pieces::LONG_BACK],
@@ -199,8 +209,14 @@ impl StrongholdPiece {
                 [pieces::SMITHY_A1, -1, pieces::SMITHY_B1],
                 [pieces::SMITHY_A2, 6, pieces::SMITHY_B2 + pieces::SLAG_B],
             ),
-            Part::Yurt => ([ya - 5, 0, yb - 5], [ya + 5, pieces::YURT_HEIGHT + 1, yb + 5]),
-            Part::Gatehouse => ([-7, 0, PALISADE - 3], [7, pieces::TOWER_HEIGHT + 2, PALISADE + 3]),
+            Part::Yurt => (
+                [ya - 5, 0, yb - 5],
+                [ya + 5, pieces::YURT_HEIGHT + 1, yb + 5],
+            ),
+            Part::Gatehouse => (
+                [-7, 0, PALISADE - 3],
+                [7, pieces::TOWER_HEIGHT + 2, PALISADE + 3],
+            ),
         }
     }
 }
@@ -248,7 +264,14 @@ fn skull(random: &mut JavaRandom) -> BlockSpec {
 fn get_facing(x: f64, y: f64, z: f64) -> Dir {
     let mut best = Dir::North;
     let mut most = f64::from(f32::MIN_POSITIVE);
-    for d in [Dir::Down, Dir::Up, Dir::North, Dir::South, Dir::West, Dir::East] {
+    for d in [
+        Dir::Down,
+        Dir::Up,
+        Dir::North,
+        Dir::South,
+        Dir::West,
+        Dir::East,
+    ] {
         let [ox, oy, oz] = d.offset();
         let dot = x * f64::from(ox) + y * f64::from(oy) + z * f64::from(oz);
         if dot > most {
@@ -278,7 +301,10 @@ impl Sb<'_> {
             b,
             facing,
             "red",
-            &[Layer(place::pattern("bo"), "black"), Layer(place::racial("bloodtusk"), "black")],
+            &[
+                Layer(place::pattern("bo"), "black"),
+                Layer(place::racial("bloodtusk"), "black"),
+            ],
         );
     }
 
@@ -353,7 +379,11 @@ fn load(kind: &str, f: &PieceData) -> Result<Arc<dyn Piece>, String> {
         .into_iter()
         .find(|p| p.name() == kind)
         .ok_or_else(|| format!("unknown orc stronghold piece {kind}"))?;
-    let yurt = if part == Part::Yurt { [f.get_int("YurtA")?, f.get_int("YurtB")?] } else { [0, 0] };
+    let yurt = if part == Part::Yurt {
+        [f.get_int("YurtA")?, f.get_int("YurtB")?]
+    } else {
+        [0, 0]
+    };
     Ok(Arc::new(StrongholdPiece {
         part,
         center: f.get_pos("Center")?,
@@ -391,7 +421,8 @@ fn locate(site: &mut dyn Site) -> Option<Start> {
                 let sz = z + (angle.sin() * f64::from(radius)).round() as i32;
                 let h = columns.ground(sx, sz);
                 heights.push(h);
-                if columns.water(sx, sz) || (h - y0).abs() > rise || !columns.biome_allowed(sx, sz) {
+                if columns.water(sx, sz) || (h - y0).abs() > rise || !columns.biome_allowed(sx, sz)
+                {
                     bad += 1;
                 }
             }
@@ -403,7 +434,10 @@ fn locate(site: &mut dyn Site) -> Option<Start> {
         [x, heights[heights.len() / 2], z]
     };
     let pieces = plan(site, center, chunk_key(chunk), desolate);
-    Some(Start { pos: center, pieces })
+    Some(Start {
+        pos: center,
+        pieces,
+    })
 }
 
 /// Places the pieces. Order matters: the grounds level and clear everything the buildings then stand on.

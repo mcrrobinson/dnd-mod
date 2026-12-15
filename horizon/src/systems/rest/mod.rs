@@ -21,8 +21,8 @@ use std::collections::HashMap;
 use std::sync::{Mutex, RwLock};
 
 use mod_api::{
-    AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, LivingIncomingDamageEvent, PlayerRef, Registrar,
-    ServerHost, Tag, Text,
+    AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, LivingIncomingDamageEvent,
+    PlayerRef, Registrar, ServerHost, Tag, Text,
 };
 
 use super::{downed, lifecycle, log, party, progression, specials, util};
@@ -127,7 +127,11 @@ fn encode(s: &RestState) -> Result<Compound, AttachmentError> {
     d.insert("lastShortRestEnd".into(), Tag::Long(s.last_short_rest_end));
     d.insert("lastLongRestDay".into(), Tag::Long(s.last_long_rest_day));
     nbt::put_int(&mut d, "trickleTicks", s.trickle_ticks);
-    nbt::put_int(&mut d, "wizardRecoveryUsed", i32::from(s.wizard_recovery_used));
+    nbt::put_int(
+        &mut d,
+        "wizardRecoveryUsed",
+        i32::from(s.wizard_recovery_used),
+    );
     Ok(d)
 }
 
@@ -157,7 +161,9 @@ pub static REST: AttachmentType<RestState> = AttachmentType {
 
 /// The player's rest state; a player never saved starts with full charges.
 pub fn state(host: &mut dyn ServerHost, player: PlayerRef) -> RestState {
-    let mut s = REST.get(host, Holder::Player(player.uuid())).unwrap_or_default();
+    let mut s = REST
+        .get(host, Holder::Player(player.uuid()))
+        .unwrap_or_default();
     if !s.saved {
         s.charges = charges::max(host, player);
     }
@@ -192,13 +198,26 @@ pub struct RestView {
 
 impl RestView {
     pub fn group_label(&self) -> &'static str {
-        if self.group == 0 { "short rest" } else { "long rest" }
+        if self.group == 0 {
+            "short rest"
+        } else {
+            "long rest"
+        }
     }
 }
 
 const VIEW_KEYS: [&str; 11] = [
-    "charges", "max", "temp", "group", "hitDiceLeft", "hitDiceMax", "dieSize", "shortRestsLeft", "sessionKind",
-    "sessionProgress", "sessionTotal",
+    "charges",
+    "max",
+    "temp",
+    "group",
+    "hitDiceLeft",
+    "hitDiceMax",
+    "dieSize",
+    "shortRestsLeft",
+    "sessionKind",
+    "sessionProgress",
+    "sessionTotal",
 ];
 
 impl RestView {
@@ -252,7 +271,10 @@ pub static REST_VIEW: AttachmentType<RestView> = AttachmentType {
     namespace: "dndclasses",
     name: "rest_view",
     default: RestView::default,
-    codec: Some(AttachmentCodec { encode: encode_view, decode: decode_view }),
+    codec: Some(AttachmentCodec {
+        encode: encode_view,
+        decode: decode_view,
+    }),
     copy_on_death: false,
     sync: true,
 };
@@ -261,11 +283,20 @@ pub static REST_VIEW: AttachmentType<RestView> = AttachmentType {
 static SESSIONS: Mutex<Option<HashMap<u128, [i32; 3]>>> = Mutex::new(None);
 
 fn with_sessions<R>(f: impl FnOnce(&mut HashMap<u128, [i32; 3]>) -> R) -> R {
-    f(SESSIONS.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(HashMap::new))
+    f(SESSIONS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_or_insert_with(HashMap::new))
 }
 
 /// Shows a rest in progress on the player's HUD (Java `RestSync.setSession`).
-pub fn set_session(host: &mut dyn ServerHost, player: PlayerRef, kind: RestKind, progress: i32, total: i32) {
+pub fn set_session(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    kind: RestKind,
+    progress: i32,
+    total: i32,
+) {
     with_sessions(|s| s.insert(player.uuid(), [kind.wire(), progress, total]));
     sync(host, player);
 }
@@ -324,7 +355,10 @@ static REFUSALS: RwLock<Vec<Refusal>> = RwLock::new(Vec::new());
 static DANGERS: RwLock<Vec<Danger>> = RwLock::new(Vec::new());
 
 pub fn add_after_rest(f: AfterRest) {
-    AFTER_REST.write().unwrap_or_else(|e| e.into_inner()).push(f);
+    AFTER_REST
+        .write()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(f);
 }
 
 /// Conditions, dungeons and the like veto rests here.
@@ -365,18 +399,26 @@ pub fn extra_danger(host: &mut dyn ServerHost, player: PlayerRef) -> Option<Text
 
 /// Overworld game time (Java `server.getOverworld().getTime()`).
 pub fn now(host: &dyn ServerHost) -> i64 {
-    host.level("minecraft:overworld").and_then(|l| l.game_time(host)).unwrap_or(0)
+    host.level("minecraft:overworld")
+        .and_then(|l| l.game_time(host))
+        .unwrap_or(0)
 }
 
 /// Overworld day number (Java `GameTime.day(server)`).
 pub fn day(host: &dyn ServerHost) -> i64 {
-    host.level("minecraft:overworld").and_then(|l| l.day_time(host)).unwrap_or(0) / TICKS_PER_DAY
+    host.level("minecraft:overworld")
+        .and_then(|l| l.day_time(host))
+        .unwrap_or(0)
+        / TICKS_PER_DAY
 }
 
 /// Overworld time of day, 0 to 23999.
 pub fn time_of_day(host: &dyn ServerHost) -> i64 {
     // TODO(merge): world — the Underdark is always midnight (`GameTime.timeOfDay`).
-    host.level("minecraft:overworld").and_then(|l| l.day_time(host)).unwrap_or(0).rem_euclid(TICKS_PER_DAY)
+    host.level("minecraft:overworld")
+        .and_then(|l| l.day_time(host))
+        .unwrap_or(0)
+        .rem_euclid(TICKS_PER_DAY)
 }
 
 // ---- Rests ----
@@ -398,7 +440,10 @@ pub fn can_short_rest(host: &mut dyn ServerHost, player: PlayerRef) -> Option<Te
     if s.last_short_rest_end > 0 {
         let wait = s.last_short_rest_end + SHORT_REST_COOLDOWN - now(host);
         if wait > 0 {
-            return Some(Text::literal(format!("You can short rest again in {}", format_wait(wait))));
+            return Some(Text::literal(format!(
+                "You can short rest again in {}",
+                format_wait(wait)
+            )));
         }
     }
     refusal(host, player, RestKind::Short)
@@ -411,7 +456,11 @@ pub fn can_long_rest(host: &mut dyn ServerHost, player: PlayerRef) -> Option<Tex
 }
 
 /// [`can_long_rest`] for a rest that started on `started_day`.
-pub fn can_long_rest_on(host: &mut dyn ServerHost, player: PlayerRef, started_day: i64) -> Option<Text> {
+pub fn can_long_rest_on(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    started_day: i64,
+) -> Option<Text> {
     if started_day <= state(host, player).last_long_rest_day {
         return Some(Text::literal("You've already had a long rest today."));
     }
@@ -419,7 +468,11 @@ pub fn can_long_rest_on(host: &mut dyn ServerHost, player: PlayerRef, started_da
 }
 
 /// Gives a long rest if allowed; the refusal otherwise (Java `Rests.tryLongRest`).
-pub fn try_long_rest(host: &mut dyn ServerHost, player: PlayerRef, source: RestSource) -> Option<Text> {
+pub fn try_long_rest(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    source: RestSource,
+) -> Option<Text> {
     let refusal = can_long_rest(host, player);
     if refusal.is_none() {
         complete(host, player, RestKind::Long, source);
@@ -504,18 +557,39 @@ pub fn complete_with(
     {
         sp.on_short_rest(host, player, companions);
     }
-    let mut detail = String::from(if kind == RestKind::Long { "health, mana" } else { "mana restored" });
+    let mut detail = String::from(if kind == RestKind::Long {
+        "health, mana"
+    } else {
+        "mana restored"
+    });
     if kind == RestKind::Long {
-        detail.push_str(if max > 0 { " and charges restored" } else { " restored" });
+        detail.push_str(if max > 0 {
+            " and charges restored"
+        } else {
+            " restored"
+        });
         if hit_dice_back > 0 {
-            detail.push_str(&format!(", {hit_dice_back} Hit {} back", if hit_dice_back == 1 { "Die" } else { "Dice" }));
+            detail.push_str(&format!(
+                ", {hit_dice_back} Hit {} back",
+                if hit_dice_back == 1 { "Die" } else { "Dice" }
+            ));
         }
     } else if max > 0 && rules::rests(host, player) {
         let back = charges_after - charges_before;
-        detail.push_str(&format!(", {back} charge{} back", if back == 1 { "" } else { "s" }));
+        detail.push_str(&format!(
+            ", {back} charge{} back",
+            if back == 1 { "" } else { "s" }
+        ));
     }
-    let summary = util::colored(if kind == RestKind::Short { "Short rest: " } else { "Long rest: " }, "gold")
-        .append(util::colored(detail, "yellow"));
+    let summary = util::colored(
+        if kind == RestKind::Short {
+            "Short rest: "
+        } else {
+            "Long rest: "
+        },
+        "gold",
+    )
+    .append(util::colored(detail, "yellow"));
     util::tell(host, player, summary);
     if let Some(line) = hit_dice_line {
         util::tell(host, player, line);
@@ -548,14 +622,18 @@ pub fn incoming_damage(event: &LivingIncomingDamageEvent<'_>) {
     if let Some(victim) = party::player_by_entity(event.entity as u32)
         && is_resting(victim.uuid)
     {
-        HURT.lock().unwrap_or_else(|e| e.into_inner()).push(victim.uuid);
+        HURT.lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(victim.uuid);
     }
 }
 
 pub fn server_tick(host: &mut dyn ServerHost, tick: u64) {
     let hurt = std::mem::take(&mut *HURT.lock().unwrap_or_else(|e| e.into_inner()));
     for uuid in hurt {
-        let Some(player) = host.player(uuid) else { continue };
+        let Some(player) = host.player(uuid) else {
+            continue;
+        };
         session::cancel(host, player, Some("you were hurt"));
         bed::stop(host, player, Some("You were woken up: no long rest."));
         if !camp::ambushed(uuid) {
@@ -626,7 +704,14 @@ mod tests {
             wizard_recovery_used: true,
         };
         assert_eq!(decode(&encode(&s).unwrap()).unwrap(), s);
-        let v = RestView { enabled: true, charges: 2, max: 4, session_kind: 1, session_total: 600, ..Default::default() };
+        let v = RestView {
+            enabled: true,
+            charges: 2,
+            max: 4,
+            session_kind: 1,
+            session_total: 600,
+            ..Default::default()
+        };
         assert_eq!(decode_view(&encode_view(&v).unwrap()).unwrap(), v);
     }
 }

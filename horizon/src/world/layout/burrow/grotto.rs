@@ -51,7 +51,11 @@ pub fn build(bd: &mut Builder) {
                 if d <= 1.0 && y >= 0 {
                     bd.set(a, y, c, AIR);
                 } else if y <= 0 {
-                    let s = if bd.chance(0.15) { "minecraft:rooted_dirt" } else { "minecraft:moss_block" };
+                    let s = if bd.chance(0.15) {
+                        "minecraft:rooted_dirt"
+                    } else {
+                        "minecraft:moss_block"
+                    };
                     bd.set(a, y, c, b(s));
                 } else {
                     let r = bd.next_float();
@@ -75,7 +79,11 @@ pub fn build(bd: &mut Builder) {
             for y in -1..=4 {
                 let shell = c.abs() == 2 || y == -1 || y == 4;
                 if shell && distance(a, y, c) > 1.0 {
-                    let block = if y == -1 { b("minecraft:moss_block") } else { masonry(bd) };
+                    let block = if y == -1 {
+                        b("minecraft:moss_block")
+                    } else {
+                        masonry(bd)
+                    };
                     bd.set(a, y, c, block);
                 } else if !shell {
                     bd.set(a, y, c, AIR);
@@ -99,7 +107,9 @@ pub fn build(bd: &mut Builder) {
                         a,
                         -1,
                         c,
-                        b("minecraft:big_dripleaf_stem").facing(Dir::North).flag("waterlogged", true),
+                        b("minecraft:big_dripleaf_stem")
+                            .facing(Dir::North)
+                            .flag("waterlogged", true),
                     );
                     bd.set(a, 0, c, b("minecraft:big_dripleaf").facing(Dir::North));
                 }
@@ -135,7 +145,11 @@ pub fn build(bd: &mut Builder) {
                 let length = 1 + bd.next_int(3.min(ceiling - 2));
                 for i in 1..=length {
                     let end = i == length;
-                    let vine = if end { "minecraft:cave_vines" } else { "minecraft:cave_vines_plant" };
+                    let vine = if end {
+                        "minecraft:cave_vines"
+                    } else {
+                        "minecraft:cave_vines_plant"
+                    };
                     let berries = bd.chance(0.6);
                     bd.set(a, ceiling - i, c, b(vine).flag("berries", berries));
                 }
@@ -145,7 +159,12 @@ pub fn build(bd: &mut Builder) {
                 bd.set(a, ceiling, c, b("minecraft:rooted_dirt"));
                 bd.set(a, ceiling - 1, c, b("minecraft:hanging_roots"));
             } else if r < 0.32 {
-                bd.set(a, ceiling - 1, c, b("minecraft:glow_lichen").flag("up", true));
+                bd.set(
+                    a,
+                    ceiling - 1,
+                    c,
+                    b("minecraft:glow_lichen").flag("up", true),
+                );
             }
         }
     }
@@ -155,7 +174,12 @@ pub fn build(bd: &mut Builder) {
     bd.set(ta, 0, tc, b("minecraft:oak_log"));
     bd.set(ta, 1, tc, b("minecraft:oak_log"));
     for d in [Dir::North, Dir::East, Dir::South, Dir::West] {
-        bd.set(ta + d.dx(), 2, tc + d.dz(), leaves("minecraft:flowering_azalea_leaves"));
+        bd.set(
+            ta + d.dx(),
+            2,
+            tc + d.dz(),
+            leaves("minecraft:flowering_azalea_leaves"),
+        );
     }
     bd.set(ta, 2, tc, leaves("minecraft:azalea_leaves"));
     bd.set(ta, -1, tc, b("minecraft:rooted_dirt"));

@@ -31,12 +31,20 @@ pub const ALLY_FIGHT_TICKS: i32 = 20 * 5;
 // ------------------------------------------------------------------ looking up the tier
 
 /// `player`'s tier with `npc`'s faction (Neutral without one, or for a DM).
-pub fn tier_with_entity(host: &mut dyn ServerHost, player: PlayerId, npc: EntityRef) -> ReputationTier {
+pub fn tier_with_entity(
+    host: &mut dyn ServerHost,
+    player: PlayerId,
+    npc: EntityRef,
+) -> ReputationTier {
     let faction = LiveEntity::of(host, npc).and_then(|facts| super::faction_of(&facts));
     tier_with_faction(host, player, faction.as_deref())
 }
 
-pub fn tier_with_faction(host: &mut dyn ServerHost, player: PlayerId, faction: Option<&Faction>) -> ReputationTier {
+pub fn tier_with_faction(
+    host: &mut dyn ServerHost,
+    player: PlayerId,
+    faction: Option<&Faction>,
+) -> ReputationTier {
     match faction {
         Some(f) => super::tier_with(host, player, f),
         None => ReputationTier::Neutral,
@@ -108,12 +116,24 @@ pub fn early_raid_warning(host: &mut dyn ServerHost, player: PlayerId, settlemen
 
 /// Exalted with the hobbits who own `settlement`: the victory loot is rolled twice for you.
 pub fn raid_loot_rolls(host: &mut dyn ServerHost, player: PlayerId, settlement: &str) -> i32 {
-    if hobbit_settlement(host, player, settlement, ReputationTier::Exalted) { 2 } else { 1 }
+    if hobbit_settlement(host, player, settlement, ReputationTier::Exalted) {
+        2
+    } else {
+        1
+    }
 }
 
-fn hobbit_settlement(host: &mut dyn ServerHost, player: PlayerId, settlement: &str, tier: ReputationTier) -> bool {
-    let Some(hobbits) = super::get(super::ids::HOBBITS) else { return false };
-    super::owns_settlement(host, &hobbits, settlement) && super::tier_with(host, player, &hobbits).at_least(tier)
+fn hobbit_settlement(
+    host: &mut dyn ServerHost,
+    player: PlayerId,
+    settlement: &str,
+    tier: ReputationTier,
+) -> bool {
+    let Some(hobbits) = super::get(super::ids::HOBBITS) else {
+        return false;
+    };
+    super::owns_settlement(host, &hobbits, settlement)
+        && super::tier_with(host, player, &hobbits).at_least(tier)
 }
 
 // ------------------------------------------------------------------ dwarves
@@ -155,17 +175,27 @@ pub fn honored_barter(tier: ReputationTier) -> bool {
 
 /// How far away a dwarf notices a player at the hoard: 24 blocks at Unfriendly or worse, else 16.
 pub fn witness_range(tier: ReputationTier) -> f64 {
-    if tier.at_least(ReputationTier::Neutral) { 16.0 } else { 24.0 }
+    if tier.at_least(ReputationTier::Neutral) {
+        16.0
+    } else {
+        24.0
+    }
 }
 
 // ------------------------------------------------------------------ goblins
 
 /// Whether a goblin may go after a player of `tier`. Hostile: always. Unfriendly: within
 /// [`PARLEY_RANGE`] (`distance_sqr`), when `engaged`, or once provoked. Neutral and up: only once provoked.
-pub fn goblin_may_target(tier: ReputationTier, provoked: bool, engaged: bool, distance_sqr: f64) -> bool {
+pub fn goblin_may_target(
+    tier: ReputationTier,
+    provoked: bool,
+    engaged: bool,
+    distance_sqr: f64,
+) -> bool {
     tier == ReputationTier::Hostile
         || provoked
-        || tier == ReputationTier::Unfriendly && (engaged || distance_sqr <= PARLEY_RANGE * PARLEY_RANGE)
+        || tier == ReputationTier::Unfriendly
+            && (engaged || distance_sqr <= PARLEY_RANGE * PARLEY_RANGE)
 }
 
 /// Natural raid chance: 1 in `base` per check; Marked players draw raids twice as often.

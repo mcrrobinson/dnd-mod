@@ -58,7 +58,10 @@ impl Json {
 }
 
 pub fn parse(text: &str) -> Result<Json, String> {
-    let mut p = Parser { s: text.as_bytes(), i: 0 };
+    let mut p = Parser {
+        s: text.as_bytes(),
+        i: 0,
+    };
     let v = p.value()?;
     p.ws();
     if p.i != p.s.len() {
@@ -153,11 +156,18 @@ impl Parser<'_> {
             Some(b'n') => self.literal("null", Json::Null),
             Some(_) => {
                 let start = self.i;
-                while self.i < self.s.len() && matches!(self.s[self.i], b'-' | b'+' | b'.' | b'e' | b'E' | b'0'..=b'9') {
+                while self.i < self.s.len()
+                    && matches!(
+                        self.s[self.i],
+                        b'-' | b'+' | b'.' | b'e' | b'E' | b'0'..=b'9'
+                    )
+                {
                     self.i += 1;
                 }
                 let t = std::str::from_utf8(&self.s[start..self.i]).map_err(|e| e.to_string())?;
-                t.parse::<f64>().map(Json::Number).map_err(|_| format!("bad number at {start}"))
+                t.parse::<f64>()
+                    .map(Json::Number)
+                    .map_err(|_| format!("bad number at {start}"))
             }
             None => Err("unexpected end".into()),
         }
@@ -172,7 +182,9 @@ impl Parser<'_> {
         loop {
             let rest = std::str::from_utf8(&self.s[self.i..]).map_err(|e| e.to_string())?;
             let mut chars = rest.char_indices();
-            let Some((_, c)) = chars.next() else { return Err("unterminated string".into()) };
+            let Some((_, c)) = chars.next() else {
+                return Err("unterminated string".into());
+            };
             self.i += c.len_utf8();
             match c {
                 '"' => return Ok(out),
@@ -186,7 +198,10 @@ impl Parser<'_> {
                         b'b' => out.push('\u{8}'),
                         b'f' => out.push('\u{c}'),
                         b'u' => {
-                            let hex = std::str::from_utf8(self.s.get(self.i..self.i + 4).ok_or("bad \\u")?).map_err(|e| e.to_string())?;
+                            let hex = std::str::from_utf8(
+                                self.s.get(self.i..self.i + 4).ok_or("bad \\u")?,
+                            )
+                            .map_err(|e| e.to_string())?;
                             let code = u32::from_str_radix(hex, 16).map_err(|e| e.to_string())?;
                             out.push(char::from_u32(code).unwrap_or('\u{fffd}'));
                             self.i += 4;
@@ -209,11 +224,25 @@ mod tests {
         let j = parse(r#"{"effect": "minecraft:poison", "default_dc": 12, "dc_by_source": {"minecraft:cave_spider": 11},
             "hostile_source_only": true, "tags": ["poison"], "x": null, "s": "a\"bA"}"#)
         .unwrap();
-        assert_eq!(j.get("effect").and_then(Json::as_str), Some("minecraft:poison"));
+        assert_eq!(
+            j.get("effect").and_then(Json::as_str),
+            Some("minecraft:poison")
+        );
         assert_eq!(j.get("default_dc").and_then(Json::as_i32), Some(12));
-        assert_eq!(j.get("dc_by_source").and_then(|o| o.get("minecraft:cave_spider")).and_then(Json::as_i32), Some(11));
-        assert_eq!(j.get("hostile_source_only").and_then(Json::as_bool), Some(true));
-        assert_eq!(j.get("tags").and_then(Json::as_array).map(|a| a.len()), Some(1));
+        assert_eq!(
+            j.get("dc_by_source")
+                .and_then(|o| o.get("minecraft:cave_spider"))
+                .and_then(Json::as_i32),
+            Some(11)
+        );
+        assert_eq!(
+            j.get("hostile_source_only").and_then(Json::as_bool),
+            Some(true)
+        );
+        assert_eq!(
+            j.get("tags").and_then(Json::as_array).map(|a| a.len()),
+            Some(1)
+        );
         assert_eq!(j.get("s").and_then(Json::as_str), Some("a\"bA"));
         assert!(parse("{\"a\": }").is_err());
     }

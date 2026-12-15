@@ -25,7 +25,9 @@ pub fn colored(text: impl Into<String>, color: &str) -> Text {
 
 /// A translation in a named colour.
 pub fn tr_colored(key: &str, args: Vec<Text>, color: &str) -> Text {
-    style(Text::translate(key, args), |s| s.color = Some(color.to_owned()))
+    style(Text::translate(key, args), |s| {
+        s.color = Some(color.to_owned())
+    })
 }
 
 /// The text with its style edited in place.

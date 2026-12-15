@@ -88,7 +88,9 @@ fn load(key: &'static str) -> Result<GeoAsset, String> {
         .ok_or_else(|| format!("no geo model {key}"))?;
     let model = model::parse_geo(geo).map_err(|e| format!("{key}.geo.json: {e}"))?;
     let animations = match anim {
-        Some(text) => animation::parse_animations(text).map_err(|e| format!("{key}.animation.json: {e}"))?,
+        Some(text) => {
+            animation::parse_animations(text).map_err(|e| format!("{key}.animation.json: {e}"))?
+        }
         None => Vec::new(),
     };
     Ok(GeoAsset::new(key, model, animations))
@@ -125,7 +127,12 @@ mod tests {
             // Every animated bone exists in its model (a typo would silently not animate).
             for (a, binds) in asset.animations.iter().zip(&asset.bindings) {
                 for (track, bone) in a.bones.iter().zip(binds) {
-                    assert!(bone.is_some(), "{key}: animation {} moves missing bone {}", a.name, track.bone);
+                    assert!(
+                        bone.is_some(),
+                        "{key}: animation {} moves missing bone {}",
+                        a.name,
+                        track.bone
+                    );
                 }
             }
         }

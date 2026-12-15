@@ -102,7 +102,9 @@ impl<'a> Floors<'a> {
             let mut air = AIR_CAP;
             for gx in -half..=half {
                 for gz in -half..=half {
-                    if let Some((y, a)) = self.matching(x + gx * rules.spacing, z + gz * rules.spacing, level, rules) {
+                    if let Some((y, a)) =
+                        self.matching(x + gx * rules.spacing, z + gz * rules.spacing, level, rules)
+                    {
                         ys.push(y);
                         air = air.min(a);
                     }
@@ -130,7 +132,10 @@ impl<'a> Floors<'a> {
         let mut best: Option<(i32, i32)> = None;
         for (y, air) in self.floors(x, z) {
             let d = (y - level).abs();
-            if d <= rules.tolerance && air >= rules.headroom && best.is_none_or(|(by, _)| d < (by - level).abs()) {
+            if d <= rules.tolerance
+                && air >= rules.headroom
+                && best.is_none_or(|(by, _)| d < (by - level).abs())
+            {
                 best = Some((y, air));
             }
         }
@@ -174,7 +179,9 @@ mod tests {
         // FlatSite: solid up to its ground, air above to max_y: one floor with lots of air.
         let mut site = FlatSite::new([0, 0], 1, -150);
         (site.min_y, site.max_y) = (-256, -65);
-        let found = Floors::new(&mut site).find(Rules::SETTLEMENT).expect("site");
+        let found = Floors::new(&mut site)
+            .find(Rules::SETTLEMENT)
+            .expect("site");
         assert_eq!(found.floor_y, -150);
         assert_eq!(found.center, [8, -149, 8]);
         assert_eq!(found.matches, 25);

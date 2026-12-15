@@ -85,7 +85,12 @@ pub struct PathPiece {
 impl PathPiece {
     pub fn new(cells: Vec<i32>, lamps: Vec<i32>, y: i32, seed: i64) -> Self {
         let bbox = bounds(&cells, &lamps, y);
-        Self { cells, lamps, bbox, seed }
+        Self {
+            cells,
+            lamps,
+            bbox,
+            seed,
+        }
     }
 
     pub fn load(f: &PieceData) -> Result<Self, String> {
@@ -148,15 +153,23 @@ impl Piece for PathPiece {
             if !in_column(c, x, z) {
                 continue;
             }
-            let Some(ground) = ground_at(c, x, z) else { continue };
-            let Some(state) = c.probe(ground) else { continue };
+            let Some(ground) = ground_at(c, x, z) else {
+                continue;
+            };
+            let Some(state) = c.probe(ground) else {
+                continue;
+            };
             if state.fluid && state.name != "minecraft:lava" {
                 c.set(ground, BlockSpec::new("minecraft:spruce_planks"));
             } else if DIRT.contains(&state.name.as_str())
                 || state.name == "minecraft:sand"
                 || state.name == "minecraft:gravel"
             {
-                let path = if roll < 0.85 { "minecraft:dirt_path" } else { "minecraft:coarse_dirt" };
+                let path = if roll < 0.85 {
+                    "minecraft:dirt_path"
+                } else {
+                    "minecraft:coarse_dirt"
+                };
                 c.set(ground, BlockSpec::new(path));
                 clear_plant(c, [x, ground[1] + 1, z]);
             }
@@ -166,8 +179,12 @@ impl Piece for PathPiece {
             if !in_column(c, x, z) {
                 continue;
             }
-            let Some(ground) = ground_at(c, x, z) else { continue };
-            if c.probe(ground).is_some_and(|p| DIRT.contains(&p.name.as_str())) {
+            let Some(ground) = ground_at(c, x, z) else {
+                continue;
+            };
+            if c.probe(ground)
+                .is_some_and(|p| DIRT.contains(&p.name.as_str()))
+            {
                 let above = [x, ground[1] + 1, z];
                 clear_plant(c, above);
                 c.set(above, BlockSpec::new("minecraft:oak_fence"));

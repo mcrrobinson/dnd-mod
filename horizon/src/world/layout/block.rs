@@ -74,7 +74,10 @@ impl BlockSpec {
     }
 
     pub fn prop(&self, key: &str) -> Option<&'static str> {
-        self.props().iter().find(|(k, _)| *k == key).map(|(_, v)| *v)
+        self.props()
+            .iter()
+            .find(|(k, _)| *k == key)
+            .map(|(_, v)| *v)
     }
 
     pub fn is(&self, name: &str) -> bool {
@@ -106,7 +109,9 @@ impl BlockSpec {
         let is_door = self.name.ends_with("_door");
         for &(k, v) in self.props() {
             match k {
-                "facing" => out = out.with(k, dir_named(v).map(|d| mirror.apply(d).name()).unwrap_or(v)),
+                "facing" => {
+                    out = out.with(k, dir_named(v).map(|d| mirror.apply(d).name()).unwrap_or(v))
+                }
                 "rotation" => {
                     let r: i32 = v.parse().unwrap_or(0);
                     out = out.with(k, int_str(mirror.apply16(r)));
@@ -290,7 +295,14 @@ impl Family {
     }
     /// Its pillar shape along `axis`, or the base if that lies on an axis (Java `PieceBlocks.pillar(family)`).
     pub fn pillar(&self, axis: Axis) -> BlockSpec {
-        pillar(if self.pillar.is_empty() { self.base } else { self.pillar }, axis)
+        pillar(
+            if self.pillar.is_empty() {
+                self.base
+            } else {
+                self.pillar
+            },
+            axis,
+        )
     }
     pub fn fence(&self) -> BlockSpec {
         BlockSpec::new(self.fence)
@@ -327,8 +339,13 @@ pub fn loot(name: &str) -> String {
 /// Shapes that join up with their neighbours once a chunk is finished (Java `PieceBlocks.joinsNeighbours`).
 pub fn joins_neighbours(b: &BlockSpec) -> bool {
     let n = b.name;
-    n.ends_with("_fence") || n.ends_with("_pane") || n == "minecraft:glass_pane" || n.ends_with("_stairs")
-        || n.ends_with("_wall") || n.ends_with("_bars") || n.ends_with("chain")
+    n.ends_with("_fence")
+        || n.ends_with("_pane")
+        || n == "minecraft:glass_pane"
+        || n.ends_with("_stairs")
+        || n.ends_with("_wall")
+        || n.ends_with("_bars")
+        || n.ends_with("chain")
         || n.starts_with("dndclasses:tavern_")
 }
 
@@ -338,7 +355,9 @@ mod tests {
 
     #[test]
     fn with_replaces_and_rotates() {
-        let b = BlockSpec::new("minecraft:oak_stairs").facing(Dir::North).facing(Dir::East);
+        let b = BlockSpec::new("minecraft:oak_stairs")
+            .facing(Dir::North)
+            .facing(Dir::East);
         assert_eq!(b.prop("facing"), Some("east"));
         assert_eq!(b.props().len(), 1);
         assert_eq!(b.rotated(Rotation::Cw90).prop("facing"), Some("south"));

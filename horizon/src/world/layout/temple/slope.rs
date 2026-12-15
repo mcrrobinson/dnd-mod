@@ -39,7 +39,16 @@ pub fn build(b: &mut Builder, seed: i64) {
                 b.air(x, floor + 1, z, x, top, z);
                 continue;
             }
-            column(b, seed, x, z, floor, top, ((dx * dx + dz * dz) as f32).sqrt(), z < tz0);
+            column(
+                b,
+                seed,
+                x,
+                z,
+                floor,
+                top,
+                ((dx * dx + dz * dz) as f32).sqrt(),
+                z < tz0,
+            );
         }
     }
 }
@@ -58,9 +67,19 @@ fn column(b: &mut Builder, seed: i64, x: i32, z: i32, floor: i32, top: i32, d: f
             return; // a lake or a stream: leave it be
         }
     }
-    let surface_probe = if ground >= 0 { b.get(x, ground, z) } else { None };
-    let surface = surface_probe.as_ref().map_or("minecraft:stone", |p| ground_block(&p.name));
-    let under_probe = if ground >= 1 { b.get(x, ground - 1, z) } else { None };
+    let surface_probe = if ground >= 0 {
+        b.get(x, ground, z)
+    } else {
+        None
+    };
+    let surface = surface_probe
+        .as_ref()
+        .map_or("minecraft:stone", |p| ground_block(&p.name));
+    let under_probe = if ground >= 1 {
+        b.get(x, ground - 1, z)
+    } else {
+        None
+    };
     let mut under = match under_probe {
         Some(p) if is_ground(&p) => ground_block(&p.name),
         _ => surface,
@@ -146,11 +165,18 @@ const GROUND: &[&str] = &[
 
 /// The copyable id for a ground block (stone for ores and anything not listed).
 pub fn ground_block(name: &str) -> &'static str {
-    GROUND.iter().copied().find(|g| *g == name).unwrap_or("minecraft:stone")
+    GROUND
+        .iter()
+        .copied()
+        .find(|g| *g == name)
+        .unwrap_or("minecraft:stone")
 }
 
 fn falls(name: &str) -> bool {
-    matches!(name, "minecraft:gravel" | "minecraft:sand" | "minecraft:red_sand")
+    matches!(
+        name,
+        "minecraft:gravel" | "minecraft:sand" | "minecraft:red_sand"
+    )
 }
 
 /// Solid natural ground: not air, liquid, plants, snow layers, logs or leaves (Java `isGround`).

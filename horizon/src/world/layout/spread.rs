@@ -233,21 +233,29 @@ impl RandomSpread {
     }
 
     fn any_grid_start_within(&self, seed: i64, cx: i32, cz: i32, radius: i32) -> bool {
-        (-radius..=radius).any(|dx| {
-            (-radius..=radius).any(|dz| self.starts_at(seed, cx + dx, cz + dz))
-        })
+        (-radius..=radius)
+            .any(|dx| (-radius..=radius).any(|dz| self.starts_at(seed, cx + dx, cz + dz)))
     }
 
     /// `StructureProximity.near`: whether this set may start within `radius` chunks of (cx, cz).
     pub fn near(&self, seed: i64, cx: i32, cz: i32, radius: i32) -> bool {
         // Only grid cells that overlap the square can hold a start; checking each cell's one candidate is much
         // cheaper than asking every chunk.
-        let (x0, x1) = ((cx - radius).div_euclid(self.spacing), (cx + radius).div_euclid(self.spacing));
-        let (z0, z1) = ((cz - radius).div_euclid(self.spacing), (cz + radius).div_euclid(self.spacing));
+        let (x0, x1) = (
+            (cx - radius).div_euclid(self.spacing),
+            (cx + radius).div_euclid(self.spacing),
+        );
+        let (z0, z1) = (
+            (cz - radius).div_euclid(self.spacing),
+            (cz + radius).div_euclid(self.spacing),
+        );
         for gx in x0..=x1 {
             for gz in z0..=z1 {
                 let [sx, sz] = self.potential_chunk(seed, gx * self.spacing, gz * self.spacing);
-                if (sx - cx).abs() <= radius && (sz - cz).abs() <= radius && self.starts_at(seed, sx, sz) {
+                if (sx - cx).abs() <= radius
+                    && (sz - cz).abs() <= radius
+                    && self.starts_at(seed, sx, sz)
+                {
                     return true;
                 }
             }
@@ -276,7 +284,8 @@ mod tests {
     fn near_matches_brute_force() {
         let seed = 42;
         for (cx, cz) in [(0, 0), (30, -50), (-200, 13)] {
-            let brute = (-8..=8).any(|dx| (-8..=8).any(|dz| HOBBIT_VILLAGES.starts_at(seed, cx + dx, cz + dz)));
+            let brute = (-8..=8)
+                .any(|dx| (-8..=8).any(|dz| HOBBIT_VILLAGES.starts_at(seed, cx + dx, cz + dz)));
             assert_eq!(HOBBIT_VILLAGES.near(seed, cx, cz, 8), brute);
         }
     }

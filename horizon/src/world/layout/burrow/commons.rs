@@ -18,7 +18,15 @@ fn b(name: &'static str) -> BlockSpec {
 }
 
 pub fn build(bd: &mut Builder) {
-    room(bd, -HALF, -HALF, HALF, HALF, TOP, b("minecraft:spruce_planks"));
+    room(
+        bd,
+        -HALF,
+        -HALF,
+        HALF,
+        HALF,
+        TOP,
+        b("minecraft:spruce_planks"),
+    );
     // A ring of gnomish bricks round the stair's foot, copper inlay at its edge.
     for a in -HALF + 1..=HALF - 1 {
         for c in -HALF + 1..=HALF - 1 {
@@ -57,8 +65,18 @@ pub fn build(bd: &mut Builder) {
     // A long table with stools by the east doorway's north side.
     for a in 3..=6 {
         bd.set(a, 0, -5, slab("minecraft:spruce_slab", true));
-        bd.set(a, 0, -6, stairs("minecraft:spruce_stairs", Dir::South, false));
-        bd.set(a, 0, -4, stairs("minecraft:spruce_stairs", Dir::North, false));
+        bd.set(
+            a,
+            0,
+            -6,
+            stairs("minecraft:spruce_stairs", Dir::South, false),
+        );
+        bd.set(
+            a,
+            0,
+            -4,
+            stairs("minecraft:spruce_stairs", Dir::North, false),
+        );
     }
     bd.set(4, 1, -5, b("minecraft:lantern"));
     bd.set(6, 1, -5, b("minecraft:flower_pot"));
@@ -71,13 +89,28 @@ pub fn build(bd: &mut Builder) {
     bd.set(6, 0, 4, b("minecraft:smithing_table"));
     bd.set(4, 1, 6, b("minecraft:lantern"));
 
-    bd.container(-7, 0, 6, b("minecraft:chest").facing(Dir::East), COMMONS_LOOT);
+    bd.container(
+        -7,
+        0,
+        6,
+        b("minecraft:chest").facing(Dir::East),
+        COMMONS_LOOT,
+    );
 
     for [a, c] in [[-5, -5], [5, -5], [-5, 5], [5, 5]] {
         hanging_lantern(bd, a, TOP - 1, c, 1);
     }
     // Glowcrystal lamps set into the walls round the hall.
-    for [a, y, c] in [[8, 2, -4], [8, 2, 4], [-8, 3, -4], [-8, 3, 2], [2, 2, -8], [6, 2, -8], [-4, 2, 8], [4, 2, 8]] {
+    for [a, y, c] in [
+        [8, 2, -4],
+        [8, 2, 4],
+        [-8, 3, -4],
+        [-8, 3, 2],
+        [2, 2, -8],
+        [6, 2, -8],
+        [-4, 2, 8],
+        [4, 2, 8],
+    ] {
         let g = glowcrystal(bd);
         bd.set(a, y, c, g);
     }
@@ -91,7 +124,9 @@ pub fn build(bd: &mut Builder) {
 
 /// A bed along the west wall, its head against it.
 fn bed(bd: &mut Builder, a: i32, c: i32) {
-    let head = b("minecraft:brown_bed").facing(Dir::West).with("part", "head");
+    let head = b("minecraft:brown_bed")
+        .facing(Dir::West)
+        .with("part", "head");
     bd.set(a, 0, c, head);
     bd.set(a + 1, 0, c, head.with("part", "foot"));
 }

@@ -59,7 +59,11 @@ pub static HELD_AT: AttachmentType<Option<[f64; 3]>> = AttachmentType {
 };
 
 fn has_tag(host: &dyn ServerHost, entity: EntityRef, tag: &str) -> bool {
-    entity.tags(host).unwrap_or_default().iter().any(|t| t == tag)
+    entity
+        .tags(host)
+        .unwrap_or_default()
+        .iter()
+        .any(|t| t == tag)
 }
 
 pub fn is_frozen(host: &dyn ServerHost, entity: EntityRef) -> bool {
@@ -67,12 +71,16 @@ pub fn is_frozen(host: &dyn ServerHost, entity: EntityRef) -> bool {
 }
 
 fn player_of(host: &dyn ServerHost, entity: EntityRef) -> Option<PlayerId> {
-    entity.known_uuid(host).filter(|u| host.player(*u).is_some())
+    entity
+        .known_uuid(host)
+        .filter(|u| host.player(*u).is_some())
 }
 
 /// Mobs and non-DM players that are alive, for `/dm freeze radius`.
 pub fn freezable(host: &mut dyn ServerHost, entity: EntityRef) -> bool {
-    let alive = host.living(entity).is_some_and(|l| l.alive(host).unwrap_or(false));
+    let alive = host
+        .living(entity)
+        .is_some_and(|l| l.alive(host).unwrap_or(false));
     if !alive {
         return false;
     }
@@ -93,7 +101,11 @@ pub fn freeze(host: &mut dyn ServerHost, entity: EntityRef) -> bool {
         }
         let pos = entity.position(host);
         let _ = HELD_AT.set(host, Holder::Player(player), pos);
-        crate::quest::host::action_bar(host, player, lit("The Dungeon Master holds the scene.").color(Color::Aqua));
+        crate::quest::host::action_bar(
+            host,
+            player,
+            lit("The Dungeon Master holds the scene.").color(Color::Aqua),
+        );
     } else if let Some(mob) = host.mob(entity) {
         for (was, tag) in [
             (mob.no_ai(host).unwrap_or(false), WAS_NO_AI),
@@ -157,13 +169,19 @@ fn hold(host: &mut dyn ServerHost, player: PlayerId, tick: u64) {
     let Some(p) = host.player(player) else { return };
     let entity = p.entity();
     if let (Some(living), Some(id)) = (host.living(entity), speed_modifier_id()) {
-        let has = living.attribute_modifiers(host, SPEED).unwrap_or_default().iter().any(|m| m.id == id);
+        let has = living
+            .attribute_modifiers(host, SPEED)
+            .unwrap_or_default()
+            .iter()
+            .any(|m| m.id == id);
         if !has {
             let modifier = AttributeModifier::new(id, -1.0, AttributeOperation::AddMultipliedTotal);
             living.add_attribute_modifier(host, SPEED, modifier, ModifierLifetime::Transient);
         }
     }
-    let Some(now) = entity.position(host) else { return };
+    let Some(now) = entity.position(host) else {
+        return;
+    };
     let held = HELD_AT.get(host, Holder::Player(player)).ok().flatten();
     match held {
         // Frozen by a tag alone (`/tag add`), or moved too far to have walked in a tick (a /tp or
@@ -172,7 +190,8 @@ fn hold(host: &mut dyn ServerHost, player: PlayerId, tick: u64) {
             let _ = HELD_AT.set(host, Holder::Player(player), Some(now));
         }
         Some(at) => {
-            let moved = (now[0] - at[0]).powi(2) + (now[1] - at[1]).powi(2) + (now[2] - at[2]).powi(2);
+            let moved =
+                (now[0] - at[0]).powi(2) + (now[1] - at[1]).powi(2) + (now[2] - at[2]).powi(2);
             if moved > TELEPORT_SQ {
                 let _ = HELD_AT.set(host, Holder::Player(player), Some(now));
             } else if moved > 0.01 {
@@ -182,6 +201,10 @@ fn hold(host: &mut dyn ServerHost, player: PlayerId, tick: u64) {
     }
     p.set_velocity(host, [0.0; 3]);
     if tick.is_multiple_of(MESSAGE_INTERVAL) {
-        crate::quest::host::action_bar(host, player, lit("The Dungeon Master holds the scene.").color(Color::Aqua));
+        crate::quest::host::action_bar(
+            host,
+            player,
+            lit("The Dungeon Master holds the scene.").color(Color::Aqua),
+        );
     }
 }

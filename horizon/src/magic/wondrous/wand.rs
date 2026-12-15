@@ -5,8 +5,8 @@
 use std::sync::OnceLock;
 
 use mod_api::{
-    EntityRef, HostSide, InteractionResult, ItemBarEvent, ItemPart, MobCategory, ParticleKey, ParticleOptions,
-    PlayerRef, ServerHost, SoundSource, Text, TooltipEvent, UseItemEvent,
+    EntityRef, HostSide, InteractionResult, ItemBarEvent, ItemPart, MobCategory, ParticleKey,
+    ParticleOptions, PlayerRef, ServerHost, SoundSource, Text, TooltipEvent, UseItemEvent,
 };
 
 use super::{die, ready};
@@ -48,7 +48,11 @@ fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
 }
 fn len(a: [f64; 3]) -> f64 {
     dot(a, a).sqrt()
@@ -60,18 +64,29 @@ fn normalize(a: [f64; 3]) -> [f64; 3] {
 
 fn centre(host: &dyn mod_api::Host, e: EntityRef) -> Option<[f64; 3]> {
     let [min, max] = e.bounding_box(host)?;
-    Some([(min[0] + max[0]) / 2.0, (min[1] + max[1]) / 2.0, (min[2] + max[2]) / 2.0])
+    Some([
+        (min[0] + max[0]) / 2.0,
+        (min[1] + max[1]) / 2.0,
+        (min[2] + max[2]) / 2.0,
+    ])
 }
 
 /// Whether `to` (unnormalised, from the eye) lies within the cone around `look` and range.
 pub fn in_cone(to: [f64; 3], look: [f64; 3]) -> bool {
     let dist = len(to);
-    dist <= RANGE && dist > 0.01 && dot(scale(to, 1.0 / dist), look) >= CONE_DEGREES.to_radians().cos()
+    dist <= RANGE
+        && dist > 0.01
+        && dot(scale(to, 1.0 / dist), look) >= CONE_DEGREES.to_radians().cos()
 }
 
 fn find_target(host: &mut dyn ServerHost, player: PlayerRef) -> Option<EntityRef> {
     let me = player.entity();
-    let (eye, look, level, pos) = (me.eye_position(host)?, me.view_vector(host)?, me.level(host)?, me.position(host)?);
+    let (eye, look, level, pos) = (
+        me.eye_position(host)?,
+        me.view_vector(host)?,
+        me.level(host)?,
+        me.position(host)?,
+    );
     let me_living = host.living(me)?;
     let r = RANGE;
     let candidates = level.entities_in(host, sub(pos, [r, r, r]), add(pos, [r, r, r]))?;
@@ -80,17 +95,28 @@ fn find_target(host: &mut dyn ServerHost, player: PlayerRef) -> Option<EntityRef
         if e.id() == me.id() {
             continue;
         }
-        let Some(living) = host.living(e) else { continue };
+        let Some(living) = host.living(e) else {
+            continue;
+        };
         if !living.alive(host).unwrap_or(false) {
             continue;
         }
         let hostile = e.classification(host) == Some(MobCategory::Monster)
-            || host.mob(e).and_then(|m| m.target(host)).is_some_and(|t| t.entity().id() == me.id());
+            || host
+                .mob(e)
+                .and_then(|m| m.target(host))
+                .is_some_and(|t| t.entity().id() == me.id());
         let Some(c) = centre(host, e) else { continue };
-        if !hostile || !in_cone(sub(c, eye), look) || !me_living.has_line_of_sight(host, e).unwrap_or(false) {
+        if !hostile
+            || !in_cone(sub(c, eye), look)
+            || !me_living.has_line_of_sight(host, e).unwrap_or(false)
+        {
             continue;
         }
-        let d2 = dot(sub(e.position(host).unwrap_or(c), pos), sub(e.position(host).unwrap_or(c), pos));
+        let d2 = dot(
+            sub(e.position(host).unwrap_or(c), pos),
+            sub(e.position(host).unwrap_or(c), pos),
+        );
         if best.is_none_or(|(b, _)| d2 < b) {
             best = Some((d2, e));
         }
@@ -100,19 +126,38 @@ fn find_target(host: &mut dyn ServerHost, player: PlayerRef) -> Option<EntityRef
 
 /// Java `MagicMissiles.fire`: the darts' curving trails, the sounds, and the damage. Also for the
 /// classes package's Magic Missile spell.
-pub fn fire(host: &mut dyn ServerHost, caster: EntityRef, target: EntityRef, darts: i32, dart_damage: f32) -> bool {
-    let (Some(eye), Some(look), Some(level), Some(to)) =
-        (caster.eye_position(host), caster.view_vector(host), caster.level(host), centre(host, target))
-    else {
+pub fn fire(
+    host: &mut dyn ServerHost,
+    caster: EntityRef,
+    target: EntityRef,
+    darts: i32,
+    dart_damage: f32,
+) -> bool {
+    let (Some(eye), Some(look), Some(level), Some(to)) = (
+        caster.eye_position(host),
+        caster.view_vector(host),
+        caster.level(host),
+        centre(host, target),
+    ) else {
         return false;
     };
     let from = add(add(eye, scale(look, 0.6)), [0.0, -0.2, 0.0]);
     let dir = sub(to, from);
     let side = cross(dir, [0.0, 1.0, 0.0]);
-    let side = if dot(side, side) < 1.0e-4 { [1.0, 0.0, 0.0] } else { normalize(side) };
+    let side = if dot(side, side) < 1.0e-4 {
+        [1.0, 0.0, 0.0]
+    } else {
+        normalize(side)
+    };
     let up = normalize(cross(side, dir));
     let bow = (len(dir) * 0.2).min(2.0);
-    let bends = [scale(side, bow), scale(side, -bow), scale(up, bow), scale(up, -bow), scale(add(side, up), bow * 0.7)];
+    let bends = [
+        scale(side, bow),
+        scale(side, -bow),
+        scale(up, bow),
+        scale(up, -bow),
+        scale(add(side, up), bow * 0.7),
+    ];
     let steps = ((len(dir) * 3.0) as usize).max(8);
     if let Some([hit, rod, _]) = PARTICLES.get().copied() {
         let mut hits = Vec::new();
@@ -128,8 +173,24 @@ pub fn fire(host: &mut dyn ServerHost, caster: EntityRef, target: EntityRef, dar
                 }
             }
         }
-        level.send_particles_at(host, &ParticleOptions::simple(hit), None, &hits, [0.0; 3], 0.0, 1);
-        level.send_particles_at(host, &ParticleOptions::simple(rod), None, &rods, [0.0; 3], 0.0, 1);
+        level.send_particles_at(
+            host,
+            &ParticleOptions::simple(hit),
+            None,
+            &hits,
+            [0.0; 3],
+            0.0,
+            1,
+        );
+        level.send_particles_at(
+            host,
+            &ParticleOptions::simple(rod),
+            None,
+            &rods,
+            [0.0; 3],
+            0.0,
+            1,
+        );
     }
     let category = if host.player(caster.known_uuid(host).unwrap_or(0)).is_some() {
         SoundSource::Players
@@ -137,12 +198,34 @@ pub fn fire(host: &mut dyn ServerHost, caster: EntityRef, target: EntityRef, dar
         SoundSource::Hostile
     };
     if let Some(at) = caster.position(host) {
-        level.play_sound(host, "minecraft:entity.evoker.cast_spell", at, category, 0.8, 1.6);
+        level.play_sound(
+            host,
+            "minecraft:entity.evoker.cast_spell",
+            at,
+            category,
+            0.8,
+            1.6,
+        );
     }
     if let Some(at) = target.position(host) {
-        level.play_sound(host, "minecraft:block.amethyst_block.hit", at, category, 1.0, 1.2);
+        level.play_sound(
+            host,
+            "minecraft:block.amethyst_block.hit",
+            at,
+            category,
+            1.0,
+            1.2,
+        );
     }
-    target.hurt(host, "minecraft:indirect_magic", dart_damage * darts as f32, Some(caster), Some(caster)).unwrap_or(false)
+    target
+        .hurt(
+            host,
+            "minecraft:indirect_magic",
+            dart_damage * darts as f32,
+            Some(caster),
+            Some(caster),
+        )
+        .unwrap_or(false)
 }
 
 pub struct Wand;
@@ -150,7 +233,9 @@ pub struct Wand;
 #[mod_api::horizon_part]
 impl ItemPart for Wand {
     fn use_item(&self, host: HostSide, event: &mut UseItemEvent<'_>) -> Option<InteractionResult> {
-        let HostSide::Server(host) = host else { return Some(InteractionResult::Success) };
+        let HostSide::Server(host) = host else {
+            return Some(InteractionResult::Success);
+        };
         let player = host.player(event.player)?;
         if !ready(host, player, event.stack) {
             return Some(InteractionResult::Fail);
@@ -162,7 +247,10 @@ impl ItemPart for Wand {
             return Some(InteractionResult::Fail);
         }
         let Some(target) = find_target(host, player) else {
-            let _ = player.action_bar(host, gray("item.dndclasses.wand_of_magic_missiles.no_target"));
+            let _ = player.action_bar(
+                host,
+                gray("item.dndclasses.wand_of_magic_missiles.no_target"),
+            );
             return Some(InteractionResult::Fail);
         };
         fire(host, player.entity(), target, DARTS, DART_DAMAGE);
@@ -178,17 +266,41 @@ impl ItemPart for Wand {
         if charges == 0 {
             let roll = die(20);
             if roll == 1 {
-                let line = colored(Text::translate("item.dndclasses.wand_of_magic_missiles.crumbles", vec![]), "dark_red");
+                let line = colored(
+                    Text::translate("item.dndclasses.wand_of_magic_missiles.crumbles", vec![]),
+                    "dark_red",
+                );
                 let _ = player.tell(host, line);
-                crate::magic::attunement::play(host, player, "minecraft:entity.item.break", 1.0, 0.8);
+                crate::magic::attunement::play(
+                    host,
+                    player,
+                    "minecraft:entity.item.break",
+                    1.0,
+                    0.8,
+                );
                 let entity = player.entity();
-                if let (Some(level), Some(pos), Some([_, _, ash])) = (entity.level(host), entity.position(host), PARTICLES.get().copied()) {
-                    level.send_particles(host, &ParticleOptions::simple(ash), None, [pos[0], pos[1] + 1.0, pos[2]], [0.3; 3], 0.02, 30);
+                if let (Some(level), Some(pos), Some([_, _, ash])) = (
+                    entity.level(host),
+                    entity.position(host),
+                    PARTICLES.get().copied(),
+                ) {
+                    level.send_particles(
+                        host,
+                        &ParticleOptions::simple(ash),
+                        None,
+                        [pos[0], pos[1] + 1.0, pos[2]],
+                        [0.3; 3],
+                        0.02,
+                        30,
+                    );
                 }
                 let _ = living.set_hand_item(host, event.hand, stack.shrink(1));
                 return Some(InteractionResult::Success);
             }
-            let line = Text::translate("item.dndclasses.wand_of_magic_missiles.spent", vec![Text::literal(roll.to_string())]);
+            let line = Text::translate(
+                "item.dndclasses.wand_of_magic_missiles.spent",
+                vec![Text::literal(roll.to_string())],
+            );
             let _ = player.action_bar(host, colored(line, "gray"));
         }
         let _ = living.set_hand_item(host, event.hand, Some(stack));
@@ -198,7 +310,10 @@ impl ItemPart for Wand {
     fn item_bar(&self, _host: &dyn mod_api::ClientHost, event: &mut ItemBarEvent<'_>) {
         let c = charges(event.stack);
         if data::is_identified(event.stack) && c < MAX_CHARGES {
-            *event.bar = Some(((13.0 * c as f32 / MAX_CHARGES as f32).round() as i32, BAR_COLOR));
+            *event.bar = Some((
+                (13.0 * c as f32 / MAX_CHARGES as f32).round() as i32,
+                BAR_COLOR,
+            ));
         }
     }
 
@@ -206,10 +321,19 @@ impl ItemPart for Wand {
         if !data::is_identified(event.stack) {
             return;
         }
-        let args = vec![Text::literal(charges(event.stack).to_string()), Text::literal(MAX_CHARGES.to_string())];
-        let line = colored(Text::translate("item.dndclasses.wand_of_magic_missiles.charges", args), "light_purple");
+        let args = vec![
+            Text::literal(charges(event.stack).to_string()),
+            Text::literal(MAX_CHARGES.to_string()),
+        ];
+        let line = colored(
+            Text::translate("item.dndclasses.wand_of_magic_missiles.charges", args),
+            "light_purple",
+        );
         event.lines.push((line, u32::MAX));
-        let desc = colored(Text::translate("item.dndclasses.wand_of_magic_missiles.tooltip", vec![]), "gray");
+        let desc = colored(
+            Text::translate("item.dndclasses.wand_of_magic_missiles.tooltip", vec![]),
+            "gray",
+        );
         event.lines.push((desc, u32::MAX));
     }
 }

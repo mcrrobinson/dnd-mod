@@ -6,7 +6,9 @@
 //! plus `/day:<day>` with rests off). Once a second a blessed item an online player carries loses
 //! the +1 if its Cleric is online and has rested since, or isn't a Forge Cleric any more.
 
-use mod_api::{Compound, Holder, ItemStack, ParticleOptions, PlayerRef, ServerHost, SoundSource, Text};
+use mod_api::{
+    Compound, Holder, ItemStack, ParticleOptions, PlayerRef, ServerHost, SoundSource, Text,
+};
 
 use super::registry::{self, Gear};
 use super::{attunement, data, inv};
@@ -44,7 +46,10 @@ fn encode(v: &ForgeState) -> Result<Compound, mod_api::AttachmentError> {
 }
 
 fn decode(c: &Compound) -> Result<ForgeState, mod_api::AttachmentError> {
-    Ok(ForgeState { rests: get_int(c, "dndForgeLongRests").unwrap_or(0), used: get_string(c, "dndForgeBlessingUsed") })
+    Ok(ForgeState {
+        rests: get_int(c, "dndForgeLongRests").unwrap_or(0),
+        used: get_string(c, "dndForgeBlessingUsed"),
+    })
 }
 
 /// Java `DndRules.rests`: whether the rest system is on for this player.
@@ -58,7 +63,9 @@ pub fn is_forge_cleric(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
 }
 
 fn state(host: &mut dyn ServerHost, player: PlayerRef) -> ForgeState {
-    FORGE.get(host, Holder::Player(player.uuid())).unwrap_or_default()
+    FORGE
+        .get(host, Holder::Player(player.uuid()))
+        .unwrap_or_default()
 }
 
 /// Which rest a blessing belongs to.
@@ -71,8 +78,11 @@ pub fn rest_key(rests: i32, day: Option<i64>) -> String {
 
 fn current_key(host: &mut dyn ServerHost, player: PlayerRef) -> String {
     let rests = state(host, player).rests;
-    let day = (!rests_enabled(host, player))
-        .then(|| host.level("minecraft:overworld").and_then(|l| l.day_time(host)).map_or(0, data::day));
+    let day = (!rests_enabled(host, player)).then(|| {
+        host.level("minecraft:overworld")
+            .and_then(|l| l.day_time(host))
+            .map_or(0, data::day)
+    });
     rest_key(rests, day)
 }
 
@@ -94,12 +104,22 @@ pub fn table_state(host: &mut dyn ServerHost, player: PlayerRef) -> i32 {
 
 /// Whether the stack in inventory slot `slot` can take the blessing: an identified, unblessed held
 /// weapon or worn armour piece below +3.
-pub fn can_bless(host: &dyn mod_api::Host, player: PlayerRef, slot: u32, stack: &ItemStack) -> bool {
-    if !data::is_identified(stack) || data::is_forge_blessed(stack) || data::plus(stack) >= data::MAX_PLUS {
+pub fn can_bless(
+    host: &dyn mod_api::Host,
+    player: PlayerRef,
+    slot: u32,
+    stack: &ItemStack,
+) -> bool {
+    if !data::is_identified(stack)
+        || data::is_forge_blessed(stack)
+        || data::plus(stack) >= data::MAX_PLUS
+    {
         return false;
     }
     match registry::gear_of(&crate::items::stack::item_id(host, stack)) {
-        Gear::Melee | Gear::Ranged => player.selected_slot(host).map(|s| s as u32) == Some(slot) || slot == OFFHAND,
+        Gear::Melee | Gear::Ranged => {
+            player.selected_slot(host).map(|s| s as u32) == Some(slot) || slot == OFFHAND
+        }
         Gear::Armor => (36..40).contains(&slot),
         Gear::None => false,
     }
@@ -117,7 +137,11 @@ pub fn bless(host: &mut dyn ServerHost, player: PlayerRef, slot: u32) -> bool {
     }
     let rests = rests_enabled(host, player);
     if !attunement::at_attunement_table(host, player) {
-        red(host, player, "The Blessing of the Forge is given at an Attunement Table.");
+        red(
+            host,
+            player,
+            "The Blessing of the Forge is given at an Attunement Table.",
+        );
         return false;
     }
     if used(host, player) {
@@ -129,11 +153,19 @@ pub fn bless(host: &mut dyn ServerHost, player: PlayerRef, slot: u32) -> bool {
         red(host, player, text);
         return false;
     }
-    let Some(mut stack) = inv::slots(host, player).into_iter().find(|(s, _)| *s == slot).map(|(_, st)| st) else {
+    let Some(mut stack) = inv::slots(host, player)
+        .into_iter()
+        .find(|(s, _)| *s == slot)
+        .map(|(_, st)| st)
+    else {
         return false;
     };
     if !can_bless(host, player, slot, &stack) {
-        red(host, player, "Bless an identified weapon in your hand or a piece of armor you wear, below +3.");
+        red(
+            host,
+            player,
+            "Bless an identified weapon in your hand or a piece of armor you wear, below +3.",
+        );
         return false;
     }
     let key = current_key(host, player);
@@ -146,15 +178,37 @@ pub fn bless(host: &mut dyn ServerHost, player: PlayerRef, slot: u32) -> bool {
     s.used = Some(key);
     let _ = FORGE.set(host, Holder::Player(player.uuid()), s);
     let name = stack.display_name_plain(host).unwrap_or_default();
-    let until = if rests { " until your next long rest." } else { " until tomorrow." };
-    let line = format!("Blessing of the Forge: {name} is now +{}{until}", data::display_plus(&stack));
+    let until = if rests {
+        " until your next long rest."
+    } else {
+        " until tomorrow."
+    };
+    let line = format!(
+        "Blessing of the Forge: {name} is now +{}{until}",
+        data::display_plus(&stack)
+    );
     inv::write(host, player, slot, stack);
     let _ = player.tell(host, colored(Text::literal(line), "gold"));
     let entity = player.entity();
     if let (Some(level), Some(pos)) = (entity.level(host), entity.position(host)) {
-        level.play_sound(host, "minecraft:block.anvil.use", pos, SoundSource::Players, 0.7, 1.3);
+        level.play_sound(
+            host,
+            "minecraft:block.anvil.use",
+            pos,
+            SoundSource::Players,
+            0.7,
+            1.3,
+        );
         if let Some(flame) = FLAME.get().copied() {
-            level.send_particles(host, &ParticleOptions::simple(flame), None, [pos[0], pos[1] + 1.2, pos[2]], [0.4, 0.3, 0.4], 0.01, 15);
+            level.send_particles(
+                host,
+                &ParticleOptions::simple(flame),
+                None,
+                [pos[0], pos[1] + 1.2, pos[2]],
+                [0.4, 0.3, 0.4],
+                0.01,
+                15,
+            );
         }
     }
     true
@@ -169,9 +223,14 @@ pub fn register(r: &mut dyn mod_api::Registrar) {
 /// Whether a blessing is over: its Cleric is online and has rested since, or isn't a Forge
 /// Cleric any more. An old blessing with no Cleric recorded ends too.
 fn stale(host: &mut dyn ServerHost, magic: &Compound) -> bool {
-    let Some(by) = get_uuid(magic, BY_KEY) else { return true };
-    let Some(cleric) = host.player(by) else { return false };
-    !is_forge_cleric(host, cleric) || get_string(magic, REST_KEY).unwrap_or_default() != current_key(host, cleric)
+    let Some(by) = get_uuid(magic, BY_KEY) else {
+        return true;
+    };
+    let Some(cleric) = host.player(by) else {
+        return false;
+    };
+    !is_forge_cleric(host, cleric)
+        || get_string(magic, REST_KEY).unwrap_or_default() != current_key(host, cleric)
 }
 
 fn end(stack: &mut ItemStack) {
@@ -197,7 +256,11 @@ pub fn second_tick(host: &mut dyn ServerHost, holder: PlayerRef) {
     }
     let s = state(host, holder);
     if s.used.is_some() && !used(host, holder) {
-        let _ = FORGE.set(host, Holder::Player(holder.uuid()), ForgeState { used: None, ..s });
+        let _ = FORGE.set(
+            host,
+            Holder::Player(holder.uuid()),
+            ForgeState { used: None, ..s },
+        );
     }
 }
 

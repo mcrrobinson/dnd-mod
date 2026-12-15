@@ -30,7 +30,12 @@ const PASSAGE_HEIGHT: i32 = 3;
 
 const PALISADE: i32 = STONE_RING;
 const TRAIL_GAP: f64 = 12.0;
-const STAKES: [&str; 4] = ["minecraft:spruce_log", "minecraft:spruce_log", "minecraft:oak_log", "minecraft:stripped_spruce_log"];
+const STAKES: [&str; 4] = [
+    "minecraft:spruce_log",
+    "minecraft:spruce_log",
+    "minecraft:oak_log",
+    "minecraft:stripped_spruce_log",
+];
 
 const HALL: i32 = 6;
 const HALL_WALL: i32 = 5;
@@ -87,8 +92,15 @@ fn signpost(p: &DungeonPiece, b: &mut DungeonBuilder, c: i32, way: Dir, out: i32
     let right = way.cw();
     let x = c + way.dx() * out + right.dx() * side;
     let z = c + way.dz() * out + right.dz() * side;
-    let Some(ground) = ground_at(p, b, x, z) else { return };
-    b.set(x, ground + 1, z, BlockSpec::new(SIGNPOST).facing(way.opposite()));
+    let Some(ground) = ground_at(p, b, x, z) else {
+        return;
+    };
+    b.set(
+        x,
+        ground + 1,
+        z,
+        BlockSpec::new(SIGNPOST).facing(way.opposite()),
+    );
     b.set(x, ground + 2, z, AIR);
     let pos = b.pos(x, ground + 1, z);
     if b.contains(pos) {
@@ -200,7 +212,12 @@ fn dromos(b: &mut DungeonBuilder, ground: i32, c: i32, dir: Dir) {
         } else {
             b.set(x, ground + PASSAGE_HEIGHT + 1, z, accent);
         }
-        b.set(x, ground + PASSAGE_HEIGHT + 2, z, slab("minecraft:polished_deepslate_slab", false));
+        b.set(
+            x,
+            ground + PASSAGE_HEIGHT + 2,
+            z,
+            slab("minecraft:polished_deepslate_slab", false),
+        );
     }
     // A soul lantern hangs from the roof where the passage meets the stair
     let x = c + dir.dx() * SHAFT + side.dx() * 2;
@@ -213,7 +230,8 @@ fn stone_ring(p: &DungeonPiece, b: &mut DungeonBuilder, c: i32, ring_offset: f64
     let t = b.theme;
     for i in 0..BARROW_STONES {
         let mut random = JavaRandom::new(seed.wrapping_add(i64::from(i)));
-        let angle = ring_offset + f64::from(i) * std::f64::consts::PI * 2.0 / f64::from(BARROW_STONES);
+        let angle =
+            ring_offset + f64::from(i) * std::f64::consts::PI * 2.0 / f64::from(BARROW_STONES);
         let ox = angle.cos();
         let oz = angle.sin();
         let x = c + jround(ox * f64::from(STONE_RING));
@@ -221,19 +239,30 @@ fn stone_ring(p: &DungeonPiece, b: &mut DungeonBuilder, c: i32, ring_offset: f64
         let height = 2 + random.next_int_bound(3);
         let fallen = random.next_float() < 0.25;
         let skull = random.next_float() < 0.35;
-        let Some(ground) = ground_at(p, b, x, z) else { continue };
+        let Some(ground) = ground_at(p, b, x, z) else {
+            continue;
+        };
         b.set(x, ground - 1, z, t.surface(&mut random));
         b.set(x, ground, z, t.surface(&mut random));
         if fallen {
             // A low line of stone on the grass, toppled in towards the mound
             for k in 0..height {
                 let s = t.surface(&mut random);
-                b.set(x - jround(ox * f64::from(k)), ground + 1, z - jround(oz * f64::from(k)), s);
+                b.set(
+                    x - jround(ox * f64::from(k)),
+                    ground + 1,
+                    z - jround(oz * f64::from(k)),
+                    s,
+                );
             }
             continue;
         }
         for y in 1..=height {
-            let s = if y == height { t.accent() } else { t.surface(&mut random) };
+            let s = if y == height {
+                t.accent()
+            } else {
+                t.surface(&mut random)
+            };
             b.set(x, ground + y, z, s);
         }
         if skull {
@@ -335,7 +364,11 @@ fn tunnel(b: &mut DungeonBuilder, ground: i32, c: i32, dir: Dir, seed: i64) {
             let inside = l.abs() <= 1;
             if inside {
                 if t > SHAFT {
-                    let s = if r.next_float() < 0.7 { "minecraft:coarse_dirt" } else { "minecraft:cobblestone" };
+                    let s = if r.next_float() < 0.7 {
+                        "minecraft:coarse_dirt"
+                    } else {
+                        "minecraft:cobblestone"
+                    };
                     b.set(x, ground, z, BlockSpec::new(s));
                 }
                 for y in 1..=PASSAGE_HEIGHT {
@@ -366,9 +399,19 @@ fn tunnel(b: &mut DungeonBuilder, ground: i32, c: i32, dir: Dir, seed: i64) {
                 b.set(x, ground + y, z, SPRUCE_LOG);
             }
             b.set(x, ground + PASSAGE_HEIGHT + 1, z, SPRUCE_LOG);
-            b.set(x, ground + PASSAGE_HEIGHT + 2, z, SKULL.int("rotation", dir.horizontal() * 4 % 16));
+            b.set(
+                x,
+                ground + PASSAGE_HEIGHT + 2,
+                z,
+                SKULL.int("rotation", dir.horizontal() * 4 % 16),
+            );
         } else {
-            b.set(x, ground + PASSAGE_HEIGHT + 1, z, pillar("minecraft:spruce_log", across));
+            b.set(
+                x,
+                ground + PASSAGE_HEIGHT + 1,
+                z,
+                pillar("minecraft:spruce_log", across),
+            );
         }
     }
     // A lantern hangs where the tunnel meets the stair
@@ -406,7 +449,9 @@ fn palisade(p: &DungeonPiece, b: &mut DungeonBuilder, c: i32, mouth: Dir, seed: 
         if off < TRAIL_GAP || f < 0.15 {
             continue;
         }
-        let Some(ground) = ground_at(p, b, x, z) else { continue };
+        let Some(ground) = ground_at(p, b, x, z) else {
+            continue;
+        };
         if f < 0.3 {
             for y in 1..=2 {
                 b.set(x, ground + y, z, SPRUCE_FENCE);
@@ -430,13 +475,24 @@ fn palisade(p: &DungeonPiece, b: &mut DungeonBuilder, c: i32, mouth: Dir, seed: 
     for l in [-2, 2] {
         let x = c + mouth.dx() * PALISADE + side.dx() * l;
         let z = c + mouth.dz() * PALISADE + side.dz() * l;
-        let Some(ground) = ground_at(p, b, x, z) else { continue };
+        let Some(ground) = ground_at(p, b, x, z) else {
+            continue;
+        };
         for y in 1..=3 {
             b.set(x, ground + y, z, SPRUCE_LOG);
         }
         let mut r = at(seed, x, 3, z);
-        let head = if r.next_float() < 0.2 { "minecraft:zombie_head" } else { "minecraft:skeleton_skull" };
-        b.set(x, ground + 4, z, BlockSpec::new(head).int("rotation", r.next_int_bound(16)));
+        let head = if r.next_float() < 0.2 {
+            "minecraft:zombie_head"
+        } else {
+            "minecraft:skeleton_skull"
+        };
+        b.set(
+            x,
+            ground + 4,
+            z,
+            BlockSpec::new(head).int("rotation", r.next_int_bound(16)),
+        );
     }
 }
 
@@ -444,20 +500,38 @@ fn totems(p: &DungeonPiece, b: &mut DungeonBuilder, c: i32, mouth: Dir, seed: i6
     let side = mouth.cw();
     let mut spots = Vec::new();
     for l in [-3, 3] {
-        spots.push([c + mouth.dx() * 11 + side.dx() * l, c + mouth.dz() * 11 + side.dz() * l]);
+        spots.push([
+            c + mouth.dx() * 11 + side.dx() * l,
+            c + mouth.dz() * 11 + side.dz() * l,
+        ]);
     }
     for l in [-10, 10] {
-        spots.push([c - mouth.dx() * 4 + side.dx() * l, c - mouth.dz() * 4 + side.dz() * l]);
+        spots.push([
+            c - mouth.dx() * 4 + side.dx() * l,
+            c - mouth.dz() * 4 + side.dz() * l,
+        ]);
     }
     for [x, z] in spots {
-        let Some(ground) = ground_at(p, b, x, z) else { continue };
+        let Some(ground) = ground_at(p, b, x, z) else {
+            continue;
+        };
         let mut r = at(seed, x, 4, z);
         b.set(x, ground, z, BlockSpec::new("minecraft:coarse_dirt"));
         b.set(x, ground + 1, z, SPRUCE_LOG);
-        b.set(x, ground + 2, z, BlockSpec::new("minecraft:stripped_spruce_log"));
+        b.set(
+            x,
+            ground + 2,
+            z,
+            BlockSpec::new("minecraft:stripped_spruce_log"),
+        );
         for l in [-1, 1] {
             if r.next_float() < 0.7 {
-                b.set(x + side.dx() * l, ground + 2, z + side.dz() * l, SPRUCE_FENCE);
+                b.set(
+                    x + side.dx() * l,
+                    ground + 2,
+                    z + side.dz() * l,
+                    SPRUCE_FENCE,
+                );
             }
         }
         let head = if r.next_float() < 0.7 {
@@ -526,13 +600,25 @@ fn hall(b: &mut DungeonBuilder, ground: i32, c: i32, seed: i64, fallen: &[bool; 
             let mut r = at(seed, x, 0, z);
             // Footing down to solid ground
             footing(b, x, z, ground);
-            let floor = if ring == HALL { gate_stone(t, &mut r) } else { t.floor(&mut r) };
+            let floor = if ring == HALL {
+                gate_stone(t, &mut r)
+            } else {
+                t.floor(&mut r)
+            };
             b.set(x, ground, z, floor);
             let tower = tower_at(dx, dz);
             let height = if tower >= 0 {
-                if fallen[tower as usize] { 1 + r.next_int_bound(2) } else { TOWER + r.next_int_bound(2) }
+                if fallen[tower as usize] {
+                    1 + r.next_int_bound(2)
+                } else {
+                    TOWER + r.next_int_bound(2)
+                }
             } else if ring == HALL {
-                if r.next_float() < 0.35 { r.next_int_bound(HALL_WALL) } else { HALL_WALL }
+                if r.next_float() < 0.35 {
+                    r.next_int_bound(HALL_WALL)
+                } else {
+                    HALL_WALL
+                }
             } else {
                 0
             };
@@ -551,7 +637,12 @@ fn hall(b: &mut DungeonBuilder, ground: i32, c: i32, seed: i64, fallen: &[bool; 
                     rubble_layers(rubble)
                 } else if y <= height {
                     gate_stone(t, &mut r)
-                } else if tower >= 0 && !fallen[tower as usize] && y == height + 1 && dx.abs() == HALL && dz.abs() == HALL {
+                } else if tower >= 0
+                    && !fallen[tower as usize]
+                    && y == height + 1
+                    && dx.abs() == HALL
+                    && dz.abs() == HALL
+                {
                     t.surface_wall()
                 } else if tower < 0 && ring == HALL - 1 && y == HALL_WALL && r.next_float() < 0.3 {
                     // What's left of the roof: a ledge along the inside of the walls
@@ -568,7 +659,11 @@ fn hall(b: &mut DungeonBuilder, ground: i32, c: i32, seed: i64, fallen: &[bool; 
 fn gateway(b: &mut DungeonBuilder, ground: i32, c: i32, dir: Dir, seed: i64) {
     let t = b.theme;
     let side = dir.cw();
-    let broken_side = if at(seed, c, 5, c).next_boolean() { 1 } else { -1 };
+    let broken_side = if at(seed, c, 5, c).next_boolean() {
+        1
+    } else {
+        -1
+    };
     for l in -2..=2 {
         let x = c + dir.dx() * HALL + side.dx() * l;
         let z = c + dir.dz() * HALL + side.dz() * l;
@@ -582,7 +677,12 @@ fn gateway(b: &mut DungeonBuilder, ground: i32, c: i32, dir: Dir, seed: i64) {
         for y in 1..=4 {
             b.set(x, ground + y, z, AIR);
         }
-        b.set(x, ground + 5, z, if l == broken_side { AIR } else { t.accent() });
+        b.set(
+            x,
+            ground + 5,
+            z,
+            if l == broken_side { AIR } else { t.accent() },
+        );
         b.set(x, ground, z, t.trim());
     }
     // The approach
@@ -592,7 +692,11 @@ fn gateway(b: &mut DungeonBuilder, ground: i32, c: i32, dir: Dir, seed: i64) {
             let z = c + dir.dz() * step + side.dz() * l;
             let mut r = at(seed, x, 6, z);
             footing(b, x, z, ground);
-            let s = if r.next_float() < 0.7 { t.floor(&mut r) } else { BlockSpec::new("minecraft:cobbled_deepslate") };
+            let s = if r.next_float() < 0.7 {
+                t.floor(&mut r)
+            } else {
+                BlockSpec::new("minecraft:cobbled_deepslate")
+            };
             b.set(x, ground, z, s);
             for y in 1..=4 {
                 b.set(x, ground + y, z, AIR);
@@ -621,7 +725,9 @@ fn ruined_surrounds(p: &DungeonPiece, b: &mut DungeonBuilder, c: i32, mouth: Dir
         if lateral.abs() <= 3 && ahead > 0 {
             continue; // keep the approach clear
         }
-        let Some(ground) = ground_at(p, b, x, z) else { continue };
+        let Some(ground) = ground_at(p, b, x, z) else {
+            continue;
+        };
         let mut r = at(seed, x, 8, z);
         match b.get(x, ground + 1, z) {
             Some(here) if here.air || here.replaceable => {}
@@ -632,10 +738,19 @@ fn ruined_surrounds(p: &DungeonPiece, b: &mut DungeonBuilder, c: i32, mouth: Dir
             b.set(x, ground + 1, z, fallen);
             b.set(x + lying.dx(), ground + 1, z + lying.dz(), fallen);
         } else {
-            let s = if r.next_float() < 0.6 { BlockSpec::new("minecraft:cobbled_deepslate") } else { gate_stone(t, &mut r) };
+            let s = if r.next_float() < 0.6 {
+                BlockSpec::new("minecraft:cobbled_deepslate")
+            } else {
+                gate_stone(t, &mut r)
+            };
             b.set(x, ground + 1, z, s);
             if r.next_float() < 0.4 {
-                b.set(x, ground + 2, z, slab("minecraft:cobbled_deepslate_slab", false));
+                b.set(
+                    x,
+                    ground + 2,
+                    z,
+                    slab("minecraft:cobbled_deepslate_slab", false),
+                );
             }
             // and the heap's spill of rubble beside it, where the ground is level
             let spill = Dir::from_horizontal(r.next_int_bound(4));
@@ -654,11 +769,28 @@ fn ruined_surrounds(p: &DungeonPiece, b: &mut DungeonBuilder, c: i32, mouth: Dir
     for l in [-3, 3] {
         let x = c + mouth.dx() * (HALL + 4) + side.dx() * l;
         let z = c + mouth.dz() * (HALL + 4) + side.dz() * l;
-        let Some(ground) = ground_at(p, b, x, z) else { continue };
+        let Some(ground) = ground_at(p, b, x, z) else {
+            continue;
+        };
         b.set(x, ground, z, t.trim());
-        b.set(x, ground + 1, z, BlockSpec::new("minecraft:polished_blackstone_bricks"));
-        b.set(x, ground + 2, z, BlockSpec::new("minecraft:polished_deepslate"));
-        b.set(x, ground + 3, z, BlockSpec::new("minecraft:chiseled_deepslate"));
+        b.set(
+            x,
+            ground + 1,
+            z,
+            BlockSpec::new("minecraft:polished_blackstone_bricks"),
+        );
+        b.set(
+            x,
+            ground + 2,
+            z,
+            BlockSpec::new("minecraft:polished_deepslate"),
+        );
+        b.set(
+            x,
+            ground + 3,
+            z,
+            BlockSpec::new("minecraft:chiseled_deepslate"),
+        );
     }
 }
 
@@ -690,6 +822,9 @@ mod tests {
 
     #[test]
     fn pillar_axis_is_horizontal() {
-        assert_eq!(pillar("minecraft:spruce_log", Axis::X).prop("axis"), Some("x"));
+        assert_eq!(
+            pillar("minecraft:spruce_log", Axis::X).prop("axis"),
+            Some("x")
+        );
     }
 }

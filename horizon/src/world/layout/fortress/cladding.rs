@@ -37,7 +37,11 @@ impl CladdingPiece {
             all.encapsulate(r);
         }
         let bbox = BBox::new(
-            [all.min[0] - MARGIN, all.min[1] - MAX_FILL, all.min[2] - MARGIN],
+            [
+                all.min[0] - MARGIN,
+                all.min[1] - MAX_FILL,
+                all.min[2] - MARGIN,
+            ],
             [all.max[0] + MARGIN, all.max[1] + COVER, all.max[2] + MARGIN],
         );
         let rooms = rooms
@@ -138,8 +142,12 @@ fn is_open(p: &Probe) -> bool {
 /// The heap's top block, to blend in with the natural ground it rests on; `None` if it isn't natural.
 fn natural_surface(name: &str) -> Option<&'static str> {
     match name {
-        "minecraft:grass_block" | "minecraft:dirt" | "minecraft:podzol" => Some("minecraft:grass_block"),
-        "minecraft:snow_block" | "minecraft:powder_snow" | "minecraft:packed_ice" => Some("minecraft:snow_block"),
+        "minecraft:grass_block" | "minecraft:dirt" | "minecraft:podzol" => {
+            Some("minecraft:grass_block")
+        }
+        "minecraft:snow_block" | "minecraft:powder_snow" | "minecraft:packed_ice" => {
+            Some("minecraft:snow_block")
+        }
         "minecraft:gravel" => Some("minecraft:gravel"),
         "minecraft:calcite" => Some("minecraft:calcite"),
         "minecraft:andesite" => Some("minecraft:andesite"),
@@ -158,8 +166,12 @@ fn local_surface(c: &mut dyn Canvas) -> &'static str {
     for x in (b.min[0]..=b.max[0]).step_by(5) {
         for z in (b.min[2]..=b.max[2]).step_by(5) {
             // TODO(horizon-api): the Java read MOTION_BLOCKING_NO_LEAVES; the canvas offers WORLD_SURFACE_WG.
-            let Some(top) = c.surface(x, z, false) else { continue };
-            let Some(probe) = c.probe([x, top - 1, z]) else { continue };
+            let Some(top) = c.surface(x, z, false) else {
+                continue;
+            };
+            let Some(probe) = c.probe([x, top - 1, z]) else {
+                continue;
+            };
             if let Some(block) = natural_surface(&probe.name) {
                 if !counts.contains_key(block) {
                     order.push(block);
@@ -202,7 +214,9 @@ impl Piece for CladdingPiece {
         let local = local_surface(c);
         for x in chunk.min[0]..=chunk.max[0] {
             for z in chunk.min[2]..=chunk.max[2] {
-                let Some(top) = self.heap_top(x, z) else { continue };
+                let Some(top) = self.heap_top(x, z) else {
+                    continue;
+                };
                 // Find what the heap would rest on: the first solid block down from its top.
                 let mut y = top;
                 let mut ground = c.probe([x, y, z]);

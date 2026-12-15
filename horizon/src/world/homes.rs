@@ -112,7 +112,11 @@ pub fn home_at(host: &dyn Host, level: LevelRef, pos: [i32; 3]) -> Option<&'stat
     // TODO(horizon-api): `structures_at` gives no start box, so this asks once per block of headroom.
     for d in 0..=HEADROOM {
         let at = level.structures_at(host, [pos[0], pos[1] - d, pos[2]])?;
-        if let Some(home) = at.iter().filter(|s| s.in_box).find_map(|s| by_structure(&s.structure)) {
+        if let Some(home) = at
+            .iter()
+            .filter(|s| s.in_box)
+            .find_map(|s| by_structure(&s.structure))
+        {
             return Some(home);
         }
     }
@@ -128,12 +132,25 @@ mod tests {
 
     #[test]
     fn every_home_is_a_registered_structure() {
-        let names: Vec<&str> = crate::world::layout::structures().iter().map(|d| d.name).collect();
+        let names: Vec<&str> = crate::world::layout::structures()
+            .iter()
+            .map(|d| d.name)
+            .collect();
         for home in HOMES {
-            assert!(names.contains(&home.structure), "{} is not registered", home.structure);
+            assert!(
+                names.contains(&home.structure),
+                "{} is not registered",
+                home.structure
+            );
         }
-        assert_eq!(by_structure("dndclasses:cogsdeep").map(|h| h.race), Some("gnome"));
+        assert_eq!(
+            by_structure("dndclasses:cogsdeep").map(|h| h.race),
+            Some("gnome")
+        );
         assert!(HOMES[0].is_home_of("halfling") && !HOMES[0].is_home_of("none"));
-        assert_eq!(home_of_faction("dndclasses:dragonsworn").map(|h| h.structure), Some("dragon_temple"));
+        assert_eq!(
+            home_of_faction("dndclasses:dragonsworn").map(|h| h.structure),
+            Some("dragon_temple")
+        );
     }
 }

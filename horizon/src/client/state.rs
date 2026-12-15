@@ -7,9 +7,9 @@ use mod_api::{ClientHost, Holder};
 
 use crate::core::{CHARACTER, Character, mana};
 use crate::systems::class_info::DragonAncestry;
-use crate::systems::lifecycle::ANCESTRY;
 use crate::systems::downed::stabilise::{HELPING, Helping};
 use crate::systems::downed::{DOWNED, Snapshot as DownedSnapshot};
+use crate::systems::lifecycle::ANCESTRY;
 use crate::systems::party::events::{MemberView, PARTY_VIEW};
 use crate::systems::progression::{AllProgress, ClassProgress, PROGRESSION};
 use crate::systems::rest::{REST_VIEW, RestView};
@@ -45,7 +45,11 @@ static STATE: Mutex<Option<Snapshot>> = Mutex::new(None);
 
 /// The last snapshot (default outside a world).
 pub fn get() -> Snapshot {
-    STATE.lock().unwrap_or_else(|e| e.into_inner()).clone().unwrap_or_default()
+    STATE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+        .unwrap_or_default()
 }
 
 pub fn client_tick(host: &mut dyn ClientHost) {
@@ -57,14 +61,46 @@ pub fn client_tick(host: &mut dyn ClientHost) {
     let holder = Holder::Player(uuid);
     let snapshot = Snapshot {
         player: Some(uuid),
-        character: CHARACTER.get_existing(host, holder).ok().flatten().unwrap_or_default(),
-        ancestry: ANCESTRY.get_existing(host, holder).ok().flatten().unwrap_or_default(),
-        mana: mana::MANA.get_existing(host, holder).ok().flatten().unwrap_or(mana::MANA_ICONS),
-        progression: PROGRESSION.get_existing(host, holder).ok().flatten().unwrap_or_default(),
-        party: PARTY_VIEW.get_existing(host, holder).ok().flatten().unwrap_or_default(),
-        downed: DOWNED.get_existing(host, holder).ok().flatten().unwrap_or_default(),
-        helping: HELPING.get_existing(host, holder).ok().flatten().unwrap_or_default(),
-        rest: REST_VIEW.get_existing(host, holder).ok().flatten().unwrap_or_default(),
+        character: CHARACTER
+            .get_existing(host, holder)
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        ancestry: ANCESTRY
+            .get_existing(host, holder)
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        mana: mana::MANA
+            .get_existing(host, holder)
+            .ok()
+            .flatten()
+            .unwrap_or(mana::MANA_ICONS),
+        progression: PROGRESSION
+            .get_existing(host, holder)
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        party: PARTY_VIEW
+            .get_existing(host, holder)
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        downed: DOWNED
+            .get_existing(host, holder)
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        helping: HELPING
+            .get_existing(host, holder)
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        rest: REST_VIEW
+            .get_existing(host, holder)
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         ticks: get().ticks + 1,
     };
     *STATE.lock().unwrap_or_else(|e| e.into_inner()) = Some(snapshot);

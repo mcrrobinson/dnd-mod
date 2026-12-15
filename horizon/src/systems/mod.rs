@@ -18,9 +18,10 @@ pub mod specials;
 pub mod util;
 
 use mod_api::{
-    AttackEntityEvent, BreakBlockEvent, EntityInteractEvent, Flow, HostSide, InteractionResult, LeftClickBlockEvent,
-    LivingChangeTargetEvent, LivingDamagePostEvent, LivingDeathEvent, LivingHealEvent, LivingIncomingDamageEvent,
-    PickupXpEvent, PlayerDiedEvent, Registrar, RightClickBlockEvent, RightClickItemEvent, ServerHost,
+    AttackEntityEvent, BreakBlockEvent, EntityInteractEvent, Flow, HostSide, InteractionResult,
+    LeftClickBlockEvent, LivingChangeTargetEvent, LivingDamagePostEvent, LivingDeathEvent,
+    LivingHealEvent, LivingIncomingDamageEvent, PickupXpEvent, PlayerDiedEvent, Registrar,
+    RightClickBlockEvent, RightClickItemEvent, ServerHost,
 };
 
 /// From `Hooks::register`.
@@ -79,7 +80,12 @@ pub fn living_incoming_damage(event: &mut LivingIncomingDamageEvent<'_>) -> Flow
 /// From `Hooks::living_damage_post`.
 pub fn living_damage_post(event: &LivingDamagePostEvent<'_>) {
     party::events::damage_post(event.entity, event.source.causing);
-    downed::events::damage_post(event.entity, event.source.damage_type, event.container.health_damage(), event.container.original());
+    downed::events::damage_post(
+        event.entity,
+        event.source.damage_type,
+        event.container.health_damage(),
+        event.container.original(),
+    );
 }
 
 /// From `Hooks::living_death`.
@@ -105,7 +111,11 @@ pub fn player_died(host: &mut dyn ServerHost, event: &PlayerDiedEvent<'_>) {
 
 /// From `Hooks::living_heal` (no host).
 pub fn living_heal(event: &LivingHealEvent) -> Flow {
-    if downed::revives::on_heal(event.entity, event.amount) { Flow::Cancel } else { Flow::Continue }
+    if downed::revives::on_heal(event.entity, event.amount) {
+        Flow::Cancel
+    } else {
+        Flow::Continue
+    }
 }
 
 /// From `Hooks::attack_entity`.
@@ -138,11 +148,18 @@ pub fn right_click_block(host: HostSide<'_>, event: &mut RightClickBlockEvent<'_
         *event.cancellation_result = InteractionResult::Fail;
         return Flow::Cancel;
     }
-    if rest::session::right_click_block(host, event) { Flow::Cancel } else { Flow::Continue }
+    if rest::session::right_click_block(host, event) {
+        Flow::Cancel
+    } else {
+        Flow::Continue
+    }
 }
 
 /// From `Hooks::entity_interact`: feeding a Downed player, and no interacting while Downed.
-pub fn entity_interact(host: HostSide<'_>, event: &mut EntityInteractEvent<'_>) -> Option<InteractionResult> {
+pub fn entity_interact(
+    host: HostSide<'_>,
+    event: &mut EntityInteractEvent<'_>,
+) -> Option<InteractionResult> {
     if downed::events::blocked(&host) {
         return Some(InteractionResult::Fail);
     }
@@ -166,7 +183,11 @@ pub fn left_click_block(host: &mut dyn ServerHost, _event: &mut LeftClickBlockEv
 
 /// From `Hooks::break_block`.
 pub fn break_block(host: &mut dyn ServerHost, _event: &mut BreakBlockEvent<'_>) -> Flow {
-    if downed::events::blocked_server(host) { Flow::Cancel } else { Flow::Continue }
+    if downed::events::blocked_server(host) {
+        Flow::Cancel
+    } else {
+        Flow::Continue
+    }
 }
 
 /// From `Hooks::living_change_target`.
@@ -177,7 +198,10 @@ pub fn living_change_target(event: &mut LivingChangeTargetEvent<'_>) {
         *event.new_target = None;
     }
     if !event.cancelled {
-        party::synergies::on_change_target(event.mob.entity().id(), event.new_target.map(|t| t.id()));
+        party::synergies::on_change_target(
+            event.mob.entity().id(),
+            event.new_target.map(|t| t.id()),
+        );
     }
 }
 

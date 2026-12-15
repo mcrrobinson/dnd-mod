@@ -22,7 +22,10 @@ static COST_OVERRIDES: RwLock<Vec<(String, i32)>> = RwLock::new(Vec::new());
 static TRICKLE: Mutex<Option<HashMap<u128, i32>>> = Mutex::new(None);
 
 fn with_trickle<R>(f: impl FnOnce(&mut HashMap<u128, i32>) -> R) -> R {
-    f(TRICKLE.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(HashMap::new))
+    f(TRICKLE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_or_insert_with(HashMap::new))
 }
 
 /// Changes a node's charge cost (Java `Charges.overrideCost`).
@@ -53,7 +56,15 @@ pub fn max_for(class: DndClass, group: RechargeGroup, level: i32) -> i32 {
     if class == DndClass::None {
         return 0;
     }
-    let tier = if level >= 10 { 3 } else if level >= 7 { 2 } else if level >= 4 { 1 } else { 0 };
+    let tier = if level >= 10 {
+        3
+    } else if level >= 7 {
+        2
+    } else if level >= 4 {
+        1
+    } else {
+        0
+    };
     match group {
         RechargeGroup::Short => SHORT_GROUP_MAX[tier],
         RechargeGroup::Long => LONG_GROUP_MAX[tier],
@@ -107,7 +118,9 @@ pub fn set(host: &mut dyn ServerHost, player: PlayerRef, n: i32) {
 
 /// Adds temporary charges (the Well Rested effect), spent first.
 pub fn add_temp(host: &mut dyn ServerHost, player: PlayerRef, n: i32) {
-    edit(host, player, |s| s.temp_charges = (s.temp_charges + n).max(0));
+    edit(host, player, |s| {
+        s.temp_charges = (s.temp_charges + n).max(0)
+    });
 }
 
 fn edit(host: &mut dyn ServerHost, player: PlayerRef, f: impl FnOnce(&mut RestState)) {
@@ -119,11 +132,20 @@ fn edit(host: &mut dyn ServerHost, player: PlayerRef, f: impl FnOnce(&mut RestSt
 
 /// A class change: a first class starts full; otherwise charges are capped and Hit Dice reset
 /// (Java `Charges.onClassChange`).
-pub fn on_class_change(host: &mut dyn ServerHost, player: PlayerRef, old: DndClass, _new: DndClass) {
+pub fn on_class_change(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    old: DndClass,
+    _new: DndClass,
+) {
     let max = max(host, player);
     with_trickle(|t| t.remove(&player.uuid()));
     edit(host, player, |s| {
-        s.charges = if old == DndClass::None { max } else { s.charges.min(max) };
+        s.charges = if old == DndClass::None {
+            max
+        } else {
+            s.charges.min(max)
+        };
         s.hit_dice_spent = 0;
         s.trickle_ticks = 0;
     });
@@ -132,7 +154,9 @@ pub fn on_class_change(host: &mut dyn ServerHost, player: PlayerRef, old: DndCla
 /// One free charge per `dnd_charge_trickle_minutes` alive (Java `Charges.trickleSecond`).
 pub fn trickle_second(host: &mut dyn ServerHost) {
     let players = util::players(host);
-    let Some(first) = players.first().copied() else { return };
+    let Some(first) = players.first().copied() else {
+        return;
+    };
     if !rules::rests(host, first) {
         return;
     }
@@ -142,8 +166,13 @@ pub fn trickle_second(host: &mut dyn ServerHost) {
     }
     let needed = minutes * 60 * 20;
     for player in players {
-        let alive = util::living(host, player).and_then(|l| l.alive(host)).unwrap_or(false);
-        if player.is_spectator(host).unwrap_or(false) || !alive || downed::is_downed_now(player.uuid()) {
+        let alive = util::living(host, player)
+            .and_then(|l| l.alive(host))
+            .unwrap_or(false);
+        if player.is_spectator(host).unwrap_or(false)
+            || !alive
+            || downed::is_downed_now(player.uuid())
+        {
             continue;
         }
         let max = max(host, player);
@@ -168,7 +197,9 @@ pub fn trickle_second(host: &mut dyn ServerHost) {
 
 /// Saves the in-memory trickle (logout).
 pub fn flush_trickle(host: &mut dyn ServerHost, player: PlayerRef) {
-    let Some(ticks) = with_trickle(|t| t.remove(&player.uuid())) else { return };
+    let Some(ticks) = with_trickle(|t| t.remove(&player.uuid())) else {
+        return;
+    };
     let mut s = state(host, player);
     if s.trickle_ticks != ticks {
         s.trickle_ticks = ticks;
@@ -204,6 +235,15 @@ mod tests {
         assert_eq!(cost(None), 1);
         override_cost("test_node", 3);
         override_cost("test_node", -1);
-        assert_eq!(COST_OVERRIDES.read().unwrap().iter().find(|(id, _)| id == "test_node").unwrap().1, 0);
+        assert_eq!(
+            COST_OVERRIDES
+                .read()
+                .unwrap()
+                .iter()
+                .find(|(id, _)| id == "test_node")
+                .unwrap()
+                .1,
+            0
+        );
     }
 }

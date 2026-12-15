@@ -12,7 +12,10 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use mod_api::{AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, PlayerRef, Registrar, ServerHost, Tag};
+use mod_api::{
+    AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, PlayerRef, Registrar,
+    ServerHost, Tag,
+};
 
 use crate::core::nbt;
 
@@ -77,18 +80,24 @@ impl Manager {
     }
 
     pub fn name(&self, player: u128) -> String {
-        self.names.get(&player).cloned().unwrap_or_else(|| short_uuid(player))
+        self.names
+            .get(&player)
+            .cloned()
+            .unwrap_or_else(|| short_uuid(player))
     }
 
     pub fn remember_name(&mut self, player: u128, name: &str) {
-        if self.party(player).is_some() && self.names.get(&player).map(String::as_str) != Some(name) {
+        if self.party(player).is_some() && self.names.get(&player).map(String::as_str) != Some(name)
+        {
             self.names.insert(player, name.to_owned());
             self.dirty = true;
         }
     }
 
     pub fn create(&mut self, leader: u128, name: &str) -> &Party {
-        self.parties.push(Party { members: vec![leader] });
+        self.parties.push(Party {
+            members: vec![leader],
+        });
         self.names.insert(leader, name.to_owned());
         self.invites.remove(&leader);
         self.dirty = true;
@@ -97,7 +106,9 @@ impl Manager {
 
     /// Adds the player to the party led by (or containing) `member`.
     pub fn join(&mut self, member: u128, player: u128, name: &str) {
-        let Some(i) = self.party_index(member) else { return };
+        let Some(i) = self.party_index(member) else {
+            return;
+        };
         if !self.parties[i].contains(player) {
             self.parties[i].members.push(player);
         }
@@ -129,7 +140,9 @@ impl Manager {
     /// Inviters with a live invite for this player, oldest first. Drops expired invites and those
     /// whose inviter has since left their party.
     pub fn pending_invites(&mut self, invitee: u128, now: u64) -> Vec<u128> {
-        let Some(mut pending) = self.invites.remove(&invitee) else { return Vec::new() };
+        let Some(mut pending) = self.invites.remove(&invitee) else {
+            return Vec::new();
+        };
         pending.retain(|(inviter, until)| *until >= now && self.party(*inviter).is_some());
         let result = pending.iter().map(|(i, _)| *i).collect();
         if !pending.is_empty() {
@@ -180,20 +193,34 @@ impl Manager {
 
     fn from_nbt(data: &Compound) -> Self {
         let mut manager = Manager::default();
-        let Some(Tag::List(parties)) = data.get(&"Parties".into()) else { return manager };
+        let Some(Tag::List(parties)) = data.get(&"Parties".into()) else {
+            return manager;
+        };
         for party in parties {
-            let Tag::Compound(party) = party else { continue };
-            let Some(Tag::List(members)) = party.get(&"Members".into()) else { continue };
+            let Tag::Compound(party) = party else {
+                continue;
+            };
+            let Some(Tag::List(members)) = party.get(&"Members".into()) else {
+                continue;
+            };
             let mut built = Party::default();
             for member in members {
-                let Tag::Compound(member) = member else { continue };
-                let Some(Tag::IntArray(ints)) = member.get(&"Id".into()) else { continue };
-                let Some(uuid) = uuid_from_ints(ints) else { continue };
+                let Tag::Compound(member) = member else {
+                    continue;
+                };
+                let Some(Tag::IntArray(ints)) = member.get(&"Id".into()) else {
+                    continue;
+                };
+                let Some(uuid) = uuid_from_ints(ints) else {
+                    continue;
+                };
                 if manager.party(uuid).is_some() || built.contains(uuid) {
                     continue;
                 }
                 built.members.push(uuid);
-                manager.names.insert(uuid, nbt::string(member, "Name").unwrap_or_default());
+                manager
+                    .names
+                    .insert(uuid, nbt::string(member, "Name").unwrap_or_default());
             }
             if !built.members.is_empty() {
                 manager.parties.push(built);
@@ -205,12 +232,22 @@ impl Manager {
 
 /// Java `NbtHelper.fromUuid`: most significant int first.
 fn uuid_ints(uuid: u128) -> [i32; 4] {
-    [(uuid >> 96) as i32, (uuid >> 64) as i32, (uuid >> 32) as i32, uuid as i32]
+    [
+        (uuid >> 96) as i32,
+        (uuid >> 64) as i32,
+        (uuid >> 32) as i32,
+        uuid as i32,
+    ]
 }
 
 fn uuid_from_ints(ints: &[i32]) -> Option<u128> {
     let [a, b, c, d] = ints else { return None };
-    Some(((*a as u32 as u128) << 96) | ((*b as u32 as u128) << 64) | ((*c as u32 as u128) << 32) | (*d as u32 as u128))
+    Some(
+        ((*a as u32 as u128) << 96)
+            | ((*b as u32 as u128) << 64)
+            | ((*c as u32 as u128) << 32)
+            | (*d as u32 as u128),
+    )
 }
 
 // ---- Saved state ----
@@ -271,12 +308,20 @@ pub fn with<R>(host: &mut dyn ServerHost, f: impl FnOnce(&mut Manager) -> R) -> 
 /// The registry without a host, when it has been loaded (damage hooks). `None` before the
 /// first tick of a world.
 pub fn with_loaded<R>(f: impl FnOnce(&Manager) -> R) -> Option<R> {
-    STATE.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(f)
+    STATE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .map(f)
 }
 
 /// The online player with this entity id, as of this tick.
 pub fn player_by_entity(id: u32) -> Option<PlayerInfo> {
-    PLAYER_IDS.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|m| m.get(&id).copied())
+    PLAYER_IDS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .and_then(|m| m.get(&id).copied())
 }
 
 // ---- Contract ----
@@ -284,13 +329,22 @@ pub fn player_by_entity(id: u32) -> Option<PlayerInfo> {
 /// Every member of the player's party, the leader first; empty with no party (Java
 /// `PartyManager.getParty(...).getMembers()`).
 pub fn members(host: &mut dyn ServerHost, player: u128) -> Vec<u128> {
-    with(host, |m| m.party(player).map(|p| p.members.clone()).unwrap_or_default())
+    with(host, |m| {
+        m.party(player)
+            .map(|p| p.members.clone())
+            .unwrap_or_default()
+    })
 }
 
 /// [`members`] without a host (for callers holding only `&dyn Host`); empty before the world's
 /// parties are loaded.
 pub fn members_loaded(player: u128) -> Vec<u128> {
-    with_loaded(|m| m.party(player).map(|p| p.members.clone()).unwrap_or_default()).unwrap_or_default()
+    with_loaded(|m| {
+        m.party(player)
+            .map(|p| p.members.clone())
+            .unwrap_or_default()
+    })
+    .unwrap_or_default()
 }
 
 /// The party's leader, if the player is in one.
@@ -306,7 +360,10 @@ pub fn same_party(host: &mut dyn ServerHost, a: u128, b: u128) -> bool {
 
 /// The online members of the player's party, leader first.
 pub fn online_members(host: &mut dyn ServerHost, player: u128) -> Vec<PlayerRef> {
-    members(host, player).into_iter().filter_map(|m| host.player(m)).collect()
+    members(host, player)
+        .into_iter()
+        .filter_map(|m| host.player(m))
+        .collect()
 }
 
 /// Squared distance between two players in the same dimension, or `None` across dimensions.
@@ -327,7 +384,9 @@ pub fn nearby_members(host: &mut dyn ServerHost, player: PlayerRef, radius: f64)
         .into_iter()
         .filter(|m| {
             m.uuid() != player.uuid()
-                && util::living(host, *m).and_then(|l| l.alive(host)).unwrap_or(false)
+                && util::living(host, *m)
+                    .and_then(|l| l.alive(host))
+                    .unwrap_or(false)
                 && !m.is_spectator(host).unwrap_or(false)
                 && distance_sq(host, *m, player).is_some_and(|d| d <= radius_sq)
         })
@@ -355,7 +414,11 @@ pub fn server_tick(host: &mut dyn ServerHost, tick: u64) {
     let ids = util::players(host)
         .into_iter()
         .map(|p| {
-            let info = PlayerInfo { uuid: p.uuid(), role: synergies::role_of(host, p.uuid()), active: synergies::active(host, p.uuid()) };
+            let info = PlayerInfo {
+                uuid: p.uuid(),
+                role: synergies::role_of(host, p.uuid()),
+                active: synergies::active(host, p.uuid()),
+            };
             (p.entity().id(), info)
         })
         .collect();
@@ -368,7 +431,9 @@ pub fn server_tick(host: &mut dyn ServerHost, tick: u64) {
 }
 
 pub fn on_join(host: &mut dyn ServerHost, uuid: u128) {
-    let Some(player) = host.player(uuid) else { return };
+    let Some(player) = host.player(uuid) else {
+        return;
+    };
     let name = util::name(host, player);
     with(host, |m| m.remember_name(uuid, &name));
 }

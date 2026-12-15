@@ -36,9 +36,18 @@ type Locate = fn(&mut dyn Site) -> Option<Start>;
 
 fn keep_clear_of() -> [(&'static RandomSpread, Locate); 3] {
     [
-        (&super::spread::HOBBIT_VILLAGES, super::village::HOBBIT_VILLAGE.locate),
-        (&super::burrow::DWARVEN_FORTRESSES, super::fortress::DWARVEN_FORTRESS.locate),
-        (&super::burrow::BEHOLDER_LAIRS, super::beholder::BEHOLDER_LAIR.locate),
+        (
+            &super::spread::HOBBIT_VILLAGES,
+            super::village::HOBBIT_VILLAGE.locate,
+        ),
+        (
+            &super::burrow::DWARVEN_FORTRESSES,
+            super::fortress::DWARVEN_FORTRESS.locate,
+        ),
+        (
+            &super::burrow::BEHOLDER_LAIRS,
+            super::beholder::BEHOLDER_LAIR.locate,
+        ),
     ]
 }
 
@@ -89,7 +98,11 @@ fn locate_theme(site: &mut dyn Site, theme: Theme) -> Option<Start> {
     }
     Some(Start {
         pos: plan_site.entrance(),
-        pieces: layout.pieces.into_iter().map(|p| Arc::new(p) as Arc<dyn Piece>).collect(),
+        pieces: layout
+            .pieces
+            .into_iter()
+            .map(|p| Arc::new(p) as Arc<dyn Piece>)
+            .collect(),
     })
 }
 

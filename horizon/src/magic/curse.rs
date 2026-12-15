@@ -7,8 +7,8 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 
 use mod_api::{
-    ActiveEffect, AttributeModifier, AttributeOperation, Compound, Holder, Identifier, ItemStack, MobCategory,
-    ModifierLifetime, PlayerRef, ServerHost, Tag, Text,
+    ActiveEffect, AttributeModifier, AttributeOperation, Compound, Holder, Identifier, ItemStack,
+    MobCategory, ModifierLifetime, PlayerRef, ServerHost, Tag, Text,
 };
 
 use super::attunement::{self, Bond};
@@ -50,8 +50,14 @@ const BEACON_REACH: f64 = 48.0;
 /// The vanilla follow range most hostiles have; the API can't read a mob's own (see GAPS.md).
 const DEFAULT_FOLLOW_RANGE: f64 = 16.0;
 
-const RANDOM_POOL: [Curse; 6] =
-    [Curse::Bloodthirst, Curse::Frailty, Curse::IllOmen, Curse::Beacon, Curse::SunSick, Curse::Gluttony];
+const RANDOM_POOL: [Curse; 6] = [
+    Curse::Bloodthirst,
+    Curse::Frailty,
+    Curse::IllOmen,
+    Curse::Beacon,
+    Curse::SunSick,
+    Curse::Gluttony,
+];
 const ALL: [Curse; 7] = [
     Curse::Bloodthirst,
     Curse::Frailty,
@@ -81,7 +87,8 @@ impl Curse {
             return None;
         }
         let key = id.to_ascii_lowercase().replace('-', "_");
-        ALL.into_iter().find(|c| c.id() == key || c.id().replace('_', "") == key)
+        ALL.into_iter()
+            .find(|c| c.id() == key || c.id().replace('_', "") == key)
     }
 
     /// One of the curses random loot rolls, from a roll in `0..1`.
@@ -111,7 +118,8 @@ pub fn default_chance(tier: super::tier::MagicTier) -> f32 {
 /// Worn or held gear and wondrous items can carry a curse, not potions, scrolls or consumables.
 pub fn can_curse(host: &dyn mod_api::Host, stack: &ItemStack) -> bool {
     use super::tier::MagicKind as K;
-    registry::info(host, stack).is_some_and(|i| !matches!(i.kind, K::Potion | K::Scroll | K::Consumable))
+    registry::info(host, stack)
+        .is_some_and(|i| !matches!(i.kind, K::Potion | K::Scroll | K::Consumable))
 }
 
 // --- per-player state ---
@@ -130,7 +138,10 @@ static STATE: Mutex<Option<HashMap<u128, PlayerState>>> = Mutex::new(None);
 
 fn state<R>(player: u128, f: impl FnOnce(&mut PlayerState) -> R) -> R {
     let mut guard = STATE.lock().unwrap_or_else(|e| e.into_inner());
-    f(guard.get_or_insert_with(HashMap::new).entry(player).or_default())
+    f(guard
+        .get_or_insert_with(HashMap::new)
+        .entry(player)
+        .or_default())
 }
 
 pub fn forget(player: u128) {
@@ -153,16 +164,28 @@ pub fn has(player: u128, curse: Curse) -> bool {
 
 /// Ill Omen: naturals up to this fumble (Java `D20.registerFumbleRange`). For the d20 package.
 pub fn fumble_range(player: u128) -> i32 {
-    if has(player, Curse::IllOmen) { ILL_OMEN_FUMBLE } else { 1 }
+    if has(player, Curse::IllOmen) {
+        ILL_OMEN_FUMBLE
+    } else {
+        1
+    }
 }
 
 /// Beacon: a chasing mob's follow range against this player (Java `modifyFollowRange`).
 pub fn modify_follow_range(player: u128, range: f64) -> f64 {
-    if has(player, Curse::Beacon) { range * BEACON_RANGE_MULTIPLIER } else { range }
+    if has(player, Curse::Beacon) {
+        range * BEACON_RANGE_MULTIPLIER
+    } else {
+        range
+    }
 }
 
 fn read_curses(bonds: &[Bond]) -> HashSet<Curse> {
-    bonds.iter().filter(|b| b.cursed).filter_map(|b| Curse::by_id(&b.curse)).collect()
+    bonds
+        .iter()
+        .filter(|b| b.cursed)
+        .filter_map(|b| Curse::by_id(&b.curse))
+        .collect()
 }
 
 fn modifier_id(path: &str) -> Identifier {
@@ -180,14 +203,21 @@ fn clamp_health(host: &mut dyn ServerHost, player: PlayerRef) {
 
 /// Puts or removes a max-health modifier of `amount` (0 removes).
 fn set_health_modifier(host: &mut dyn ServerHost, player: PlayerRef, path: &str, amount: f64) {
-    let Some(living) = host.living(player.entity()) else { return };
+    let Some(living) = host.living(player.entity()) else {
+        return;
+    };
     let id = modifier_id(path);
     if amount == 0.0 {
         living.remove_attribute_modifier(host, "minecraft:max_health", &id);
         return;
     }
     let modifier = AttributeModifier::new(id, amount, AttributeOperation::AddValue);
-    living.replace_attribute_modifier(host, "minecraft:max_health", modifier, ModifierLifetime::Transient);
+    living.replace_attribute_modifier(
+        host,
+        "minecraft:max_health",
+        modifier,
+        ModifierLifetime::Transient,
+    );
     clamp_health(host, player);
 }
 
@@ -196,7 +226,10 @@ pub static RINGS_CALL_SINCE: mod_api::AttachmentType<Option<i64>> = mod_api::Att
     namespace: "dndclasses",
     name: "rings_call_since",
     default: || None,
-    codec: Some(mod_api::AttachmentCodec { encode: encode_since, decode: decode_since }),
+    codec: Some(mod_api::AttachmentCodec {
+        encode: encode_since,
+        decode: decode_since,
+    }),
     copy_on_death: true,
     sync: false,
 };
@@ -214,7 +247,11 @@ fn decode_since(c: &Compound) -> Result<Option<i64>, mod_api::AttachmentError> {
 }
 
 fn day_time(host: &mut dyn ServerHost, player: PlayerRef) -> i64 {
-    player.entity().level(host).and_then(|l| l.day_time(host)).unwrap_or(0)
+    player
+        .entity()
+        .level(host)
+        .and_then(|l| l.day_time(host))
+        .unwrap_or(0)
 }
 
 /// The Ring's Call's max health loss after `days` whole days bound.
@@ -224,7 +261,10 @@ pub fn rings_call_loss(days: i64) -> f64 {
 
 /// Whole in-game days the Ring's Call has held this player (0 if it doesn't).
 pub fn rings_call_days(host: &mut dyn ServerHost, player: PlayerRef) -> i64 {
-    let since = RINGS_CALL_SINCE.get(host, Holder::Player(player.uuid())).ok().flatten();
+    let since = RINGS_CALL_SINCE
+        .get(host, Holder::Player(player.uuid()))
+        .ok()
+        .flatten();
     since.map_or(0, |s| data::day(day_time(host, player) - s).max(0))
 }
 
@@ -248,7 +288,16 @@ fn update_rings_call(host: &mut dyn ServerHost, player: PlayerRef, wanted: bool)
 fn refresh(host: &mut dyn ServerHost, player: PlayerRef) -> HashSet<Curse> {
     let now = read_curses(&attunement::bonds(host, player.uuid()));
     state(player.uuid(), |s| s.active = now.clone());
-    set_health_modifier(host, player, "curse_frailty", if now.contains(&Curse::Frailty) { FRAILTY_HEALTH } else { 0.0 });
+    set_health_modifier(
+        host,
+        player,
+        "curse_frailty",
+        if now.contains(&Curse::Frailty) {
+            FRAILTY_HEALTH
+        } else {
+            0.0
+        },
+    );
     update_rings_call(host, player, now.contains(&Curse::RingsCall));
     now
 }
@@ -274,12 +323,17 @@ pub fn register_hooks() {
             );
         }
     });
-    crate::d20::dice::register_fumble_range(|host, roller, _| roller.uuid(host).map_or(1, fumble_range));
+    crate::d20::dice::register_fumble_range(|host, roller, _| {
+        roller.uuid(host).map_or(1, fumble_range)
+    });
 }
 
 /// The binding message (Java `Curse.bind`/`Attunement.attune`).
 pub fn announce(host: &mut dyn ServerHost, player: PlayerRef, item: Text, curse: Curse) {
-    let line = Text::translate("magic.dndclasses.curse.binds", vec![item, colored(curse.display_name(), "red")]);
+    let line = Text::translate(
+        "magic.dndclasses.curse.binds",
+        vec![item, colored(curse.display_name(), "red")],
+    );
     let _ = player.tell(host, colored(line, "dark_red"));
     let mut desc = colored(curse.description(), "gray");
     desc.style.italic = Some(true);
@@ -305,12 +359,20 @@ fn bindable(host: &mut dyn ServerHost, player: PlayerRef, stack: &ItemStack) -> 
 /// The curse takes hold: the item binds to the player (even past their slots), identifies and
 /// reveals itself. Writes the stack back to `slot`.
 pub fn bind(host: &mut dyn ServerHost, player: PlayerRef, slot: u32, mut stack: ItemStack) {
-    let Some(curse) = Curse::by_id(&data::curse(&stack)) else { return };
+    let Some(curse) = Curse::by_id(&data::curse(&stack)) else {
+        return;
+    };
     attunement::add_bond(host, player, &mut stack);
     let name = inv::name(host, &stack);
     inv::write(host, player, slot, stack);
     announce(host, player, name, curse);
-    attunement::play(host, player, "minecraft:entity.elder_guardian.curse", 0.6, 1.2);
+    attunement::play(
+        host,
+        player,
+        "minecraft:entity.elder_guardian.curse",
+        0.6,
+        1.2,
+    );
 }
 
 /// Cursed armor binds as soon as it's worn; anything else once it's been in a hand for 3 s.
@@ -373,7 +435,9 @@ const BINDING: &str = "minecraft:binding_curse";
 /// Puts vanilla Curse of Binding on cursed armor once it binds, remembering it was ours.
 pub fn add_binding(host: &dyn mod_api::Host, stack: &mut ItemStack) {
     let id = crate::items::stack::item_id(host, stack);
-    if registry::gear_of(&id) != registry::Gear::Armor || crate::items::stack::enchantment_level(stack, BINDING) > 0 {
+    if registry::gear_of(&id) != registry::Gear::Armor
+        || crate::items::stack::enchantment_level(stack, BINDING) > 0
+    {
         return;
     }
     let mut enchants = match crate::items::stack::component(stack, "minecraft:enchantments") {
@@ -384,19 +448,24 @@ pub fn add_binding(host: &dyn mod_api::Host, stack: &mut ItemStack) {
     let mut patch = Compound::new();
     patch.insert("minecraft:enchantments".into(), Tag::Compound(enchants));
     let _ = stack.apply_components(&patch);
-    data::edit(stack, |c| crate::items::stack::put_bool(c, "addedBinding", true));
+    data::edit(stack, |c| {
+        crate::items::stack::put_bool(c, "addedBinding", true)
+    });
 }
 
 /// Takes off the Curse of Binding `add_binding` put on.
 pub fn remove_binding(_host: &dyn mod_api::Host, stack: &mut ItemStack) {
-    let ours = data::get(stack).and_then(|c| crate::items::stack::get_bool(&c, "addedBinding")).unwrap_or(false);
+    let ours = data::get(stack)
+        .and_then(|c| crate::items::stack::get_bool(&c, "addedBinding"))
+        .unwrap_or(false);
     if !ours {
         return;
     }
     data::edit(stack, |c| {
         c.remove(&"addedBinding".into());
     });
-    if let Some(Tag::Compound(mut enchants)) = crate::items::stack::component(stack, "minecraft:enchantments").cloned()
+    if let Some(Tag::Compound(mut enchants)) =
+        crate::items::stack::component(stack, "minecraft:enchantments").cloned()
     {
         enchants.remove(&BINDING.into());
         let mut patch = Compound::new();
@@ -415,17 +484,29 @@ fn is_day(day_time: i64) -> bool {
 
 /// Hostile mobs near the player with no target that pass `pick` set the player as their target
 /// when they can see them, else walk towards them when `path` is set.
-fn draw_hostiles(host: &mut dyn ServerHost, player: PlayerRef, reach: f64, range_of: impl Fn(f64) -> f64, path: bool) {
+fn draw_hostiles(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    reach: f64,
+    range_of: impl Fn(f64) -> f64,
+    path: bool,
+) {
     let entity = player.entity();
-    let (Some(level), Some(pos)) = (entity.level(host), entity.position(host)) else { return };
-    let Some(me) = host.living(entity) else { return };
+    let (Some(level), Some(pos)) = (entity.level(host), entity.position(host)) else {
+        return;
+    };
+    let Some(me) = host.living(entity) else {
+        return;
+    };
     let min = [pos[0] - reach, pos[1] - reach, pos[2] - reach];
     let max = [pos[0] + reach, pos[1] + reach, pos[2] + reach];
     for e in level.entities_in(host, min, max).unwrap_or_default() {
         if e.classification(host) != Some(MobCategory::Monster) {
             continue;
         }
-        let (Some(mob), Some(living)) = (host.mob(e), host.living(e)) else { continue };
+        let (Some(mob), Some(living)) = (host.mob(e), host.living(e)) else {
+            continue;
+        };
         if !living.alive(host).unwrap_or(false) || mob.target(host).is_some() {
             continue;
         }
@@ -445,7 +526,9 @@ fn draw_hostiles(host: &mut dyn ServerHost, player: PlayerRef, reach: f64, range
 
 /// Once a second: bind-on-equip, then the drawbacks (Java `Curse.secondTick`).
 pub fn second_tick(host: &mut dyn ServerHost, player: PlayerRef) {
-    let alive = host.living(player.entity()).is_some_and(|l| l.alive(host).unwrap_or(false));
+    let alive = host
+        .living(player.entity())
+        .is_some_and(|l| l.alive(host).unwrap_or(false));
     let spectator = player.is_spectator(host).unwrap_or(false);
     if alive && !spectator {
         bind_on_equip(host, player);
@@ -469,9 +552,14 @@ pub fn second_tick(host: &mut dyn ServerHost, player: PlayerRef) {
             hungry
         });
         if hungry {
-            let line = colored(Text::translate("magic.dndclasses.curse.bloodthirst.hunger", vec![]), "dark_red");
+            let line = colored(
+                Text::translate("magic.dndclasses.curse.bloodthirst.hunger", vec![]),
+                "dark_red",
+            );
             let _ = player.action_bar(host, line);
-            player.entity().hurt(host, "minecraft:magic", BLOODTHIRST_DAMAGE, None, None);
+            player
+                .entity()
+                .hurt(host, "minecraft:magic", BLOODTHIRST_DAMAGE, None, None);
         }
     } else {
         state(player.uuid(), |s| s.thirst = 0);
@@ -483,7 +571,8 @@ pub fn second_tick(host: &mut dyn ServerHost, player: PlayerRef) {
             let day = is_day(level.day_time(host).unwrap_or(0));
             if day
                 && level.can_see_sky(host, eyes).unwrap_or(false)
-                && let (Some(living), Some(weakness)) = (host.living(entity), host.effect_key("minecraft:weakness"))
+                && let (Some(living), Some(weakness)) =
+                    (host.living(entity), host.effect_key("minecraft:weakness"))
             {
                 living.add_effect(host, &ActiveEffect::new(weakness, 40, 0, true, true, true));
             }
@@ -493,7 +582,13 @@ pub fn second_tick(host: &mut dyn ServerHost, player: PlayerRef) {
         gluttony(host, player);
     }
     if curses.contains(&Curse::Beacon) {
-        draw_hostiles(host, player, BEACON_REACH, |r| r * BEACON_RANGE_MULTIPLIER, false);
+        draw_hostiles(
+            host,
+            player,
+            BEACON_REACH,
+            |r| r * BEACON_RANGE_MULTIPLIER,
+            false,
+        );
     }
     if curses.contains(&Curse::RingsCall) && !is_day(day_time(host, player)) {
         draw_hostiles(host, player, RINGS_CALL_RANGE, |_| RINGS_CALL_RANGE, true);
@@ -503,15 +598,23 @@ pub fn second_tick(host: &mut dyn ServerHost, player: PlayerRef) {
 /// Gluttony: exhaustion x1.5. Java scales each `addExhaustion`; with no exhaustion hook this adds
 /// half of whatever the player built up over the last second. TODO(horizon-api): exhaustion hook.
 fn gluttony(host: &mut dyn ServerHost, player: PlayerRef) {
-    let Some(food) = player.food(host) else { return };
+    let Some(food) = player.food(host) else {
+        return;
+    };
     let last = state(player.uuid(), |s| s.exhaustion.replace(food.exhaustion));
     let Some(last) = last else { return };
     // Exhaustion wraps at 4 when it costs saturation or food.
-    let gained = if food.exhaustion >= last { food.exhaustion - last } else { food.exhaustion + 4.0 - last };
+    let gained = if food.exhaustion >= last {
+        food.exhaustion - last
+    } else {
+        food.exhaustion + 4.0 - last
+    };
     if gained > 0.0 {
         let extra = gained * (GLUTTONY_EXHAUSTION - 1.0);
         player.add_exhaustion(host, extra);
-        state(player.uuid(), |s| s.exhaustion = Some(food.exhaustion + extra));
+        state(player.uuid(), |s| {
+            s.exhaustion = Some(food.exhaustion + extra)
+        });
     }
 }
 

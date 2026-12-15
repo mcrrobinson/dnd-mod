@@ -28,6 +28,7 @@ pub fn register(registrar: &mut dyn Registrar, _cx: &RegistrationContext) {
     ));
     features::register(registrar, palette.clone());
     for def in defs {
-        registrar.register_structure_type(def.name, structure::ModStructure::new(def, palette.clone()));
+        registrar
+            .register_structure_type(def.name, structure::ModStructure::new(def, palette.clone()));
     }
 }

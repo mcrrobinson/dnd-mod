@@ -54,7 +54,14 @@ pub struct SaveResult {
 
 impl SaveResult {
     pub fn new(roll: Roll, halves_damage: bool, fresh: bool) -> Self {
-        SaveResult { roll, halves_damage, fresh, success_damage: 0.5, failure_damage: 1.0, note: None }
+        SaveResult {
+            roll,
+            halves_damage,
+            fresh,
+            success_damage: 0.5,
+            failure_damage: 1.0,
+            note: None,
+        }
     }
 
     pub fn outcome(&self) -> Outcome {
@@ -76,7 +83,11 @@ impl SaveResult {
         if !self.halves_damage {
             return full;
         }
-        full * if self.succeeded() { self.success_damage } else { self.failure_damage }
+        full * if self.succeeded() {
+            self.success_damage
+        } else {
+            self.failure_damage
+        }
     }
 
     /// An effect's duration after the save: half the ticks on a success, all of them on a failure.
@@ -85,7 +96,12 @@ impl SaveResult {
     }
 
     /// Other damage multipliers, naming the feature responsible (Evasion: 0 on a success, 0.5 on a failure).
-    pub fn with_damage_multipliers(mut self, on_success: f32, on_failure: f32, note: Option<Label>) -> Self {
+    pub fn with_damage_multipliers(
+        mut self,
+        on_success: f32,
+        on_failure: f32,
+        note: Option<Label>,
+    ) -> Self {
         self.success_damage = on_success;
         self.failure_damage = on_failure;
         self.note = note;
@@ -100,7 +116,10 @@ impl SaveResult {
     }
 
     fn cached(&self) -> Self {
-        SaveResult { fresh: false, ..self.clone() }
+        SaveResult {
+            fresh: false,
+            ..self.clone()
+        }
     }
 }
 
@@ -207,8 +226,21 @@ pub type MobSaveProvider = fn(&str) -> Vec<MobSave>;
 static MOB_SAVE_PROVIDERS: RwLock<Vec<MobSaveProvider>> = RwLock::new(Vec::new());
 
 /// Registers a creature's save under its entity type id and returns the entry.
-pub fn register_mob_save(entity_type: &str, label_key: &str, ability: Ability, dc: i32, halves_damage: bool, effect_key: &str) -> MobSave {
-    let entry = MobSave { label_key: label_key.into(), ability, dc, halves_damage, effect_key: effect_key.into() };
+pub fn register_mob_save(
+    entity_type: &str,
+    label_key: &str,
+    ability: Ability,
+    dc: i32,
+    halves_damage: bool,
+    effect_key: &str,
+) -> MobSave {
+    let entry = MobSave {
+        label_key: label_key.into(),
+        ability,
+        dc,
+        halves_damage,
+        effect_key: effect_key.into(),
+    };
     if let Ok(mut v) = MOB_SAVES.write() {
         v.push((entity_type.to_string(), entry.clone()));
     }
@@ -225,7 +257,12 @@ pub fn register_mob_save_provider(f: MobSaveProvider) {
 pub fn mob_saves(entity_type: &str) -> Vec<MobSave> {
     let mut out: Vec<MobSave> = MOB_SAVES
         .read()
-        .map(|v| v.iter().filter(|(t, _)| t == entity_type).map(|(_, e)| e.clone()).collect())
+        .map(|v| {
+            v.iter()
+                .filter(|(t, _)| t == entity_type)
+                .map(|(_, e)| e.clone())
+                .collect()
+        })
         .unwrap_or_default();
     for p in snapshot(&MOB_SAVE_PROVIDERS) {
         out.extend(p(entity_type));
@@ -289,11 +326,21 @@ pub fn of(target: Creature, ability: Ability, dc: i32) -> SaveBuilder {
 /// A save from a creature's registered entry (label, ability, DC and half damage from it).
 pub fn of_entry(target: Creature, entry: &MobSave) -> SaveBuilder {
     let b = of(target, entry.ability, entry.dc).label(entry.label_key.as_str());
-    if entry.halves_damage { b.halves_damage() } else { b }
+    if entry.halves_damage {
+        b.halves_damage()
+    } else {
+        b
+    }
 }
 
 /// The plain form other packages asked for: roll and show a save, returning the result.
-pub fn roll_save(host: &mut dyn ServerHost, target: Creature, ability: Ability, dc: i32, tags: &[&str]) -> SaveResult {
+pub fn roll_save(
+    host: &mut dyn ServerHost,
+    target: Creature,
+    ability: Ability,
+    dc: i32,
+    tags: &[&str],
+) -> SaveResult {
     of(target, ability, dc).tags(tags).roll(host)
 }
 
@@ -316,14 +363,27 @@ impl SaveBuilder {
     }
 
     /// One roll per exposure: calls with the same attacker and tag within `window_ticks` reuse the result.
-    pub fn exposure_entity(mut self, attacker: Option<EntityRef>, tag: &str, window_ticks: i64) -> Self {
-        self.exposure = Some((ExposureSource::Entity(attacker), tag.to_string(), window_ticks));
+    pub fn exposure_entity(
+        mut self,
+        attacker: Option<EntityRef>,
+        tag: &str,
+        window_ticks: i64,
+    ) -> Self {
+        self.exposure = Some((
+            ExposureSource::Entity(attacker),
+            tag.to_string(),
+            window_ticks,
+        ));
         self
     }
 
     /// As `exposure_entity` for sources that aren't entities (a trap's block pos).
     pub fn exposure(mut self, source_key: &str, tag: &str, window_ticks: i64) -> Self {
-        self.exposure = Some((ExposureSource::Key(source_key.to_string()), tag.to_string(), window_ticks));
+        self.exposure = Some((
+            ExposureSource::Key(source_key.to_string()),
+            tag.to_string(),
+            window_ticks,
+        ));
         self
     }
 
@@ -372,7 +432,10 @@ impl SaveBuilder {
 
     /// A named bonus on this save only ("+2 aura").
     pub fn bonus(mut self, label: impl Into<Label>, amount: i32) -> Self {
-        self.bonuses.push(Bonus { label: label.into(), amount });
+        self.bonuses.push(Bonus {
+            label: label.into(),
+            amount,
+        });
         self
     }
 
@@ -413,7 +476,9 @@ impl SaveBuilder {
     fn exposure_key(&self, host: &mut dyn ServerHost) -> Option<(String, i64)> {
         let (source, tag, window) = self.exposure.as_ref()?;
         let key = match source {
-            ExposureSource::Entity(Some(e)) => e.uuid(host).map_or("none".to_string(), |u| format!("{u:032x}")),
+            ExposureSource::Entity(Some(e)) => e
+                .uuid(host)
+                .map_or("none".to_string(), |u| format!("{u:032x}")),
             ExposureSource::Entity(None) => "none".to_string(),
             ExposureSource::Key(k) => k.clone(),
         };
@@ -437,7 +502,11 @@ impl SaveBuilder {
         let exposure = self.exposure_key(host);
         if let Some((key, _)) = &exposure
             && let Some(hit) = with_state(|s| {
-                s.exposures.get(&target_id).and_then(|m| m.get(key)).filter(|c| c.expires_at > now).map(|c| c.result.cached())
+                s.exposures
+                    .get(&target_id)
+                    .and_then(|m| m.get(key))
+                    .filter(|c| c.expires_at > now)
+                    .map(|c| c.result.cached())
             })
         {
             return hit;
@@ -457,7 +526,10 @@ impl SaveBuilder {
             return self.auto_fail(host, reason, now, target_id, exposure);
         }
         let mut roll = self.roll_die(host);
-        if !roll.succeeded() && !self.silent && let Some(p) = self.visible_player(host) {
+        if !roll.succeeded()
+            && !self.silent
+            && let Some(p) = self.visible_player(host)
+        {
             roll = self.reroll(host, p, roll);
         }
         let mut result = SaveResult::new(roll, self.halves_damage, true);
@@ -475,18 +547,31 @@ impl SaveBuilder {
     fn cache(&self, exposure: &Option<(String, i64)>, target: u128, now: i64, result: &SaveResult) {
         if let Some((key, window)) = exposure {
             with_state(|s| {
-                s.exposures
-                    .entry(target)
-                    .or_default()
-                    .insert(key.clone(), CachedExposure { result: result.clone(), expires_at: now + window });
+                s.exposures.entry(target).or_default().insert(
+                    key.clone(),
+                    CachedExposure {
+                        result: result.clone(),
+                        expires_at: now + window,
+                    },
+                );
             });
         }
     }
 
     /// A save that fails without a roll: natural 0 on the lane.
-    fn auto_fail(&self, host: &mut dyn ServerHost, reason: Label, now: i64, target: u128, exposure: Option<(String, i64)>) -> SaveResult {
+    fn auto_fail(
+        &self,
+        host: &mut dyn ServerHost,
+        reason: Label,
+        now: i64,
+        target: u128,
+        exposure: Option<(String, i64)>,
+    ) -> SaveResult {
         let hidden = self.silent || self.visible_player(host).is_none();
-        let shown = self.label.clone().unwrap_or_else(|| Label::tr(save_translation_key(self.ability)));
+        let shown = self
+            .label
+            .clone()
+            .unwrap_or_else(|| Label::tr(save_translation_key(self.ability)));
         let roll = Roll {
             label: shown,
             ability: Some(self.ability),
@@ -499,17 +584,31 @@ impl SaveBuilder {
             bonuses: Vec::new(),
             dc: self.dc,
             outcome: Outcome::Failure,
-            display: if hidden { Display::Silent } else { self.display },
+            display: if hidden {
+                Display::Silent
+            } else {
+                self.display
+            },
             flags: 0,
         };
-        super::log(format!("[D20] {} auto-fail ({}) vs DC {} -> FAILURE", roll.label.key_or_text(), reason.key_or_text(), self.dc));
+        super::log(format!(
+            "[D20] {} auto-fail ({}) vs DC {} -> FAILURE",
+            roll.label.key_or_text(),
+            reason.key_or_text(),
+            self.dc
+        ));
         let mut result = SaveResult::new(roll.clone(), self.halves_damage, true);
         for f in snapshot(&RESULT_HOOKS) {
             result = f(host, self.target, self.ability, result);
         }
         self.cache(&exposure, target, now, &result);
         if let Some(p) = self.target.player_ref(host) {
-            hud::show(host, p, &roll, Label::tr_args("save.dndclasses.auto_fail", vec![reason]));
+            hud::show(
+                host,
+                p,
+                &roll,
+                Label::tr_args("save.dndclasses.auto_fail", vec![reason]),
+            );
         }
         result
     }
@@ -518,7 +617,12 @@ impl SaveBuilder {
     fn reroll(&self, host: &mut dyn ServerHost, player: PlayerRef, failed: Roll) -> Roll {
         for f in snapshot(&REROLLS) {
             if let Some(name) = f(host, player, self.ability, &failed) {
-                super::log(format!("[D20] {}: rerolling save {} ({:?})", name.key_or_text(), failed.natural, failed.outcome));
+                super::log(format!(
+                    "[D20] {}: rerolling save {} ({:?})",
+                    name.key_or_text(),
+                    failed.natural,
+                    failed.outcome
+                ));
                 let mut shown = failed.clone();
                 shown.label = name;
                 hud::show(host, player, &shown, Label::tr("save.dndclasses.reroll"));
@@ -564,7 +668,13 @@ impl SaveBuilder {
         if self.secret {
             b = b.secret();
         }
-        let roll = b.display(if hidden { Display::Silent } else { self.display }).roll(host);
+        let roll = b
+            .display(if hidden {
+                Display::Silent
+            } else {
+                self.display
+            })
+            .roll(host);
         super::log(roll.log_line("save"));
         roll
     }
@@ -601,7 +711,12 @@ impl SaveBuilder {
 
 /// Rows merge when they're the same save with the same outcome.
 fn merge_key(roll: &Roll) -> String {
-    format!("{}|{:?}|{:?}", roll.label.key_or_text(), roll.ability, roll.outcome)
+    format!(
+        "{}|{:?}|{:?}",
+        roll.label.key_or_text(),
+        roll.ability,
+        roll.outcome
+    )
 }
 
 /// Sends a save-lane roll, throttled: straight away if the last save packet was at least `THROTTLE_TICKS` ago,
@@ -610,7 +725,11 @@ pub(crate) fn send_lane(host: &mut dyn ServerHost, player: PlayerRef, roll: &Rol
     let now = sheet::now_ticks();
     let send_now = with_state(|s| {
         let lane = s.lanes.entry(player.uuid()).or_default();
-        if lane.pending.is_empty() && lane.last_sent.is_none_or(|t| now.saturating_sub(t) >= THROTTLE_TICKS) {
+        if lane.pending.is_empty()
+            && lane
+                .last_sent
+                .is_none_or(|t| now.saturating_sub(t) >= THROTTLE_TICKS)
+        {
             lane.last_sent = Some(now);
             return true;
         }
@@ -621,7 +740,14 @@ pub(crate) fn send_lane(host: &mut dyn ServerHost, player: PlayerRef, roll: &Rol
                 p.detail = detail.clone();
                 p.count += 1;
             }
-            None => lane.pending.push((key, Pending { roll: roll.clone(), detail: detail.clone(), count: 1 })),
+            None => lane.pending.push((
+                key,
+                Pending {
+                    roll: roll.clone(),
+                    detail: detail.clone(),
+                    count: 1,
+                },
+            )),
         }
         false
     });
@@ -637,9 +763,14 @@ pub(crate) fn tick(host: &mut dyn ServerHost) {
         let mut due = Vec::new();
         s.lanes.retain(|uuid, lane| {
             if lane.pending.is_empty() {
-                return lane.last_sent.is_some_and(|t| now.saturating_sub(t) <= 20 * 60);
+                return lane
+                    .last_sent
+                    .is_some_and(|t| now.saturating_sub(t) <= 20 * 60);
             }
-            if lane.last_sent.is_some_and(|t| now.saturating_sub(t) < THROTTLE_TICKS) {
+            if lane
+                .last_sent
+                .is_some_and(|t| now.saturating_sub(t) < THROTTLE_TICKS)
+            {
                 return true;
             }
             let (_, next) = lane.pending.remove(0);
@@ -668,7 +799,8 @@ pub(crate) fn tick(host: &mut dyn ServerHost) {
 }
 
 fn overworld_time(host: &mut dyn ServerHost) -> i64 {
-    host.players().server_players()
+    host.players()
+        .server_players()
         .first()
         .and_then(|p| p.level(host))
         .and_then(|l| l.game_time(host))
@@ -687,7 +819,9 @@ pub fn forget(player: u128) {
 /// Whether `target` has already made a save (rolled or reused) this tick. The data-driven saves check it so
 /// damage or an effect whose own code already rolled a save isn't saved against twice.
 pub fn saved_this_tick(host: &mut dyn ServerHost, target: Creature) -> bool {
-    let Some(id) = target.uuid(host) else { return false };
+    let Some(id) = target.uuid(host) else {
+        return false;
+    };
     let now = target.game_time(host);
     with_state(|s| s.last_save.get(&id).copied()) == Some(now)
 }
@@ -728,9 +862,11 @@ mod tests {
 
     #[test]
     fn evasion_multipliers() {
-        let ok = SaveResult::new(roll(Outcome::Success), true, true).with_damage_multipliers(0.0, 0.5, None);
+        let ok = SaveResult::new(roll(Outcome::Success), true, true)
+            .with_damage_multipliers(0.0, 0.5, None);
         assert_eq!(ok.damage(10.0), 0.0);
-        let bad = SaveResult::new(roll(Outcome::Failure), true, true).with_damage_multipliers(0.0, 0.5, None);
+        let bad = SaveResult::new(roll(Outcome::Failure), true, true)
+            .with_damage_multipliers(0.0, 0.5, None);
         assert_eq!(bad.damage(10.0), 5.0);
         let over = bad.overruled(Label::tr("legendary"));
         assert!(over.succeeded());
@@ -738,7 +874,13 @@ mod tests {
 
     #[test]
     fn merge_keys_split_by_outcome() {
-        assert_ne!(merge_key(&roll(Outcome::Success)), merge_key(&roll(Outcome::Failure)));
-        assert_eq!(merge_key(&roll(Outcome::Success)), merge_key(&roll(Outcome::Success)));
+        assert_ne!(
+            merge_key(&roll(Outcome::Success)),
+            merge_key(&roll(Outcome::Failure))
+        );
+        assert_eq!(
+            merge_key(&roll(Outcome::Success)),
+            merge_key(&roll(Outcome::Success))
+        );
     }
 }

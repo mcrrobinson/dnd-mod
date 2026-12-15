@@ -2,13 +2,16 @@
 
 use std::sync::Arc;
 
-use mod_api::{Compound, HostSide, InteractionResult, ItemPart, ItemStack, ServerHost, SoundSource, Text, UseItemEvent};
+use mod_api::{
+    Compound, HostSide, InteractionResult, ItemPart, ItemStack, ServerHost, SoundSource, Text,
+    UseItemEvent,
+};
 
-use super::{item_data, set_item_data, QUEST_LEAD};
+use super::{QUEST_LEAD, item_data, set_item_data};
 use crate::core::nbt;
 use crate::quest::host as qh;
 use crate::quest::model::QuestDefinition;
-use crate::quest::util::{log_info, random_int, tr, Color, PlayerId, TextExt};
+use crate::quest::util::{Color, PlayerId, TextExt, log_info, random_int, tr};
 
 pub const QUEST: &str = "Quest";
 
@@ -20,8 +23,12 @@ pub fn create(host: &dyn mod_api::Host, quest: &str, title: Option<Text>) -> Opt
     nbt::put_string(&mut data, QUEST, quest);
     set_item_data(&mut stack, data);
     let lore = [
-        tr("item.dndclasses.quest_lead.tooltip", vec![]).color(Color::Gray).italic(),
-        tr("item.dndclasses.quest_lead.use", vec![]).color(Color::Yellow).not_italic(),
+        tr("item.dndclasses.quest_lead.tooltip", vec![])
+            .color(Color::Gray)
+            .italic(),
+        tr("item.dndclasses.quest_lead.use", vec![])
+            .color(Color::Yellow)
+            .not_italic(),
     ];
     let name = title.map(|t| tr("item.dndclasses.quest_lead.named", vec![t]).not_italic());
     let _ = stack.set_display(host, name.as_ref(), &lore);
@@ -50,7 +57,10 @@ pub fn weighted_pick<T>(open: &[(T, i32)], next_int: impl FnOnce(i32) -> i32) ->
 
 /// A rumour for `player`: a quest with a rumour weight that they could start now.
 pub fn pick(host: &mut dyn ServerHost, player: PlayerId) -> Option<Arc<QuestDefinition>> {
-    let quests: Vec<_> = crate::quest::all().into_iter().filter(|q| q.rumour_weight > 0).collect();
+    let quests: Vec<_> = crate::quest::all()
+        .into_iter()
+        .filter(|q| q.rumour_weight > 0)
+        .collect();
     let open: Vec<(Arc<QuestDefinition>, i32)> = crate::quest::with_manager(host, |m, w| {
         quests
             .into_iter()
@@ -74,21 +84,41 @@ pub struct LeadPart;
 #[mod_api::horizon_part]
 impl ItemPart for LeadPart {
     fn use_item(&self, host: HostSide, event: &mut UseItemEvent<'_>) -> Option<InteractionResult> {
-        let HostSide::Server(host) = host else { return Some(InteractionResult::Success) };
+        let HostSide::Server(host) = host else {
+            return Some(InteractionResult::Success);
+        };
         let player = event.player;
         let quest = quest_of(event.stack).and_then(|id| crate::quest::get(&id));
         let Some(quest) = quest else {
-            qh::action_bar(host, player, tr("item.dndclasses.quest_lead.stale", vec![]).color(Color::Gray));
+            qh::action_bar(
+                host,
+                player,
+                tr("item.dndclasses.quest_lead.stale", vec![]).color(Color::Gray),
+            );
             return Some(InteractionResult::Fail);
         };
         if let Err(e) = crate::quest::with_manager(host, |m, w| m.start(w, player, &quest, false)) {
             qh::tell(host, player, (*e.0).clone().color(Color::Red));
             return Some(InteractionResult::Fail);
         }
-        log_info("Quests", format!("{} followed a rumour to {}", qh::name(host, player), quest.id));
+        log_info(
+            "Quests",
+            format!(
+                "{} followed a rumour to {}",
+                qh::name(host, player),
+                quest.id
+            ),
+        );
         let p = qh::player(host, player)?;
         if let (Some(level), Some(at)) = (p.level(host), p.entity().position(host)) {
-            let _ = level.play_sound(host, "minecraft:item.book.page_turn", at, SoundSource::Players, 1.0, 0.8);
+            let _ = level.play_sound(
+                host,
+                "minecraft:item.book.page_turn",
+                at,
+                SoundSource::Players,
+                1.0,
+                0.8,
+            );
         }
         if !p.is_creative(host).unwrap_or(false)
             && let Some(slot) = super::hand_slot(host, p, event.hand)

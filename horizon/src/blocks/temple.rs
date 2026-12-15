@@ -1,7 +1,10 @@
 //! Temple blocks (Java `Blocks/Temple/`): the Prayer Wheel spins for 3 s when pushed. Incense
 //! braziers, lanterns, reliefs, horns and sparring posts are decorative or orient on placement.
 
-use mod_api::{BlockState, Flow, InteractionResult, LevelWriteHost, ServerHost, SoundSource, TickBlockEvent, UseWithoutItemEvent};
+use mod_api::{
+    BlockState, Flow, InteractionResult, LevelWriteHost, ServerHost, SoundSource, TickBlockEvent,
+    UseWithoutItemEvent,
+};
 
 use super::{defer_tick, dim_id, notify_all, prop_bool, with};
 
@@ -17,7 +20,11 @@ struct PrayerWheel;
 #[mod_api::horizon_part]
 impl mod_api::BlockPart for PrayerWheel {
     /// Spin it (Java `onUse`).
-    fn use_without_item(&self, host: &mut dyn ServerHost, event: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
+    fn use_without_item(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
         let click = event.click;
         let dimension = dim_id(click.dimension);
         let level = host.level(&dimension)?;
@@ -32,8 +39,22 @@ impl mod_api::BlockPart for PrayerWheel {
         // As in vanilla's tick queue, a push mid-spin keeps the tick already pending.
         defer_tick(host, &dimension, click.pos, PRAYER_WHEEL, SPIN_TICKS);
         let at = super::centre(click.pos);
-        level.play_sound(host, "minecraft:block.grindstone.use", at, SoundSource::Blocks, 0.35, 0.6);
-        level.play_sound(host, "minecraft:block.amethyst_block.chime", at, SoundSource::Blocks, 1.0, 0.8);
+        level.play_sound(
+            host,
+            "minecraft:block.grindstone.use",
+            at,
+            SoundSource::Blocks,
+            0.35,
+            0.6,
+        );
+        level.play_sound(
+            host,
+            "minecraft:block.amethyst_block.chime",
+            at,
+            SoundSource::Blocks,
+            1.0,
+            0.8,
+        );
         // TODO(merge): campaign — `PrayerWheelBlock.onSpin` (temple blessing hook).
         Some(InteractionResult::Consume)
     }

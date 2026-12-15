@@ -8,8 +8,8 @@ use crate::world::layout::site::Site;
 use crate::world::layout::withering::WitheringPiece;
 use crate::world::layout::{Adapt, Piece, PieceData, StructureDef};
 use mod_api::{
-    BlockMetadata, BoundingBox, Compound, FoundStructure, GenerationContext, PieceBeardifier, PieceContext,
-    StructureError, StructurePiece, StructureType, Tag, TerrainAdjustment,
+    BlockMetadata, BoundingBox, Compound, FoundStructure, GenerationContext, PieceBeardifier,
+    PieceContext, StructureError, StructurePiece, StructureType, Tag, TerrainAdjustment,
 };
 use std::sync::Arc;
 
@@ -69,17 +69,24 @@ impl StructureType for ModStructure {
     ) -> Result<Arc<dyn StructurePiece>, StructureError> {
         let kind = match tag.get(&KIND.into()) {
             Some(Tag::String(s)) => s.to_string_lossy(),
-            _ => return Err(StructureError(format!("{}: piece has no {KIND}", self.def.name))),
+            _ => {
+                return Err(StructureError(format!(
+                    "{}: piece has no {KIND}",
+                    self.def.name
+                )));
+            }
         };
         let fields = nbt::read_fields(tag);
         if kind == WitheringPiece::KIND {
-            let piece = WitheringPiece::load(&fields).map_err(|e| StructureError(format!("{}: {e}", self.def.name)))?;
+            let piece = WitheringPiece::load(&fields)
+                .map_err(|e| StructureError(format!("{}: {e}", self.def.name)))?;
             return Ok(Arc::new(Withered {
                 piece,
                 palette: self.palette.clone(),
             }));
         }
-        let piece = (self.def.load)(&kind, &fields).map_err(|e| StructureError(format!("{}: {e}", self.def.name)))?;
+        let piece = (self.def.load)(&kind, &fields)
+            .map_err(|e| StructureError(format!("{}: {e}", self.def.name)))?;
         let desolate = matches!(tag.get(&DESOLATE.into()), Some(Tag::Byte(1)));
         Ok(self.wrap(piece, desolate))
     }
@@ -112,7 +119,11 @@ impl StructurePiece for ModPiece {
             Adapt::BeardBox => TerrainAdjustment::BeardBox,
             Adapt::Encapsulate => TerrainAdjustment::Encapsulate,
         };
-        Some(PieceBeardifier::new(BoundingBox::new(b.min, b.max), adjustment, delta))
+        Some(PieceBeardifier::new(
+            BoundingBox::new(b.min, b.max),
+            adjustment,
+            delta,
+        ))
     }
 
     fn post_process(&self, context: &mut dyn PieceContext) -> Result<(), StructureError> {

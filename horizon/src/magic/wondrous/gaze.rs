@@ -9,8 +9,9 @@
 use std::sync::OnceLock;
 
 use mod_api::{
-    ActiveEffect, EntityRef, HostSide, InteractionResult, ItemBarEvent, ItemPart, ItemStack, LivingRef, ParticleKey,
-    ParticleOptions, PlayerRef, ServerHost, SoundSource, Text, TooltipEvent, UseItemEvent,
+    ActiveEffect, EntityRef, HostSide, InteractionResult, ItemBarEvent, ItemPart, ItemStack,
+    LivingRef, ParticleKey, ParticleOptions, PlayerRef, ServerHost, SoundSource, Text,
+    TooltipEvent, UseItemEvent,
 };
 
 use super::{charge_bar, charge_tooltip, charges, creative, die, ready, say};
@@ -80,12 +81,18 @@ pub fn recharge_eye(stack: &mut ItemStack) {
 }
 
 fn living_target(host: &mut dyn ServerHost, player: PlayerRef, range: f64) -> Option<LivingRef> {
-    looked_at(host, player, range, &|host, l| l.entity().spectator(host) != Some(true))
+    looked_at(host, player, range, &|host, l| {
+        l.entity().spectator(host) != Some(true)
+    })
 }
 
 fn centre(host: &dyn mod_api::Host, e: EntityRef) -> Option<[f64; 3]> {
     let [min, max] = e.bounding_box(host)?;
-    Some([(min[0] + max[0]) / 2.0, (min[1] + max[1]) / 2.0, (min[2] + max[2]) / 2.0])
+    Some([
+        (min[0] + max[0]) / 2.0,
+        (min[1] + max[1]) / 2.0,
+        (min[2] + max[2]) / 2.0,
+    ])
 }
 
 fn name(host: &dyn mod_api::Host, e: EntityRef) -> Text {
@@ -97,7 +104,12 @@ fn is_boss(host: &dyn mod_api::Host, e: EntityRef) -> bool {
 }
 
 /// Spends a charge (not in creative) and writes the stack back to the hand.
-fn spend(host: &mut dyn ServerHost, player: PlayerRef, event: &mut UseItemEvent<'_>, max: i32) -> i32 {
+fn spend(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    event: &mut UseItemEvent<'_>,
+    max: i32,
+) -> i32 {
     let mut left = charges(event.stack, max);
     let group = host.item_cooldown_group(event.stack);
     player.set_item_cooldown(host, &group, 20);
@@ -117,28 +129,57 @@ pub struct Gaze;
 #[mod_api::horizon_part]
 impl ItemPart for Gaze {
     fn use_item(&self, host: HostSide, event: &mut UseItemEvent<'_>) -> Option<InteractionResult> {
-        let HostSide::Server(host) = host else { return Some(InteractionResult::Success) };
+        let HostSide::Server(host) = host else {
+            return Some(InteractionResult::Success);
+        };
         let player = host.player(event.player)?;
         if !ready(host, player, event.stack) {
             return Some(InteractionResult::Fail);
         }
         if charges(event.stack, GAZE_CHARGES) <= 0 {
-            say(host, player, "item.dndclasses.gorgons_gaze.empty", vec![], "gray");
+            say(
+                host,
+                player,
+                "item.dndclasses.gorgons_gaze.empty",
+                vec![],
+                "gray",
+            );
             return Some(InteractionResult::Fail);
         }
         let target = living_target(host, player, GAZE_RANGE);
         let mob = target.filter(|t| host.mob(t.entity()).is_some() && !is_boss(host, t.entity()));
         let Some(mob) = mob else {
             let boss = target.is_some_and(|t| is_boss(host, t.entity()));
-            let key = if boss { "item.dndclasses.gorgons_gaze.boss" } else { "item.dndclasses.gorgons_gaze.no_target" };
+            let key = if boss {
+                "item.dndclasses.gorgons_gaze.boss"
+            } else {
+                "item.dndclasses.gorgons_gaze.no_target"
+            };
             say(host, player, key, vec![], "gray");
             return Some(InteractionResult::Fail);
         };
         let e = mob.entity();
-        if let (Some(level), Some(pos)) = (player.entity().level(host), player.entity().position(host)) {
-            level.play_sound(host, "minecraft:entity.elder_guardian.curse", pos, SoundSource::Players, 0.6, 1.5);
+        if let (Some(level), Some(pos)) =
+            (player.entity().level(host), player.entity().position(host))
+        {
+            level.play_sound(
+                host,
+                "minecraft:entity.elder_guardian.curse",
+                pos,
+                SoundSource::Players,
+                0.6,
+                1.5,
+            );
             if let (Some(at), Some(p)) = (centre(host, e), PARTICLES.get()) {
-                level.send_particles(host, &ParticleOptions::simple(p.enchanted_hit), None, at, [0.3, 0.5, 0.3], 0.05, 20);
+                level.send_particles(
+                    host,
+                    &ParticleOptions::simple(p.enchanted_hit),
+                    None,
+                    at,
+                    [0.3, 0.5, 0.3],
+                    0.05,
+                    20,
+                );
             }
         }
         spend(host, player, event, GAZE_CHARGES);
@@ -156,11 +197,18 @@ impl ItemPart for Gaze {
                 .ticks(INDEFINITE)
                 .apply(host);
         }
-        let (key, color) =
-            if stone { ("item.dndclasses.gorgons_gaze.petrified", "dark_green") } else { ("item.dndclasses.gorgons_gaze.resisted", "gray") };
+        let (key, color) = if stone {
+            ("item.dndclasses.gorgons_gaze.petrified", "dark_green")
+        } else {
+            ("item.dndclasses.gorgons_gaze.resisted", "gray")
+        };
         let who = name(host, e);
         say(host, player, key, vec![who], color);
-        log::info!("[Magic] {} used Gorgon's Gaze: {}", player.name(host).unwrap_or_default(), if stone { "petrified" } else { "resisted" });
+        log::info!(
+            "[Magic] {} used Gorgon's Gaze: {}",
+            player.name(host).unwrap_or_default(),
+            if stone { "petrified" } else { "resisted" }
+        );
         Some(InteractionResult::Success)
     }
 
@@ -178,12 +226,19 @@ impl ItemPart for Gaze {
 /// The ray's dust trail, sound and effect (Java `EyeOfTheTyrantItem.fire`).
 pub fn fire(host: &mut dyn ServerHost, player: PlayerRef, target: LivingRef, ray: Ray) {
     let me = player.entity();
-    let (Some(eye), Some(look), Some(level), Some(to)) =
-        (me.eye_position(host), me.view_vector(host), me.level(host), centre(host, target.entity()))
-    else {
+    let (Some(eye), Some(look), Some(level), Some(to)) = (
+        me.eye_position(host),
+        me.view_vector(host),
+        me.level(host),
+        centre(host, target.entity()),
+    ) else {
         return;
     };
-    let from = [eye[0] + look[0] * 0.6, eye[1] + look[1] * 0.6 - 0.2, eye[2] + look[2] * 0.6];
+    let from = [
+        eye[0] + look[0] * 0.6,
+        eye[1] + look[1] * 0.6 - 0.2,
+        eye[2] + look[2] * 0.6,
+    ];
     let step = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
     let length = (step[0] * step[0] + step[1] * step[1] + step[2] * step[2]).sqrt();
     let steps = ((length * 3.0) as usize).max(8);
@@ -191,29 +246,69 @@ pub fn fire(host: &mut dyn ServerHost, player: PlayerRef, target: LivingRef, ray
         let points: Vec<[f64; 3]> = (0..=steps)
             .map(|i| {
                 let t = i as f64 / steps as f64;
-                [from[0] + step[0] * t, from[1] + step[1] * t, from[2] + step[2] * t]
+                [
+                    from[0] + step[0] * t,
+                    from[1] + step[1] * t,
+                    from[2] + step[2] * t,
+                ]
             })
             .collect();
-        level.send_particles_at(host, &ParticleOptions::dust(p.dust, ray.color(), 1.2), None, &points, [0.0; 3], 0.0, 1);
+        level.send_particles_at(
+            host,
+            &ParticleOptions::dust(p.dust, ray.color(), 1.2),
+            None,
+            &points,
+            [0.0; 3],
+            0.0,
+            1,
+        );
     }
     if let Some(pos) = me.position(host) {
-        level.play_sound(host, "minecraft:entity.elder_guardian.curse", pos, SoundSource::Players, 0.5, 1.8);
+        level.play_sound(
+            host,
+            "minecraft:entity.elder_guardian.curse",
+            pos,
+            SoundSource::Players,
+            0.5,
+            1.8,
+        );
     }
     match ray {
         Ray::Paralysis => {
             let creature = Creature::of(host, target.entity());
-            conditions::of(creature, Condition::Paralyzed).source(host, Some(me)).key("eye_ray").ticks(PARALYSIS_SECONDS * 20).apply(host);
+            conditions::of(creature, Condition::Paralyzed)
+                .source(host, Some(me))
+                .key("eye_ray")
+                .ticks(PARALYSIS_SECONDS * 20)
+                .apply(host);
         }
         Ray::Telekinesis => {
             if let Some(key) = host.effect_key("minecraft:levitation") {
                 // TODO(horizon-api): Java passes the player as the effect's source.
-                target.add_effect(host, &ActiveEffect::new(key, TELEKINESIS_SECONDS * 20, 1, false, true, true));
+                target.add_effect(
+                    host,
+                    &ActiveEffect::new(key, TELEKINESIS_SECONDS * 20, 1, false, true, true),
+                );
             }
         }
         Ray::Disintegration => {
-            let _ = target.entity().hurt(host, "minecraft:indirect_magic", DISINTEGRATION_DAMAGE, Some(me), Some(me));
+            let _ = target.entity().hurt(
+                host,
+                "minecraft:indirect_magic",
+                DISINTEGRATION_DAMAGE,
+                Some(me),
+                Some(me),
+            );
             if let Some(p) = PARTICLES.get() {
-                level.send_particles(host, &ParticleOptions::simple(p.ash), None, to, [0.3, 0.4, 0.3], 0.02, 25);
+                level.send_particles(
+                    host,
+                    &ParticleOptions::simple(p.ash),
+                    None,
+                    to,
+                    [0.3, 0.4, 0.3],
+                    0.02,
+                    25,
+                );
             }
         }
     }
@@ -224,25 +319,49 @@ pub struct Eye;
 #[mod_api::horizon_part]
 impl ItemPart for Eye {
     fn use_item(&self, host: HostSide, event: &mut UseItemEvent<'_>) -> Option<InteractionResult> {
-        let HostSide::Server(host) = host else { return Some(InteractionResult::Success) };
+        let HostSide::Server(host) = host else {
+            return Some(InteractionResult::Success);
+        };
         let player = host.player(event.player)?;
         if !ready(host, player, event.stack) {
             return Some(InteractionResult::Fail);
         }
         if charges(event.stack, EYE_CHARGES) <= 0 {
-            say(host, player, "item.dndclasses.eye_of_the_tyrant.empty", vec![], "gray");
+            say(
+                host,
+                player,
+                "item.dndclasses.eye_of_the_tyrant.empty",
+                vec![],
+                "gray",
+            );
             return Some(InteractionResult::Fail);
         }
         let Some(target) = living_target(host, player, EYE_RANGE) else {
-            say(host, player, "item.dndclasses.eye_of_the_tyrant.no_target", vec![], "gray");
+            say(
+                host,
+                player,
+                "item.dndclasses.eye_of_the_tyrant.no_target",
+                vec![],
+                "gray",
+            );
             return Some(InteractionResult::Fail);
         };
         let ray = Ray::ALL[(die(3) - 1) as usize];
         fire(host, player, target, ray);
         let left = spend(host, player, event, EYE_CHARGES);
         let who = name(host, target.entity());
-        say(host, player, &format!("item.dndclasses.eye_of_the_tyrant.ray.{}", ray.name()), vec![who], "light_purple");
-        log::info!("[Magic] {} fired the Eye of the Tyrant's {:?} ray, {left} charges left", player.name(host).unwrap_or_default(), ray);
+        say(
+            host,
+            player,
+            &format!("item.dndclasses.eye_of_the_tyrant.ray.{}", ray.name()),
+            vec![who],
+            "light_purple",
+        );
+        log::info!(
+            "[Magic] {} fired the Eye of the Tyrant's {:?} ray, {left} charges left",
+            player.name(host).unwrap_or_default(),
+            ray
+        );
         Some(InteractionResult::Success)
     }
 

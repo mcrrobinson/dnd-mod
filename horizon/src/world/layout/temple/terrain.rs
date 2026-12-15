@@ -1,6 +1,6 @@
 //! The temple site search (Java `TempleTerrain`) and its neighbour rules (Java `DragonTempleStructure`).
 
-use super::{DEPTH, HALF_WIDTH, LAIR_RADIUS, FORTRESS_CLEARANCE, MAX_RISE, MIN_RISE, TempleSite};
+use super::{DEPTH, FORTRESS_CLEARANCE, HALF_WIDTH, LAIR_RADIUS, MAX_RISE, MIN_RISE, TempleSite};
 use crate::world::layout::dir::Dir;
 use crate::world::layout::site::{Columns, Site};
 pub use crate::world::layout::spread::{DRAGON_LAIRS, DWARVEN_FORTRESSES, FROST_LAIRS};
@@ -74,7 +74,9 @@ impl<'a> TempleTerrain<'a> {
         }
         let best = best?;
         let middle = best.at(0, 0, best.rise + 1 + DEPTH / 2);
-        if !self.biome_allowed(best.foot[0], best.foot[2]) || !self.biome_allowed(middle[0], middle[2]) {
+        if !self.biome_allowed(best.foot[0], best.foot[2])
+            || !self.biome_allowed(middle[0], middle[2])
+        {
             return None;
         }
         Some(best)

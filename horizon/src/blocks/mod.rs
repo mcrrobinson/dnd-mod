@@ -24,12 +24,17 @@ use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 
 use mod_api::{
-    AttachmentCodec, AttachmentError, AttachmentType, BlockState, BlockUpdateFlags, Compound, Direction, Hand, Holder,
-    ItemKey, ItemStack, LevelDimension, LevelHost, LevelRandomHost, LevelRef, PlayerRef, RandomSource, ServerHost, Tag, Text,
+    AttachmentCodec, AttachmentError, AttachmentType, BlockState, BlockUpdateFlags, Compound,
+    Direction, Hand, Holder, ItemKey, ItemStack, LevelDimension, LevelHost, LevelRandomHost,
+    LevelRef, PlayerRef, RandomSource, ServerHost, Tag, Text,
 };
 
 /// Attach `part` to block `id`; its key.
-pub fn on_block<P: mod_api::BlockPart>(r: &mut dyn mod_api::Registrar, id: &str, part: P) -> mod_api::BlockKey {
+pub fn on_block<P: mod_api::BlockPart>(
+    r: &mut dyn mod_api::Registrar,
+    id: &str,
+    part: P,
+) -> mod_api::BlockKey {
     let key = r.block_key(id);
     r.block_part(key, part);
     key
@@ -61,7 +66,9 @@ pub fn server_tick_end(host: &mut dyn ServerHost) {
     {
         let mut clocks = CLOCKS.lock().unwrap();
         for level in &levels {
-            let Some(id) = level.dimension().id(host) else { continue };
+            let Some(id) = level.dimension().id(host) else {
+                continue;
+            };
             let day = level.day_time(host).unwrap_or(0);
             let game = level.game_time(host).unwrap_or(0);
             clocks.insert(id, (day, game));
@@ -73,7 +80,8 @@ pub fn server_tick_end(host: &mut dyn ServerHost) {
 // ---- clock -------------------------------------------------------------------------------
 
 /// (day time, game time) per dimension id, as of the last server tick.
-static CLOCKS: LazyLock<Mutex<HashMap<String, (i64, i64)>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static CLOCKS: LazyLock<Mutex<HashMap<String, (i64, i64)>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 
 pub fn dim_id(dimension: LevelDimension) -> String {
     dimension.key().to_string()
@@ -123,12 +131,16 @@ fn encode_deferred(list: &Vec<Deferred>) -> Result<Compound, AttachmentError> {
 
 fn decode_deferred(root: &Compound) -> Result<Vec<Deferred>, AttachmentError> {
     use crate::items::stack::{get_int, get_string};
-    let Some(Tag::List(list)) = root.get(&"Ticks".into()) else { return Ok(Vec::new()) };
+    let Some(Tag::List(list)) = root.get(&"Ticks".into()) else {
+        return Ok(Vec::new());
+    };
     Ok(list
         .iter()
         .filter_map(|t| {
             let Tag::Compound(c) = t else { return None };
-            let Some(Tag::IntArray(p)) = c.get(&"Pos".into()) else { return None };
+            let Some(Tag::IntArray(p)) = c.get(&"Pos".into()) else {
+                return None;
+            };
             (p.len() == 3).then_some(())?;
             Some(Deferred {
                 dimension: get_string(c, "Dimension")?,
@@ -144,26 +156,44 @@ pub static DEFERRED_TICKS: AttachmentType<Vec<Deferred>> = AttachmentType {
     namespace: "dndclasses",
     name: "deferred_block_ticks",
     default: Vec::new,
-    codec: Some(AttachmentCodec { encode: encode_deferred, decode: decode_deferred }),
+    codec: Some(AttachmentCodec {
+        encode: encode_deferred,
+        decode: decode_deferred,
+    }),
     copy_on_death: false,
     sync: false,
 };
 
 fn with_deferred<T>(host: &mut dyn ServerHost, edit: impl FnOnce(&mut Vec<Deferred>) -> T) -> T {
     let mut guard = DEFERRED.lock().unwrap();
-    let list = guard.get_or_insert_with(|| DEFERRED_TICKS.get(host, Holder::Level).unwrap_or_default());
+    let list =
+        guard.get_or_insert_with(|| DEFERRED_TICKS.get(host, Holder::Level).unwrap_or_default());
     edit(list)
 }
 
 /// Give the block at `pos` a scheduled tick in `delay` ticks (Java `world.scheduleBlockTick`), from
 /// a hook that only has a `ServerHost`. Like vanilla's queue, one already pending for the same
 /// block and position keeps its earlier time.
-pub fn defer_tick(host: &mut dyn ServerHost, dimension: &str, pos: [i32; 3], block: &str, delay: i32) {
+pub fn defer_tick(
+    host: &mut dyn ServerHost,
+    dimension: &str,
+    pos: [i32; 3],
+    block: &str,
+    delay: i32,
+) {
     let changed = with_deferred(host, |list| {
-        if list.iter().any(|d| d.dimension == dimension && d.pos == pos && d.block == block) {
+        if list
+            .iter()
+            .any(|d| d.dimension == dimension && d.pos == pos && d.block == block)
+        {
             return None;
         }
-        list.push(Deferred { dimension: dimension.into(), pos, block: block.into(), ticks: delay.max(1) });
+        list.push(Deferred {
+            dimension: dimension.into(),
+            pos,
+            block: block.into(),
+            ticks: delay.max(1),
+        });
         Some(list.clone())
     });
     if let Some(list) = changed {
@@ -186,8 +216,13 @@ fn run_deferred(host: &mut dyn ServerHost) {
         let _ = DEFERRED_TICKS.set(host, Holder::Level, rest);
     }
     for d in due {
-        let Some(level) = host.level(&d.dimension) else { continue };
-        let still = level.block(host, d.pos).map(|b| b.id(host)).is_some_and(|id| id == d.block);
+        let Some(level) = host.level(&d.dimension) else {
+            continue;
+        };
+        let still = level
+            .block(host, d.pos)
+            .map(|b| b.id(host))
+            .is_some_and(|id| id == d.block);
         if still {
             level.block_tick(host, d.pos);
         }
@@ -208,7 +243,12 @@ pub fn prop_int(level: &dyn LevelHost, state: BlockState, key: &str) -> Option<i
     level.state_property(state, key)?.parse().ok()
 }
 
-pub fn with(level: &dyn LevelHost, state: BlockState, key: &str, value: &str) -> Option<BlockState> {
+pub fn with(
+    level: &dyn LevelHost,
+    state: BlockState,
+    key: &str,
+    value: &str,
+) -> Option<BlockState> {
     level.state_with_property(state, key, value)
 }
 
@@ -220,13 +260,20 @@ pub fn is_block(level: &dyn LevelHost, state: BlockState, id: &str) -> bool {
 /// property read.
 pub fn prop_in_string(state: &str, key: &str) -> Option<String> {
     let inner = state.split_once('[')?.1.strip_suffix(']')?;
-    inner.split(',').find_map(|kv| kv.split_once('=').filter(|(k, _)| *k == key).map(|(_, v)| v.to_owned()))
+    inner.split(',').find_map(|kv| {
+        kv.split_once('=')
+            .filter(|(k, _)| *k == key)
+            .map(|(_, v)| v.to_owned())
+    })
 }
 
 /// Air, which placement may build into (Java `canReplace` for the second half of a two-block
 /// block; the placement host has no replaceable test, so only air counts).
 pub fn is_air(level: &dyn LevelHost, state: BlockState) -> bool {
-    matches!(level.state_block(state), Some("minecraft:air" | "minecraft:cave_air" | "minecraft:void_air"))
+    matches!(
+        level.state_block(state),
+        Some("minecraft:air" | "minecraft:cave_air" | "minecraft:void_air")
+    )
 }
 
 pub fn air(level: &dyn LevelHost) -> Option<BlockState> {
@@ -247,7 +294,11 @@ pub fn notify_listeners() -> BlockUpdateFlags {
 pub const BLOCKS_SOURCE: usize = mod_api::SoundSource::Blocks as usize;
 
 pub fn centre(pos: [i32; 3]) -> [f64; 3] {
-    [pos[0] as f64 + 0.5, pos[1] as f64 + 0.5, pos[2] as f64 + 0.5]
+    [
+        pos[0] as f64 + 0.5,
+        pos[1] as f64 + 0.5,
+        pos[2] as f64 + 0.5,
+    ]
 }
 
 /// A draw from the level random, `random.nextInt(bound)`.
@@ -259,7 +310,9 @@ pub fn next_int(level: &mut dyn LevelRandomHost, bound: i32) -> Option<i32> {
 }
 
 pub fn level_next_int(host: &mut dyn ServerHost, level: LevelRef, bound: i32) -> Option<i32> {
-    level.with_random(host, |r| r.next_int_bound(bound).ok()).flatten()
+    level
+        .with_random(host, |r| r.next_int_bound(bound).ok())
+        .flatten()
 }
 
 pub fn level_next_float(host: &mut dyn ServerHost, level: LevelRef) -> Option<f32> {
@@ -354,8 +407,16 @@ pub fn is_creative(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
 /// `ItemUsage.exchangeStack`: swap one of `held` for `result`. Creative players keep `held` and
 /// get `result` too; a stack of one is replaced; a bigger stack shrinks and `result` goes to the
 /// inventory (dropped when full).
-pub fn exchange(host: &mut dyn ServerHost, player: PlayerRef, hand: Hand, held: &ItemStack, result: ItemStack) {
-    let Some(living) = host.living(player.entity()) else { return };
+pub fn exchange(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    hand: Hand,
+    held: &ItemStack,
+    result: ItemStack,
+) {
+    let Some(living) = host.living(player.entity()) else {
+        return;
+    };
     if is_creative(host, player) {
         let _ = player.give_stack(host, result);
         return;
@@ -374,7 +435,8 @@ pub fn stack_is(host: &dyn mod_api::Host, stack: Option<&ItemStack>, id: &str) -
     stack.is_some_and(|s| crate::items::stack::is(host, s, id))
 }
 
-static ITEM_KEYS: LazyLock<Mutex<HashMap<&'static str, ItemKey>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static ITEM_KEYS: LazyLock<Mutex<HashMap<&'static str, ItemKey>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// Request item `id` at registration, so [`new_stack`] can make it later.
 pub fn want_item(r: &mut dyn mod_api::Registrar, id: &'static str) {
@@ -414,7 +476,15 @@ mod tests {
 
     #[test]
     fn deferred_round_trips() {
-        let list = vec![Deferred { dimension: "minecraft:overworld".into(), pos: [1, -2, 3], block: "a:b".into(), ticks: 60 }];
-        assert_eq!(decode_deferred(&encode_deferred(&list).unwrap()).unwrap(), list);
+        let list = vec![Deferred {
+            dimension: "minecraft:overworld".into(),
+            pos: [1, -2, 3],
+            block: "a:b".into(),
+            ticks: 60,
+        }];
+        assert_eq!(
+            decode_deferred(&encode_deferred(&list).unwrap()).unwrap(),
+            list
+        );
     }
 }

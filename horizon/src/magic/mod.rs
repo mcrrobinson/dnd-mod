@@ -38,10 +38,15 @@ pub fn fresh_uuid() -> u128 {
     let half = |salt: u64| {
         let mut h = RandomState::new().build_hasher();
         h.write_u64(n ^ salt);
-        h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos()));
+        h.write_u128(
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos()),
+        );
         h.finish()
     };
-    let raw = (u128::from(half(0x9E37_79B9_7F4A_7C15)) << 64) | u128::from(half(0xC2B2_AE3D_27D4_EB4F));
+    let raw =
+        (u128::from(half(0x9E37_79B9_7F4A_7C15)) << 64) | u128::from(half(0xC2B2_AE3D_27D4_EB4F));
     // Version 4, variant 1, like UUID.randomUUID.
     (raw & !(0xF << 76) | (0x4 << 76)) & !(0x3 << 62) | (0x2 << 62)
 }
@@ -96,7 +101,11 @@ pub fn second_tick(host: &mut dyn ServerHost, player: PlayerRef) {
 
 /// From `player_tick_post` on the server.
 pub fn player_tick(host: &mut dyn ServerHost, player: PlayerRef) {
-    let tick = player.entity().level(host).and_then(|l| l.game_time(host)).unwrap_or(0);
+    let tick = player
+        .entity()
+        .level(host)
+        .and_then(|l| l.game_time(host))
+        .unwrap_or(0);
     // Spread players over the second by their id, as each Java player ticks on its own counter.
     let offset = (player.uuid() % 20) as i64;
     if (tick + offset) % 20 == 0 {

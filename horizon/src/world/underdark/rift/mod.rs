@@ -12,11 +12,13 @@ pub mod sinkhole;
 use crate::world::layout::canvas::Pos;
 use crate::world::layout::dir::Dir;
 use crate::world::layout::site::{Cell, Heightmap, Site};
-use crate::world::layout::spread::{self, RandomSpread};
-use crate::world::layout::{PieceData, Piece, Start, StructureDef};
-use std::sync::Arc;
 pub use crate::world::layout::spread::RIFTS;
-use crate::world::layout::spread::{BEHOLDER_LAIRS, COGSDEEPS, DRAGON_TEMPLES, DWARVEN_FORTRESSES, ORC_STRONGHOLDS};
+use crate::world::layout::spread::{self, RandomSpread};
+use crate::world::layout::spread::{
+    BEHOLDER_LAIRS, COGSDEEPS, DRAGON_TEMPLES, DWARVEN_FORTRESSES, ORC_STRONGHOLDS,
+};
+use crate::world::layout::{Piece, PieceData, Start, StructureDef};
+use std::sync::Arc;
 
 pub use crate::world::underdark::piece::noise;
 
@@ -131,8 +133,19 @@ fn locate_rift(site: &mut dyn Site) -> Option<Start> {
     Some(Start {
         pos: [shaft_x, surface, shaft_z],
         pieces: vec![
-            Arc::new(chasm::ChasmPiece { center, ux, uz, seed: piece_seed }),
-            Arc::new(sinkhole::SinkholePiece { bottom: shaft, top: surface, ux, uz, seed: piece_seed }),
+            Arc::new(chasm::ChasmPiece {
+                center,
+                ux,
+                uz,
+                seed: piece_seed,
+            }),
+            Arc::new(sinkhole::SinkholePiece {
+                bottom: shaft,
+                top: surface,
+                ux,
+                uz,
+                seed: piece_seed,
+            }),
         ],
     })
 }
@@ -193,7 +206,10 @@ mod tests {
         assert!(rec.names().contains("dndclasses:rift_veil"));
         // The sinkhole's mouth is open at the top.
         let [x, y, z] = start.pos;
-        assert_eq!(rec.blocks.get(&[x, y, z]).map(|b| b.name), Some("minecraft:air"));
+        assert_eq!(
+            rec.blocks.get(&[x, y, z]).map(|b| b.name),
+            Some("minecraft:air")
+        );
     }
 
     #[test]
@@ -205,7 +221,10 @@ mod tests {
         let mut merged = std::collections::HashMap::new();
         for cx in area.min[0].div_euclid(16)..=area.max[0].div_euclid(16) {
             for cz in area.min[2].div_euclid(16)..=area.max[2].div_euclid(16) {
-                let chunk = BBox::new([cx * 16, whole.area.min[1], cz * 16], [cx * 16 + 15, whole.area.max[1], cz * 16 + 15]);
+                let chunk = BBox::new(
+                    [cx * 16, whole.area.min[1], cz * 16],
+                    [cx * 16 + 15, whole.area.max[1], cz * 16 + 15],
+                );
                 let mut rec = Recorder::new(chunk, start.pos[1]);
                 for p in &start.pieces {
                     p.build(&mut rec);
@@ -226,11 +245,21 @@ mod tests {
         testing::assert_declared(&RIFT_LANDING, &rec);
         testing::assert_round_trip(&RIFT_LANDING, &start);
         let [x, y, z] = start.pos;
-        assert_eq!(rec.blocks.get(&[x, y, z]).map(|b| b.name), Some("dndclasses:rift_anchor"));
-        assert!(rec.block_entities.values().any(|n| n.get("LootTable").is_some()));
+        assert_eq!(
+            rec.blocks.get(&[x, y, z]).map(|b| b.name),
+            Some("dndclasses:rift_anchor")
+        );
+        assert!(
+            rec.block_entities
+                .values()
+                .any(|n| n.get("LootTable").is_some())
+        );
         // A solid column: no floor found, carved at y -150.
         let mut solid = FlatSite::new([3, 4], 9, -66);
         (solid.min_y, solid.max_y) = (-256, -65);
-        assert_eq!(landing::locate(&mut solid).expect("landing").pos[1], landing::CARVE_Y + 1);
+        assert_eq!(
+            landing::locate(&mut solid).expect("landing").pos[1],
+            landing::CARVE_Y + 1
+        );
     }
 }

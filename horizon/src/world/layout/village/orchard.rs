@@ -75,7 +75,11 @@ fn apple_tree(b: &mut Builder, x: i32, z: i32) {
                 if dx.abs() > r || dz.abs() > r || (corner && y > 3) || (corner && b.chance(0.5)) {
                     continue;
                 }
-                let l = if b.chance(0.3) { "minecraft:flowering_azalea_leaves" } else { "minecraft:oak_leaves" };
+                let l = if b.chance(0.3) {
+                    "minecraft:flowering_azalea_leaves"
+                } else {
+                    "minecraft:oak_leaves"
+                };
                 b.set(x + dx, y, z + dz, leaves(l));
             }
         }

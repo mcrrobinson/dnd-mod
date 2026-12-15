@@ -5,8 +5,8 @@ use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock, RwLock};
 
 use mod_api::{
-    ActiveEffect, Host, AttributeModifier, AttributeOperation, ClipBlock, ClipFluid, Identifier, ModifierLifetime, ParticleKey,
-    ParticleOptions, Registrar, ServerHost, Text,
+    ActiveEffect, AttributeModifier, AttributeOperation, ClipBlock, ClipFluid, Host, Identifier,
+    ModifierLifetime, ParticleKey, ParticleOptions, Registrar, ServerHost, Text,
 };
 
 use crate::core::Ability;
@@ -53,14 +53,21 @@ pub(crate) fn register() {
     // Saves: STR and DEX auto-fail while Stunned, Paralyzed or Petrified; DEX at disadvantage while Restrained.
     saves::register_pre_roll(|_, target, ability, _| {
         if matches!(ability, Ability::Str | Ability::Dex) {
-            for c in [Condition::Stunned, Condition::Paralyzed, Condition::Petrified] {
+            for c in [
+                Condition::Stunned,
+                Condition::Paralyzed,
+                Condition::Petrified,
+            ] {
                 if has(target, c) {
                     return Some(PreRoll::AutoFail(Label::tr(c.translation_key())));
                 }
             }
         }
         if ability == Ability::Dex && has(target, Condition::Restrained) {
-            return Some(PreRoll::Mode(Advantage::Disadvantage, Label::tr(Condition::Restrained.translation_key())));
+            return Some(PreRoll::Mode(
+                Advantage::Disadvantage,
+                Label::tr(Condition::Restrained.translation_key()),
+            ));
         }
         None
     });
@@ -68,13 +75,25 @@ pub(crate) fn register() {
     sheet::register("dndclasses:conditions", true, |host, player, c| {
         let me = Creature::player(player);
         if has(me, Condition::Frightened) && frightened_source_in_sight(host, me) {
-            c.disadvantage(RollFilter::Kind(RollKind::Check), "ability checks (Frightened)", "Frightened");
+            c.disadvantage(
+                RollFilter::Kind(RollKind::Check),
+                "ability checks (Frightened)",
+                "Frightened",
+            );
         }
         if has(me, Condition::Poisoned) {
-            c.disadvantage(RollFilter::Kind(RollKind::Check), "ability checks (Poisoned)", "Poisoned");
+            c.disadvantage(
+                RollFilter::Kind(RollKind::Check),
+                "ability checks (Poisoned)",
+                "Poisoned",
+            );
         }
         if has(me, Condition::Blinded) {
-            c.disadvantage(RollFilter::Check(Skill::Perception).or(RollFilter::tag("search")), "Perception and Search (Blinded)", "Blinded");
+            c.disadvantage(
+                RollFilter::Check(Skill::Perception).or(RollFilter::tag("search")),
+                "Perception and Search (Blinded)",
+                "Blinded",
+            );
         }
     });
 }
@@ -83,7 +102,12 @@ pub(crate) fn register() {
 
 /// The first incapacitating condition's name, for messages.
 pub fn incapacitating_name(target: Creature) -> Label {
-    for c in [Condition::Petrified, Condition::Paralyzed, Condition::Stunned, Condition::Incapacitated] {
+    for c in [
+        Condition::Petrified,
+        Condition::Paralyzed,
+        Condition::Stunned,
+        Condition::Incapacitated,
+    ] {
         if has(target, c) {
             return Label::tr(c.translation_key());
         }
@@ -94,12 +118,20 @@ pub fn incapacitating_name(target: Creature) -> Label {
 /// Whether a Frightened creature's fear is "in sight": a sourceless fear always is; otherwise any source within
 /// `FRIGHTENED_SIGHT` blocks and in line of sight.
 pub fn frightened_source_in_sight(host: &mut dyn ServerHost, target: Creature) -> bool {
-    for inst in all(target).into_iter().filter(|i| i.condition == Condition::Frightened) {
+    for inst in all(target)
+        .into_iter()
+        .filter(|i| i.condition == Condition::Frightened)
+    {
         if inst.source.is_none() {
             return true;
         }
-        let Some(source) = resolve(host, inst.source) else { continue };
-        let (Some(from), Some(to)) = (target.entity.eye_position(host), source.eye_position(host)) else { continue };
+        let Some(source) = resolve(host, inst.source) else {
+            continue;
+        };
+        let (Some(from), Some(to)) = (target.entity.eye_position(host), source.eye_position(host))
+        else {
+            continue;
+        };
         let d2 = (0..3).map(|i| (from[i] - to[i]).powi(2)).sum::<f64>();
         if d2 > FRIGHTENED_SIGHT * FRIGHTENED_SIGHT {
             continue;
@@ -118,7 +150,8 @@ pub fn frightened_source_in_sight(host: &mut dyn ServerHost, target: Creature) -
 
 /// An indefinitely Petrified mob: a statue.
 pub fn is_statue(target: Creature) -> bool {
-    target.player.is_none() && super::get(target, Condition::Petrified).is_some_and(|i| i.indefinite())
+    target.player.is_none()
+        && super::get(target, Condition::Petrified).is_some_and(|i| i.indefinite())
 }
 
 // ---------------------------------------------------------------- attack modes
@@ -147,22 +180,39 @@ pub fn register_no_blind_spots(f: NoBlindSpotsFn) {
 }
 
 fn mob_attack_modes(attacker: u32, target: u32) -> (u32, u32) {
-    let modes = MOB_ATTACK_MODES.read().map(|v| v.clone()).unwrap_or_default();
-    modes.iter().fold((0, 0), |(a, d), (_, f)| match f(attacker, target) {
-        Advantage::Advantage => (a + 1, d),
-        Advantage::Disadvantage => (a, d + 1),
-        Advantage::Normal => (a, d),
-    })
+    let modes = MOB_ATTACK_MODES
+        .read()
+        .map(|v| v.clone())
+        .unwrap_or_default();
+    modes
+        .iter()
+        .fold((0, 0), |(a, d), (_, f)| match f(attacker, target) {
+            Advantage::Advantage => (a + 1, d),
+            Advantage::Disadvantage => (a, d + 1),
+            Advantage::Normal => (a, d),
+        })
 }
 
 /// Sources of advantage a target's conditions give a melee attacker at `distance`.
 pub fn advantages_against(target_mask: i32, target_id: u32, distance: Option<f64>) -> u32 {
     let mut n = 0;
-    if target_mask & Condition::Prone.bit() != 0 && distance.is_some_and(|d| d <= PRONE_MELEE_RANGE) {
+    if target_mask & Condition::Prone.bit() != 0 && distance.is_some_and(|d| d <= PRONE_MELEE_RANGE)
+    {
         n += 1;
     }
-    let no_blind = || NO_BLIND_SPOTS.read().map(|v| v.iter().any(|f| f(target_id))).unwrap_or(false);
-    for c in [Condition::Restrained, Condition::Blinded, Condition::Stunned, Condition::Petrified, Condition::Paralyzed] {
+    let no_blind = || {
+        NO_BLIND_SPOTS
+            .read()
+            .map(|v| v.iter().any(|f| f(target_id)))
+            .unwrap_or(false)
+    };
+    for c in [
+        Condition::Restrained,
+        Condition::Blinded,
+        Condition::Stunned,
+        Condition::Petrified,
+        Condition::Paralyzed,
+    ] {
         if target_mask & c.bit() != 0 && !(c == Condition::Blinded && no_blind()) {
             n += 1;
         }
@@ -173,10 +223,15 @@ pub fn advantages_against(target_mask: i32, target_id: u32, distance: Option<f64
 /// Sources of disadvantage an attacker's own conditions give it. `fear_in_sight`: a Frightened attacker's source
 /// is in sight (the damage path, which has no host, counts any Frightened).
 pub fn disadvantages_of(attacker_mask: i32, fear_in_sight: bool) -> u32 {
-    let mut n = [Condition::Prone, Condition::Restrained, Condition::Blinded, Condition::Poisoned]
-        .iter()
-        .filter(|c| attacker_mask & c.bit() != 0)
-        .count() as u32;
+    let mut n = [
+        Condition::Prone,
+        Condition::Restrained,
+        Condition::Blinded,
+        Condition::Poisoned,
+    ]
+    .iter()
+    .filter(|c| attacker_mask & c.bit() != 0)
+    .count() as u32;
     if attacker_mask & Condition::Frightened.bit() != 0 && fear_in_sight {
         n += 1;
     }
@@ -185,7 +240,11 @@ pub fn disadvantages_of(attacker_mask: i32, fear_in_sight: bool) -> u32 {
 
 /// A player's melee attack roll mode against this target (for the attack-roll panel in `checks`).
 pub fn attack_mode(host: &mut dyn ServerHost, player: Creature, target: Creature) -> Advantage {
-    let distance = player.entity.position(host).and_then(|p| target.entity.distance_to_sqr(host, p)).map(f64::sqrt);
+    let distance = player
+        .entity
+        .position(host)
+        .and_then(|p| target.entity.distance_to_sqr(host, p))
+        .map(f64::sqrt);
     let adv = advantages_against(mask(target), target.entity.id(), distance);
     let fear = has(player, Condition::Frightened) && frightened_source_in_sight(host, player);
     let dis = disadvantages_of(mask(player), fear);
@@ -222,7 +281,9 @@ pub fn modify_damage(
     if target_mask & Condition::Prone.bit() != 0 && projectile {
         amount *= PRONE_PROJECTILE;
     }
-    let Some(attacker) = attacker_id else { return amount };
+    let Some(attacker) = attacker_id else {
+        return amount;
+    };
     let attacker_mask = mask_by_entity_id(attacker);
     let attacker_is_player = super::is_player_entity(attacker);
     if melee {
@@ -230,7 +291,9 @@ pub fn modify_damage(
             amount *= FRIGHTENED_DAMAGE;
         }
         if !attacker_is_player {
-            if target_mask & Condition::Paralyzed.bit() != 0 && distance.is_some_and(|d| d <= PARALYZED_CRIT_RANGE) {
+            if target_mask & Condition::Paralyzed.bit() != 0
+                && distance.is_some_and(|d| d <= PARALYZED_CRIT_RANGE)
+            {
                 return amount * 2.0; // an automatic critical
             }
             let adv = advantages_against(target_mask, target_id, distance);
@@ -241,8 +304,13 @@ pub fn modify_damage(
             match Advantage::resolve(adv + xa, dis + xd) {
                 Advantage::Advantage => amount *= MOB_ADVANTAGE,
                 Advantage::Disadvantage => {
-                    let only_poison = dis == 1 && xd == 0 && attacker_mask & Condition::Poisoned.bit() != 0;
-                    amount *= if only_poison { MOB_POISONED } else { MOB_DISADVANTAGE };
+                    let only_poison =
+                        dis == 1 && xd == 0 && attacker_mask & Condition::Poisoned.bit() != 0;
+                    amount *= if only_poison {
+                        MOB_POISONED
+                    } else {
+                        MOB_DISADVANTAGE
+                    };
                 }
                 Advantage::Normal => {}
             }
@@ -266,13 +334,25 @@ pub fn statue_refuses(target: Creature, attacker_is_player_with_pickaxe: bool) -
 
 /// Whether a charmed attacker refuses to hurt its charmer (Java `allowDamage`); the action bar says so.
 pub fn charm_refuses(host: &mut dyn ServerHost, attacker: Creature, target: Creature) -> bool {
-    let Some(target_uuid) = target.uuid(host) else { return false };
+    let Some(target_uuid) = target.uuid(host) else {
+        return false;
+    };
     if !has_from(attacker, Condition::Charmed, Some(target_uuid)) {
         return false;
     }
     if let Some(p) = attacker.player_ref(host) {
         let name = target.name(host);
-        let _ = p.action_bar(host, colored(Label::tr_args("condition.dndclasses.charmed.refuse", vec![Label::literal(name)]).to_text(), "light_purple"));
+        let _ = p.action_bar(
+            host,
+            colored(
+                Label::tr_args(
+                    "condition.dndclasses.charmed.refuse",
+                    vec![Label::literal(name)],
+                )
+                .to_text(),
+                "light_purple",
+            ),
+        );
     }
     true
 }
@@ -282,10 +362,22 @@ pub fn break_charm_on_hit(host: &mut dyn ServerHost, attacker: Creature, target:
     if !has(target, Condition::Charmed) {
         return;
     }
-    let Some(attacker_uuid) = attacker.uuid(host) else { return };
-    for inst in all(target).into_iter().filter(|i| i.condition == Condition::Charmed) {
-        if inst.source == Some(attacker_uuid) || has_from(attacker, Condition::Charmed, inst.source) {
-            super::end_matching(host, target, |i| *i == inst, EndReason::Removed, Some("charm broken"));
+    let Some(attacker_uuid) = attacker.uuid(host) else {
+        return;
+    };
+    for inst in all(target)
+        .into_iter()
+        .filter(|i| i.condition == Condition::Charmed)
+    {
+        if inst.source == Some(attacker_uuid) || has_from(attacker, Condition::Charmed, inst.source)
+        {
+            super::end_matching(
+                host,
+                target,
+                |i| *i == inst,
+                EndReason::Removed,
+                Some("charm broken"),
+            );
         }
     }
 }
@@ -310,10 +402,14 @@ pub fn blocks_target(host: &dyn Host, attacker: Creature, target: Creature) -> b
         return true;
     }
     if has(attacker, Condition::Charmed) {
-        for inst in all(attacker).into_iter().filter(|i| i.condition == Condition::Charmed) {
+        for inst in all(attacker)
+            .into_iter()
+            .filter(|i| i.condition == Condition::Charmed)
+        {
             let Some(src) = inst.source else { continue };
             // A mob charmer is matched by the entity id `resolve` last saw for it (no UUID lookup on `&dyn Host`).
-            let is_charmer = target.player == Some(src) || super::resolved_id(src) == Some(target.entity.id());
+            let is_charmer =
+                target.player == Some(src) || super::resolved_id(src) == Some(target.entity.id());
             if is_charmer || has_from(target, Condition::Charmed, Some(src)) {
                 return true;
             }
@@ -333,7 +429,9 @@ pub fn blocked(host: &mut dyn ServerHost, player: Creature, what: &str) -> bool 
         return false;
     }
     let now = sheet::now_ticks();
-    let Some(uuid) = player.player else { return true };
+    let Some(uuid) = player.player else {
+        return true;
+    };
     let tell = LAST_BLOCK_MESSAGE.lock().ok().is_some_and(|mut m| {
         let m = m.get_or_insert_with(HashMap::new);
         let due = m.get(&uuid).is_none_or(|t| now.abs_diff(*t) >= 10);
@@ -344,9 +442,19 @@ pub fn blocked(host: &mut dyn ServerHost, player: Creature, what: &str) -> bool 
     });
     if tell {
         let reason = incapacitating_name(player);
-        super::super::log(format!("[Conditions] {} blocked: {what} ({}, server)", player.name(host), reason.key_or_text()));
+        super::super::log(format!(
+            "[Conditions] {} blocked: {what} ({}, server)",
+            player.name(host),
+            reason.key_or_text()
+        ));
         if let Some(p) = player.player_ref(host) {
-            let _ = p.action_bar(host, colored(Label::tr_args("condition.dndclasses.blocked", vec![reason]).to_text(), "red"));
+            let _ = p.action_bar(
+                host,
+                colored(
+                    Label::tr_args("condition.dndclasses.blocked", vec![reason]).to_text(),
+                    "red",
+                ),
+            );
         }
     }
     true
@@ -361,21 +469,42 @@ pub(crate) fn colored(text: Text, color: &str) -> Text {
 // ---------------------------------------------------------------- lifecycle
 
 fn seconds(ticks: i32) -> String {
-    if ticks % 20 == 0 { (ticks / 20).to_string() } else { format!("{:.1}", f64::from(ticks) / 20.0) }
+    if ticks % 20 == 0 {
+        (ticks / 20).to_string()
+    } else {
+        format!("{:.1}", f64::from(ticks) / 20.0)
+    }
 }
 
 fn applied_message(inst: &Instance) -> Label {
     let name = Label::tr(inst.condition.translation_key());
-    let save = inst.save.as_ref().map(|s| (Label::tr(super::super::scores::short_translation_key(s.ability)), Label::literal(seconds(s.every))));
+    let save = inst.save.as_ref().map(|s| {
+        (
+            Label::tr(super::super::scores::short_translation_key(s.ability)),
+            Label::literal(seconds(s.every)),
+        )
+    });
     match (inst.source_label(), save) {
-        (Some(src), Some((ab, secs))) => Label::tr_args("condition.dndclasses.applied_save", vec![name, src, ab, secs]),
+        (Some(src), Some((ab, secs))) => Label::tr_args(
+            "condition.dndclasses.applied_save",
+            vec![name, src, ab, secs],
+        ),
         (Some(src), None) => Label::tr_args("condition.dndclasses.applied", vec![name, src]),
-        (None, Some((ab, secs))) => Label::tr_args("condition.dndclasses.applied_self_save", vec![name, ab, secs]),
+        (None, Some((ab, secs))) => Label::tr_args(
+            "condition.dndclasses.applied_self_save",
+            vec![name, ab, secs],
+        ),
         (None, None) => Label::tr_args("condition.dndclasses.applied_self", vec![name]),
     }
 }
 
-pub(crate) fn on_applied(host: &mut dyn ServerHost, target: Creature, inst: &Instance, fresh: bool, silent: bool) {
+pub(crate) fn on_applied(
+    host: &mut dyn ServerHost,
+    target: Creature,
+    inst: &Instance,
+    fresh: bool,
+    silent: bool,
+) {
     let c = inst.condition;
     if !silent
         && fresh
@@ -391,7 +520,10 @@ pub(crate) fn on_applied(host: &mut dyn ServerHost, target: Creature, inst: &Ins
     }
     if c == Condition::Petrified {
         super::remove(host, target, Condition::Poisoned);
-        if let (Some(l), Some(poison)) = (host.living(target.entity), host.effect_key("minecraft:poison")) {
+        if let (Some(l), Some(poison)) = (
+            host.living(target.entity),
+            host.effect_key("minecraft:poison"),
+        ) {
             l.remove_effect(host, poison);
         }
         setup_statue(host, target);
@@ -401,18 +533,36 @@ pub(crate) fn on_applied(host: &mut dyn ServerHost, target: Creature, inst: &Ins
     }
 }
 
-pub(crate) fn on_ended(host: &mut dyn ServerHost, target: Creature, inst: &Instance, reason: EndReason) {
+pub(crate) fn on_ended(
+    host: &mut dyn ServerHost,
+    target: Creature,
+    inst: &Instance,
+    reason: EndReason,
+) {
     let c = inst.condition;
     let still = has(target, c);
     if !still
         && !matches!(reason, EndReason::Death | EndReason::Escalated)
         && let Some(p) = target.player_ref(host)
     {
-        let _ = p.action_bar(host, colored(Label::tr_args("condition.dndclasses.ended", vec![Label::tr(c.translation_key())]).to_text(), "green"));
+        let _ = p.action_bar(
+            host,
+            colored(
+                Label::tr_args(
+                    "condition.dndclasses.ended",
+                    vec![Label::tr(c.translation_key())],
+                )
+                .to_text(),
+                "green",
+            ),
+        );
     }
     if c == Condition::Blinded
         && !still
-        && let (Some(l), Some(blind)) = (host.living(target.entity), host.effect_key("minecraft:blindness"))
+        && let (Some(l), Some(blind)) = (
+            host.living(target.entity),
+            host.effect_key("minecraft:blindness"),
+        )
         && l.effect(host, blind).is_some_and(|e| !e.show_icon)
     {
         l.remove_effect(host, blind);
@@ -435,7 +585,9 @@ static STATUES: Mutex<Option<Vec<u32>>> = Mutex::new(None);
 
 /// Whether this module had silenced the entity (and forgets it).
 fn forget_statue(id: u32) -> bool {
-    let Ok(mut g) = STATUES.lock() else { return false };
+    let Ok(mut g) = STATUES.lock() else {
+        return false;
+    };
     let list = g.get_or_insert_with(Vec::new);
     let before = list.len();
     list.retain(|x| *x != id);
@@ -446,7 +598,9 @@ fn setup_statue(host: &mut dyn ServerHost, target: Creature) {
     if !is_statue(target) {
         return;
     }
-    let Some(mob) = host.mob(target.entity) else { return };
+    let Some(mob) = host.mob(target.entity) else {
+        return;
+    };
     // TODO(horizon-api): no `MobEntity.setPersistent` route; statues may despawn.
     if target.entity.is_silent(host) == Some(false) {
         target.entity.set_silent(host, true);
@@ -457,7 +611,12 @@ fn setup_statue(host: &mut dyn ServerHost, target: Creature) {
     mob.set_target(host, None);
 }
 
-pub(crate) fn on_mask_changed(host: &mut dyn ServerHost, target: Creature, before: i32, after: i32) {
+pub(crate) fn on_mask_changed(
+    host: &mut dyn ServerHost,
+    target: Creature,
+    before: i32,
+    after: i32,
+) {
     update_attributes(host, target);
     if before != after
         && let Some(p) = target.player_ref(host)
@@ -471,12 +630,31 @@ pub(crate) fn on_mask_changed(host: &mut dyn ServerHost, target: Creature, befor
     }
 }
 
-fn set_modifier(host: &mut dyn ServerHost, target: Creature, attribute: &str, id: &str, amount: f64, op: AttributeOperation, wanted: bool) {
-    let Some(l) = host.living(target.entity) else { return };
-    let Ok(ident) = Identifier::parse(id) else { return };
-    let has = l.attribute_modifiers(host, attribute).is_some_and(|m| m.iter().any(|m| m.id == ident));
+fn set_modifier(
+    host: &mut dyn ServerHost,
+    target: Creature,
+    attribute: &str,
+    id: &str,
+    amount: f64,
+    op: AttributeOperation,
+    wanted: bool,
+) {
+    let Some(l) = host.living(target.entity) else {
+        return;
+    };
+    let Ok(ident) = Identifier::parse(id) else {
+        return;
+    };
+    let has = l
+        .attribute_modifiers(host, attribute)
+        .is_some_and(|m| m.iter().any(|m| m.id == ident));
     if wanted && !has {
-        l.add_attribute_modifier(host, attribute, AttributeModifier::new(ident, amount, op), ModifierLifetime::Transient);
+        l.add_attribute_modifier(
+            host,
+            attribute,
+            AttributeModifier::new(ident, amount, op),
+            ModifierLifetime::Transient,
+        );
     } else if !wanted && has {
         l.remove_attribute_modifier(host, attribute, &ident);
     }
@@ -486,16 +664,45 @@ fn update_attributes(host: &mut dyn ServerHost, target: Creature) {
     let m = mask(target);
     let rooted = !super::mask_can_move(m);
     let prone = m & Condition::Prone.bit() != 0;
-    set_modifier(host, target, "minecraft:movement_speed", ROOTED_ID, -1.0, AttributeOperation::AddMultipliedTotal, rooted);
-    set_modifier(host, target, "minecraft:movement_speed", PRONE_ID, -0.5, AttributeOperation::AddMultipliedTotal, prone && !rooted);
-    set_modifier(host, target, "minecraft:knockback_resistance", STONE_ID, 1.0, AttributeOperation::AddValue, m & Condition::Petrified.bit() != 0);
+    set_modifier(
+        host,
+        target,
+        "minecraft:movement_speed",
+        ROOTED_ID,
+        -1.0,
+        AttributeOperation::AddMultipliedTotal,
+        rooted,
+    );
+    set_modifier(
+        host,
+        target,
+        "minecraft:movement_speed",
+        PRONE_ID,
+        -0.5,
+        AttributeOperation::AddMultipliedTotal,
+        prone && !rooted,
+    );
+    set_modifier(
+        host,
+        target,
+        "minecraft:knockback_resistance",
+        STONE_ID,
+        1.0,
+        AttributeOperation::AddValue,
+        m & Condition::Petrified.bit() != 0,
+    );
     // TODO(horizon-api): no route to stop a player sprinting or jumping (Java `ConditionsTrackerMixin`), to force the
     // crawl pose for Prone players, or to clamp a Frightened player's movement input toward the source.
 }
 
 /// No icon, no particles: the condition's HUD icon says it.
 fn hidden_blindness(host: &mut dyn ServerHost, target: Creature) {
-    let (Some(l), Some(blind)) = (host.living(target.entity), host.effect_key("minecraft:blindness")) else { return };
+    let (Some(l), Some(blind)) = (
+        host.living(target.entity),
+        host.effect_key("minecraft:blindness"),
+    ) else {
+        return;
+    };
     let current = l.effect(host, blind);
     if current.is_none_or(|e| !e.show_icon && e.duration < 30) {
         let effect = ActiveEffect::new(blind, 40, 0, false, false, false);
@@ -519,11 +726,27 @@ pub(crate) fn tick(host: &mut dyn ServerHost, target: Creature, now: i64) {
             let top = y + height + 0.25;
             for i in 0..2 {
                 let a = angle + f64::from(i) * std::f64::consts::PI;
-                level.send_particles(host, &ParticleOptions::simple(stars), None, [x + a.cos() * 0.45, top, z + a.sin() * 0.45], [0.0; 3], 0.0, 1);
+                level.send_particles(
+                    host,
+                    &ParticleOptions::simple(stars),
+                    None,
+                    [x + a.cos() * 0.45, top, z + a.sin() * 0.45],
+                    [0.0; 3],
+                    0.0,
+                    1,
+                );
             }
         }
         if m & Condition::Charmed.bit() != 0 && now % 20 == 0 {
-            level.send_particles(host, &ParticleOptions::simple(heart), None, [x, y + height + 0.3, z], [0.2, 0.1, 0.2], 0.0, 1);
+            level.send_particles(
+                host,
+                &ParticleOptions::simple(heart),
+                None,
+                [x, y + height + 0.3, z],
+                [0.2, 0.1, 0.2],
+                0.0,
+                1,
+            );
         }
         // TODO(horizon-api): Prone mobs' block dust needs the block-state particle (`state` of the block below).
     }
@@ -540,7 +763,10 @@ pub(crate) fn tick(host: &mut dyn ServerHost, target: Creature, now: i64) {
         if m & Condition::Blinded.bit() != 0
             && let Some(t) = mob.target(host)
             && let Some(tp) = t.entity().position(host)
-            && target.entity.distance_to_sqr(host, tp).is_some_and(|d| d > BLINDED_TARGET_RANGE * BLINDED_TARGET_RANGE)
+            && target
+                .entity
+                .distance_to_sqr(host, tp)
+                .is_some_and(|d| d > BLINDED_TARGET_RANGE * BLINDED_TARGET_RANGE)
         {
             mob.set_target(host, None);
         }
@@ -552,25 +778,45 @@ pub(crate) fn tick(host: &mut dyn ServerHost, target: Creature, now: i64) {
 
 /// Mobs attacking a statue lose interest.
 fn drop_targets_on(host: &mut dyn ServerHost, statue: Creature) {
-    let (Some(level), Some([x, y, z])) = (statue.entity.level(host), statue.entity.position(host)) else { return };
+    let (Some(level), Some([x, y, z])) = (statue.entity.level(host), statue.entity.position(host))
+    else {
+        return;
+    };
     let r = 48.0;
-    let Some(nearby) = level.entities_in(host, [x - r, y - r, z - r], [x + r, y + r, z + r]) else { return };
+    let Some(nearby) = level.entities_in(host, [x - r, y - r, z - r], [x + r, y + r, z + r]) else {
+        return;
+    };
     for e in nearby {
         if let Some(mob) = host.mob(e)
-            && mob.target(host).is_some_and(|t| t.entity() == statue.entity)
+            && mob
+                .target(host)
+                .is_some_and(|t| t.entity() == statue.entity)
         {
             mob.set_target(host, None);
-            super::super::log(format!("[Conditions] {} stops targeting petrified {}", e.name(host).unwrap_or_default(), statue.name(host)));
+            super::super::log(format!(
+                "[Conditions] {} stops targeting petrified {}",
+                e.name(host).unwrap_or_default(),
+                statue.name(host)
+            ));
         }
     }
 }
 
 /// A charmed mob follows a mob charmer and fights what it fights.
 fn thrall(host: &mut dyn ServerHost, target: Creature) {
-    let Some(mob) = host.mob(target.entity) else { return };
-    for inst in all(target).into_iter().filter(|i| i.condition == Condition::Charmed) {
-        let Some(charmer) = resolve(host, inst.source) else { continue };
-        let Some(master) = host.mob(charmer) else { continue };
+    let Some(mob) = host.mob(target.entity) else {
+        return;
+    };
+    for inst in all(target)
+        .into_iter()
+        .filter(|i| i.condition == Condition::Charmed)
+    {
+        let Some(charmer) = resolve(host, inst.source) else {
+            continue;
+        };
+        let Some(master) = host.mob(charmer) else {
+            continue;
+        };
         if host.living(charmer).and_then(|l| l.alive(host)) != Some(true) {
             continue;
         }
@@ -585,7 +831,10 @@ fn thrall(host: &mut dyn ServerHost, target: Creature) {
         {
             mob.set_target(host, Some(w));
         } else if let Some(p) = charmer.position(host)
-            && target.entity.distance_to_sqr(host, p).is_some_and(|d| d > THRALL_FOLLOW * THRALL_FOLLOW)
+            && target
+                .entity
+                .distance_to_sqr(host, p)
+                .is_some_and(|d| d > THRALL_FOLLOW * THRALL_FOLLOW)
         {
             let _ = mob.move_to(host, p, 1.1);
         }

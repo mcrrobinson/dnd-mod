@@ -22,8 +22,13 @@ pub fn on_finish(host: HostSide, event: &mut LivingEntityUseItemFinishEvent<'_>)
         return;
     }
     let Some(id) = event.entity else { return };
-    let Some(entity) = host.entity(id as u32) else { return };
-    if let Some(uuid) = entity.known_uuid(host).filter(|u| host.player(*u).is_some()) {
+    let Some(entity) = host.entity(id as u32) else {
+        return;
+    };
+    if let Some(uuid) = entity
+        .known_uuid(host)
+        .filter(|u| host.player(*u).is_some())
+    {
         drank_ale(host, uuid);
     }
 }

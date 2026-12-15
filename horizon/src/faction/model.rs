@@ -77,7 +77,10 @@ impl ReputationTier {
     }
 
     pub fn of(value: i32) -> Self {
-        Self::ALL.into_iter().find(|t| value <= ReputationTier::max(*t)).unwrap_or(ReputationTier::Exalted)
+        Self::ALL
+            .into_iter()
+            .find(|t| value <= ReputationTier::max(*t))
+            .unwrap_or(ReputationTier::Exalted)
     }
 
     pub fn by_id(id: &str) -> Option<Self> {
@@ -239,7 +242,9 @@ const FIELDS: [&str; 24] = [
 ];
 
 fn number(json: &Map<String, Value>, key: &str) -> ParseResult<f64> {
-    json.get(key).and_then(Value::as_f64).ok_or_else(|| format!("\"{key}\" must be a number"))
+    json.get(key)
+        .and_then(Value::as_f64)
+        .ok_or_else(|| format!("\"{key}\" must be a number"))
 }
 
 fn integer(json: &Map<String, Value>, key: &str, fallback: i32) -> ParseResult<i32> {
@@ -261,7 +266,10 @@ fn non_negative(json: &Map<String, Value>, key: &str) -> ParseResult<i32> {
     Ok(v)
 }
 
-fn sub_object<'a>(json: &'a Map<String, Value>, key: &str) -> ParseResult<Option<&'a Map<String, Value>>> {
+fn sub_object<'a>(
+    json: &'a Map<String, Value>,
+    key: &str,
+) -> ParseResult<Option<&'a Map<String, Value>>> {
     match json.get(key) {
         None => Ok(None),
         Some(Value::Object(o)) => Ok(Some(o)),
@@ -318,7 +326,8 @@ impl Faction {
             }
         }
         let (ns, path) = util::split_id(id);
-        let name = string(json, "name")?.unwrap_or_else(|| format!("faction.{ns}.{}", path.replace('/', ".")));
+        let name = string(json, "name")?
+            .unwrap_or_else(|| format!("faction.{ns}.{}", path.replace('/', ".")));
         let color_text = string(json, "color")?.unwrap_or_else(|| "#AAAAAA".into());
         let color = color_text
             .strip_prefix('#')
@@ -432,11 +441,21 @@ mod tests {
         assert_eq!(f.color, 0x7FBF4F);
         assert_eq!(f.start_by_race.get("dndclasses:halfling"), Some(&150));
         assert_eq!(f.bounty_major, 20);
-        assert!(Faction::parse("a:b", json!({"members": "x", "oops": 1}).as_object().unwrap()).is_err());
+        assert!(
+            Faction::parse(
+                "a:b",
+                json!({"members": "x", "oops": 1}).as_object().unwrap()
+            )
+            .is_err()
+        );
         assert!(Faction::parse("a:b", json!({"color": "#AAAAAA"}).as_object().unwrap()).is_err());
     }
 
-    struct E(&'static str, &'static [&'static str], &'static [&'static str]);
+    struct E(
+        &'static str,
+        &'static [&'static str],
+        &'static [&'static str],
+    );
     impl EntityFacts for E {
         fn kind(&self) -> &str {
             self.0
@@ -456,7 +475,11 @@ mod tests {
             (Matcher::Type("dndclasses:dwarf".into()), 2),
             (Matcher::CommandTag("dndclasses.role.dwarf_king".into()), 3),
         ];
-        let king = E("dndclasses:dwarf", &["dndclasses.role.dwarf_king"], &["dndclasses:dwarves"]);
+        let king = E(
+            "dndclasses:dwarf",
+            &["dndclasses.role.dwarf_king"],
+            &["dndclasses:dwarves"],
+        );
         assert_eq!(lookup(&map, &king), Some(3));
         let dwarf = E("dndclasses:dwarf", &[], &["dndclasses:dwarves"]);
         assert_eq!(lookup(&map, &dwarf), Some(2));

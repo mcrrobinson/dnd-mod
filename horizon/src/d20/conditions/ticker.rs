@@ -34,7 +34,11 @@ pub fn set_downed_source(f: DownedSource) {
 }
 
 fn is_downed(host: &mut dyn ServerHost, player: u128) -> bool {
-    DOWNED.read().ok().and_then(|d| *d).is_some_and(|f| f(host, player))
+    DOWNED
+        .read()
+        .ok()
+        .and_then(|d| *d)
+        .is_some_and(|f| f(host, player))
 }
 
 /// The condition instance whose repeat save is being rolled right now, or None outside a repeat save.
@@ -43,7 +47,13 @@ pub fn rolling_repeat_save() -> Option<Instance> {
 }
 
 fn gone_key(target: Creature, inst: &Instance) -> String {
-    format!("{:?}|{}|{:?}|{}", target.player.unwrap_or(u128::from(target.entity.id())), inst.condition.id(), inst.source, inst.key)
+    format!(
+        "{:?}|{}|{:?}|{}",
+        target.player.unwrap_or(u128::from(target.entity.id())),
+        inst.condition.id(),
+        inst.source,
+        inst.key
+    )
 }
 
 pub(crate) fn forget_gone(target: Creature, inst: &Instance) {
@@ -124,7 +134,9 @@ fn source_gone(host: &mut dyn ServerHost, target: Creature, inst: &Instance, now
 }
 
 fn repeat_save(host: &mut dyn ServerHost, target: Creature, inst: &Instance, now: i64) {
-    let Some(save) = inst.save.clone() else { return };
+    let Some(save) = inst.save.clone() else {
+        return;
+    };
     let mut next = inst.clone();
     if let Some(s) = next.save.as_mut() {
         s.next_at = now + i64::from(save.every);
@@ -136,7 +148,10 @@ fn repeat_save(host: &mut dyn ServerHost, target: Creature, inst: &Instance, now
         return;
     }
     let source = super::resolve(host, inst.source);
-    let outer = ROLLING.lock().ok().and_then(|mut r| r.replace(inst.clone()));
+    let outer = ROLLING
+        .lock()
+        .ok()
+        .and_then(|mut r| r.replace(inst.clone()));
     let result = saves::of(target, save.ability, save.dc)
         .label(save.label_key.as_str())
         .source(source)

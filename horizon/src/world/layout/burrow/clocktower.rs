@@ -42,7 +42,16 @@ pub fn build(bd: &mut Builder) {
             if r > FACE {
                 continue;
             }
-            bd.set(a, y, FAR, if r > FACE - 1.0 { CUT_RIVETED_BRASS.base() } else { b("minecraft:calcite") });
+            bd.set(
+                a,
+                y,
+                FAR,
+                if r > FACE - 1.0 {
+                    CUT_RIVETED_BRASS.base()
+                } else {
+                    b("minecraft:calcite")
+                },
+            );
         }
     }
     // Hour marks: glowstone at twelve, three, six and nine.
@@ -59,13 +68,23 @@ pub fn build(bd: &mut Builder) {
     bd.set(0, HUB_Y, FAR, b(CLOCKFACE).facing(Dir::South));
 
     // The pendulum: a long chain with a brass bob, and a bell from the ceiling.
-    bd.fill(0, 3, FAR + 4, 0, TOP - 1, FAR + 4, b("minecraft:iron_chain"));
+    bd.fill(
+        0,
+        3,
+        FAR + 4,
+        0,
+        TOP - 1,
+        FAR + 4,
+        b("minecraft:iron_chain"),
+    );
     bd.set(0, 2, FAR + 4, RIVETED_BRASS.base());
     bd.set(
         0,
         TOP - 1,
         NEAR - 6,
-        b("minecraft:bell").with("attachment", "ceiling").facing(Dir::South),
+        b("minecraft:bell")
+            .with("attachment", "ceiling")
+            .facing(Dir::South),
     );
 
     // The mechanism: rows of turning gearwall along both side walls, under the gallery.
@@ -91,11 +110,22 @@ pub fn build(bd: &mut Builder) {
     // The ladder up to it on the east wall, through a hole in the gallery.
     let ladder_c = NEAR - 4;
     for y in 0..=GALLERY {
-        bd.set(HALF - 1, y, ladder_c, b("minecraft:ladder").facing(Dir::West));
+        bd.set(
+            HALF - 1,
+            y,
+            ladder_c,
+            b("minecraft:ladder").facing(Dir::West),
+        );
     }
 
     // The strongbox at the gallery's far end, and lanterns on the gallery and on chains.
-    bd.container(HALF - 1, GALLERY, FAR + 1, b("minecraft:chest").facing(Dir::West), VAULT_LOOT);
+    bd.container(
+        HALF - 1,
+        GALLERY,
+        FAR + 1,
+        b("minecraft:chest").facing(Dir::West),
+        VAULT_LOOT,
+    );
     bd.set(-(HALF - 2), GALLERY, FAR + 1, b("minecraft:lantern"));
     bd.set(HALF - 1, GALLERY, NEAR - 2, b("minecraft:lantern"));
     bd.set(-(HALF - 1), GALLERY, NEAR - 2, b("minecraft:lantern"));

@@ -12,7 +12,7 @@ use crate::world::layout::families::POLISHED_FAERZRESS;
 use crate::world::layout::place;
 use crate::world::layout::random::JavaRandom;
 use crate::world::layout::site::Site;
-use crate::world::layout::{PieceData, Piece, Start};
+use crate::world::layout::{Piece, PieceData, Start};
 use crate::world::underdark::piece::{UnderdarkBuilder, noise};
 use crate::world::underdark::site::{Floors, Rules};
 use std::sync::Arc;
@@ -36,7 +36,11 @@ const THRALLS: [[i32; 2]; 5] = [[5, 3], [-5, 4], [9, 3], [-9, 3], [3, -9]];
 pub const CHEST: [i32; 2] = [14, 5];
 pub const FLAYER_RANGE: i32 = 12;
 pub const THRALL_RANGE: i32 = 14;
-const CAPTIVES: [&str; 3] = ["dndclasses:hobbit", "dndclasses:mountain_dwarf", "dndclasses:wood_elf"];
+const CAPTIVES: [&str; 3] = [
+    "dndclasses:hobbit",
+    "dndclasses:mountain_dwarf",
+    "dndclasses:wood_elf",
+];
 /// `#dndclasses:underdark/thralls` in tag order, without bosses (the drow matron) or anything not a mob.
 // TODO(horizon-api): no entity-type tag reads during worldgen; the tag's contents are restated here.
 const THRALL_KINDS: [&str; 6] = [
@@ -81,7 +85,11 @@ pub(super) fn locate(site: &mut dyn Site) -> Option<Start> {
     let front = HORIZONTAL[random.next_int_bound(4) as usize];
     Some(Start {
         pos: found.center,
-        pieces: vec![Arc::new(ColonyPiece { center: found.center, front, seed: random.next_long() })],
+        pieces: vec![Arc::new(ColonyPiece {
+            center: found.center,
+            front,
+            seed: random.next_long(),
+        })],
     })
 }
 
@@ -149,7 +157,9 @@ impl ColonyPiece {
         let rough = (f64::from(noise(self.seed, a >> 1, 0, c >> 1)) - 0.5) * 1.4;
         let mut foot = f64::MAX;
         for ch in CHAMBERS {
-            foot = foot.min((sq(f64::from(a - ch[0])) + sq(f64::from(c - ch[1]))).sqrt() - f64::from(ch[2]));
+            foot = foot.min(
+                (sq(f64::from(a - ch[0])) + sq(f64::from(c - ch[1]))).sqrt() - f64::from(ch[2]),
+            );
         }
         foot += rough;
         if foot > f64::from(SHELL + 1) {
@@ -235,7 +245,9 @@ impl ColonyPiece {
 
     /// The larder's cells: Polished Faerzress stalls behind locked Chain Cage gates, and their captives.
     fn larder(&self, b: &mut Builder<'_>) {
-        let gate = BlockSpec::new("dndclasses:chain_cage").facing(Dir::South).flag("locked", true);
+        let gate = BlockSpec::new("dndclasses:chain_cage")
+            .facing(Dir::South)
+            .flag("locked", true);
         for a in -3..=3 {
             for c in CELL_B - 1..=CELL_B + 1 {
                 b.set(a, -1, c, polished());
@@ -243,7 +255,18 @@ impl ColonyPiece {
                     let stall = a == -2 || a == 0 || a == 2;
                     let cell = stall && c == CELL_B && y <= 1;
                     let front = stall && c == CELL_B + 1 && y <= 1;
-                    b.set(a, y, c, if cell { AIR } else if front { gate } else { polished() });
+                    b.set(
+                        a,
+                        y,
+                        c,
+                        if cell {
+                            AIR
+                        } else if front {
+                            gate
+                        } else {
+                            polished()
+                        },
+                    );
                 }
             }
         }
@@ -260,15 +283,28 @@ impl ColonyPiece {
     fn folk(&self, b: &mut Builder<'_>) {
         let flayers = 2 + i32::from(b.next_bool());
         for spot in FLAYERS.iter().take(flayers as usize) {
-            b.resident(spot[0], 0, spot[1], "dndclasses:mind_flayer", FLAYER_RANGE, &mut |nbt| {
-                // TODO(merge): entities — MindFlayerEntity.setPendingThralls(0): it calls up no thralls of its own.
-                place::attach(nbt, "pending_thralls", Nbt::compound().with("count", Nbt::Int(0)));
-            });
+            b.resident(
+                spot[0],
+                0,
+                spot[1],
+                "dndclasses:mind_flayer",
+                FLAYER_RANGE,
+                &mut |nbt| {
+                    // TODO(merge): entities — MindFlayerEntity.setPendingThralls(0): it calls up no thralls of its own.
+                    place::attach(
+                        nbt,
+                        "pending_thralls",
+                        Nbt::compound().with("count", Nbt::Int(0)),
+                    );
+                },
+            );
         }
         let thralls = 3 + b.next_int(3);
         for spot in THRALLS.iter().take(thralls as usize) {
             let kind = THRALL_KINDS[b.next_int(THRALL_KINDS.len() as i32) as usize];
-            b.resident(spot[0], 0, spot[1], kind, THRALL_RANGE, &mut |nbt| place::tag(nbt, COLONY_THRALL_TAG));
+            b.resident(spot[0], 0, spot[1], kind, THRALL_RANGE, &mut |nbt| {
+                place::tag(nbt, COLONY_THRALL_TAG)
+            });
         }
     }
 }
@@ -297,12 +333,19 @@ impl Piece for ColonyPiece {
         self.larder(&mut b);
         self.folk(&mut b);
         b.chest(CHEST[0], 0, CHEST[1], Dir::West, COLONY_LOOT);
-        b.set(CHEST[0], 0, CHEST[1] - 1, BlockSpec::new("minecraft:skeleton_skull"));
+        b.set(
+            CHEST[0],
+            0,
+            CHEST[1] - 1,
+            BlockSpec::new("minecraft:skeleton_skull"),
+        );
         b.set(
             CHEST[0],
             0,
             CHEST[1] + 1,
-            BlockSpec::new("minecraft:candle").flag("lit", true).int("candles", 3),
+            BlockSpec::new("minecraft:candle")
+                .flag("lit", true)
+                .int("candles", 3),
         );
     }
 }

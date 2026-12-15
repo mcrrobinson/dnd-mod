@@ -7,8 +7,8 @@
 //! an anvil clears it (`anvil_update`); a grindstone doesn't.
 
 use mod_api::{
-    AttributeModifier, AttributeOperation, EntityRef, EquipmentSlot, EquipmentSlotGroup, Host, Identifier,
-    ItemAttributeModifiers, ItemStack, LivingRef, ServerHost, SoundSource, Text,
+    AttributeModifier, AttributeOperation, EntityRef, EquipmentSlot, EquipmentSlotGroup, Host,
+    Identifier, ItemAttributeModifiers, ItemStack, LivingRef, ServerHost, SoundSource, Text,
 };
 
 use super::data;
@@ -33,7 +33,9 @@ pub enum Outcome {
 }
 
 pub fn level(stack: &ItemStack) -> i32 {
-    get_int(&custom_data(stack), KEY).unwrap_or(0).clamp(0, MAX_LEVEL)
+    get_int(&custom_data(stack), KEY)
+        .unwrap_or(0)
+        .clamp(0, MAX_LEVEL)
 }
 
 pub fn set_level(stack: &mut ItemStack, level: i32) {
@@ -54,9 +56,13 @@ pub fn clear(stack: &mut ItemStack) {
 }
 
 pub fn in_tag(host: &dyn Host, stack: &ItemStack, tag: &str) -> bool {
-    let Ok(id) = Identifier::parse(tag) else { return false };
+    let Ok(id) = Identifier::parse(tag) else {
+        return false;
+    };
     let tags = host.tags();
-    tags.key(&id).and_then(|key| tags.is_in_tag(stack.item(), key)).unwrap_or(false)
+    tags.key(&id)
+        .and_then(|key| tags.is_in_tag(stack.item(), key))
+        .unwrap_or(false)
 }
 
 /// Whether the stack is metal a Rust Monster can corrode: in the tag and not attuned.
@@ -77,7 +83,14 @@ fn tell(host: &mut dyn ServerHost, holder: EntityRef, text: Text) {
 
 fn grind(host: &mut dyn ServerHost, holder: EntityRef, pitch: f32) {
     if let (Some(level), Some(at)) = (holder.level(host), holder.position(host)) {
-        level.play_sound(host, "minecraft:block.grindstone.use", at, SoundSource::Hostile, 0.6, pitch);
+        level.play_sound(
+            host,
+            "minecraft:block.grindstone.use",
+            at,
+            SoundSource::Hostile,
+            0.6,
+            pitch,
+        );
     }
 }
 
@@ -85,7 +98,9 @@ fn grind(host: &mut dyn ServerHost, holder: EntityRef, pitch: f32) {
 /// level, then it crumbles (Java `Corrosion.corrode`).
 pub fn corrode(host: &mut dyn ServerHost, holder: EntityRef, slot: EquipmentSlot) -> Outcome {
     let living = LivingRef::new(holder);
-    let Some(mut stack) = living.equipment(host, slot) else { return Outcome::Immune };
+    let Some(mut stack) = living.equipment(host, slot) else {
+        return Outcome::Immune;
+    };
     if !can_corrode(host, Some(&stack)) {
         return Outcome::Immune;
     }
@@ -96,7 +111,11 @@ pub fn corrode(host: &mut dyn ServerHost, holder: EntityRef, slot: EquipmentSlot
         data::set_plus(&mut stack, plus - 1);
         let _ = living.set_equipment(host, slot, Some(stack));
         log::info!("[Rust] eats the +{plus} on {name} ({who})");
-        tell(host, holder, Text::translate("rust.dndclasses.plus_lost", vec![Text::literal(name)]));
+        tell(
+            host,
+            holder,
+            Text::translate("rust.dndclasses.plus_lost", vec![Text::literal(name)]),
+        );
         grind(host, holder, 1.4);
         return Outcome::PlusLost;
     }
@@ -105,11 +124,22 @@ pub fn corrode(host: &mut dyn ServerHost, holder: EntityRef, slot: EquipmentSlot
     let worn_through = max > 0 && stack.damage() + durability_cost(max) >= max;
     if level >= MAX_LEVEL || worn_through {
         log::info!("[Rust] {name} crumbles ({who})");
-        tell(host, holder, Text::translate("rust.dndclasses.crumbles", vec![Text::literal(name)]));
+        tell(
+            host,
+            holder,
+            Text::translate("rust.dndclasses.crumbles", vec![Text::literal(name)]),
+        );
         // TODO(horizon-api): no `sendEquipmentBreakStatus`; the grindstone and item-break sounds
         // stand in for the break particles.
         if let (Some(lvl), Some(at)) = (holder.level(host), holder.position(host)) {
-            lvl.play_sound(host, "minecraft:entity.item.break", at, SoundSource::Players, 0.8, 0.8);
+            lvl.play_sound(
+                host,
+                "minecraft:entity.item.break",
+                at,
+                SoundSource::Players,
+                0.8,
+                0.8,
+            );
         }
         let _ = living.set_equipment(host, slot, stack.shrink(1));
         return Outcome::Crumbled;
@@ -121,8 +151,16 @@ pub fn corrode(host: &mut dyn ServerHost, holder: EntityRef, slot: EquipmentSlot
     }
     let _ = living.set_equipment(host, slot, Some(stack));
     log::info!("[Rust] corrodes {name} ({}/{MAX_LEVEL})", level + 1);
-    let args = vec![Text::literal(name), Text::literal((level + 1).to_string()), Text::literal(MAX_LEVEL.to_string())];
-    tell(host, holder, Text::translate("rust.dndclasses.corrodes", args));
+    let args = vec![
+        Text::literal(name),
+        Text::literal((level + 1).to_string()),
+        Text::literal(MAX_LEVEL.to_string()),
+    ];
+    tell(
+        host,
+        holder,
+        Text::translate("rust.dndclasses.corrodes", args),
+    );
     grind(host, holder, 0.7);
     Outcome::Corroded
 }
@@ -140,7 +178,10 @@ pub fn tooltip_line(stack: &ItemStack, armor: bool, weapon: bool) -> Option<Text
     } else {
         "tooltip.dndclasses.corroded"
     };
-    let args = vec![Text::literal(level.to_string()), Text::literal(MAX_LEVEL.to_string())];
+    let args = vec![
+        Text::literal(level.to_string()),
+        Text::literal(MAX_LEVEL.to_string()),
+    ];
     Some(colored(Text::translate(key, args), "gold"))
 }
 
@@ -155,11 +196,23 @@ pub fn item_attribute_modifier(stack: &ItemStack, modifiers: &mut ItemAttributeM
     let attr = |text: &str| Identifier::parse(text).expect("valid attribute id");
     if let Some(slot) = super::gear::armor_slot(modifiers) {
         let name = super::gear::slot_name(slot);
-        let m = AttributeModifier::new(id(&format!("corrosion_{name}")), -f64::from(level), AttributeOperation::AddValue);
+        let m = AttributeModifier::new(
+            id(&format!("corrosion_{name}")),
+            -f64::from(level),
+            AttributeOperation::AddValue,
+        );
         modifiers.replace(attr("minecraft:armor"), m, slot);
     } else if super::gear::is_melee(modifiers) {
-        let m = AttributeModifier::new(id("corrosion_weapon"), -f64::from(level), AttributeOperation::AddValue);
-        modifiers.replace(attr("minecraft:attack_damage"), m, EquipmentSlotGroup::MainHand);
+        let m = AttributeModifier::new(
+            id("corrosion_weapon"),
+            -f64::from(level),
+            AttributeOperation::AddValue,
+        );
+        modifiers.replace(
+            attr("minecraft:attack_damage"),
+            m,
+            EquipmentSlotGroup::MainHand,
+        );
     }
 }
 
@@ -167,7 +220,9 @@ pub fn item_attribute_modifier(stack: &ItemStack, modifiers: &mut ItemAttributeM
 /// (Java `AnvilScreenHandlerMixin.clearCorrosion`). TODO(horizon-api): no `Item.canRepair`, so a
 /// repair is a non-book right input that lowers the damage.
 pub fn anvil_update(host: &dyn Host, update: &mut mod_api::item::menu::AnvilUpdate) {
-    let (Some(output), Some(right)) = (update.output.as_mut(), update.right.as_ref()) else { return };
+    let (Some(output), Some(right)) = (update.output.as_mut(), update.right.as_ref()) else {
+        return;
+    };
     let output: &mut ItemStack = output;
     if level(output) <= 0 {
         return;
@@ -185,8 +240,12 @@ pub fn item_tooltip(host: &dyn Host, stack: &ItemStack, lines: &mut Vec<(Text, u
         return;
     }
     let id = crate::items::stack::item_id(host, stack);
-    let armor = ["_helmet", "_chestplate", "_leggings", "_boots"].iter().any(|t| id.ends_with(t));
-    let weapon = ["_sword", "_axe", "_pickaxe", "_shovel", "_hoe"].iter().any(|t| id.ends_with(t));
+    let armor = ["_helmet", "_chestplate", "_leggings", "_boots"]
+        .iter()
+        .any(|t| id.ends_with(t));
+    let weapon = ["_sword", "_axe", "_pickaxe", "_shovel", "_hoe"]
+        .iter()
+        .any(|t| id.ends_with(t));
     if let Some(line) = tooltip_line(stack, armor, weapon) {
         let at = lines.len().min(1);
         lines.insert(at, (line, u32::MAX));

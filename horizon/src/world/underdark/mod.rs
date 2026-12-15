@@ -26,7 +26,13 @@ pub const MYCELIAL_CAVERNS: &str = "dndclasses:mycelial_caverns";
 pub const DARKLAKE: &str = "dndclasses:darklake";
 pub const FAERZRESS_HOLLOWS: &str = "dndclasses:faerzress_hollows";
 pub const GREY_REACHES: &str = "dndclasses:grey_reaches";
-pub const BIOMES: [&str; 5] = [FUNGAL_FOREST, MYCELIAL_CAVERNS, DARKLAKE, FAERZRESS_HOLLOWS, GREY_REACHES];
+pub const BIOMES: [&str; 5] = [
+    FUNGAL_FOREST,
+    MYCELIAL_CAVERNS,
+    DARKLAKE,
+    FAERZRESS_HOLLOWS,
+    GREY_REACHES,
+];
 
 /// Biome tags other packages' spawn rules use (Java `Underdark.IS_UNDERDARK`, `HABITAT_*`).
 pub const IS_UNDERDARK: &str = "#dndclasses:is_underdark";

@@ -5,11 +5,14 @@
 use std::sync::OnceLock;
 
 use mod_api::{
-    BlockKey, BlockState, Flow, ItemPart, LevelHost, LevelWriteHost, OnBlockPlacedByEvent, RandomTickEvent,
-    ServerHost, StateForPlacementEvent, TickBlockEvent,
+    BlockKey, BlockState, Flow, ItemPart, LevelHost, LevelWriteHost, OnBlockPlacedByEvent,
+    RandomTickEvent, ServerHost, StateForPlacementEvent, TickBlockEvent,
 };
 
-use super::{day_time, defer_tick, dim_id, dir_name, horizontal_facing, notify_listeners, opposite, prop_int, with};
+use super::{
+    day_time, defer_tick, dim_id, dir_name, horizontal_facing, notify_listeners, opposite,
+    prop_int, with,
+};
 
 pub const CLOCKFACE: &str = "dndclasses:clockface";
 pub const HOUR_TICKS: i64 = 1000;
@@ -34,7 +37,9 @@ pub fn ticks_to_next_hour(day_time: i64) -> i32 {
 }
 
 fn update(level: &mut dyn LevelWriteHost, dimension: &str, pos: [i32; 3], state: BlockState) {
-    let Some(time) = day_time(dimension) else { return };
+    let Some(time) = day_time(dimension) else {
+        return;
+    };
     let hour = hour_of(time);
     if prop_int(level, state, "hour") != Some(hour)
         && let Some(next) = with(level, state, "hour", &hour.to_string())
@@ -56,7 +61,11 @@ struct Clockface;
 #[mod_api::horizon_part]
 impl mod_api::BlockPart for Clockface {
     /// Faces the player, showing the hour now (Java `getPlacementState`).
-    fn state_for_placement(&self, level: &dyn LevelHost, event: &mut StateForPlacementEvent<'_>) -> Option<Option<BlockState>> {
+    fn state_for_placement(
+        &self,
+        level: &dyn LevelHost,
+        event: &mut StateForPlacementEvent<'_>,
+    ) -> Option<Option<BlockState>> {
         let facing = opposite(horizontal_facing(event.context.yaw));
         let state = with(level, event.state, "facing", dir_name(facing))?;
         let hour = day_time(&dim_id(event.dimension)).map_or(0, hour_of);
@@ -88,7 +97,13 @@ struct ClockfaceItem;
 #[mod_api::horizon_part]
 impl ItemPart for ClockfaceItem {
     fn on_block_placed_by(&self, host: &mut dyn ServerHost, event: &mut OnBlockPlacedByEvent<'_>) {
-        let Some(dimension) = event.placer.and_then(|p| p.dimension(host)).map(|d| d.to_string()) else { return };
+        let Some(dimension) = event
+            .placer
+            .and_then(|p| p.dimension(host))
+            .map(|d| d.to_string())
+        else {
+            return;
+        };
         defer_tick(host, &dimension, event.pos, CLOCKFACE, 1);
     }
 }

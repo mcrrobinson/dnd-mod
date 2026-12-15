@@ -17,13 +17,34 @@ pub const GRID_MAX_STEPS_LEVEL_2: u32 = 4;
 pub const GRID_MAX_BLOCKS_LEVEL_2: usize = 48;
 
 /// Faces only.
-pub const FACES: [[i32; 3]; 6] = [[0, 1, 0], [0, -1, 0], [0, 0, -1], [0, 0, 1], [1, 0, 0], [-1, 0, 0]];
+pub const FACES: [[i32; 3]; 6] = [
+    [0, 1, 0],
+    [0, -1, 0],
+    [0, 0, -1],
+    [0, 0, 1],
+    [1, 0, 0],
+    [-1, 0, 0],
+];
 /// Six faces plus the twelve edge diagonals.
 pub const FACES_AND_EDGES: [[i32; 3]; 18] = [
-    [0, 1, 0], [0, -1, 0], [0, 0, -1], [0, 0, 1], [1, 0, 0], [-1, 0, 0],
-    [1, 1, 0], [1, -1, 0], [-1, 1, 0], [-1, -1, 0],
-    [0, 1, 1], [0, -1, 1], [0, 1, -1], [0, -1, -1],
-    [1, 0, 1], [-1, 0, 1], [1, 0, -1], [-1, 0, -1],
+    [0, 1, 0],
+    [0, -1, 0],
+    [0, 0, -1],
+    [0, 0, 1],
+    [1, 0, 0],
+    [-1, 0, 0],
+    [1, 1, 0],
+    [1, -1, 0],
+    [-1, 1, 0],
+    [-1, -1, 0],
+    [0, 1, 1],
+    [0, -1, 1],
+    [0, 1, -1],
+    [0, -1, -1],
+    [1, 0, 1],
+    [-1, 0, 1],
+    [1, 0, -1],
+    [-1, 0, -1],
 ];
 
 const LOGS: &[&str] = &[
@@ -99,13 +120,21 @@ pub fn player_destroyed_block(host: &mut dyn ServerHost, event: &PlayerDestroyed
     if BREAKING_EXTRA.with(Cell::get) {
         return;
     }
-    let Some(player) = host.players().acting_player() else { return };
-    let Some(tool) = host.living(player.entity()).and_then(|l| l.equipment(host, EquipmentSlot::MainHand)) else {
+    let Some(player) = host.players().acting_player() else {
         return;
     };
-    let Some(level) = player.entity().level(host) else { return };
+    let Some(tool) = host
+        .living(player.entity())
+        .and_then(|l| l.equipment(host, EquipmentSlot::MainHand))
+    else {
+        return;
+    };
+    let Some(level) = player.entity().level(host) else {
+        return;
+    };
 
-    let block_id = |host: &dyn ServerHost, pos: [i32; 3]| level.block(host, pos).map(|b| b.id(host));
+    let block_id =
+        |host: &dyn ServerHost, pos: [i32; 3]| level.block(host, pos).map(|b| b.id(host));
     let broken = host
         .block_state_string(event.state)
         .map(|s| s.split('[').next().unwrap_or_default().to_owned());
@@ -141,8 +170,12 @@ pub fn player_destroyed_block(host: &mut dyn ServerHost, event: &PlayerDestroyed
     };
     let found = find_connected(event.pos, &FACES_AND_EDGES, steps, max, |pos| {
         // Java `ItemStack.isSuitableFor`: the tool's block tag and tier; air never matches.
-        let Some(block) = level.block(host, pos) else { return false };
-        let Some(state) = level.block_state(host, pos) else { return false };
+        let Some(block) = level.block(host, pos) else {
+            return false;
+        };
+        let Some(state) = level.block_state(host, pos) else {
+            return false;
+        };
         host.block_in_tag(block, mineable) == Some(true)
             && player.has_correct_tool_for_drops(host, state) == Some(true)
     });
@@ -150,10 +183,17 @@ pub fn player_destroyed_block(host: &mut dyn ServerHost, event: &PlayerDestroyed
 }
 
 /// Breaks each block as the player; stops once the tool breaks or loses the enchantment.
-fn break_as_player(host: &mut dyn ServerHost, player: PlayerRef, positions: &[[i32; 3]], enchantment: &str) {
+fn break_as_player(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    positions: &[[i32; 3]],
+    enchantment: &str,
+) {
     BREAKING_EXTRA.with(|b| b.set(true));
     for pos in positions {
-        let held = host.living(player.entity()).and_then(|l| l.equipment(host, EquipmentSlot::MainHand));
+        let held = host
+            .living(player.entity())
+            .and_then(|l| l.equipment(host, EquipmentSlot::MainHand));
         if held.is_none_or(|s| stack::enchantment_level(&s, enchantment) == 0) {
             break;
         }
@@ -181,7 +221,13 @@ mod tests {
     #[test]
     fn grid_level_one_fills_a_wall_up_to_sixteen() {
         let wall = |p: [i32; 3]| p[2] == 0;
-        let found = find_connected([0, 0, 0], &FACES_AND_EDGES, GRID_MAX_STEPS_LEVEL_1, GRID_MAX_BLOCKS_LEVEL_1, wall);
+        let found = find_connected(
+            [0, 0, 0],
+            &FACES_AND_EDGES,
+            GRID_MAX_STEPS_LEVEL_1,
+            GRID_MAX_BLOCKS_LEVEL_1,
+            wall,
+        );
         assert_eq!(found.len(), 16);
         assert!(found.iter().all(|p| p[0].abs() <= 2 && p[1].abs() <= 2));
     }

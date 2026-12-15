@@ -178,7 +178,10 @@ impl Region for PieceCanvas<'_> {
         let Some(key) = self.palette.key(name) else {
             return false;
         };
-        let constraints: Vec<StateConstraint> = props.iter().map(|(k, v)| StateConstraint::new(*k, *v)).collect();
+        let constraints: Vec<StateConstraint> = props
+            .iter()
+            .map(|(k, v)| StateConstraint::new(*k, *v))
+            .collect();
         match BlockState::of(self.ctx.metadata(), key, &constraints) {
             Ok(state) => self.ctx.set_block(pos, state),
             Err(_) => false,

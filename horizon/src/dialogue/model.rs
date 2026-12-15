@@ -71,7 +71,12 @@ pub struct Dialogue {
 impl Dialogue {
     /// The greeting for `tier`, else the `default` one.
     pub fn greeting(&self, tier: ReputationTier) -> Option<&Text> {
-        let find = |key: &str| self.greetings.iter().find(|(k, _)| k == key).map(|(_, t)| t);
+        let find = |key: &str| {
+            self.greetings
+                .iter()
+                .find(|(k, _)| k == key)
+                .map(|(_, t)| t)
+        };
         find(tier.id()).or_else(|| find("default"))
     }
 }
@@ -92,7 +97,11 @@ impl Node {
             lines = vec![util::json_text(json.get("text"), "text")?];
         }
         let options = parse_options(json, "options", &format!("{file_key}/{id}"))?;
-        Ok(Node { speaker: util::opt_json_text(json, "speaker")?, lines, options })
+        Ok(Node {
+            speaker: util::opt_json_text(json, "speaker")?,
+            lines,
+            options,
+        })
     }
 }
 
@@ -128,8 +137,12 @@ impl DialogueOption {
             Some(v) => Some(Check::parse(v)?),
             None => None,
         };
-        if (!actions.is_empty() || check.as_ref().is_some_and(Check::has_actions)) && requires.quest.is_none() {
-            return Err("an option with actions needs requires.quest (the quest they belong to)".into());
+        if (!actions.is_empty() || check.as_ref().is_some_and(Check::has_actions))
+            && requires.quest.is_none()
+        {
+            return Err(
+                "an option with actions needs requires.quest (the quest they belong to)".into(),
+            );
         }
         let accept = match json.get("accept") {
             Some(_) => Some(util::id_field(json, "accept")?),
@@ -248,7 +261,9 @@ impl Default for Requires {
 
 impl Requires {
     fn parse(value: Option<&Value>) -> ParseResult<Self> {
-        let Some(value) = value else { return Ok(Requires::default()) };
+        let Some(value) = value else {
+            return Ok(Requires::default());
+        };
         let json = util::object(Some(value), "requires")?;
         let quest = match json.get("quest") {
             Some(_) => Some(util::id_field(json, "quest")?),
@@ -257,13 +272,23 @@ impl Requires {
         let mut state = QuestState::Active;
         if json.contains_key("state") {
             let name = util::string(json, "state")?;
-            state = QuestState::by_id(&name).ok_or_else(|| format!("requires.state: unknown state \"{name}\""))?;
+            state = QuestState::by_id(&name)
+                .ok_or_else(|| format!("requires.state: unknown state \"{name}\""))?;
         }
         let stage = util::integer(json, "stage", 0, 0, 100)?;
-        let strings = |v: &Value| v.as_str().map(str::to_owned).ok_or_else(|| "must be a string".to_owned());
+        let strings = |v: &Value| {
+            v.as_str()
+                .map(str::to_owned)
+                .ok_or_else(|| "must be a string".to_owned())
+        };
         let flags = util::list(json, "flags", strings)?;
         let not_flags = util::list(json, "not_flags", strings)?;
-        if quest.is_none() && (stage > 0 || !flags.is_empty() || !not_flags.is_empty() || json.contains_key("state")) {
+        if quest.is_none()
+            && (stage > 0
+                || !flags.is_empty()
+                || !not_flags.is_empty()
+                || json.contains_key("state"))
+        {
             return Err("requires: stage, state and flags need a quest".into());
         }
         if (stage > 0 || !flags.is_empty()) && state != QuestState::Active {
@@ -280,7 +305,15 @@ impl Requires {
             Some(_) => Some(util::string(json, "class")?.to_ascii_lowercase()),
             None => None,
         };
-        Ok(Requires { quest, state, stage, flags, not_flags, rep, class })
+        Ok(Requires {
+            quest,
+            state,
+            stage,
+            flags,
+            not_flags,
+            rep,
+            class,
+        })
     }
 }
 
@@ -288,12 +321,23 @@ fn tier_named(name: &str) -> ParseResult<ReputationTier> {
     ReputationTier::by_id(name).ok_or_else(|| format!("unknown tier \"{name}\""))
 }
 
-fn parse_options(json: &Map<String, Value>, field: &str, key_prefix: &str) -> ParseResult<Vec<DialogueOption>> {
-    let Some(raw) = json.get(field) else { return Ok(Vec::new()) };
-    let raw = raw.as_array().ok_or_else(|| format!("field \"{field}\" must be a list"))?;
+fn parse_options(
+    json: &Map<String, Value>,
+    field: &str,
+    key_prefix: &str,
+) -> ParseResult<Vec<DialogueOption>> {
+    let Some(raw) = json.get(field) else {
+        return Ok(Vec::new());
+    };
+    let raw = raw
+        .as_array()
+        .ok_or_else(|| format!("field \"{field}\" must be a list"))?;
     raw.iter()
         .enumerate()
-        .map(|(i, v)| DialogueOption::parse(&format!("{key_prefix}#{i}"), v).map_err(|e| format!("{field}[{i}]: {e}")))
+        .map(|(i, v)| {
+            DialogueOption::parse(&format!("{key_prefix}#{i}"), v)
+                .map_err(|e| format!("{field}[{i}]: {e}"))
+        })
         .collect()
 }
 
@@ -318,10 +362,16 @@ impl Part {
                     if key != "default" {
                         tier_named(key)?;
                     }
-                    greetings.push((key.clone(), util::json_text(Some(value), &format!("greeting.{key}"))?));
+                    greetings.push((
+                        key.clone(),
+                        util::json_text(Some(value), &format!("greeting.{key}"))?,
+                    ));
                 }
             }
-            Some(other) => greetings.push(("default".to_owned(), util::json_text(Some(other), "greeting")?)),
+            Some(other) => greetings.push((
+                "default".to_owned(),
+                util::json_text(Some(other), "greeting")?,
+            )),
             None => {}
         }
         let topics = parse_options(json, "topics", &format!("{file}/{HUB}"))?;
@@ -329,12 +379,23 @@ impl Part {
         if let Some(n) = json.get("nodes") {
             for (id, value) in util::object(Some(n), "nodes")? {
                 if id == HUB {
-                    return Err(format!("nodes: \"{HUB}\" is the first page; add to it with topics"));
+                    return Err(format!(
+                        "nodes: \"{HUB}\" is the first page; add to it with topics"
+                    ));
                 }
-                nodes.push((id.clone(), Node::parse(file, id, value).map_err(|e| format!("nodes.{id}: {e}"))?));
+                nodes.push((
+                    id.clone(),
+                    Node::parse(file, id, value).map_err(|e| format!("nodes.{id}: {e}"))?,
+                ));
             }
         }
-        Ok(Part { role, speaker: util::opt_json_text(json, "speaker")?, greetings, topics, nodes })
+        Ok(Part {
+            role,
+            speaker: util::opt_json_text(json, "speaker")?,
+            greetings,
+            topics,
+            nodes,
+        })
     }
 }
 
@@ -352,7 +413,10 @@ pub fn load(files: &[(String, Vec<u8>)]) -> BTreeMap<String, Dialogue> {
         }
     }
     let merged = merge(parts);
-    util::log_info("Dialogue", format!("Loaded dialogue for {} roles", merged.len()));
+    util::log_info(
+        "Dialogue",
+        format!("Loaded dialogue for {} roles", merged.len()),
+    );
     merged
 }
 
@@ -379,7 +443,14 @@ pub fn merge(parts: Vec<(String, Part)>) -> BTreeMap<String, Dialogue> {
         for (id, node) in part.nodes {
             match d.nodes.entry(id) {
                 std::collections::btree_map::Entry::Occupied(e) => {
-                    util::log_warn("Dialogue", format!("{file}: node \"{}\" of role {} is already defined; keeping the first", e.key(), part.role));
+                    util::log_warn(
+                        "Dialogue",
+                        format!(
+                            "{file}: node \"{}\" of role {} is already defined; keeping the first",
+                            e.key(),
+                            part.role
+                        ),
+                    );
                 }
                 std::collections::btree_map::Entry::Vacant(e) => {
                     e.insert(node);
@@ -432,10 +503,16 @@ mod tests {
         let err = |j: &str| part("f", j).unwrap_err();
         assert!(err(r#"{"role": "x", "topics": [{"text": "t", "actions": [{"type": "xp", "amount": 5}]}]}"#)
             .contains("requires.quest"));
-        assert!(err(r#"{"role": "x", "topics": [{"text": "t", "requires": {"stage": 2}}]}"#).contains("need a quest"));
+        assert!(
+            err(r#"{"role": "x", "topics": [{"text": "t", "requires": {"stage": 2}}]}"#)
+                .contains("need a quest")
+        );
         assert!(err(r#"{"role": "x", "topics": [{"text": "t", "requires": {"quest": "a:b", "state": "finished", "flags": ["f"]}}]}"#)
             .contains("state active"));
-        assert!(err(r#"{"role": "x", "topics": [{"text": "t", "check": {"skill": "juggling"}}]}"#).contains("unknown skill"));
+        assert!(
+            err(r#"{"role": "x", "topics": [{"text": "t", "check": {"skill": "juggling"}}]}"#)
+                .contains("unknown skill")
+        );
         assert!(err(r#"{"role": "x", "greeting": {"grumpy": "g"}}"#).contains("unknown tier"));
         assert!(err(r#"{"role": "x", "nodes": {"hub": {"lines": []}}}"#).contains("first page"));
         assert!(err(r#"{"role": "x", "topics": [{"text": "t", "requires": {"quest": "a:b", "state": "later"}}]}"#)
@@ -455,36 +532,64 @@ mod tests {
         let r = &p.topics[0].requires;
         assert_eq!(r.state, QuestState::Active);
         assert_eq!(r.stage, 2);
-        assert_eq!(r.rep, [("dndclasses:hobbits".to_owned(), ReputationTier::Friendly)]);
+        assert_eq!(
+            r.rep,
+            [("dndclasses:hobbits".to_owned(), ReputationTier::Friendly)]
+        );
         assert_eq!(r.class.as_deref(), Some("rogue"));
     }
 
     #[test]
     fn greeting_by_tier_falls_back_to_default() {
-        let p = part("f", r#"{"role": "x", "greeting": {"default": "d", "friendly": "f"}}"#).unwrap();
+        let p = part(
+            "f",
+            r#"{"role": "x", "greeting": {"default": "d", "friendly": "f"}}"#,
+        )
+        .unwrap();
         let d = merge(vec![("f".into(), p)]).remove("x").unwrap();
         let plain = |t: Option<&Text>| t.map(Text::plain);
-        assert_eq!(plain(d.greeting(ReputationTier::Friendly)), Some("f".into()));
+        assert_eq!(
+            plain(d.greeting(ReputationTier::Friendly)),
+            Some("f".into())
+        );
         assert_eq!(plain(d.greeting(ReputationTier::Hostile)), Some("d".into()));
         let single = part("g", r#"{"role": "y", "greeting": "only"}"#).unwrap();
         let d = merge(vec![("g".into(), single)]).remove("y").unwrap();
-        assert_eq!(plain(d.greeting(ReputationTier::Exalted)), Some("only".into()));
+        assert_eq!(
+            plain(d.greeting(ReputationTier::Exalted)),
+            Some("only".into())
+        );
         let none = part("h", r#"{"role": "z"}"#).unwrap();
-        assert!(merge(vec![("h".into(), none)])["z"].greeting(ReputationTier::Neutral).is_none());
+        assert!(
+            merge(vec![("h".into(), none)])["z"]
+                .greeting(ReputationTier::Neutral)
+                .is_none()
+        );
     }
 
     #[test]
     fn merges_by_role_first_wins() {
-        let a = part("a", r#"{"role": "inn", "speaker": "A", "greeting": {"default": "a"},
-            "topics": [{"text": "ta"}], "nodes": {"n": {"text": "from a"}}}"#)
+        let a = part(
+            "a",
+            r#"{"role": "inn", "speaker": "A", "greeting": {"default": "a"},
+            "topics": [{"text": "ta"}], "nodes": {"n": {"text": "from a"}}}"#,
+        )
         .unwrap();
-        let b = part("b", r#"{"role": "inn", "speaker": "B", "greeting": {"default": "b", "friendly": "bf"},
-            "topics": [{"text": "tb"}], "nodes": {"n": {"text": "from b"}, "m": {"text": "m"}}}"#)
+        let b = part(
+            "b",
+            r#"{"role": "inn", "speaker": "B", "greeting": {"default": "b", "friendly": "bf"},
+            "topics": [{"text": "tb"}], "nodes": {"n": {"text": "from b"}, "m": {"text": "m"}}}"#,
+        )
         .unwrap();
-        let d = merge(vec![("a".into(), a), ("b".into(), b)]).remove("inn").unwrap();
+        let d = merge(vec![("a".into(), a), ("b".into(), b)])
+            .remove("inn")
+            .unwrap();
         assert_eq!(d.speaker.as_ref().map(Text::plain), Some("A".into()));
         assert_eq!(d.greetings.len(), 2);
-        assert_eq!(d.greeting(ReputationTier::Neutral).map(Text::plain), Some("a".into()));
+        assert_eq!(
+            d.greeting(ReputationTier::Neutral).map(Text::plain),
+            Some("a".into())
+        );
         assert_eq!(d.topics.len(), 2);
         assert_eq!(d.nodes["n"].lines[0].plain(), "from a");
         assert!(d.nodes.contains_key("m"));
@@ -493,12 +598,24 @@ mod tests {
     #[test]
     fn load_sorts_and_skips_bad_files() {
         let files = vec![
-            ("dndclasses:b".to_owned(), br#"{"role": "inn", "speaker": "B"}"#.to_vec()),
-            ("dndclasses:a".to_owned(), br#"{"role": "inn", "speaker": "A"}"#.to_vec()),
-            ("dndclasses:bad".to_owned(), br#"{"role": "Bad Role"}"#.to_vec()),
+            (
+                "dndclasses:b".to_owned(),
+                br#"{"role": "inn", "speaker": "B"}"#.to_vec(),
+            ),
+            (
+                "dndclasses:a".to_owned(),
+                br#"{"role": "inn", "speaker": "A"}"#.to_vec(),
+            ),
+            (
+                "dndclasses:bad".to_owned(),
+                br#"{"role": "Bad Role"}"#.to_vec(),
+            ),
         ];
         let loaded = load(&files);
         assert_eq!(loaded.len(), 1);
-        assert_eq!(loaded["inn"].speaker.as_ref().map(Text::plain), Some("A".into()));
+        assert_eq!(
+            loaded["inn"].speaker.as_ref().map(Text::plain),
+            Some("A".into())
+        );
     }
 }

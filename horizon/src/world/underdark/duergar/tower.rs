@@ -62,7 +62,8 @@ impl Piece for TowerPiece {
     }
 
     fn bbox(&self) -> BBox {
-        self.base.bbox(-HALF - 2, -1, -HALF - 1, HALF + 1, ROOF + 3, HALF + 2)
+        self.base
+            .bbox(-HALF - 2, -1, -HALF - 1, HALF + 1, ROOF + 3, HALF + 2)
     }
 
     fn save(&self, out: &mut PieceData) {
@@ -97,7 +98,16 @@ impl Piece for TowerPiece {
                             };
                             b.set(a, y, c, state);
                         } else if y == -1 || y == FIRST || y == TOP {
-                            b.set(a, y, c, if y == -1 { BlockSpec::new("minecraft:deepslate_tiles") } else { bricks });
+                            b.set(
+                                a,
+                                y,
+                                c,
+                                if y == -1 {
+                                    BlockSpec::new("minecraft:deepslate_tiles")
+                                } else {
+                                    bricks
+                                },
+                            );
                         } else if y == ROOF {
                             b.set(a, y, c, greysteel);
                         } else {
@@ -117,9 +127,25 @@ impl Piece for TowerPiece {
                     let notch = a.abs() == HALF && c.abs() == HALF;
                     if notch {
                         b.set(a, ROOF + 1, c, greysteel);
-                        b.set(a, ROOF + 2, c, if pinnacles { masonry::brazier() } else { masonry::brick_wall() });
+                        b.set(
+                            a,
+                            ROOF + 2,
+                            c,
+                            if pinnacles {
+                                masonry::brazier()
+                            } else {
+                                masonry::brick_wall()
+                            },
+                        );
                     } else {
-                        masonry::merlon(&mut b, a, ROOF + 1, c, (a + c).rem_euclid(2) == 0, greysteel);
+                        masonry::merlon(
+                            &mut b,
+                            a,
+                            ROOF + 1,
+                            c,
+                            (a + c).rem_euclid(2) == 0,
+                            greysteel,
+                        );
                     }
                 }
                 masonry::open_air(&mut b, a, ROOF + 2, c);

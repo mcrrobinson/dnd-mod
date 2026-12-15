@@ -25,7 +25,28 @@ pub mod tavern;
 pub mod world;
 
 use mod_api::{
-    self, AddServerReloadListenersEvent, AnvilUpdateEvent, ArrowLooseEvent, AttackEntityEvent, BlocksEvent, BreakBlockEvent, BrewingStartEvent, ClientHost, ClientTickPostEvent, ComputeFovModifierEvent, ContainerClickEvent, ContainerOpenedEvent, CustomClickActionEvent, CriticalHitEvent, EnchantmentLevelSetEvent, EntityInteractEvent, EntityShootBowEvent, Flow, FoodLevelChangedEvent, GetEnchantmentLevelEvent, GuiLayerDrawEvent, HearsProjectileImpactsEvent, Hooks, Host, HostSide, InteractionResult, ItemAttributeModifierEvent, ItemCraftedEvent, ItemPickedUpEvent, ItemTooltipEvent, ItemTossEvent, LeftClickBlockEvent, LevelRandomHost, LevelTickPostEvent, LivingChangeTargetEvent, LivingDeathEvent, LivingDeathPostEvent, LivingDropsEvent, LivingEntityUseItemFinishEvent, LivingEntityUseItemStartEvent, LivingGetProjectileEvent, LivingHealEvent, LivingIncomingDamageEvent, LivingVisibilityEvent, LoopContext, LootFunctionEvent, LootTableLoadEvent, MobDiedEvent, MobEffectAddedDetailEvent, MobEffectApplicableEvent, ModifyDefaultComponentsEvent, PickupXpEvent, PlayerChangedDimensionEvent, PlayerCloneEvent, PlayerContainerCloseEvent, PlayerDestroyedBlockEvent, PlayerDiedEvent, PlayerLoggedInEvent, PlayerLoggedOutEvent, PlayerRespawnedEvent, PlayerTickPostEvent, PotionBrewPostEvent, PotionBrewPreEvent, ProjectileImpactEvent, RegisterCommandsEvent, RegisterGuiLayersEvent, Registrar, RegistrationContext, RenderFogEvent, RightClickBlockEvent, RightClickEmptyEvent, RightClickItemEvent, RunModCommandEvent, ScreenCharTypedPreEvent, ScreenClosingEvent, ScreenKeyPressedPreEvent, ScreenMouseButtonPressedPreEvent, ScreenMouseButtonReleasedPreEvent, ScreenMouseScrolledPreEvent, ScreenRenderPostEvent, ServerHost, ServerStoppedEvent, ServerStoppingEvent, ServerTickEvent, ServerTickPhase, SleepFinishedTimeEvent,
+    self, AddServerReloadListenersEvent, AnvilUpdateEvent, ArrowLooseEvent, AttackEntityEvent,
+    BlocksEvent, BreakBlockEvent, BrewingStartEvent, ClientHost, ClientTickPostEvent,
+    ComputeFovModifierEvent, ContainerClickEvent, ContainerOpenedEvent, CriticalHitEvent,
+    CustomClickActionEvent, EnchantmentLevelSetEvent, EntityInteractEvent, EntityShootBowEvent,
+    Flow, FoodLevelChangedEvent, GetEnchantmentLevelEvent, GuiLayerDrawEvent,
+    HearsProjectileImpactsEvent, Hooks, Host, HostSide, InteractionResult,
+    ItemAttributeModifierEvent, ItemCraftedEvent, ItemPickedUpEvent, ItemTooltipEvent,
+    ItemTossEvent, LeftClickBlockEvent, LevelRandomHost, LevelTickPostEvent,
+    LivingChangeTargetEvent, LivingDeathEvent, LivingDeathPostEvent, LivingDropsEvent,
+    LivingEntityUseItemFinishEvent, LivingEntityUseItemStartEvent, LivingGetProjectileEvent,
+    LivingHealEvent, LivingIncomingDamageEvent, LivingVisibilityEvent, LoopContext,
+    LootFunctionEvent, LootTableLoadEvent, MobDiedEvent, MobEffectAddedDetailEvent,
+    MobEffectApplicableEvent, ModifyDefaultComponentsEvent, PickupXpEvent,
+    PlayerChangedDimensionEvent, PlayerCloneEvent, PlayerContainerCloseEvent,
+    PlayerDestroyedBlockEvent, PlayerDiedEvent, PlayerLoggedInEvent, PlayerLoggedOutEvent,
+    PlayerRespawnedEvent, PlayerTickPostEvent, PotionBrewPostEvent, PotionBrewPreEvent,
+    ProjectileImpactEvent, RegisterCommandsEvent, RegisterGuiLayersEvent, Registrar,
+    RegistrationContext, RenderFogEvent, RightClickBlockEvent, RightClickEmptyEvent,
+    RightClickItemEvent, RunModCommandEvent, ScreenCharTypedPreEvent, ScreenClosingEvent,
+    ScreenKeyPressedPreEvent, ScreenMouseButtonPressedPreEvent, ScreenMouseButtonReleasedPreEvent,
+    ScreenMouseScrolledPreEvent, ScreenRenderPostEvent, ServerHost, ServerStoppedEvent,
+    ServerStoppingEvent, ServerTickEvent, ServerTickPhase, SleepFinishedTimeEvent,
 };
 
 #[derive(Default)]
@@ -93,38 +114,36 @@ impl Hooks for DndMod {
         event: &mut RunModCommandEvent<'_>,
     ) -> Flow {
         if let Flow::Cancel = {
-        if let Flow::Cancel = {
-        if let Flow::Cancel = { quest::hooks::run_command(host, event.source, event.command) } {
-            return Flow::Cancel;
-        }
-        if let Flow::Cancel = {
-            if magic::commands::run(host, event.command) {
-                Flow::Cancel
-            } else {
+            if let Flow::Cancel = {
+                if let Flow::Cancel =
+                    { quest::hooks::run_command(host, event.source, event.command) }
+                {
+                    return Flow::Cancel;
+                }
+                if let Flow::Cancel = {
+                    if magic::commands::run(host, event.command) {
+                        Flow::Cancel
+                    } else {
+                        Flow::Continue
+                    }
+                } {
+                    return Flow::Cancel;
+                }
+                if let Flow::Cancel = { world::commands::run(host, event.source, event.command) } {
+                    return Flow::Cancel;
+                }
                 Flow::Continue
+            } {
+                return Flow::Cancel;
             }
+            if let Flow::Cancel = { cancel_if(d20::run_command(host, event.command)) } {
+                return Flow::Cancel;
+            }
+            Flow::Continue
         } {
             return Flow::Cancel;
         }
-        if let Flow::Cancel = { world::commands::run(host, event.source, event.command) } {
-            return Flow::Cancel;
-        }
-        Flow::Continue
-        } {
-            return Flow::Cancel;
-        }
-        if let Flow::Cancel = {
-        cancel_if(d20::run_command(host, event.command))
-        } {
-            return Flow::Cancel;
-        }
-        Flow::Continue
-        } {
-            return Flow::Cancel;
-        }
-        if let Flow::Cancel = {
-        systems::commands::run(host, event)
-        } {
+        if let Flow::Cancel = { systems::commands::run(host, event) } {
             return Flow::Cancel;
         }
         Flow::Continue
@@ -160,7 +179,10 @@ impl Hooks for DndMod {
         }
         d20::server_tick(host);
         obstacles::server_tick(host);
-        if let ServerTickPhase::ServerTickEnd { world_running: true } = event.phase {
+        if let ServerTickPhase::ServerTickEnd {
+            world_running: true,
+        } = event.phase
+        {
             systems::server_tick(host, event.context.tick.get());
         }
     }
@@ -202,43 +224,51 @@ impl Hooks for DndMod {
         event: &mut EntityInteractEvent<'_>,
     ) -> Option<InteractionResult> {
         let answer = {
-        let answer = {
-        let answer = {
-            quest::hooks::entity_interact(host.reborrow(), event.hand, event.entity, event.stack)
-        };
-        if answer.is_some() {
-            return answer;
-        }
-        let answer = { items::misc::entity_interact(host.reborrow(), event) };
-        if answer.is_some() {
-            return answer;
-        }
-        None
-        };
-        if answer.is_some() {
-            return answer;
-        }
-        let answer = {
-        let host = host.reborrow();
-        match host {
-            HostSide::Server(host) if matches!(event.hand, mod_api::Hand::Main) => {
-                d20::interact_entity(host, event.entity).then_some(InteractionResult::Fail)
+            let answer = {
+                let answer = {
+                    quest::hooks::entity_interact(
+                        host.reborrow(),
+                        event.hand,
+                        event.entity,
+                        event.stack,
+                    )
+                };
+                if answer.is_some() {
+                    return answer;
+                }
+                let answer = { items::misc::entity_interact(host.reborrow(), event) };
+                if answer.is_some() {
+                    return answer;
+                }
+                None
+            };
+            if answer.is_some() {
+                return answer;
             }
-            HostSide::Server(host) => d20::player_action_blocked(host, None, "use entity").then_some(InteractionResult::Fail),
-            HostSide::Client(_) => None,
-        }
-        };
-        if answer.is_some() {
-            return answer;
-        }
-        None
+            let answer = {
+                let host = host.reborrow();
+                match host {
+                    HostSide::Server(host) if matches!(event.hand, mod_api::Hand::Main) => {
+                        (d20::interact_entity(host, event.entity)
+                            || obstacles::nature::use_beast(host, event.entity))
+                        .then_some(InteractionResult::Fail)
+                    }
+                    HostSide::Server(host) => d20::player_action_blocked(host, None, "use entity")
+                        .then_some(InteractionResult::Fail),
+                    HostSide::Client(_) => None,
+                }
+            };
+            if answer.is_some() {
+                return answer;
+            }
+            None
         };
         if answer.is_some() {
             return answer;
         }
         let answer = {
-        let host = host.reborrow();
-        systems::entity_interact(host, event)
+            let host = host.reborrow();
+            systems::entity_interact(host, event)
         };
         if answer.is_some() {
             return answer;
@@ -267,7 +297,11 @@ impl Hooks for DndMod {
         entities::register_entity_renderers(event);
     }
 
-    fn render_level_stage(&self, _host: &dyn ClientHost, event: &mut mod_api::RenderLevelStageEvent<'_>) {
+    fn render_level_stage(
+        &self,
+        _host: &dyn ClientHost,
+        event: &mut mod_api::RenderLevelStageEvent<'_>,
+    ) {
         classes::wizard::render_level_stage(event);
     }
 
@@ -285,14 +319,14 @@ impl Hooks for DndMod {
         event: &mut mod_api::EntityJoinLevelEvent<'_>,
     ) -> mod_api::Flow {
         if let Flow::Cancel = {
-        entities::entity_join(host, event);
-        mod_api::Flow::Continue
+            entities::entity_join(host, event);
+            mod_api::Flow::Continue
         } {
             return Flow::Cancel;
         }
         if let Flow::Cancel = {
-        d20::entity_join_level(host, event.entity, event.kind);
-        Flow::Continue
+            d20::entity_join_level(host, event.entity, event.kind);
+            Flow::Continue
         } {
             return Flow::Cancel;
         }
@@ -334,35 +368,38 @@ impl Hooks for DndMod {
         event: &mut LivingIncomingDamageEvent<'_>,
     ) -> Flow {
         if let Flow::Cancel = {
-        if let Flow::Cancel = {
-        if let Flow::Cancel = {
-            if let Flow::Cancel = entities::incoming_damage(level, event) {
+            if let Flow::Cancel = {
+                if let Flow::Cancel = {
+                    if let Flow::Cancel = entities::incoming_damage(level, event) {
+                        return Flow::Cancel;
+                    }
+                    classes::incoming_damage(level, event)
+                } {
+                    return Flow::Cancel;
+                }
+                if let Flow::Cancel = { items::combat::living_incoming_damage(event) } {
+                    return Flow::Cancel;
+                }
+                Flow::Continue
+            } {
                 return Flow::Cancel;
             }
-            classes::incoming_damage(level, event)
+            if let Flow::Cancel = {
+                d20::living_incoming_damage(
+                    event.entity,
+                    event.source,
+                    event.victim.position,
+                    event.container,
+                );
+                Flow::Continue
+            } {
+                return Flow::Cancel;
+            }
+            Flow::Continue
         } {
             return Flow::Cancel;
         }
-        if let Flow::Cancel = { items::combat::living_incoming_damage(event) } {
-            return Flow::Cancel;
-        }
-        Flow::Continue
-        } {
-            return Flow::Cancel;
-        }
-        if let Flow::Cancel = {
-        d20::living_incoming_damage(event.entity, event.source, event.victim.position, event.container);
-        Flow::Continue
-        } {
-            return Flow::Cancel;
-        }
-        Flow::Continue
-        } {
-            return Flow::Cancel;
-        }
-        if let Flow::Cancel = {
-        systems::living_incoming_damage(event)
-        } {
+        if let Flow::Cancel = { systems::living_incoming_damage(event) } {
             return Flow::Cancel;
         }
         Flow::Continue
@@ -370,43 +407,45 @@ impl Hooks for DndMod {
 
     fn living_death(&self, host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>) -> Flow {
         // The Deck's Fates comes before the Downed rules and the locket.
-        if let Some(p) = host.entity(event.entity).and_then(|e| e.known_uuid(host)).and_then(|u| host.player(u))
+        if let Some(p) = host
+            .entity(event.entity)
+            .and_then(|e| e.known_uuid(host))
+            .and_then(|u| host.player(u))
             && magic::wondrous::deck::fates(host, p, event.source.damage_type)
         {
             return Flow::Cancel;
         }
         if let Flow::Cancel = {
-        if let Flow::Cancel = {
-        if let Flow::Cancel = {
-            let flow = classes::living_death(host, event.entity, event.source);
-            if let Flow::Cancel = flow {
-                return flow;
+            if let Flow::Cancel = {
+                if let Flow::Cancel = {
+                    let flow = classes::living_death(host, event.entity, event.source);
+                    if let Flow::Cancel = flow {
+                        return flow;
+                    }
+                    entities::living_death(host, event);
+                    Flow::Continue
+                } {
+                    return Flow::Cancel;
+                }
+                if let Flow::Cancel = { magic::wondrous::boss::living_death(host, event) } {
+                    return Flow::Cancel;
+                }
+                Flow::Continue
+            } {
+                return Flow::Cancel;
             }
-            entities::living_death(host, event);
+            if let Flow::Cancel = {
+                d20::living_death(host, event.entity);
+                obstacles::nature::beast_died(host, event.entity);
+                Flow::Continue
+            } {
+                return Flow::Cancel;
+            }
             Flow::Continue
         } {
             return Flow::Cancel;
         }
-        if let Flow::Cancel = { magic::wondrous::boss::living_death(host, event) } {
-            return Flow::Cancel;
-        }
-        Flow::Continue
-        } {
-            return Flow::Cancel;
-        }
-        if let Flow::Cancel = {
-        d20::living_death(host, event.entity);
-        Flow::Continue
-        } {
-            return Flow::Cancel;
-        }
-        Flow::Continue
-        } {
-            return Flow::Cancel;
-        }
-        if let Flow::Cancel = {
-        systems::living_death(host, event)
-        } {
+        if let Flow::Cancel = { systems::living_death(host, event) } {
             return Flow::Cancel;
         }
         Flow::Continue
@@ -429,35 +468,33 @@ impl Hooks for DndMod {
 
     fn attack_entity(&self, host: &mut dyn ServerHost, event: &mut AttackEntityEvent<'_>) -> Flow {
         if let Flow::Cancel = {
-        if let Flow::Cancel = {
-        if let Flow::Cancel = { classes::attack_entity(host, event.entity) } {
-            return Flow::Cancel;
-        }
-        if let Flow::Cancel = {
-            if items::combat::attack_entity(host, event) {
+            if let Flow::Cancel = {
+                if let Flow::Cancel = { classes::attack_entity(host, event.entity) } {
+                    return Flow::Cancel;
+                }
+                if let Flow::Cancel = {
+                    if items::combat::attack_entity(host, event) {
+                        Flow::Continue
+                    } else {
+                        Flow::Cancel
+                    }
+                } {
+                    return Flow::Cancel;
+                }
                 Flow::Continue
-            } else {
-                Flow::Cancel
+            } {
+                return Flow::Cancel;
             }
+            if let Flow::Cancel = {
+                cancel_if(u32::try_from(event.entity).is_ok_and(|id| d20::attack_entity(host, id)))
+            } {
+                return Flow::Cancel;
+            }
+            Flow::Continue
         } {
             return Flow::Cancel;
         }
-        Flow::Continue
-        } {
-            return Flow::Cancel;
-        }
-        if let Flow::Cancel = {
-        cancel_if(u32::try_from(event.entity).is_ok_and(|id| d20::attack_entity(host, id)))
-        } {
-            return Flow::Cancel;
-        }
-        Flow::Continue
-        } {
-            return Flow::Cancel;
-        }
-        if let Flow::Cancel = {
-        systems::attack_entity(host, event)
-        } {
+        if let Flow::Cancel = { systems::attack_entity(host, event) } {
             return Flow::Cancel;
         }
         // After the d20 attack roll: the Vorpal Sword reads its natural.
@@ -487,29 +524,34 @@ impl Hooks for DndMod {
         event: &mut LivingChangeTargetEvent<'_>,
     ) -> Flow {
         if let Flow::Cancel = {
-        if let Flow::Cancel = {
-        if let Some(target) = *event.new_target
-            && classes::blocks_target(host, event.mob, target)
-        {
-            *event.new_target = None;
-        }
-        Flow::Continue
+            if let Flow::Cancel = {
+                if let Some(target) = *event.new_target
+                    && classes::blocks_target(host, event.mob, target)
+                {
+                    *event.new_target = None;
+                }
+                Flow::Continue
+            } {
+                return Flow::Cancel;
+            }
+            if let Flow::Cancel = {
+                d20::living_change_target(host, event.mob.entity(), event.new_target);
+                if let Some(target) = *event.new_target
+                    && obstacles::nature::blocks_target(host, event.mob, target)
+                {
+                    *event.new_target = None;
+                }
+                Flow::Continue
+            } {
+                return Flow::Cancel;
+            }
+            Flow::Continue
         } {
             return Flow::Cancel;
         }
         if let Flow::Cancel = {
-        d20::living_change_target(host, event.mob.entity(), event.new_target);
-        Flow::Continue
-        } {
-            return Flow::Cancel;
-        }
-        Flow::Continue
-        } {
-            return Flow::Cancel;
-        }
-        if let Flow::Cancel = {
-        systems::living_change_target(event);
-        Flow::Continue
+            systems::living_change_target(event);
+            Flow::Continue
         } {
             return Flow::Cancel;
         }
@@ -614,16 +656,33 @@ impl Hooks for DndMod {
         host: &mut dyn ServerHost,
         event: &mut ProjectileImpactEvent<'_>,
     ) -> Flow {
-        // Danger Sense / Entropic Ward, then the Alchemist's and skills' flask impacts.
-        if let Flow::Cancel = classes::projectile_impact(host, event) {
+        if let Flow::Cancel = {
+            // Danger Sense / Entropic Ward, then the Alchemist's and skills' flask impacts.
+            if let Flow::Cancel = classes::projectile_impact(host, event) {
+                return Flow::Cancel;
+            }
+            if let Flow::Cancel = { enchantments::returning::projectile_impact(host, event) } {
+                return Flow::Cancel;
+            }
+            if event.entity.is_none() {
+                world::traps::projectile_impact(
+                    host,
+                    event.dimension,
+                    event.projectile,
+                    event.block,
+                );
+            }
+            Flow::Continue
+        } {
             return Flow::Cancel;
         }
-        if let Flow::Cancel = { enchantments::returning::projectile_impact(host, event) } {
-            return Flow::Cancel;
-        }
-        if event.entity.is_none() {
-            world::traps::projectile_impact(host, event.dimension, event.projectile, event.block);
-        }
+        obstacles::divine::on_projectile_impact(
+            host,
+            event.dimension,
+            event.kind,
+            event.owner,
+            event.at,
+        );
         Flow::Continue
     }
 
@@ -654,14 +713,31 @@ impl Hooks for DndMod {
 
     fn player_break_speed(
         &self,
-        host: HostSide,
+        mut host: HostSide,
         event: &mut mod_api::PlayerBreakSpeedEvent,
     ) -> Flow {
-        races::passives::stonecunning(host, event.player, event.pos, &mut event.new_speed);
+        if let Flow::Cancel = {
+            let host = host.reborrow();
+            races::passives::stonecunning(host, event.player, event.pos, &mut event.new_speed);
+            Flow::Continue
+        } {
+            return Flow::Cancel;
+        }
+        if let Flow::Cancel = {
+            let host = host.reborrow();
+            obstacles::player_break_speed(host, event);
+            Flow::Continue
+        } {
+            return Flow::Cancel;
+        }
         Flow::Continue
     }
 
-    fn render_player_post(&self, host: &dyn ClientHost, event: &mut mod_api::RenderPlayerPostEvent<'_>) {
+    fn render_player_post(
+        &self,
+        host: &dyn ClientHost,
+        event: &mut mod_api::RenderPlayerPostEvent<'_>,
+    ) {
         races::features::render_player(host, event.player.id, event.parts, event.draw);
     }
 
@@ -675,28 +751,39 @@ impl Hooks for DndMod {
 
     fn right_click_item(&self, mut host: HostSide, event: &mut RightClickItemEvent<'_>) -> Flow {
         if let Flow::Cancel = {
-        if let Flow::Cancel = {
-        let host = host.reborrow();
-        enchantments::use_actions::right_click_item(host, event)
+            if let Flow::Cancel = {
+                let host = host.reborrow();
+                enchantments::use_actions::right_click_item(host, event)
+            } {
+                return Flow::Cancel;
+            }
+            if let Flow::Cancel = {
+                let host = host.reborrow();
+                match host {
+                    HostSide::Server(host) => {
+                        let blocked =
+                            d20::player_action_blocked(host, Some(event.click.player), "use item");
+                        if !blocked {
+                            obstacles::divine::on_use_item(
+                                host,
+                                event.click.player,
+                                event.click.stack,
+                            );
+                        }
+                        cancel_if(blocked)
+                    }
+                    HostSide::Client(_) => Flow::Continue,
+                }
+            } {
+                return Flow::Cancel;
+            }
+            Flow::Continue
         } {
             return Flow::Cancel;
         }
         if let Flow::Cancel = {
-        let host = host.reborrow();
-        match host {
-            HostSide::Server(host) => cancel_if(d20::player_action_blocked(host, Some(event.click.player), "use item")),
-            HostSide::Client(_) => Flow::Continue,
-        }
-        } {
-            return Flow::Cancel;
-        }
-        Flow::Continue
-        } {
-            return Flow::Cancel;
-        }
-        if let Flow::Cancel = {
-        let host = host.reborrow();
-        systems::right_click_item(host, event)
+            let host = host.reborrow();
+            systems::right_click_item(host, event)
         } {
             return Flow::Cancel;
         }
@@ -766,7 +853,11 @@ impl Hooks for DndMod {
         items::potions::potion_brew_post(host, event);
     }
 
-    fn custom_click_action(&self, host: &mut dyn ServerHost, event: &mut CustomClickActionEvent<'_>) -> Flow {
+    fn custom_click_action(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut CustomClickActionEvent<'_>,
+    ) -> Flow {
         magic::wondrous::sending::custom_click_action(host, event)
     }
 
@@ -803,7 +894,11 @@ impl Hooks for DndMod {
         obstacles::blocks(event.blocks);
     }
 
-    fn mob_effect_added_detail(&self, host: &mut dyn ServerHost, event: &mut MobEffectAddedDetailEvent<'_>) {
+    fn mob_effect_added_detail(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut MobEffectAddedDetailEvent<'_>,
+    ) {
         d20::mob_effect_added(host, event);
         classes::effect_modifiers::effect_added(host, event.effect, event.entity);
     }
@@ -814,14 +909,12 @@ impl Hooks for DndMod {
     }
 
     fn break_block(&self, host: &mut dyn ServerHost, event: &mut BreakBlockEvent<'_>) -> Flow {
-        if let Flow::Cancel = {
-        cancel_if(d20::break_block(host, event.pos) || obstacles::on_break(host, event.pos))
-        } {
+        if let Flow::Cancel =
+            { cancel_if(d20::break_block(host, event.pos) || obstacles::on_break(host, event.pos)) }
+        {
             return Flow::Cancel;
         }
-        if let Flow::Cancel = {
-        systems::break_block(host, event)
-        } {
+        if let Flow::Cancel = { systems::break_block(host, event) } {
             return Flow::Cancel;
         }
         classes::skills::block_broken(host, event.pos, event.state);
@@ -830,21 +923,25 @@ impl Hooks for DndMod {
 
     fn right_click_block(&self, mut host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {
         if let Flow::Cancel = {
-        let host = host.reborrow();
-        match host {
-            HostSide::Server(host) => {
-                let c = event.click;
-                let main = matches!(c.hand, mod_api::Hand::Main);
-                cancel_if(d20::use_block(host, c.player, c.pos, main, c.stack.is_some()) || obstacles::on_use(host, c.player, c.pos, c.hit.face, main, c.stack))
+            let host = host.reborrow();
+            match host {
+                HostSide::Server(host) => {
+                    let c = event.click;
+                    let main = matches!(c.hand, mod_api::Hand::Main);
+                    cancel_if(
+                        obstacles::before_use(host, c.player, c.pos, main)
+                            || d20::use_block(host, c.player, c.pos, main, c.stack.is_some())
+                            || obstacles::on_use(host, c.player, c.pos, c.hit.face, main, c.stack),
+                    )
+                }
+                HostSide::Client(_) => Flow::Continue,
             }
-            HostSide::Client(_) => Flow::Continue,
-        }
         } {
             return Flow::Cancel;
         }
         if let Flow::Cancel = {
-        let host = host.reborrow();
-        systems::right_click_block(host, event)
+            let host = host.reborrow();
+            systems::right_click_block(host, event)
         } {
             return Flow::Cancel;
         }
@@ -859,11 +956,18 @@ impl Hooks for DndMod {
         systems::lifecycle::on_clone(host, event);
     }
 
-    fn player_changed_dimension(&self, host: &mut dyn ServerHost, event: &mut PlayerChangedDimensionEvent<'_>) {
+    fn player_changed_dimension(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut PlayerChangedDimensionEvent<'_>,
+    ) {
         systems::lifecycle::on_changed_dimension(host, event.player);
     }
 
     fn left_click_block(&self, host: &mut dyn ServerHost, event: &mut LeftClickBlockEvent) -> Flow {
+        if obstacles::left_click(host, event.pos) {
+            return Flow::Cancel;
+        }
         systems::left_click_block(host, event)
     }
 
@@ -879,7 +983,11 @@ impl Hooks for DndMod {
         systems::server_stopping(host);
     }
 
-    fn sleep_finished_time(&self, host: &mut dyn ServerHost, event: &mut SleepFinishedTimeEvent<'_>) -> Flow {
+    fn sleep_finished_time(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut SleepFinishedTimeEvent<'_>,
+    ) -> Flow {
         systems::sleep_finished_time(host, event.dimension);
         Flow::Continue
     }
@@ -893,23 +1001,61 @@ impl Hooks for DndMod {
         client::screens::render(host, event.draw, event.screen);
     }
 
-    fn screen_mouse_button_pressed_pre(&self, host: &dyn ClientHost, event: &mut ScreenMouseButtonPressedPreEvent<'_>) -> Flow {
-        flow(client::screens::mouse_pressed(host, event.screen, event.button, event.modifiers))
+    fn screen_mouse_button_pressed_pre(
+        &self,
+        host: &dyn ClientHost,
+        event: &mut ScreenMouseButtonPressedPreEvent<'_>,
+    ) -> Flow {
+        flow(client::screens::mouse_pressed(
+            host,
+            event.screen,
+            event.button,
+            event.modifiers,
+        ))
     }
 
-    fn screen_mouse_button_released_pre(&self, host: &dyn ClientHost, event: &mut ScreenMouseButtonReleasedPreEvent<'_>) -> Flow {
-        flow(client::screens::mouse_released(host, event.screen, event.button))
+    fn screen_mouse_button_released_pre(
+        &self,
+        host: &dyn ClientHost,
+        event: &mut ScreenMouseButtonReleasedPreEvent<'_>,
+    ) -> Flow {
+        flow(client::screens::mouse_released(
+            host,
+            event.screen,
+            event.button,
+        ))
     }
 
-    fn screen_mouse_scrolled_pre(&self, host: &dyn ClientHost, event: &mut ScreenMouseScrolledPreEvent<'_>) -> Flow {
-        flow(client::screens::mouse_scrolled(host, event.screen, event.scroll))
+    fn screen_mouse_scrolled_pre(
+        &self,
+        host: &dyn ClientHost,
+        event: &mut ScreenMouseScrolledPreEvent<'_>,
+    ) -> Flow {
+        flow(client::screens::mouse_scrolled(
+            host,
+            event.screen,
+            event.scroll,
+        ))
     }
 
-    fn screen_key_pressed_pre(&self, host: &dyn ClientHost, event: &mut ScreenKeyPressedPreEvent<'_>) -> Flow {
-        flow(client::screens::key_pressed(host, event.screen, event.key, event.modifiers))
+    fn screen_key_pressed_pre(
+        &self,
+        host: &dyn ClientHost,
+        event: &mut ScreenKeyPressedPreEvent<'_>,
+    ) -> Flow {
+        flow(client::screens::key_pressed(
+            host,
+            event.screen,
+            event.key,
+            event.modifiers,
+        ))
     }
 
-    fn screen_char_typed_pre(&self, host: &dyn ClientHost, event: &mut ScreenCharTypedPreEvent<'_>) -> Flow {
+    fn screen_char_typed_pre(
+        &self,
+        host: &dyn ClientHost,
+        event: &mut ScreenCharTypedPreEvent<'_>,
+    ) -> Flow {
         flow(client::screens::char_typed(host, event.screen, event.c))
     }
 
@@ -925,15 +1071,37 @@ impl Hooks for DndMod {
         world::spawns::placement_check(host, event);
     }
 
-    fn potential_spawns(&self, _host: &dyn Host, event: &mut mod_api::PotentialSpawnsEvent<'_>) -> Flow {
+    fn potential_spawns(
+        &self,
+        _host: &dyn Host,
+        event: &mut mod_api::PotentialSpawnsEvent<'_>,
+    ) -> Flow {
         world::spawns::potential_spawns(event);
         Flow::Continue
+    }
+
+    fn entity_place(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut mod_api::EntityPlaceEvent,
+    ) -> Flow {
+        cancel_if(obstacles::entity_place(host, event))
+    }
+
+    fn finalize_spawn(&self, host: &dyn Host, event: &mut mod_api::FinalizeSpawnEvent<'_>) -> Flow {
+        if obstacles::finalize_spawn_event(host, event) {
+            event.spawn_cancelled = true;
+        }
+        Flow::Continue
+    }
+
+    fn chunk_load(&self, _host: &mut dyn ServerHost, event: &mut mod_api::ChunkLoadEvent<'_>) {
+        obstacles::chunk_load(event);
     }
 }
 
 fn cancel_if(cancel: bool) -> Flow {
     if cancel { Flow::Cancel } else { Flow::Continue }
-
 }
 
 fn flow(taken: bool) -> Flow {

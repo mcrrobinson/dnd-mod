@@ -3,7 +3,10 @@
 
 use std::sync::OnceLock;
 
-use mod_api::{ActiveEffect, Flow, HostSide, InteractionResult, ParticleKey, ParticleOptions, RightClickItemEvent, ServerHost};
+use mod_api::{
+    ActiveEffect, Flow, HostSide, InteractionResult, ParticleKey, ParticleOptions,
+    RightClickItemEvent, ServerHost,
+};
 
 use super::{INVULNERABILITY, INVULNERABILITY_EFFECT, LUNGE};
 use crate::items::stack;
@@ -23,7 +26,11 @@ pub fn register(r: &mut dyn mod_api::Registrar) {
 }
 
 pub fn invulnerability_cooldown(level: u32) -> i32 {
-    if level >= 2 { INVULNERABILITY_COOLDOWN_LEVEL_2 } else { INVULNERABILITY_COOLDOWN }
+    if level >= 2 {
+        INVULNERABILITY_COOLDOWN_LEVEL_2
+    } else {
+        INVULNERABILITY_COOLDOWN
+    }
 }
 
 /// The push a Lunge of `level` gives along the look vector: 1 block/tick per level, plus 0.3 up.
@@ -33,14 +40,18 @@ pub fn lunge_motion(look: [f64; 3], level: u32) -> [f64; 3] {
 }
 
 pub fn right_click_item(host: HostSide, event: &mut RightClickItemEvent<'_>) -> Flow {
-    let HostSide::Server(host) = host else { return Flow::Continue };
+    let HostSide::Server(host) = host else {
+        return Flow::Continue;
+    };
     let stack = event.click.stack;
     let invulnerability = stack::enchantment_level(stack, INVULNERABILITY);
     let lunge = stack::enchantment_level(stack, LUNGE);
     if invulnerability == 0 && lunge == 0 {
         return Flow::Continue;
     }
-    let Some(player) = host.player(event.click.player) else { return Flow::Continue };
+    let Some(player) = host.player(event.click.player) else {
+        return Flow::Continue;
+    };
     let group = host.item_cooldown_group(stack);
     let cooling = player.has_item_cooldown(host, &group).unwrap_or(false);
 
@@ -66,8 +77,16 @@ pub fn right_click_item(host: HostSide, event: &mut RightClickItemEvent<'_>) -> 
     Flow::Cancel
 }
 
-fn activate_invulnerability(host: &mut dyn ServerHost, player: mod_api::PlayerRef, group: &str, level: u32) {
-    if let (Some(key), Some(living)) = (host.effect_key(INVULNERABILITY_EFFECT), host.living(player.entity())) {
+fn activate_invulnerability(
+    host: &mut dyn ServerHost,
+    player: mod_api::PlayerRef,
+    group: &str,
+    level: u32,
+) {
+    if let (Some(key), Some(living)) = (
+        host.effect_key(INVULNERABILITY_EFFECT),
+        host.living(player.entity()),
+    ) {
         living.add_effect(
             host,
             &ActiveEffect::new(key, INVULNERABILITY_TICKS, 0, false, true, true),
@@ -79,10 +98,20 @@ fn activate_invulnerability(host: &mut dyn ServerHost, player: mod_api::PlayerRe
 /// The cloud puff the Java sent as `S2C_LUNGE_EFFECTS_PACKET` to the player and those tracking
 /// them; server particles reach the same players.
 fn lunge_effects(host: &mut dyn ServerHost, entity: mod_api::EntityRef) {
-    let (Some(level), Some(pos), Some(cloud)) = (entity.level(host), entity.position(host), CLOUD.get()) else {
+    let (Some(level), Some(pos), Some(cloud)) =
+        (entity.level(host), entity.position(host), CLOUD.get())
+    else {
         return;
     };
-    level.send_particles(host, &ParticleOptions::simple(*cloud), None, [pos[0], pos[1] + 0.5, pos[2]], [0.3, 0.2, 0.3], 0.02, 12);
+    level.send_particles(
+        host,
+        &ParticleOptions::simple(*cloud),
+        None,
+        [pos[0], pos[1] + 0.5, pos[2]],
+        [0.3, 0.2, 0.3],
+        0.02,
+        12,
+    );
 }
 
 /// Older versions left the saved Invulnerable flag on; clear it when a player joins.

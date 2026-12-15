@@ -32,7 +32,9 @@ pub struct ShrinePiece {
 
 impl ShrinePiece {
     pub fn new(center: Pos, front: Dir, seed: i64) -> Self {
-        Self { base: Oriented::new(center, front, seed) }
+        Self {
+            base: Oriented::new(center, front, seed),
+        }
     }
 
     /// Where the reliquary's chest stands.
@@ -55,7 +57,8 @@ impl Piece for ShrinePiece {
     }
 
     fn bbox(&self) -> BBox {
-        self.base.bbox(-HALF - 1, -2, NICHE_BACK - 1, HALF + 1, 6, TRAP_B + 1)
+        self.base
+            .bbox(-HALF - 1, -2, NICHE_BACK - 1, HALF + 1, 6, TRAP_B + 1)
     }
 
     fn save(&self, out: &mut PieceData) {
@@ -78,7 +81,12 @@ impl Piece for ShrinePiece {
         let mut t = 0;
         for c in 3..=4 {
             for a in -1..=1 {
-                b.set(a, -1, c, BlockSpec::new(SPIDER_SIGIL_STONE).facing(TURNS[t % TURNS.len()]));
+                b.set(
+                    a,
+                    -1,
+                    c,
+                    BlockSpec::new(SPIDER_SIGIL_STONE).facing(TURNS[t % TURNS.len()]),
+                );
                 t += 1;
             }
         }
@@ -113,7 +121,16 @@ fn idol(b: &mut Builder<'_>, bricks: BlockSpec, polished: BlockSpec) {
         for y in 1..=4 {
             for c in -5..=0 {
                 if in_abdomen(a, y, c) {
-                    b.set(a, y, c, if in_abdomen(a, y + 1, c) { bricks } else { polished });
+                    b.set(
+                        a,
+                        y,
+                        c,
+                        if in_abdomen(a, y + 1, c) {
+                            bricks
+                        } else {
+                            polished
+                        },
+                    );
                 }
             }
         }
@@ -140,7 +157,16 @@ fn idol(b: &mut Builder<'_>, bricks: BlockSpec, polished: BlockSpec) {
     }
 }
 
-fn limb(b: &mut Builder<'_>, wall: BlockSpec, a0: f64, y0: f64, c0: f64, a1: f64, y1: f64, c1: f64) {
+fn limb(
+    b: &mut Builder<'_>,
+    wall: BlockSpec,
+    a0: f64,
+    y0: f64,
+    c0: f64,
+    a1: f64,
+    y1: f64,
+    c1: f64,
+) {
     let steps = 12;
     for i in 0..=steps {
         let f = f64::from(i) / f64::from(steps);
@@ -165,7 +191,12 @@ fn niche(b: &mut Builder<'_>, bricks: BlockSpec) {
             }
         }
     }
-    b.set(0, 1, NICHE_BACK, BlockSpec::new(SPIDER_SIGIL_STONE).facing(Dir::South));
+    b.set(
+        0,
+        1,
+        NICHE_BACK,
+        BlockSpec::new(SPIDER_SIGIL_STONE).facing(Dir::South),
+    );
     b.hanging_lantern(0, 2, NICHE_BACK + 2, 1, FAERIE_LANTERN);
     b.chest(0, 0, NICHE_BACK + 1, Dir::South, SHRINE_LOOT);
     // The archway: open 3 wide and 3 high, the ward stones round it.
@@ -184,13 +215,22 @@ fn niche(b: &mut Builder<'_>, bricks: BlockSpec) {
 fn trap(b: &mut Builder<'_>) {
     let la = 3;
     b.set(la, 0, TRAP_B, DROWSTONE_BRICKS.base());
-    b.set(la, 1, TRAP_B, BlockSpec::new(DART_LAUNCHER).facing(Dir::West));
+    b.set(
+        la,
+        1,
+        TRAP_B,
+        BlockSpec::new(DART_LAUNCHER).facing(Dir::West),
+    );
     b.set(la, 2, TRAP_B, DROWSTONE_BRICKS.wall());
     let plate = b.pos(0, -1, TRAP_B);
     if !b.canvas.contains(plate) {
         return;
     }
     let launcher = [b.pos(la, 1, TRAP_B)];
-    let trap = Trap { linked: &launcher, drow_poison: true, ..Trap::new(TrapKind::Dart, TRAP_TIER) };
+    let trap = Trap {
+        linked: &launcher,
+        drow_poison: true,
+        ..Trap::new(TrapKind::Dart, TRAP_TIER)
+    };
     traps::setup(b.canvas, plate, &trap);
 }

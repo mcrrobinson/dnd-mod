@@ -52,6 +52,7 @@ pub fn server_tick(host: &mut dyn ServerHost, tick: u64) {
     super::server_tick(host, tick);
     crate::dm::server_tick(host, tick);
     crate::dialogue::manager::tick(host);
+    crate::music::server_tick(host, tick);
 }
 
 pub fn level_tick_post(host: &mut dyn ServerHost, level: LevelRef) {
@@ -92,4 +93,9 @@ pub fn entity_interact(
 ) -> Option<mod_api::InteractionResult> {
     let mod_api::HostSide::Server(host) = host else { return None };
     crate::dialogue::manager::entity_interact(host, hand, entity, stack)
+}
+
+/// Once a client tick: event music.
+pub fn client_tick(host: &mut dyn mod_api::ClientHost) {
+    crate::music::client::tick(host);
 }

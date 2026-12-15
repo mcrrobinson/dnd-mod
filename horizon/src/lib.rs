@@ -8,12 +8,13 @@ pub mod core;
 pub mod dialogue;
 pub mod dm;
 pub mod faction;
+pub mod music;
 pub mod quest;
 pub mod tavern;
 
 use mod_api::{
     self, AddServerReloadListenersEvent, Flow, Host, HostSide, Hooks, LevelTickPostEvent, MobDiedEvent,
-    EntityInteractEvent, InteractionResult, LivingEntityUseItemFinishEvent, PlayerLoggedInEvent, PlayerLoggedOutEvent,
+    ClientHost, ClientTickPostEvent, EntityInteractEvent, InteractionResult, MusicEvent, LivingEntityUseItemFinishEvent, PlayerLoggedInEvent, PlayerLoggedOutEvent,
     Registrar, RegistrationContext, RegisterCommandsEvent, RunModCommandEvent, ServerHost,
     ServerStoppedEvent, ServerTickEvent,
 };
@@ -75,5 +76,13 @@ impl Hooks for DndMod {
 
     fn entity_interact(&self, host: HostSide, event: &mut EntityInteractEvent<'_>) -> Option<InteractionResult> {
         quest::hooks::entity_interact(host, event.hand, event.entity, event.stack)
+    }
+
+    fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {
+        quest::hooks::client_tick(host);
+    }
+
+    fn music(&self, _host: &dyn ClientHost, event: &mut MusicEvent<'_>) {
+        music::client::music(event);
     }
 }

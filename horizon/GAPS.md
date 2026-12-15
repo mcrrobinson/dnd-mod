@@ -55,3 +55,16 @@ and what the port does meanwhile. Code marks them `TODO(horizon-api)`.
   filters by item.
 - **Block placement source**: a block Part's `on_place` doesn't tell a player placement from worldgen, so a
   bounty board placed by a player starts bare through a separate call.
+
+### music
+
+- **Music tracker control** (Java `MusicTracker.stop`, `setTimeUntilNextSong`): the `music` hook only chooses the
+  track and volume. Fight, low-health and dungeon-theme tracks cut in with `replace_current_music`; the quiet gaps
+  after a fight (20 s), low health (5 s) and a themed dungeon (10 s) choose no music for that long, but can't stop
+  a track already playing.
+- **Stoppable client sting sounds** (Java `StingSoundInstance`): stings are played by the server at the player
+  (`SoundSource::Music`), so the dungeon fanfare can't cut off a ringing room sting.
+- **Structure bounds with a margin** (Java `StructureStart.getBoundingBox` grown by 16/32 for fortresses):
+  `structures_at` answers one position, so the margins are sampled at 27 points.
+- **Client mob category**: `EntityRef::classification` is documented server-side; the low-health "monster within
+  12 blocks" check calls it on the client unverified.

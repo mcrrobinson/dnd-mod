@@ -219,8 +219,8 @@ impl ObstacleType for ClockworkDoor {
             fx::name(host, player),
             at.pos
         ));
-        // TODO(merge): entities — Mountain Dwarves who see it take offence (Java `MountainDwarfEntity.witness`);
-        // the mountain dwarf isn't ported.
+        // Mountain Dwarves who see it take offence (Java `MountainDwarfEntity.witness`).
+        crate::entities::settlement::dwarves::witness(host, player, at.pos);
     }
 
     fn open_effects(&self, host: &mut dyn ServerHost, at: At, first: bool) {

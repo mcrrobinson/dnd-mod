@@ -800,6 +800,7 @@ impl Hooks for DndMod {
         event: &mut PlayerDestroyedBlockEvent,
     ) {
         enchantments::mining::player_destroyed_block(host, event);
+        entities::player_destroyed_block(host, event);
     }
 
     fn mob_spawned(&self, host: &mut dyn ServerHost, event: &mut mod_api::MobSpawnedEvent<'_>) {
@@ -946,6 +947,16 @@ impl Hooks for DndMod {
             }
         } {
             return Flow::Cancel;
+        }
+        if let HostSide::Server(h) = host.reborrow() {
+            let c = event.click;
+            if matches!(c.hand, mod_api::Hand::Main) {
+                let sneaking = h
+                    .entity(c.player_entity_id.max(0) as u32)
+                    .and_then(|e| e.is_crouching(h))
+                    .unwrap_or(false);
+                entities::use_block(h, c.player, c.pos, sneaking && c.stack.is_some());
+            }
         }
         if let Flow::Cancel = {
             let host = host.reborrow();

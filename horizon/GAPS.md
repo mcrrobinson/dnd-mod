@@ -531,6 +531,16 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
   entity id (`isTeammate` isn't read). `SaveRules.immune` (data-driven poison immunity) isn't checked. Captives are
   read from the world package's `captive` attachment (campaign owns it). No racial humanoid renderer: the drow show
   the `zombie` template's model.
+- **Mountain Dwarf** (`entities/settlement/dwarves.rs`): the `wandering_trader` template has no attack damage, so
+  blows are 1 plus the weapon's modifier, dealt by the part. No `Monster` target filter (the hostiles are listed;
+  dormant mimics aren't told apart, so mimics are left out). No last-hurt/last-attack times for players, so the
+  10 s "struck another dwarf" grudge isn't kept and the Exalted friend's foe is their last attacker while near.
+  Barter rolls the table once for kin (`KinPrices`' rarer-of-two isn't ported) and the dwarf identify and king's
+  audience wait for magic/campaign. The hoard rules cover chests, barrels, gold blocks and coin piles opened,
+  picked or broken in sight; kin rooms where a dwarf player may open chests freely aren't checked, and the day's
+  warning is kept in memory. No `LongDoorInteractGoal`/`GoToWalkTargetGoal` (doors open through the navigation).
+- **`sling_stone`**: the SDK has no code-registered entity types (only entity parts on declared types), so the
+  Halfling Sling's and kobold slingers' stone can't be registered from code yet; `TODO(horizon-api)`.
 ## classes
 
 | Gap | Java | Port meanwhile |

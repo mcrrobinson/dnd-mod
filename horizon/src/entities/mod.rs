@@ -61,6 +61,7 @@ const SPECS: &[&MobSpec] = &[
     &underdark::drow::PRIESTESS_SPEC,
     &underdark::drow::ELITE_SPEC,
     &underdark::drow::MATRON_SPEC,
+    &settlement::dwarves::SPEC,
 ];
 
 fn spec(kind: &str) -> Option<&'static MobSpec> {
@@ -96,6 +97,7 @@ pub fn entity_join(host: &mut dyn ServerHost, event: &mut EntityJoinLevelEvent<'
     lich::note_entity(host, event.entity, event.kind, true);
     settlement::orcs::note_entity(event.entity, event.kind, true);
     underdark::drow::note_entity(event.entity, event.kind, true);
+    settlement::dwarves::note_entity(event.entity, event.kind, true);
     if event.kind == "minecraft:marker" {
         boss::structures::note_marker(host, event.entity, true);
     }
@@ -117,6 +119,7 @@ pub fn entity_leave(host: &mut dyn ServerHost, event: &mut EntityLeaveLevelEvent
     lich::note_entity(host, event.entity, event.kind, false);
     settlement::orcs::note_entity(event.entity, event.kind, false);
     underdark::drow::note_entity(event.entity, event.kind, false);
+    settlement::dwarves::note_entity(event.entity, event.kind, false);
     if event.kind == "minecraft:marker" {
         boss::structures::note_marker(host, event.entity, false);
     }
@@ -249,6 +252,15 @@ pub fn interact(host: mod_api::HostSide<'_>, event: &mut mod_api::EntityInteract
         };
         return refused.then_some(mod_api::InteractionResult::Consume);
     }
+    if event.kind == settlement::dwarves::ID {
+        // The `wandering_trader` template would open its own trades: a dwarf's click is always consumed.
+        if let mod_api::HostSide::Server(host) = host
+            && let (Some(dwarf), Some(player)) = (host.entity(event.entity as u32), host.players().acting_player())
+        {
+            settlement::dwarves::interact(host, dwarf, player, event.hand, event.stack);
+        }
+        return Some(mod_api::InteractionResult::Consume);
+    }
     if settlement::orcs::Kind::of(event.kind).is_some() {
         // The `wandering_trader` template would open its own trades: an orc's click is always consumed.
         if let mod_api::HostSide::Server(host) = host
@@ -288,6 +300,23 @@ pub fn projectile_impact(host: &mut dyn ServerHost, event: &mod_api::ProjectileI
         Flow::Cancel
     } else {
         Flow::Continue
+    }
+}
+
+/// `Hooks::player_destroyed_block`: the Mountain Dwarves' hoard (gold blocks and coin piles broken in sight of
+/// a dwarf).
+pub fn player_destroyed_block(host: &mut dyn ServerHost, event: &mod_api::PlayerDestroyedBlockEvent) {
+    let Some(player) = host.players().acting_player() else {
+        return;
+    };
+    let block = host.block_state_string(event.state).unwrap_or_default();
+    settlement::dwarves::offence(host, player, event.pos, &block, settlement::dwarves::Offence::Break);
+}
+
+/// `Hooks::right_click_block` (server): a chest or barrel opened in sight of a dwarf.
+pub fn use_block(host: &mut dyn ServerHost, player: u128, pos: [i32; 3], sneaking_with_item: bool) {
+    if let Some(player) = host.player(player) {
+        settlement::dwarves::on_use_block(host, player, pos, sneaking_with_item);
     }
 }
 

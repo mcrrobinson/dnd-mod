@@ -276,6 +276,7 @@ pub fn on_logout(host: &mut dyn ServerHost, uuid: u128) {
         super::rest::on_logout(host, player);
     }
     super::downed::stabilise::forget(uuid);
+    progression::actions::forget(uuid);
     for s in specials::all() {
         s.forget(host, uuid);
     }

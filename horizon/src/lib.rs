@@ -10,7 +10,7 @@ pub mod systems;
 
 use mod_api::{
     self, BreakBlockEvent, EntityInteractEvent, InteractionResult, LeftClickBlockEvent, LivingHealEvent, LoopContext,
-    PlayerDiedEvent, RightClickBlockEvent, ServerStoppingEvent, SleepFinishedTimeEvent, Host, LevelRandomHost, LivingChangeTargetEvent, LivingDamagePostEvent, LivingIncomingDamageEvent,
+    PlayerDiedEvent, RightClickBlockEvent, ServerStoppingEvent, SleepFinishedTimeEvent, LivingDeathPostEvent, Host, LevelRandomHost, LivingChangeTargetEvent, LivingDamagePostEvent, LivingIncomingDamageEvent,
     PickupXpEvent, ServerStoppedEvent, AttackEntityEvent, ClientHost, HostSide, LivingDeathEvent, RightClickItemEvent, ClientTickPostEvent, Flow, GuiLayerDrawEvent, Hooks, PlayerChangedDimensionEvent,
     PlayerCloneEvent, PlayerLoggedInEvent, PlayerLoggedOutEvent, PlayerRespawnedEvent, Registrar,
     RegisterCommandsEvent, RegisterGuiLayersEvent, RegistrationContext, RunModCommandEvent, ScreenCharTypedPreEvent,
@@ -92,6 +92,10 @@ impl Hooks for DndMod {
 
     fn server_stopping(&self, host: &mut dyn ServerHost, _event: &mut ServerStoppingEvent) {
         systems::server_stopping(host);
+    }
+
+    fn living_death_post(&self, host: &mut dyn ServerHost, event: &mut LivingDeathPostEvent<'_>) {
+        systems::living_death_post(host, event);
     }
 
     fn sleep_finished_time(&self, host: &mut dyn ServerHost, event: &mut SleepFinishedTimeEvent<'_>) -> Flow {

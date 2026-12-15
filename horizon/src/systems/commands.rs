@@ -91,6 +91,7 @@ pub fn string_arg(command: &CommandInvocation, name: &str) -> Option<String> {
     match command.argument(name) {
         Some(CommandArgumentValue::String(s)) => Some(s.clone()),
         Some(CommandArgumentValue::Custom { value, .. }) => Some(value.clone()),
+        Some(CommandArgumentValue::Id(id)) => Some(id.to_string()),
         _ => None,
     }
 }
@@ -119,6 +120,14 @@ pub fn register(r: &mut dyn Registrar) {
     add("dndclass xp <player:player> set <amount:integer>", 2, |host, _, c| xp(host, c, false));
     add("dndclass resetprogress <player:player>", 2, reset_progress);
     add("dndclass mana <player:player> <pips:integer>", 2, set_mana);
+    add("dndclass unlock <player:player> <skill:word>", 2, |h, _, c| skill_cmd(h, c, true));
+    add("dndclass equip <player:player> <skill:word>", 2, |h, _, c| skill_cmd(h, c, false));
+    add("dndclass rank <player:player> <skill:word> <rank:integer>", 2, rank_cmd);
+    add("dndclass bestiary <player:player> learn <entity:resource:minecraft:entity_type>", 2, |h, _, c| bestiary_cmd(h, c, false));
+    add("dndclass bestiary <player:player> unlock <entity:resource:minecraft:entity_type>", 2, |h, _, c| bestiary_cmd(h, c, true));
+    add("dndclass subclass <player:player> <subclass:word>", 2, subclass_cmd);
+    add("dndclass down <player:player>", 2, down_cmd);
+    add("dndclass stabilise <player:player>", 2, stabilise_cmd);
 
     add("dndrace get <player:player>", 2, race_get);
     add("dndrace set <player:player> <race:dndclasses:race> [ancestry:dndclasses:ancestry]", 2, race_set);
@@ -200,6 +209,102 @@ fn reset_progress(host: &mut dyn ServerHost, _: &CommandSource, c: &CommandInvoc
 }
 
 /// Refills (or drains) a player's mana pips, for testing actives.
+fn skill_cmd(host: &mut dyn ServerHost, c: &CommandInvocation, unlock: bool) {
+    let (Some(player), Some(skill)) = (player_arg(c, "player"), string_arg(c, "skill")) else { return };
+    let done = if unlock {
+        progression::actions::unlock(host, player, &skill, true)
+    } else {
+        progression::actions::equip(host, player, &skill, true)
+    };
+    if !done {
+        error(host, format!("Couldn't {} {skill}", if unlock { "unlock" } else { "equip" }));
+        return;
+    }
+    progress_cmd(host, c);
+}
+
+fn rank_cmd(host: &mut dyn ServerHost, _: &CommandSource, c: &CommandInvocation) {
+    let (Some(player), Some(skill)) = (player_arg(c, "player"), string_arg(c, "skill")) else { return };
+    let rank = int_arg(c, "rank").unwrap_or(1);
+    if !progression::actions::set_rank(host, player, &skill, rank) {
+        let max = progression::tree::node(&skill).map(|n| format!(" (it must be unlocked; max rank {})", n.max_rank()));
+        error(host, format!("Couldn't set {skill} to rank {rank}{}", max.unwrap_or_default()));
+        return;
+    }
+    progress_cmd(host, c);
+}
+
+fn bestiary_cmd(host: &mut dyn ServerHost, c: &CommandInvocation, unlock: bool) {
+    let (Some(player), Some(entity)) = (player_arg(c, "player"), string_arg(c, "entity")) else { return };
+    let done = if unlock {
+        progression::actions::unlock_bestiary(host, player, &entity, true)
+    } else {
+        progression::actions::learn(host, player, &entity)
+    };
+    if !done {
+        let literal = if unlock { "unlock" } else { "learn" };
+        error(host, format!("Couldn't {literal} {entity} (already done, or the class has no bestiary)"));
+        return;
+    }
+    progress_cmd(host, c);
+}
+
+fn subclass_cmd(host: &mut dyn ServerHost, _: &CommandSource, c: &CommandInvocation) {
+    let (Some(player), Some(id)) = (player_arg(c, "player"), string_arg(c, "subclass")) else { return };
+    let who = util::name(host, player);
+    if id == "none" {
+        match progression::actions::clear_subclass(host, player) {
+            None => error(host, format!("{who} has no subclass")),
+            Some(refunded) => {
+                feedback(host, format!("Cleared {who}'s subclass, {refunded} point{} refunded", if refunded == 1 { "" } else { "s" }));
+                progress_cmd(host, c);
+            }
+        }
+        return;
+    }
+    if !progression::actions::choose_subclass(host, player, &id, true) {
+        let class = progression::class_of(host, player.uuid());
+        let ids: Vec<String> = progression::tree::subclasses(class).into_iter().map(|s| s.id).collect();
+        error(host, format!("Couldn't set subclass {id} (it must be one of {ids:?}, and not the current one)"));
+        return;
+    }
+    progress_cmd(host, c);
+}
+
+fn down_cmd(host: &mut dyn ServerHost, _: &CommandSource, c: &CommandInvocation) {
+    let Some(player) = player_arg(c, "player") else { return };
+    let alive = util::living(host, player).and_then(|l| l.alive(host)).unwrap_or(false);
+    if super::downed::is_downed_now(player.uuid()) || !alive {
+        let who = util::name(host, player);
+        error(host, format!("{who} is already Downed or dead"));
+        return;
+    }
+    super::downed::down(host, player, "minecraft:generic", None);
+    feedback_downed(host, player);
+}
+
+fn stabilise_cmd(host: &mut dyn ServerHost, _: &CommandSource, c: &CommandInvocation) {
+    let Some(player) = player_arg(c, "player") else { return };
+    if !super::downed::is_downed_now(player.uuid()) {
+        let who = util::name(host, player);
+        error(host, format!("{who} isn't Downed"));
+        return;
+    }
+    super::downed::stabilise(host, player);
+    feedback_downed(host, player);
+}
+
+fn feedback_downed(host: &mut dyn ServerHost, player: PlayerRef) {
+    let who = util::name(host, player);
+    let Some(t) = super::downed::tally(player.uuid()) else { return };
+    let line = if super::downed::is_stable(host, player.uuid()) {
+        format!("{who}: Downed, stable, standing up in {} s", t[2])
+    } else {
+        format!("{who}: Downed, {} passes, {} fails, next save in {} s", t[0], t[1], t[2])
+    };
+    feedback(host, line);
+}
+
 fn set_mana(host: &mut dyn ServerHost, _: &CommandSource, c: &CommandInvocation) {
     let Some(player) = player_arg(c, "player") else { return };
     let pips = int_arg(c, "pips").unwrap_or(0);

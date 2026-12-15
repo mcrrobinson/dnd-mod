@@ -12,6 +12,7 @@ pub mod outbox;
 pub mod party_hud;
 pub mod picker;
 pub mod screens;
+pub mod skill_tree;
 pub mod state;
 
 use mod_api::{ClientHost, Registrar};
@@ -23,6 +24,7 @@ pub fn register(r: &mut dyn Registrar) {
     mana_hud::register();
     party_hud::register();
     downed_hud::register();
+    skill_tree::register();
 }
 
 /// From `Hooks::client_tick_post`.

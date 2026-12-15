@@ -5,6 +5,8 @@
 //! client's attunement table and HUD read the same data the server writes. Change progress only
 //! through [`save`] (or helpers here), which writes the attachment.
 
+pub mod actions;
+pub mod events;
 pub mod progress;
 pub mod ranks;
 pub mod tree;
@@ -150,8 +152,12 @@ pub fn add_xp(host: &mut dyn ServerHost, player: PlayerRef, amount: i32) {
     }
 }
 
-/// The trickle: every player with a class gets [`TRICKLE_XP`] a minute (not spectators).
+/// Every second the classes' `second_tick`; the trickle: every player with a class gets
+/// [`TRICKLE_XP`] a minute (not spectators).
 pub fn server_tick(host: &mut dyn ServerHost, tick: u64) {
+    if tick.is_multiple_of(20) {
+        events::second_tick(host);
+    }
     if !tick.is_multiple_of(TRICKLE_TICKS) {
         return;
     }

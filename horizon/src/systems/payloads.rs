@@ -21,6 +21,46 @@ pub const DOWNED_GIVE_UP: &str = "dndclasses:downed_give_up";
 /// `downed_help_hold`).
 pub const DOWNED_HELP_HOLD: &str = "dndclasses:downed_help_hold";
 
+/// Open the Attunement Table screen (Java `open_attunement`).
+pub const OPEN_ATTUNEMENT: &str = "dndclasses:open_attunement";
+
+/// What the attunement screen asks for, with a node, subclass or entity id (Java
+/// `unlock_skill`, `equip_skill`, `rank_up_skill`, `bestiary_unlock`, `choose_subclass`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SkillAction {
+    Unlock,
+    Equip,
+    RankUp,
+    BestiaryUnlock,
+    ChooseSubclass,
+}
+
+impl SkillAction {
+    pub const ALL: [SkillAction; 5] =
+        [SkillAction::Unlock, SkillAction::Equip, SkillAction::RankUp, SkillAction::BestiaryUnlock, SkillAction::ChooseSubclass];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            SkillAction::Unlock => "dndclasses:unlock_skill",
+            SkillAction::Equip => "dndclasses:equip_skill",
+            SkillAction::RankUp => "dndclasses:rank_up_skill",
+            SkillAction::BestiaryUnlock => "dndclasses:bestiary_unlock",
+            SkillAction::ChooseSubclass => "dndclasses:choose_subclass",
+        }
+    }
+
+    fn run(self, host: &mut dyn ServerHost, player: PlayerRef, id: &str) {
+        use super::progression::actions;
+        let _ = match self {
+            SkillAction::Unlock => actions::unlock(host, player, id, false),
+            SkillAction::Equip => actions::equip(host, player, id, false),
+            SkillAction::RankUp => actions::rank_up(host, player, id, false),
+            SkillAction::BestiaryUnlock => actions::unlock_bestiary(host, player, id, false),
+            SkillAction::ChooseSubclass => actions::choose_subclass(host, player, id, false),
+        };
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PayloadCodec)]
 pub struct CharacterPick {
     pub race: VarInt,
@@ -44,6 +84,8 @@ static CHARACTER_PICK_TOKEN: OnceLock<ToServer<CharacterPick>> = OnceLock::new()
 static CHARACTER_STATE_TOKEN: OnceLock<ToClient<CharacterState>> = OnceLock::new();
 static GIVE_UP_TOKEN: OnceLock<ToServer<bool>> = OnceLock::new();
 static HELP_HOLD_TOKEN: OnceLock<ToServer<VarInt>> = OnceLock::new();
+static OPEN_ATTUNEMENT_TOKEN: OnceLock<ToClient<bool>> = OnceLock::new();
+static SKILL_TOKENS: OnceLock<Vec<(SkillAction, ToServer<String>)>> = OnceLock::new();
 
 fn on_server(cx: &mut dyn IPayloadContext, f: impl FnOnce(&mut dyn ServerHost, PlayerRef)) -> Result<(), String> {
     let player = cx.player().map_err(|e| format!("{e:?}"))?;
@@ -83,6 +125,32 @@ pub fn register(r: &mut dyn Registrar) {
     let _ = HELP_HOLD_TOKEN.set(view.play_to_server_typed::<VarInt>(PayloadId(DOWNED_HELP_HOLD.into()), |target, cx| {
         on_server(cx, |host, player| super::downed::stabilise::set_holding(host, player, target.0))
     }));
+    let _ = OPEN_ATTUNEMENT_TOKEN.set(view.play_to_client_typed::<bool>(PayloadId(OPEN_ATTUNEMENT.into()), |_, _| {
+        crate::client::events::open_attunement();
+        Ok(())
+    }));
+    let mut skill_tokens = Vec::new();
+    for action in SkillAction::ALL {
+        let token = view.play_to_server_typed::<String>(PayloadId(action.id().into()), move |id, cx| {
+            on_server(cx, |host, player| action.run(host, player, &id))
+        });
+        skill_tokens.push((action, token));
+    }
+    let _ = SKILL_TOKENS.set(skill_tokens);
+}
+
+/// Server: open the Attunement Table screen on the player's client.
+pub fn send_open_attunement(host: &mut dyn ServerHost, player: PlayerRef) {
+    if let Some(token) = OPEN_ATTUNEMENT_TOKEN.get() {
+        let _ = token.send(host, player, &true);
+    }
+}
+
+/// Client: ask the server to unlock, equip, rank up... `id`.
+pub fn send_skill_action(host: &mut dyn mod_api::ClientHost, action: SkillAction, id: &str) {
+    if let Some((_, token)) = SKILL_TOKENS.get().and_then(|t| t.iter().find(|(a, _)| *a == action)) {
+        let _ = token.send(host, &id.to_owned());
+    }
 }
 
 /// Client: holding (or letting go of) the give-up key while Downed.

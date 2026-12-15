@@ -23,4 +23,6 @@ and what the port does meanwhile. Code marks them `TODO(horizon-api)`.
 | Singleplayer host leaving can't be told from a normal logout | `DownedEvents.onLeave` | only `server_stopping` keeps the Downed state; a host leaving otherwise bleeds out |
 | No sleep start/stop hooks for players | `BedRest` (`EntitySleepEvents`) | sleep is polled every server tick; `sleep_finished_time` finishes rests when the night is skipped |
 | No client movement lock | `RestMovementLockMixin` (no moving while a rest is in progress) | moving more than 1.5 blocks interrupts the short rest instead |
+| Damage hooks get no server host (class damage modifiers) | `ProgressionEvents.modifyDamage` (`ClassSkills.modifyDealtDamage/modifyTakenDamage`, magic, feats, racial gear) | `ClassSpecial::modify_dealt_damage/modify_taken_damage` are declared but not called |
+| No confirm screen | `SkillTreeScreen.confirmSubclass` (`ConfirmScreen`) | a subclass banner needs a second click; the footer says what it will do |
 | No server boss-fight query | `RestSession.inBossFight`, `DownedCombat` boss check | `rest::add_danger` lets the entities package add it |

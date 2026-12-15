@@ -16,3 +16,8 @@ pub fn special_fired() {
         f();
     }
 }
+
+/// The server opened an Attunement Table (Java `S2C_OPEN_ATTUNEMENT`).
+pub fn open_attunement() {
+    super::skill_tree::open_attunement();
+}

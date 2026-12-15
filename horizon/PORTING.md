@@ -70,6 +70,8 @@ Other packages extend the systems through registries; call the `add_*`/`register
 | `specials::add_gate` / `add_late_gate(fn(host, PlayerRef) -> bool)` | Return `true` to swallow a power-key press (before / after the mana check). |
 | `specials::power_up(host, player)` | What the Z key does on the server; `payloads::POWER_UP` calls it. |
 | `progression::add_xp(host, player, amount)` / `add_xp_modifier` | XP sources and multipliers (party share, feats). `progression::get/current/save` read and write `PROGRESSION` (per class, synced). `progression::tree::*` reads skill trees. |
+| `progression::actions::{unlock, equip, rank_up, set_rank, learn, unlock_bestiary, choose_subclass, clear_subclass, open_attunement, at_attunement_table}` | Spending progress; the blocks package's Attunement Table calls `open_attunement(host, player, pos)` (block id `dndclasses:attunement_table`). |
+| `progression::events::{add_kill_listener, add_second_listener, add_no_xp}` | Kill and per-second hooks (magic items, feats); `add_no_xp` for boss minions. |
 | `lifecycle::add_class_change_listener` / `add_race_listener` / `add_forget_listener` | React to `/dndclass set`, a picker choice, race change, logout. |
 | `lifecycle::change_class` / `change_race` / `class_of` / `race_of` / `active_race_of` (honours the `dnd_races` rule) / `ancestry_of` (`ANCESTRY` attachment) | Character reads and writes. |
 | `lifecycle::set_respawn_hint(uuid, text)` | Shown after the next respawn (Java `DnDClasses.respawnMessage`). |
@@ -86,7 +88,7 @@ Other packages extend the systems through registries; call the `add_*`/`register
 | `rest::bed::add_rule(fn(host, player, bed_pos) -> Option<Rule>)` | Special beds (tavern rooms: `Rule { source: Tavern, asleep_ticks }`). |
 | `rest::camp::{use_campfire, is_bedroll, add_bedroll, set_perception}` | The Bedroll item's `use_on_block` on a lit campfire calls `use_campfire`; abilities sets the watch's Perception bonus. |
 | `rest::session::set_seat(sit, stand)` | The entities package's rest seat (Java `RestSeatEntity`). |
-| Payloads | `dndclasses:power_up` C2S bool, `dndclasses:powerup_effects` S2C bool, `dndclasses:character_pick` C2S, `dndclasses:character_state` S2C, `dndclasses:downed_give_up` C2S bool, `dndclasses:downed_help_hold` C2S VarInt (`payloads.rs`). Party, Downed and rest HUD state are synced attachments (`party_view`, `downed`, `helping`, `rest_view`). |
+| Payloads | `dndclasses:power_up` C2S bool, `dndclasses:powerup_effects` S2C bool, `dndclasses:character_pick` C2S, `dndclasses:character_state` S2C, `dndclasses:downed_give_up` C2S bool, `dndclasses:downed_help_hold` C2S VarInt, `dndclasses:open_attunement` S2C, `dndclasses:{unlock_skill, equip_skill, rank_up_skill, bestiary_unlock, choose_subclass}` C2S String (`payloads.rs`). Party, Downed and rest HUD state are synced attachments (`party_view`, `downed`, `helping`, `rest_view`). |
 | Game rules | Category `dndclasses:dnd`: `dnd_races` (was `dndRaces`), `dnd_rests`, `dnd_charge_trickle_minutes`, `dnd_death_saves`, `dnd_last_stand`, `dnd_pvp_downed`. |
 
 ### client (`src/client/`)
@@ -100,3 +102,4 @@ Other packages extend the systems through registries; call the `add_*`/`register
 | `client::outbox::queue(FnOnce(&mut dyn ClientHost))` | Defer work that needs `&mut ClientHost` (sending payloads, opening screens) from a `&dyn` hook. |
 | `client::events::on_special_fired(fn())` | Runs when the server confirms a special. |
 | `client::state::get().{party, downed, helping, rest}` | Party, Downed and rest views for HUDs. |
+| `client::skill_tree::add_tab(ExtraTab)` | Character (abilities, feats) and Magic Items tabs of the skill tree / Attunement Table screen. |

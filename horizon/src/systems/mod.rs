@@ -58,9 +58,13 @@ pub fn server_stopped() {
     party::on_server_stopped();
     downed::events::reset();
     rest::on_server_stopped();
+    progression::actions::reset();
 }
 
 /// From `Hooks::living_incoming_damage` (no host: only statics refreshed each tick).
+///
+/// TODO(horizon-api): `ClassSpecial::modify_dealt_damage` / `modify_taken_damage` (Java
+/// `ProgressionEvents.modifyDamage`) need a server host, which damage hooks don't get.
 pub fn living_incoming_damage(event: &mut LivingIncomingDamageEvent<'_>) -> Flow {
     if downed::events::incoming_damage(event) || party::events::incoming_damage(event) {
         Flow::Cancel
@@ -78,10 +82,16 @@ pub fn living_damage_post(event: &LivingDamagePostEvent<'_>) {
 
 /// From `Hooks::living_death`.
 pub fn living_death(host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>) -> Flow {
+    progression::events::remember_kind(event.entity, event.kind);
     if let Flow::Cancel = downed::events::living_death(host, event) {
         return Flow::Cancel;
     }
     class_events::living_death(host, event)
+}
+
+/// From `Hooks::living_death_post` (Java `AFTER_DEATH`): kill XP and the bestiary.
+pub fn living_death_post(host: &mut dyn ServerHost, event: &mod_api::LivingDeathPostEvent<'_>) {
+    progression::events::on_kill(host, event);
 }
 
 /// From `Hooks::player_died`.

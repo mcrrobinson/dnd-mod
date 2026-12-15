@@ -8,9 +8,11 @@ pub mod duergar;
 pub mod fungi;
 pub mod lair;
 pub mod landing;
+pub mod maps;
 pub mod piece;
 pub mod rift;
 pub mod site;
+pub mod travel;
 
 /// The Underdark level and dimension type id.
 pub const LEVEL: &str = "dndclasses:underdark";

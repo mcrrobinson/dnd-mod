@@ -2,9 +2,8 @@
 //! attack roll it beheads anything with a head that isn't a player or a boss (dropping zombie,
 //! skeleton, creeper and piglin heads); bosses take 6d8 extra instead.
 //!
-//! The natural 20 comes from the d20 package's attack rolls: it calls [`natural_twenty`] when the
-//! wielder's Vorpal Sword is active. TODO(merge): d20 — Java `AttackRolls.naturalOf(player, target)
-//! == 20` (and not a Moon wish), with the roll HUD (`D20.show`).
+//! The natural 20 comes from the d20 package's attack rolls: `items::combat::after_attack_roll` calls
+//! [`natural_twenty`] when the swing's natural (`d20::attacks::natural_of`) is a 20 and not a Moon wish.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -38,6 +37,11 @@ static PENDING: Mutex<Vec<(u128, u32)>> = Mutex::new(Vec::new());
 
 fn boss_like(host: &dyn mod_api::Host, kind: &str) -> bool {
     BOSSES.contains(&kind) || host.entity_type_in_tag(kind, VORPAL_RESISTANT)
+}
+
+/// Java `instanceof Boss` for an entity: vanilla's bosses and `#dndclasses:vorpal_resistant`.
+pub fn boss_like_entity(host: &dyn mod_api::Host, e: mod_api::EntityRef) -> bool {
+    e.kind(host).map(|k| k.id(host)).is_some_and(|kind| boss_like(host, &kind))
 }
 
 /// Whether a natural 20 takes `target`'s head (Java `VorpalSwordItem.decapitates`).

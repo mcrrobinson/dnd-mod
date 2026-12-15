@@ -3,7 +3,7 @@
 use super::{DEPTH, HALF_WIDTH, LAIR_RADIUS, FORTRESS_CLEARANCE, MAX_RISE, MIN_RISE, TempleSite};
 use crate::world::layout::dir::Dir;
 use crate::world::layout::site::{Columns, Site};
-use crate::world::layout::spread::{RandomSpread, SpreadType};
+pub use crate::world::layout::spread::{DRAGON_LAIRS, DWARVEN_FORTRESSES, FROST_LAIRS};
 
 /// How far apart candidate stair feet are tried, round the middle of the chunk.
 const SITE_STEP: i32 = 8;
@@ -13,32 +13,6 @@ const MAX_FILL: i32 = 14;
 /// How far the ground under the terrace may rise above the stair foot.
 const MIN_CLIMB: i32 = 6;
 const MAX_CLIMB: i32 = 18;
-
-// TODO(merge): lairs, fortress — move these beside the other sets in `spread.rs` when those structures merge.
-/// `dndclasses:dwarven_fortresses`.
-pub const DWARVEN_FORTRESSES: RandomSpread = RandomSpread {
-    spacing: 16,
-    separation: 6,
-    salt: 1_630_284_471,
-    spread: SpreadType::Linear,
-    exclusion: None,
-};
-/// `dndclasses:dragon_lairs`.
-pub const DRAGON_LAIRS: RandomSpread = RandomSpread {
-    spacing: 12,
-    separation: 4,
-    salt: 1_847_203_916,
-    spread: SpreadType::Linear,
-    exclusion: Some((&DWARVEN_FORTRESSES, 6)),
-};
-/// `dndclasses:frost_lairs`.
-pub const FROST_LAIRS: RandomSpread = RandomSpread {
-    spacing: 12,
-    separation: 4,
-    salt: 1_239_847_611,
-    spread: SpreadType::Linear,
-    exclusion: None,
-};
 
 /// Whether any dragon or frost lair grid slot lies within `LAIR_RADIUS` chunks (the cheap first test).
 pub fn lair_near(seed: i64, cx: i32, cz: i32) -> bool {

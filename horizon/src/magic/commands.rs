@@ -1,5 +1,5 @@
 //! `/dndmagic` (Java `MagicCommands`, docs/systems/magic-items.md): give, identify, curse,
-//! uncurse, info, attune, release and bonds. Operator level 2.
+//! uncurse, info, attune, release, bonds and deck. Operator level 2.
 
 use mod_api::{Command, CommandArgumentValue, CommandInvocation, PlayerRef, ServerHost, Text};
 
@@ -20,6 +20,8 @@ pub fn register_commands(commands: &mut Vec<Command>) {
         "dndmagic attune <player:player>",
         "dndmagic release <player:player> [which:word]",
         "dndmagic bonds <player:player>",
+        "dndmagic deck <player:player> next <card:word>",
+        "dndmagic deck <player:player> clear",
     ] {
         commands.push(Command::op(usage, LEVEL));
     }
@@ -51,6 +53,7 @@ pub fn run(host: &mut dyn ServerHost, cmd: &CommandInvocation) -> bool {
         "give" => give(host, cmd, player),
         "bonds" => bonds(host, player),
         "release" => release(host, player, word(cmd, "which")),
+        "deck" => deck(host, cmd, player),
         _ => held(host, cmd, sub, player),
     }
     true
@@ -87,6 +90,24 @@ fn give(host: &mut dyn ServerHost, cmd: &CommandInvocation, player: PlayerRef) {
     let name = inv::name(host, &stack);
     let _ = player.give_stack(host, stack);
     say(host, Text::literal("Gave ").append(name));
+}
+
+/// `/dndmagic deck <player> next <card>` rigs the next card of the held deck; `clear` lifts every
+/// deck curse.
+fn deck(host: &mut dyn ServerHost, cmd: &CommandInvocation, player: PlayerRef) {
+    use super::wondrous::deck::{self, Card};
+    if cmd.literals.get(2).map(String::as_str) == Some("clear") {
+        deck::clear(host, player);
+        return say(host, Text::literal("Deck curses lifted."));
+    }
+    let Some(card) = word(cmd, "card").and_then(Card::by_id) else { return fail(host, "Unknown card.") };
+    let slot = inv::selected(host, player);
+    let Some(mut stack) = inv::get(host, player, slot).filter(|s| crate::items::stack::is(host, s, deck::DECK)) else {
+        return fail(host, "The player isn't holding a Deck of Many Things.");
+    };
+    deck::rig(&mut stack, card);
+    inv::write(host, player, slot, stack);
+    say(host, Text::literal(format!("The next card is {}.", card.id())));
 }
 
 /// The subcommands acting on the main-hand item.

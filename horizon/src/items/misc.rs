@@ -34,22 +34,42 @@ static HAPPY: OnceLock<ParticleKey> = OnceLock::new();
 
 /// Whether the salve has anything to cure on `target`: Petrified, or Restrained with the
 /// petrifying key (Java `needsSalve`).
-// TODO(merge): systems — `Conditions.has(target, PETRIFIED)` and the Restrained instance keyed
-// `BasiliskSaves.PETRIFYING_KEY`.
-pub fn needs_salve(_host: &mut dyn ServerHost, _target: EntityRef) -> bool {
-    false
+pub fn needs_salve(host: &mut dyn ServerHost, target: EntityRef) -> bool {
+    use crate::d20::conditions::{self, Condition};
+    let t = crate::d20::Creature::of(host, target);
+    conditions::has(t, Condition::Petrified)
+        || conditions::all(t).iter().any(|i| i.condition == Condition::Restrained && i.key == PETRIFYING_KEY)
 }
+
+/// Java `BasiliskSaves.PETRIFYING_KEY`: the Restrained a basilisk's gaze starts with.
+pub const PETRIFYING_KEY: &str = "petrifying";
 
 /// Ends the petrification on `target`; whether anything ended (Java `cure`). A statue mob comes
 /// back, a hostile one turning on `user`.
 pub fn cure(host: &mut dyn ServerHost, target: EntityRef, user: Option<PlayerRef>) -> bool {
-    // TODO(merge): systems — `Conditions.remove(target, PETRIFIED)` and
-    // `Conditions.removeKey(target, RESTRAINED, PETRIFYING_KEY)`; a statue is a non-player whose
-    // Petrified is indefinite, and a hostile statue targets `user` unless they're creative.
-    let cured = false;
-    let _ = user;
+    use crate::d20::conditions::{self, Condition};
+    let t = crate::d20::Creature::of(host, target);
+    let statue = t.player.is_none() && conditions::get(t, Condition::Petrified).is_some_and(|i| i.ends_at < 0);
+    let mut cured = conditions::remove(host, t, Condition::Petrified);
+    cured |= conditions::remove_key(host, t, Condition::Restrained, PETRIFYING_KEY);
+    log::info!(
+        "[Salve] {} applies Salve of Stone to Flesh to {}: {}",
+        user.and_then(|u| u.name(host)).unwrap_or_else(|| "nobody".into()),
+        target.name(host).unwrap_or_default(),
+        if !cured { "nothing to cure" } else if statue { "statue restored" } else { "cured" }
+    );
     if !cured {
         return false;
+    }
+    // Back from stone, and not grateful.
+    if statue
+        && let Some(user) = user
+        && !user.is_creative(host).unwrap_or(false)
+        && target.classification(host) == Some(mod_api::MobCategory::Monster)
+        && let Some(mob) = host.mob(target)
+    {
+        let living = host.living(user.entity());
+        mob.set_target(host, living);
     }
     let (Some(level), Some(pos)) = (target.level(host), target.position(host)) else { return true };
     let (w, h) = target.dimensions(host).map_or((0.6, 1.8), |d| (d[0], d[1]));

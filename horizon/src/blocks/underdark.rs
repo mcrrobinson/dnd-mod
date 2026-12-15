@@ -184,10 +184,11 @@ impl mod_api::BlockPart for ChainCage {
             if click.hand != Hand::Main {
                 return Some(InteractionResult::Fail);
             }
-            // TODO(merge): d20 — `Lockpicking.pickLock(player, world, pos, LOCK_DC, key)`; on success
-            // `set_stack(.., true, true)`, the open sound and `Captives.freeNear`. Until then it
-            // stays shut and says why.
-            action_bar(host, click.player, Text::translate("block.dndclasses.chain_cage.locked", vec![]));
+            if crate::d20::lockpicking::pick_lock(host, player, level, click.pos, LOCK_DC, "block.dndclasses.chain_cage.locked") {
+                set_stack(host, level, click.pos, &text, true, true);
+                cage_sound(host, level, click.pos, true);
+                // TODO(merge): campaign — `Captives.freeNear(world, pos, player)`.
+            }
             return Some(InteractionResult::Consume);
         }
         set_stack(host, level, click.pos, &text, !open, false);
@@ -401,9 +402,11 @@ struct RiftVeil;
 
 #[mod_api::horizon_part]
 impl mod_api::BlockPart for RiftVeil {
-    /// TODO(merge): systems — `UnderdarkRifts.veilContact(server, pos, entity)` (the rift
-    /// crossing). Server-side touch is all the Java does here.
-    fn entity_inside(&self, _level: &mut dyn LevelRandomHost, _event: &mut EntityInsideEvent<'_>) {}
+    /// `UnderdarkRifts.veilContact(server, pos, entity)` (the rift crossing): noted here, as this hook can't move
+    /// anything, and dealt with at the end of the server tick.
+    fn entity_inside(&self, _level: &mut dyn LevelRandomHost, event: &mut EntityInsideEvent<'_>) {
+        crate::world::underdark::travel::veil_contact(event.entity, event.dimension);
+    }
 
     fn piston_push_reaction(&self, _event: &mut PistonPushReactionEvent) -> Option<PushReaction> {
         Some(PushReaction::Immoveable)
@@ -414,8 +417,15 @@ struct RiftAnchor;
 
 #[mod_api::horizon_part]
 impl mod_api::BlockPart for RiftAnchor {
-    /// TODO(merge): systems — `UnderdarkRifts.useAnchor(player, pos)` with the main hand.
-    fn use_without_item(&self, _host: &mut dyn ServerHost, _event: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
+    /// `UnderdarkRifts.useAnchor(player, pos)` with the main hand.
+    fn use_without_item(&self, host: &mut dyn ServerHost, event: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
+        let click = event.click;
+        if click.side == mod_api::LogicalSide::Server
+            && click.hand == mod_api::Hand::Main
+            && let Some(player) = host.player(click.player)
+        {
+            crate::world::underdark::travel::use_anchor(host, player, click.pos);
+        }
         Some(InteractionResult::Consume)
     }
 

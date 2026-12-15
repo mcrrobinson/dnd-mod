@@ -135,8 +135,16 @@ fn reveal(
         )
         .color(Color::Gray);
         qh::tell(host, player, line);
-        // TODO(merge): world — the Underdark Rift Map (`UnderdarkMaps.riftMap`) to the nearest rift.
-        util::log_info("Quests", format!("{}: revealed {structure} at {at:?} in {target_dim} (no map)", quest.id));
+        let map = if target_dim == crate::world::underdark::LEVEL {
+            crate::world::underdark::maps::rift_map(host, here, pos, structure.structure_name(), at)
+        } else {
+            None
+        };
+        let got = if map.is_some() { "rift map" } else { "no map" };
+        util::log_info("Quests", format!("{}: revealed {structure} at {at:?} in {target_dim} ({got})", quest.id));
+        if let Some(map) = map {
+            qh::give_stack(host, player, map);
+        }
         return;
     }
     give_explorer_map(host, player, here, at, structure);

@@ -66,7 +66,6 @@ const OPEN_TABLES: [&str; 7] = [
 
 /// A dungeon chest's lock DC by its table (the world package's `DungeonLoot.lockDc`), or None.
 pub type DungeonDc = fn(&str) -> Option<i32>;
-// Set by the campaign package (`dungeon::loot::lock_dc`).
 static DUNGEON_DC: RwLock<Option<DungeonDc>> = RwLock::new(None);
 
 pub fn set_dungeon_dc(f: DungeonDc) {
@@ -89,7 +88,6 @@ pub fn on_opened(f: OpenedHook) {
 pub type SpringHook = fn(&mut dyn ServerHost, PlayerRef, LevelRef, [i32; 3], Option<[i32; 3]>);
 static SPRING: RwLock<Vec<SpringHook>> = RwLock::new(Vec::new());
 
-// The campaign's dungeon traps register the needle trap here (`dungeon::traps::lock_sprung`).
 pub fn on_spring(f: SpringHook) {
     if let Ok(mut v) = SPRING.write() {
         v.push(f);

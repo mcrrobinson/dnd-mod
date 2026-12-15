@@ -45,7 +45,7 @@ pub type Codex = fn(Option<DndClass>) -> Vec<Vec<Text>>;
 static FEATS: RwLock<Option<FeatEntries>> = RwLock::new(None);
 static CODEX: RwLock<Option<Codex>> = RwLock::new(None);
 
-/// TODO(merge): feats — `Feat.values()` for the Feats pages.
+/// Set by `client::character_tab` from d20's `Feat::ALL`.
 pub fn set_feat_entries(f: FeatEntries) {
     *FEATS.write().unwrap_or_else(|e| e.into_inner()) = Some(f);
 }

@@ -49,6 +49,8 @@ const PADLOCK: u32 = 0xFFB0_B0B8;
 pub type TabRender = fn(&dyn ClientHost, &mut dyn DrawContext, [f32; 4], [f32; 2], bool) -> Vec<Text>;
 /// A press on an extra tab: panel, mouse, button, attuning.
 pub type TabClick = fn(&dyn ClientHost, [f32; 4], [f32; 2], i32, bool) -> bool;
+/// The mouse wheel over an extra tab (positive is up); true when used.
+pub type TabScroll = fn(f64) -> bool;
 
 #[derive(Clone, Copy)]
 pub struct ExtraTab {
@@ -56,11 +58,12 @@ pub struct ExtraTab {
     pub at_table_only: bool,
     pub render: TabRender,
     pub click: TabClick,
+    pub scroll: Option<TabScroll>,
 }
 
 static EXTRA_TABS: RwLock<Vec<ExtraTab>> = RwLock::new(Vec::new());
 
-/// TODO(merge): abilities — `CharacterSheetPanel` (ability points, feats); magic — `MagicItemsTab`.
+/// Adds a tab after Skills (Character: `client::character_tab`; TODO(merge): magic — `MagicItemsTab`).
 pub fn add_tab(tab: ExtraTab) {
     EXTRA_TABS.write().unwrap_or_else(|e| e.into_inner()).push(tab);
 }
@@ -94,6 +97,15 @@ pub struct SkillTree {
 impl SkillTree {
     pub fn new(attuning: bool) -> Self {
         SkillTree { attuning, tab: Tab::Tree, bestiary_scroll: 0, left: 0.0, top: 0.0, confirming: None }
+    }
+
+    /// Opened on the extra tab labelled `label` (back from the feat picker).
+    pub fn on_tab(attuning: bool, label: &str) -> Self {
+        let mut screen = Self::new(attuning);
+        if let Some(i) = EXTRA_TABS.read().unwrap_or_else(|e| e.into_inner()).iter().position(|t| t.label == label) {
+            screen.tab = Tab::Extra(i);
+        }
+        screen
     }
 
     fn node_pos(&self, node: &SkillNode) -> [f32; 2] {
@@ -670,6 +682,10 @@ impl ModScreen for SkillTree {
     }
 
     fn mouse_scrolled(&mut self, _host: &dyn ClientHost, _mouse: [f32; 2], scroll: [f64; 2]) -> bool {
+        if let Tab::Extra(i) = self.tab {
+            let extra = EXTRA_TABS.read().unwrap_or_else(|e| e.into_inner()).get(i).copied();
+            return extra.and_then(|e| e.scroll).is_some_and(|f| f(scroll[1]));
+        }
         if self.tab != Tab::Bestiary {
             return false;
         }

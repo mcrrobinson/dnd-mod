@@ -7,6 +7,7 @@
 
 pub mod actions;
 pub mod events;
+pub mod feat_command;
 pub mod progress;
 pub mod ranks;
 pub mod tree;

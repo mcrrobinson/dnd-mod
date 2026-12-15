@@ -255,6 +255,64 @@ fn setup(host: &mut dyn ServerHost, entity: EntityRef, player: u128, tag: &str, 
     fx::particles(host, entity, "minecraft:soul", 10, 0.3);
 }
 
+/// A summon from a skill (Skeletal Archers, Army of the Dead, Call of the Wild): spawned at
+/// `angle` 1.5 blocks round the player, holding `weapon`, tracked and steered like the raised dead
+/// for `life` ticks. Fire resistance for its lifetime when `fire_resistant`.
+#[allow(clippy::too_many_arguments)]
+pub fn spawn_servant(
+    host: &mut dyn ServerHost,
+    player: u128,
+    kind: &str,
+    weapon: Option<&str>,
+    angle: f64,
+    life: i32,
+    fire_resistant: bool,
+) -> Option<EntityRef> {
+    let p = host.player(player)?;
+    let level = p.level(host)?;
+    let center = p.entity().position(host)?;
+    let at = [
+        center[0] + angle.cos() * 1.5,
+        center[1],
+        center[2] + angle.sin() * 1.5,
+    ];
+    let entity = level.spawn_mob(host, kind, at, SpawnReason::MobSummoned)?;
+    if let Some(living) = host.living(entity) {
+        if let Some(w) = weapon.and_then(|w| stack(host, w)) {
+            let _ = living.set_equipment(host, EquipmentSlot::MainHand, Some(w));
+        }
+        if fire_resistant {
+            common::add_effect(host, living, "minecraft:fire_resistance", life, 0);
+        }
+    }
+    let tag = owner_tag(player);
+    setup(host, entity, player, &tag, life);
+    Some(entity)
+}
+
+/// The player's summons still tracked.
+pub fn servants_of(player: u128) -> Vec<EntityRef> {
+    summons()
+        .lock()
+        .map(|s| {
+            s.iter()
+                .filter(|s| s.owner == player)
+                .map(|s| s.entity)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// The summoner of a tracked summon.
+pub fn owner_of_servant(entity: EntityRef) -> Option<u128> {
+    summons()
+        .lock()
+        .ok()?
+        .iter()
+        .find(|s| s.entity == entity)
+        .map(|s| s.owner)
+}
+
 fn has_bone_wyvern(host: &mut dyn ServerHost, player: u128) -> bool {
     let entities: Vec<EntityRef> = summons()
         .lock()

@@ -12,7 +12,6 @@ pub mod gates;
 pub mod loot;
 pub mod puzzle;
 pub mod state;
-pub mod traps;
 pub mod ward;
 
 use std::collections::{BTreeMap, HashMap};
@@ -58,6 +57,16 @@ pub fn is_loaded(dim: &str) -> bool {
 
 pub fn get(dim: &str, start_key: i64) -> Option<DungeonState> {
     with_dim(dim, |d| d.map.get(&start_key).cloned())
+}
+
+/// The reset count and current tier of the dungeon with this start key, in whichever dimension knows it
+/// (`world::traps`: a dungeon trap re-arms when its dungeon resets and uses the dungeon's current tier).
+pub fn resets_and_tier(start_key: i64) -> Option<(i32, i32)> {
+    if start_key == 0 {
+        return None;
+    }
+    let all = REGISTRY.lock().unwrap_or_else(|e| e.into_inner());
+    all.values().find_map(|d| d.map.get(&start_key)).map(|s| (s.resets(), s.tier()))
 }
 
 pub fn all(dim: &str) -> Vec<DungeonState> {
@@ -379,7 +388,6 @@ pub fn register(r: &mut dyn mod_api::Registrar) {
     ward::register(r);
     loot::register(r);
     puzzle::register(r);
-    traps::register(r);
 }
 
 pub fn server_tick(host: &mut dyn ServerHost, tick: u64) {

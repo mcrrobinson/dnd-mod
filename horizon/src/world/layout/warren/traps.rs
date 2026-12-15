@@ -1,6 +1,6 @@
-//! Kobold traps (Java `KoboldTrapRigs`): the trigger block and its record, and the covered pit.
-// TODO(merge): d20 — the trap trigger's block entity (Java `TrapTriggerBlockEntity`) belongs to the d20 package;
-// its data is written here with the Java's NBT keys, which that package should read.
+//! Kobold traps (Java `KoboldTrapRigs`): the trigger block and its record, and the covered pit. The record is the
+//! trigger's block entity with the Java's NBT keys (`TrapTriggerBlockEntity.setup`), run by [`crate::world::traps`];
+//! the drow shrine and the ancient hall write theirs here too.
 
 use crate::world::layout::block::{AIR, BlockSpec};
 use crate::world::layout::canvas::{Canvas, Nbt, Pos, add};
@@ -43,6 +43,29 @@ pub struct Trap<'a> {
     pub ladder_facing: Dir,
     pub covering: Covering,
     pub buried: bool,
+    /// Whose trap it is: `dndclasses:kobolds` spares kobolds and their Honored friends.
+    pub faction: Option<&'a str>,
+    /// A drow trap: its darts carry drow poison, and drow walk over it.
+    pub drow_poison: bool,
+}
+
+impl Trap<'static> {
+    /// A trap with only a trigger, of no faction: add its blocks with struct update syntax.
+    pub fn new(kind: TrapKind, tier: i32) -> Trap<'static> {
+        Trap {
+            kind,
+            tier,
+            linked: &[],
+            crumbles: &[],
+            rubble: &[],
+            ladder: None,
+            ladder_facing: Dir::North,
+            covering: Covering::Stone,
+            buried: false,
+            faction: None,
+            drow_poison: false,
+        }
+    }
 }
 
 fn positions(list: &[Pos]) -> Nbt {
@@ -54,7 +77,7 @@ fn as_long([x, y, z]: Pos) -> i64 {
     ((i64::from(x) & 0x3FF_FFFF) << 38) | ((i64::from(z) & 0x3FF_FFFF) << 12) | (i64::from(y) & 0xFFF)
 }
 
-/// `KoboldTrapRigs.setup`: puts down a trap's trigger at `trigger` (world) and records the trap in it, if the
+/// `KoboldTrapRigs.setup` (`TrapTriggerBlockEntity.setup`, start key 0): puts down a trap's trigger at `trigger` (world) and records the trap in it, if the
 /// trigger is in this chunk. The trap's other blocks are placed by the caller.
 pub fn setup(c: &mut dyn Canvas, trigger: Pos, trap: &Trap) {
     if !c.contains(trigger) {
@@ -69,8 +92,13 @@ pub fn setup(c: &mut dyn Canvas, trigger: Pos, trap: &Trap) {
         .with("Armed", Nbt::Byte(1))
         .with("Disarmed", Nbt::Byte(0))
         .with("Linked", positions(trap.linked))
-        .with("Crumbles", positions(trap.crumbles))
-        .with("Faction", Nbt::str("dndclasses:kobolds"));
+        .with("Crumbles", positions(trap.crumbles));
+    if let Some(faction) = trap.faction {
+        nbt.put("Faction", Nbt::str(faction));
+    }
+    if trap.drow_poison {
+        nbt.put("DrowPoison", Nbt::Byte(1));
+    }
     if let Some(ladder) = trap.ladder {
         nbt.put("Ladder", Nbt::Long(as_long(ladder)));
         nbt.put("LadderFacing", Nbt::str(trap.ladder_facing.name()));

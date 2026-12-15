@@ -26,7 +26,7 @@ pub mod tavern;
 pub mod world;
 
 use mod_api::{
-    self, AddServerReloadListenersEvent, AnvilUpdateEvent, ArrowLooseEvent, AttackEntityEvent, BlocksEvent, BreakBlockEvent, BrewingStartEvent, ClientHost, ClientTickPostEvent, ComputeFovModifierEvent, ContainerClickEvent, ContainerOpenedEvent, CriticalHitEvent, EnchantmentLevelSetEvent, EntityInteractEvent, EntityShootBowEvent, Flow, FoodLevelChangedEvent, GetEnchantmentLevelEvent, GuiLayerDrawEvent, HearsProjectileImpactsEvent, Hooks, Host, HostSide, InteractionResult, ItemAttributeModifierEvent, ItemCraftedEvent, ItemPickedUpEvent, ItemTooltipEvent, ItemTossEvent, LeftClickBlockEvent, LevelRandomHost, LevelTickPostEvent, LivingChangeTargetEvent, LivingDeathEvent, LivingDeathPostEvent, LivingDropsEvent, LivingEntityUseItemFinishEvent, LivingEntityUseItemStartEvent, LivingGetProjectileEvent, LivingHealEvent, LivingIncomingDamageEvent, LivingVisibilityEvent, LoopContext, LootFunctionEvent, LootTableLoadEvent, MobDiedEvent, MobEffectAddedDetailEvent, MobEffectApplicableEvent, ModifyDefaultComponentsEvent, PickupXpEvent, PlayerChangedDimensionEvent, PlayerCloneEvent, PlayerContainerCloseEvent, PlayerDestroyedBlockEvent, PlayerDiedEvent, PlayerLoggedInEvent, PlayerLoggedOutEvent, PlayerRespawnedEvent, PlayerTickPostEvent, PotionBrewPostEvent, PotionBrewPreEvent, ProjectileImpactEvent, RegisterCommandsEvent, RegisterGuiLayersEvent, Registrar, RegistrationContext, RenderFogEvent, RightClickBlockEvent, RightClickEmptyEvent, RightClickItemEvent, RunModCommandEvent, ScreenCharTypedPreEvent, ScreenClosingEvent, ScreenKeyPressedPreEvent, ScreenMouseButtonPressedPreEvent, ScreenMouseButtonReleasedPreEvent, ScreenMouseScrolledPreEvent, ScreenRenderPostEvent, ServerHost, ServerStoppedEvent, ServerStoppingEvent, ServerTickEvent, ServerTickPhase, SleepFinishedTimeEvent,
+    self, AddServerReloadListenersEvent, AnvilUpdateEvent, ArrowLooseEvent, AttackEntityEvent, BlocksEvent, BreakBlockEvent, BrewingStartEvent, ClientHost, ClientTickPostEvent, ComputeFovModifierEvent, ContainerClickEvent, ContainerOpenedEvent, CustomClickActionEvent, CriticalHitEvent, EnchantmentLevelSetEvent, EntityInteractEvent, EntityShootBowEvent, Flow, FoodLevelChangedEvent, GetEnchantmentLevelEvent, GuiLayerDrawEvent, HearsProjectileImpactsEvent, Hooks, Host, HostSide, InteractionResult, ItemAttributeModifierEvent, ItemCraftedEvent, ItemPickedUpEvent, ItemTooltipEvent, ItemTossEvent, LeftClickBlockEvent, LevelRandomHost, LevelTickPostEvent, LivingChangeTargetEvent, LivingDeathEvent, LivingDeathPostEvent, LivingDropsEvent, LivingEntityUseItemFinishEvent, LivingEntityUseItemStartEvent, LivingGetProjectileEvent, LivingHealEvent, LivingIncomingDamageEvent, LivingVisibilityEvent, LoopContext, LootFunctionEvent, LootTableLoadEvent, MobDiedEvent, MobEffectAddedDetailEvent, MobEffectApplicableEvent, ModifyDefaultComponentsEvent, PickupXpEvent, PlayerChangedDimensionEvent, PlayerCloneEvent, PlayerContainerCloseEvent, PlayerDestroyedBlockEvent, PlayerDiedEvent, PlayerLoggedInEvent, PlayerLoggedOutEvent, PlayerRespawnedEvent, PlayerTickPostEvent, PotionBrewPostEvent, PotionBrewPreEvent, ProjectileImpactEvent, RegisterCommandsEvent, RegisterGuiLayersEvent, Registrar, RegistrationContext, RenderFogEvent, RightClickBlockEvent, RightClickEmptyEvent, RightClickItemEvent, RunModCommandEvent, ScreenCharTypedPreEvent, ScreenClosingEvent, ScreenKeyPressedPreEvent, ScreenMouseButtonPressedPreEvent, ScreenMouseButtonReleasedPreEvent, ScreenMouseScrolledPreEvent, ScreenRenderPostEvent, ServerHost, ServerStoppedEvent, ServerStoppingEvent, ServerTickEvent, ServerTickPhase, SleepFinishedTimeEvent,
 };
 
 #[derive(Default)]
@@ -83,6 +83,7 @@ impl Hooks for DndMod {
     fn register_commands(&self, _host: &mut dyn ServerHost, event: &mut RegisterCommandsEvent<'_>) {
         quest::hooks::register_commands(event.commands);
         magic::commands::register_commands(event.commands);
+        world::commands::register_commands(event.commands);
         d20::register_commands(event.commands);
         systems::commands::register_commands(event.commands);
     }
@@ -104,6 +105,9 @@ impl Hooks for DndMod {
                 Flow::Continue
             }
         } {
+            return Flow::Cancel;
+        }
+        if let Flow::Cancel = { world::commands::run(host, event.source, event.command) } {
             return Flow::Cancel;
         }
         Flow::Continue
@@ -147,7 +151,13 @@ impl Hooks for DndMod {
             enchantments::returning::server_tick_end(host);
             magic::attunement::server_tick_end(host);
             magic::wondrous::vorpal::server_tick_end(host);
+            magic::wondrous::holding::server_tick_end(host);
+            magic::wondrous::passages::server_tick_end(host);
+            magic::wondrous::deck::server_tick_end(host);
             blocks::server_tick_end(host);
+            world::underdark::travel::server_tick(host);
+            world::underdark::maps::server_tick(host, event.context.tick.get());
+            world::traps::server_tick(host, event.context.tick.get());
         }
         d20::server_tick(host);
         obstacles::server_tick(host);
@@ -159,6 +169,7 @@ impl Hooks for DndMod {
     fn level_tick_post(&self, host: HostSide, event: &mut LevelTickPostEvent) {
         if let HostSide::Server(host) = host {
             quest::hooks::level_tick_post(host, event.level);
+            classes::effect_modifiers::level_tick(host, event.level);
         }
     }
 
@@ -166,6 +177,7 @@ impl Hooks for DndMod {
         quest::hooks::server_stopped();
         entities::server_stopped();
         d20::server_stopped();
+        classes::effect_modifiers::server_stopped();
         obstacles::server_stopped();
         systems::server_stopped();
     }
@@ -176,9 +188,12 @@ impl Hooks for DndMod {
 
     fn living_entity_use_item_finish(
         &self,
-        host: HostSide,
+        mut host: HostSide,
         event: &mut LivingEntityUseItemFinishEvent<'_>,
     ) {
+        if let (HostSide::Server(h), Some(entity)) = (&mut host, event.entity) {
+            classes::skills::item_used(*h, entity, event.stack);
+        }
         tavern::ale::on_finish(host, event);
     }
 
@@ -253,6 +268,18 @@ impl Hooks for DndMod {
         entities::register_entity_renderers(event);
     }
 
+    fn render_level_stage(&self, _host: &dyn ClientHost, event: &mut mod_api::RenderLevelStageEvent<'_>) {
+        classes::wizard::render_level_stage(event);
+    }
+
+    fn register_particle_providers(
+        &self,
+        _context: &mod_api::RegistrationContext,
+        event: &mut mod_api::RegisterParticleProvidersEvent<'_>,
+    ) {
+        classes::particles::register_providers(event);
+    }
+
     fn entity_join_level(
         &self,
         host: &mut dyn ServerHost,
@@ -271,6 +298,7 @@ impl Hooks for DndMod {
         } {
             return Flow::Cancel;
         }
+        classes::effect_modifiers::entity_joined(host, event.entity);
         Flow::Continue
     }
 
@@ -349,6 +377,12 @@ impl Hooks for DndMod {
     }
 
     fn living_death(&self, host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>) -> Flow {
+        // The Deck's Fates comes before the Downed rules and the locket.
+        if let Some(p) = host.entity(event.entity).and_then(|e| e.known_uuid(host)).and_then(|u| host.player(u))
+            && magic::wondrous::deck::fates(host, p, event.source.damage_type)
+        {
+            return Flow::Cancel;
+        }
         if let Flow::Cancel = {
         if let Flow::Cancel = {
         if let Flow::Cancel = {
@@ -438,6 +472,8 @@ impl Hooks for DndMod {
         } {
             return Flow::Cancel;
         }
+        // After the d20 attack roll: the Vorpal Sword reads its natural.
+        items::combat::after_attack_roll(host, event);
         Flow::Continue
     }
 
@@ -572,6 +608,11 @@ impl Hooks for DndMod {
     }
 
     fn anvil_update(&self, host: HostSide, event: &mut AnvilUpdateEvent<'_>) -> Flow {
+        let read: &dyn mod_api::Host = match &host {
+            HostSide::Server(h) => &**h,
+            HostSide::Client(h) => &**h,
+        };
+        magic::corrosion::anvil_update(read, event.update);
         classes::anvil_update(host, event);
         Flow::Continue
     }
@@ -585,20 +626,22 @@ impl Hooks for DndMod {
         host: &mut dyn ServerHost,
         event: &mut ProjectileImpactEvent<'_>,
     ) -> Flow {
-        if let Flow::Cancel = {
-            classes::alchemist::on_projectile_impact(host, event.projectile, event.at);
-            Flow::Continue
-        } {
+        // Danger Sense / Entropic Ward, then the Alchemist's and skills' flask impacts.
+        if let Flow::Cancel = classes::projectile_impact(host, event) {
             return Flow::Cancel;
         }
         if let Flow::Cancel = { enchantments::returning::projectile_impact(host, event) } {
             return Flow::Cancel;
         }
+        if event.entity.is_none() {
+            world::traps::projectile_impact(host, event.dimension, event.projectile, event.block);
+        }
         Flow::Continue
     }
 
     fn item_crafted(&self, host: &mut dyn ServerHost, event: &mut ItemCraftedEvent<'_>) {
-        classes::artificer::on_item_crafted(host, event.player);
+        classes::artificer::on_item_crafted(host, event.player, event.stack);
+        races::passives::tinker(host, event.player, event.stack);
     }
 
     fn render_fog(&self, _host: &dyn ClientHost, event: &mut RenderFogEvent<'_>) {
@@ -610,7 +653,32 @@ impl Hooks for DndMod {
     }
 
     fn critical_hit(&self, host: &mut dyn ServerHost, event: &mut CriticalHitEvent<'_>) {
-        races::critical_hit(host, event.critical, &mut event.damage_multiplier);
+        classes::skills::critical_hit(host, event.critical, &mut event.damage_multiplier);
+    }
+
+    fn living_shield_block(
+        &self,
+        _level: &mut dyn LevelRandomHost,
+        event: &mut mod_api::LivingShieldBlockEvent<'_>,
+    ) {
+        classes::skills::shield_block(event.entity, event.source, event.block.blocked);
+    }
+
+    fn player_break_speed(
+        &self,
+        host: HostSide,
+        event: &mut mod_api::PlayerBreakSpeedEvent,
+    ) -> Flow {
+        races::passives::stonecunning(host, event.player, event.pos, &mut event.new_speed);
+        Flow::Continue
+    }
+
+    fn render_player_post(&self, host: &dyn ClientHost, event: &mut mod_api::RenderPlayerPostEvent<'_>) {
+        races::features::render_player(host, event.player.id, event.parts, event.draw);
+    }
+
+    fn entity_outline(&self, host: &dyn ClientHost, event: &mut mod_api::EntityOutlineEvent<'_>) {
+        races::passives::keen_senses(host, event.entity_id, event.kind, event.outline);
     }
 
     fn right_click_empty(&self, host: &mut dyn ClientHost, event: &mut RightClickEmptyEvent) {
@@ -669,10 +737,12 @@ impl Hooks for DndMod {
 
     fn item_attribute_modifier(&self, event: &mut ItemAttributeModifierEvent<'_>) {
         magic::gear::item_attribute_modifier(event.stack, event.modifiers);
+        magic::corrosion::item_attribute_modifier(event.stack, event.modifiers);
     }
 
     fn item_tooltip(&self, host: &dyn ClientHost, event: &mut ItemTooltipEvent<'_>) {
         magic::names::item_tooltip(host, event.player, event.stack, event.lines);
+        magic::corrosion::item_tooltip(host, event.stack, event.lines);
     }
 
     fn modify_default_components(
@@ -708,7 +778,12 @@ impl Hooks for DndMod {
         items::potions::potion_brew_post(host, event);
     }
 
+    fn custom_click_action(&self, host: &mut dyn ServerHost, event: &mut CustomClickActionEvent<'_>) -> Flow {
+        magic::wondrous::sending::custom_click_action(host, event)
+    }
+
     fn loot_function(&self, event: &mut LootFunctionEvent<'_>) {
+        magic::wondrous::sending::loot_function(event.kind, event.stack);
         magic::loot::loot_function(event.kind, event.data, event.stack);
     }
 
@@ -746,6 +821,7 @@ impl Hooks for DndMod {
 
     fn mob_effect_added_detail(&self, host: &mut dyn ServerHost, event: &mut MobEffectAddedDetailEvent<'_>) {
         d20::mob_effect_added(host, event);
+        classes::effect_modifiers::effect_added(host, event.effect, event.entity);
     }
 
     fn player_respawned(&self, host: &mut dyn ServerHost, event: &mut PlayerRespawnedEvent<'_>) {
@@ -764,6 +840,7 @@ impl Hooks for DndMod {
         } {
             return Flow::Cancel;
         }
+        classes::skills::block_broken(host, event.pos, event.state);
         Flow::Continue
     }
 
@@ -774,7 +851,7 @@ impl Hooks for DndMod {
             HostSide::Server(host) => {
                 let c = event.click;
                 let main = matches!(c.hand, mod_api::Hand::Main);
-                cancel_if(d20::use_block(host, c.player, c.pos, main, c.stack.is_some()) || obstacles::on_use(host, c.player, c.pos, c.hit.face, main, c.stack) || dungeon::traps::on_use(host, c.player, c.pos, main, c.stack.is_some()))
+                cancel_if(d20::use_block(host, c.player, c.pos, main, c.stack.is_some()) || obstacles::on_use(host, c.player, c.pos, c.hit.face, main, c.stack))
             }
             HostSide::Client(_) => Flow::Continue,
         }
@@ -854,6 +931,19 @@ impl Hooks for DndMod {
 
     fn screen_closing(&self, host: &dyn ClientHost, event: &mut ScreenClosingEvent<'_>) {
         client::screens::closing(host, event.screen);
+    }
+
+    fn mob_spawn_placement_check(
+        &self,
+        host: &dyn Host,
+        event: &mut mod_api::MobSpawnPlacementCheckEvent<'_>,
+    ) {
+        world::spawns::placement_check(host, event);
+    }
+
+    fn potential_spawns(&self, _host: &dyn Host, event: &mut mod_api::PotentialSpawnsEvent<'_>) -> Flow {
+        world::spawns::potential_spawns(event);
+        Flow::Continue
     }
 }
 

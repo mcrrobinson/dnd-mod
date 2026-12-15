@@ -61,6 +61,32 @@ pub fn attack_entity(host: &mut dyn ServerHost, event: &AttackEntityEvent<'_>) -
     true
 }
 
+/// Runs after the d20 attack roll (Java `modifyDealtDamage` for the Vorpal Sword): a natural 20 that
+/// wasn't a Moon wish beheads or bites, and the extra dice join this blow's bonus.
+pub fn after_attack_roll(host: &mut dyn ServerHost, event: &AttackEntityEvent<'_>) {
+    let Some(player) = host.players().acting_player() else { return };
+    let (Ok(target_id), me) = (u32::try_from(event.entity), player.entity().id()) else { return };
+    if crate::d20::attacks::natural_of(me, target_id) != 20
+        || crate::d20::dice::wished_this_tick(host, crate::d20::Creature::player(player))
+    {
+        return;
+    }
+    let Some(target) = host.entity(target_id) else { return };
+    if !host.living(target).and_then(|l| l.alive(host)).unwrap_or(false) {
+        return;
+    }
+    let extra = crate::magic::wondrous::vorpal::natural_twenty(host, player, target);
+    if extra <= 0.0 {
+        return;
+    }
+    if let Ok(mut state) = STATE.lock() {
+        let blow = state.blows.entry(me as i32).or_insert(Blow { target: event.entity, multiplier: 1.0, bonus: 0.0 });
+        if blow.target == event.entity {
+            blow.bonus += extra;
+        }
+    }
+}
+
 pub fn living_incoming_damage(event: &mut LivingIncomingDamageEvent<'_>) -> Flow {
     let damage_type = event.source.damage_type;
     if let Some(victim) = gear::get(event.entity) {

@@ -176,6 +176,19 @@ pub fn activate(host: &mut dyn ServerHost, player: u128, rank: u8) -> bool {
     true
 }
 
+/// Conquering Presence: Frightened (their blows land at half strength) for 3 seconds.
+pub const CONQUERING_FRIGHT_TICKS: i32 = 3 * 20;
+
+fn frighten(host: &mut dyn ServerHost, me: EntityRef, mob: EntityRef) {
+    let target = crate::d20::Creature::of(host, mob);
+    if target.alive(host) {
+        let _ = crate::d20::conditions::of(target, crate::d20::conditions::Condition::Frightened)
+            .source(host, Some(me))
+            .ticks(CONQUERING_FRIGHT_TICKS)
+            .apply(host);
+    }
+}
+
 fn hurt(host: &mut dyn ServerHost, me: EntityRef, mob: LivingRef, mut amount: f32) {
     if common::is_undead(host, mob.entity()) {
         amount *= JUDGMENT_UNDEAD_MULTIPLIER;
@@ -236,8 +249,9 @@ fn strike(
     hurt(host, me, target, damage);
     t.set_remaining_fire_ticks(host, JUDGMENT_FIRE_TICKS);
     let conquering = common::has_subclass(host, player, CONQUEST);
-    // TODO(merge): d20 — Conquering Presence frightens (`Conditions.of(mob, FRIGHTENED)`, 3 s).
-    let _ = conquering;
+    if conquering && common::is_monster(host, t) {
+        frighten(host, me, t);
+    }
 
     for mob in common::living_within(host, t, at, radius) {
         if !common::is_alive(host, mob)
@@ -248,6 +262,9 @@ fn strike(
         }
         hit.push(mob);
         hurt(host, me, mob, damage * SHOCKWAVE_SHARE);
+        if conquering {
+            frighten(host, me, mob.entity());
+        }
         if common::is_undead(host, mob.entity()) {
             mob.entity()
                 .set_remaining_fire_ticks(host, JUDGMENT_FIRE_TICKS);

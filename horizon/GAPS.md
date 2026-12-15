@@ -487,6 +487,7 @@ What the converted resources and JSON declarations can't express yet. The per-id
 
 | Gap | Java | Port meanwhile |
 |-|-|-|
+| Particle providers get no level, light or collision | `DragonFlameParticle`, `SpeechBubbleParticle` (full bright, collides; bubble always shown) | `classes::particles` providers port motion, size and colour; puffs pass through blocks and are lit normally; the bubble obeys the normal particle distance |
 | No potion source on effects (`mob_effect_added_detail` is command/plugin/unknown) | `PotionImmunity` (Fighter beneficial, Paladin/Artificer all from splash, lingering, tipped arrows) | Drinking is refused (`living_entity_use_item_start`); thrown potions still apply |
 | No way to stop natural regeneration or set exhaustion for one player | `HungerManagerMixin` (Rogue) | Food decreases are cancelled (`food_level_changed`); Rogues still regenerate naturally |
 | Damage hook host can't query tags | `DamageTypeTags.IS_FIRE` etc. in damage mixins | Tag members read from the registry on the server tick and cached (`common::load_damage_tags`) |
@@ -506,6 +507,20 @@ What the converted resources and JSON declarations can't express yet. The per-id
 | `minecraft:scale` is uniform | `PlayerDimensionsMixin`, `PlayerEntityRendererMixin` (Dwarf/Dragonborn full-width hitbox, Half-Orc wider model) | Race scale via `minecraft:scale` only |
 | Particles can't skip one player | Warlock fire breath (own client draws its flames) | Flames sent to everyone |
 | Bow FOV event already includes the vanilla bow change | `RangerBowZoomMixin` (drops it during Arrow Storm) | Ranger zoom off during Arrow Storm; vanilla bow FOV stays |
+| No arrow spawn (only thrown item projectiles) | Ranger Volley, Rain of Arrows | Each Volley arrow is a ray hurting the first thing hit (6-10 arrow damage); Rain hurts what stands under each falling point (4 damage), with crit streaks |
+| No fireball spawn | Wizard Meteor Swarm (`Meteor extends FireballEntity`) | Each meteor is a flame streak down to the first block below and a power-1.5 explosion there |
+| No `takeKnockback` | Ground Slam, Thunderwave, Judgment shockwave, Open Hand | A push away of the same strength |
+| Damage hooks can't read mobs' effects, fire or targets | Hunter's Mark, Hellfire, Spell Mastery, Colossus Slayer, Assassin, Blood Moon lifesteal, Purity of Spirit | `skills::MobInfo` cache of mobs within 32 blocks of players, refreshed every 10 ticks and on each melee swing; undead/hostile from the registry by entity type |
+| Hit side effects need a server host | Poisoned Blades, Crimson Rite, Hunter's Mark glow, Sacred Weapon fire, Riposte, Thorned Plating, Combat Superiority | Queued as `skills::Post` work, done at the end of the same server tick |
+| No potion effect application hook | Alchemist Potent Brews (+50% duration), Transmuter's stronger Instant Health | Not done |
+| No `getPrimeAdversary` | Necromancer XP and Grim Harvest for wither deaths with no killer | Only kills by the Necromancer count |
+| No tameable `setOwner` / golem `setPlayerCreated` | Druid Call of the Wild wolves, Artificer Iron Defender | Wolves tamed and steered like Necromancer summons; the golem keeps its own targeting, discarded after 30 s |
+| No explosion-exposure hook per entity | Evocation's Sculpt Spells (party and pets spared) | Not done |
+| Player morphs | Druid Hardy Form, Primal Strike, form kill XP | Never transformed, so they don't apply |
+| No block flammability query (`FireBlock` ignite odds) | Ember Breath Weapon (`Material.isBurnable`) | A list of burnable block tags and ids (`breath::BURNABLE_TAGS`) |
+| Level rays only have `ClipFluid::None` | Ember Breath Weapon rays (`FluidHandling.ANY`) | Rays pass through water and lava to the block behind |
+| No sprite name for a player's skin | Elf ears drawn from the skin's head pixels (`RaceFeatures`) | Ears drawn from the race features texture in a skin tone |
+| No block-tick scheduling | Frost Breath Weapon frosted ice (melt tick in 60-120 ticks) | The ice melts on its random ticks only |
 ## campaign
 
 - **World SavedData** (Java `QuestManager extends PersistentState`, `dndclasses_quests`): no world-wide saved data.
@@ -553,8 +568,6 @@ What the converted resources and JSON declarations can't express yet. The per-id
 - **Heightmap** (`/dungeon cutaway`): no heightmap read, so the cut goes to the top of the dungeon's bounds.
 - **Game rules** (Java `doMobLoot` check before elite loot): not readable; elite loot always drops.
 - **Angerable mobs** (Java `Angerable.setAngryAt` when rousing an encounter): no API; `Mob::set_target` only.
-- **d20 checks**: trap saves, rune studying and obstacle rolls use the `entities::stubs::d20` stand-ins
-  (`TODO(merge): systems`).
 
 ### dialogue and journal
 
@@ -612,7 +625,16 @@ What the converted resources and JSON declarations can't express yet. The per-id
 - **Structure search radius capped at 100 chunks.** Red Dragon Scale Mail's Dragon Sense searches 1600 blocks, not 3000.
 - **No block-state particles** in `ParticleOptions::simple`: the Vorpal Sword's redstone burst is skipped.
 - **Decanter pours without the bucket logic.** No bucket-emptying call: it places a water source on a replaceable spot (no waterlogging, no Nether evaporation).
-- **Container and screen items.** Bag of Holding, Portable Hole (with its pocket dimension and passages), the Larder Shelf and the Attunement Table's Items tab need menu/screen APIs the port doesn't use yet; Deck of Many Things needs its avatar entity (entities package). Not ported.
+- **Portable Hole contents live in the cloth.** Java kept them in a pocket dimension keyed by the hole; there is no dimension API for a per-item pocket, so the 54 slots are the cloth's own `minecraft:container` (blockless mod menu over the held stack). Dropping the cloth drops access to them with it (as Java), but they survive `/kill` of the dimension and can be duplicated with creative pick-block like any container item.
+- **Mod menu slot rules can't message.** The bag/hole refuse their own kind silently; Java told the player why. No title packet either, so the Tear's warning is chat, not a title.
+- **No `Item.canRepair` hook.** Corrosion is cleared in `anvil_update` when a non-book repair lowers damage; grindstone repairs don't clear it.
+- **Sending Stones message entry.** The dialog's text input has no length or word callback while typing, so the 25-word / 256-char cap is enforced on send; chat filtering (`TextFilter`) isn't applied.
+- **Deck: Vizier's structure search** is capped like Dragon Sense (100 chunks).
+- **Astral Rift (bag in hole):** passages laid by a hole that's inside a bag aren't closed by the rift (they time out after 300 ticks).
+- **`can_survive` has no face-sturdiness query.** `LevelHost` lacks `isSideSolidFullSquare`/`sideCoversSmallSquare`, so the scale piles, Fulgurite Spike and Kobold Egg Clutch treat "not air, fluid or a tagged non-solid (replaceable, leaves, flowers, saplings, slabs, fences)" as solid ground (`blocks/lair.rs`).
+- **Locket and huge hits.** `living_death` doesn't carry the hit's amount, so the Phylactery Locket only skips Downed-bypassing damage types, not Java's `amount >= Float.MAX/2` (`/kill`-sized) hits.
+- **Magic Items tab has no scroll hook.** Extra skill-tree tabs get no mouse-wheel event, so the carried-items list pages with `<`/`>` instead of scrolling. The client polls the server for its snapshot every 10 frames while the tab is drawn (Java pushed it on change).
+- **Immovable Rod collision vs entities.** No shape-vs-entity test before placing the rod block (Java refused spots an entity stood in).
 ## world
 
 | Gap | Java | Port meanwhile |
@@ -637,6 +659,17 @@ What the converted resources and JSON declarations can't express yet. The per-id
 | No placement-modifier route | `dndclasses:away_from_duergar_holds` keeps Grey Reaches dripstone out of holds | not ported: the placed features need the modifier dropped from their JSON |
 | No hook into vanilla structure pieces | `DesertTempleGenerator` mixin runs the gorgon decoration | gorgon decoration only in the mod's own temple (`layout/temple/gorgon.rs`) |
 | `structures_at` reports no start box, start chunk or pieces | `RacialHomes.homeAt` headroom, `Visit.id`, `inHearth`/`pieceAt`; `KoboldWarren.contains`/`refuge` | `homes::home_at` asks once per block of headroom; hearth and piece lookups unanswered (`world/homes.rs`, `layout/warren/mod.rs`) |
+| No runtime read of a structure start's pieces | `/dndhome pieces`, `visit <structure> <piece>`, the per-structure spot teleports, censuses and `templeplace`; `UnderdarkRifts.nearbyPiece` (rift landing arrival, chasm ledge) | dropped from `/dndhome` (`world/commands.rs`); the rift trips find the start with `find_nearest_structure` and rebuild the spot from the layout's rules (`underdark/travel.rs`) |
+| Level block reads see loaded chunks only; no synchronous chunk load | `UnderdarkTravel` reads the target column straight away (`getChunk` generates it) | trips request the chunks round the target and finish a few ticks later in `server_tick` (`underdark/travel.rs`) |
+| No hook into `MapItem.update` (`updateColors`, `fillExplorationMap`) | `FilledMapMixin`: Underdark maps draw the cave floor at the holder's level, explorer maps sample biomes at y -180 with Darklake outlines | the mod locks unlocked Underdark maps held in the Underdark and draws them itself (`underdark/maps.rs`); explorer maps start blank, with no target marker (no server-side decorations) |
+| No title call on a player | rift arrival title and subtitle (`TitleS2CPacket`) | `/title` run as the console (`underdark/travel.rs`) |
+| No `canUsePortals` or `hurtTime` read | the veil ignores portal-proof mobs; an anchor pull breaks when the player is hurt | every living mob falls through; a rise in `invulnerable_time` stands in for `hurtTime` |
+| No hook into vanilla Nether fortress pieces | `NetherFortressStartMixin`: Goblin Warlord at the bridge crossing and a nether-brick cache vault with fire-curtain obstacles | not ported; goblin warriors join the fortress spawn list through `potential_spawns` (`world/spawns.rs`) |
+| Spawn predicates can't read a start's pieces or data | lair dragons (`LairRespawns`), orc/exile camp centres | `structures_at` in_piece / in_box approximations (`world/spawns.rs`) |
+| `BlockEntityTickEvent` names no level, and the block entity can't be read or written during its own tick | `TrapTriggerBlockEntity.tick` reads and saves its fields in place | the tick notes the position; the trap runs at the end of the server tick, finding its level by the trigger block and saving with `replace_data` (`world/traps.rs`) |
+| No `setDestroyedOnLanding` for a spawned falling block | rockfall rocks vanish on landing, the rubble is set separately | the rocks fall as one-layer rubble that lands as a block (`world/traps.rs`) |
+| `PieceContext` can't read block entities, hardness, material or face shapes | `Withering` skips blocks with a block entity, unbreakable ones, judges debris by `Material.STONE` and support by `isSideSolidFullSquare`; it empties containers in place | name tests (`layout/withering.rs`); containers are written empty as desolate pieces place them (`desolation::strip_contents`, `glue/canvas.rs` `Desolate`) |
+| No configured-feature placement from a structure piece | an overgrown settlement grows oak and birch trees inside (`Withering.trees`) | none planted |
 ## d20 (horizon/d20)
 
 | Gap | Java | Port meanwhile |

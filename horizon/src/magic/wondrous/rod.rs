@@ -108,9 +108,11 @@ impl ItemPart for Rod {
         let in_height = level.height(host).is_some_and(|(min, h)| pos[1] >= min && pos[1] < min + h);
         let original = level.block_state(host, pos);
         let rod_state = host.block_state_id(ROD);
-        // TODO(merge): systems — Java also refuses `ObstacleInteractions.isProtected` spots, and checks
-        // the rod's collision shape against entities.
-        let allowed = replaceable(host, pos) && in_height && player.may_interact(host, pos).unwrap_or(false);
+        // TODO(horizon-api): Java also checks the rod's collision shape against entities.
+        let allowed = replaceable(host, pos)
+            && in_height
+            && player.may_interact(host, pos).unwrap_or(false)
+            && !crate::obstacles::interactions::is_protected(host, crate::obstacles::At { level, pos });
         let (Some(original), Some(rod_state), true) = (original, rod_state, allowed) else {
             gray(host, player, "item.dndclasses.immovable_rod.blocked");
             return Some(InteractionResult::Fail);

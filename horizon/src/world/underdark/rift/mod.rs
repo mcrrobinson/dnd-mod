@@ -12,9 +12,11 @@ pub mod sinkhole;
 use crate::world::layout::canvas::Pos;
 use crate::world::layout::dir::Dir;
 use crate::world::layout::site::{Cell, Heightmap, Site};
-use crate::world::layout::spread::{self, RandomSpread, SpreadType};
+use crate::world::layout::spread::{self, RandomSpread};
 use crate::world::layout::{PieceData, Piece, Start, StructureDef};
 use std::sync::Arc;
+pub use crate::world::layout::spread::RIFTS;
+use crate::world::layout::spread::{BEHOLDER_LAIRS, COGSDEEPS, DRAGON_TEMPLES, DWARVEN_FORTRESSES, ORC_STRONGHOLDS};
 
 pub use crate::world::underdark::piece::noise;
 
@@ -30,37 +32,6 @@ pub const CLEARANCE: i32 = 6;
 /// The sinkhole has to come up at least this high, so there's rock between it and the chasm's roof.
 const MIN_SURFACE: i32 = CEILING + 12;
 
-/// `dndclasses:underdark_rifts` and `dndclasses:rift_landings` (the same placement).
-pub const RIFTS: RandomSpread = RandomSpread {
-    spacing: 28,
-    separation: 10,
-    salt: 731_900_412,
-    spread: SpreadType::Linear,
-    exclusion: None,
-};
-
-const fn linear(spacing: i32, separation: i32, salt: i32) -> RandomSpread {
-    RandomSpread {
-        spacing,
-        separation,
-        salt,
-        spread: SpreadType::Linear,
-        exclusion: None,
-    }
-}
-
-/// The sets a rift keeps [`CLEARANCE`] chunks from, restated from their JSON.
-const BEHOLDER_LAIRS: RandomSpread = linear(40, 16, 593_017_264);
-const DWARVEN_FORTRESSES: RandomSpread = linear(16, 6, 1_630_284_471);
-const DRAGON_TEMPLES: RandomSpread = linear(20, 7, 1_907_316_423);
-const ORC_STRONGHOLDS: RandomSpread = linear(28, 10, 1_736_250_913);
-const COGSDEEPS: RandomSpread = RandomSpread {
-    spacing: 28,
-    separation: 10,
-    salt: 1_593_827_461,
-    spread: SpreadType::Linear,
-    exclusion: Some((&spread::VILLAGES, 5)),
-};
 const AVOID: [&RandomSpread; 7] = [
     &BEHOLDER_LAIRS,
     &spread::HOBBIT_VILLAGES,

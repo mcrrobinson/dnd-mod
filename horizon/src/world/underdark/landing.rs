@@ -5,8 +5,7 @@
 //! [`PREFERRED`], trying the column, then rings out to [`SEARCH_RADIUS`]; a cramped floor is the fallback.
 //! With no floor it carves a 5x5x3 pocket at [`CARVE_Y`] with a deepslate-tile floor, a lantern and a
 //! three-block Rift Anchor, sealing any fluid round it.
-// TODO(port): the `/underdark go|back` command and the trip itself (UnderdarkTravel: return spot, teleport,
-// AFTER_TRAVEL) need the Underdark's chunks loaded before these reads; not wired yet.
+//! The trip itself (`/underdark go|back`, the rifts) is in [`super::travel`].
 
 use crate::world::layout::block::{AIR, BlockSpec};
 use crate::world::layout::canvas::Pos;
@@ -28,7 +27,59 @@ pub trait LandingWorld {
     fn is_fluid(&mut self, pos: Pos) -> bool;
     /// A full solid block (Java `isSolidBlock`), its id.
     fn solid(&mut self, pos: Pos) -> Option<String>;
+    /// The block's id, whatever it is.
+    fn name(&mut self, pos: Pos) -> Option<String>;
     fn set(&mut self, pos: Pos, state: BlockSpec);
+}
+
+/// How far round a found floor [`ensure_anchor_near`] looks for a Rift Anchor (Java `ANCHOR_SEARCH`).
+pub const ANCHOR_SEARCH: i32 = 12;
+
+/// Puts a Rift Anchor (up to three blocks tall) beside `feet` unless one stands within [`ANCHOR_SEARCH`]
+/// blocks across and 4 up or down, so whoever landed there can get back up (Java
+/// `UnderdarkRifts.ensureAnchorNear`).
+pub fn ensure_anchor_near(w: &mut dyn LandingWorld, feet: Pos) {
+    for dx in -ANCHOR_SEARCH..=ANCHOR_SEARCH {
+        for dy in -4..=4 {
+            for dz in -ANCHOR_SEARCH..=ANCHOR_SEARCH {
+                if w.name([feet[0] + dx, feet[1] + dy, feet[2] + dz])
+                    .as_deref()
+                    == Some(RIFT_ANCHOR)
+                {
+                    return;
+                }
+            }
+        }
+    }
+    let mut base = None;
+    'rings: for r in 1i32..=2 {
+        for dx in -r..=r {
+            for dz in -r..=r {
+                if dx.abs().max(dz.abs()) != r {
+                    continue;
+                }
+                let pos = [feet[0] + dx, feet[1], feet[2] + dz];
+                if w.is_air(pos)
+                    && w.is_air([pos[0], pos[1] + 1, pos[2]])
+                    && w.solid([pos[0], pos[1] - 1, pos[2]]).is_some()
+                {
+                    base = Some(pos);
+                    break 'rings;
+                }
+            }
+        }
+    }
+    let base = base.unwrap_or([feet[0] + 1, feet[1], feet[2]]);
+    let mut height = 1;
+    while height < 3 && w.is_air([base[0], base[1] + height, base[2]]) {
+        height += 1;
+    }
+    for i in 0..height {
+        w.set(
+            [base[0], base[1] + i, base[2]],
+            BlockSpec::new(RIFT_ANCHOR).flag("top", i == height - 1),
+        );
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,11 +121,17 @@ pub fn find_or_make(w: &mut dyn LandingWorld, x: i32, z: i32) -> Spot {
             }
         }
         if let Some(feet) = roomy {
-            return Spot { feet, kind: Kind::Found };
+            return Spot {
+                feet,
+                kind: Kind::Found,
+            };
         }
     }
     if let Some(feet) = cramped {
-        return Spot { feet, kind: Kind::Found };
+        return Spot {
+            feet,
+            kind: Kind::Found,
+        };
     }
     Spot {
         feet: carve(w, x, z),
@@ -84,7 +141,11 @@ pub fn find_or_make(w: &mut dyn LandingWorld, x: i32, z: i32) -> Spot {
 
 fn nearer(a: Option<Pos>, b: Option<Pos>) -> Option<Pos> {
     match (a, b) {
-        (Some(a), Some(b)) => Some(if (b[1] - PREFERRED).abs() < (a[1] - PREFERRED).abs() { b } else { a }),
+        (Some(a), Some(b)) => Some(if (b[1] - PREFERRED).abs() < (a[1] - PREFERRED).abs() {
+            b
+        } else {
+            a
+        }),
         (a, None) => a,
         (None, b) => b,
     }
@@ -127,8 +188,7 @@ pub fn standable(w: &mut dyn LandingWorld, feet: Pos) -> bool {
     w.is_air(feet)
         && w.is_air([feet[0], feet[1] + 1, feet[2]])
         && !w.is_fluid(floor)
-        && w
-            .solid(floor)
+        && w.solid(floor)
             .is_some_and(|n| n != "minecraft:magma_block" && n != "minecraft:bedrock")
 }
 
@@ -175,15 +235,24 @@ fn carve(w: &mut dyn LandingWorld, x: i32, z: i32) -> Pos {
     }
     for dx in -2..=2 {
         for dz in -2..=2 {
-            w.set([x + dx, CARVE_Y - 1, z + dz], BlockSpec::new("minecraft:deepslate_tiles"));
+            w.set(
+                [x + dx, CARVE_Y - 1, z + dz],
+                BlockSpec::new("minecraft:deepslate_tiles"),
+            );
             for dy in 0..3 {
                 w.set([x + dx, CARVE_Y + dy, z + dz], AIR);
             }
         }
     }
-    w.set([x + 2, CARVE_Y, z + 2], BlockSpec::new("minecraft:lantern").flag("hanging", false));
+    w.set(
+        [x + 2, CARVE_Y, z + 2],
+        BlockSpec::new("minecraft:lantern").flag("hanging", false),
+    );
     for dy in 0..3 {
-        w.set([x - 2, CARVE_Y + dy, z - 2], BlockSpec::new(RIFT_ANCHOR).flag("top", dy == 2));
+        w.set(
+            [x - 2, CARVE_Y + dy, z - 2],
+            BlockSpec::new(RIFT_ANCHOR).flag("top", dy == 2),
+        );
     }
     [x, CARVE_Y, z]
 }
@@ -211,9 +280,36 @@ mod tests {
         fn solid(&mut self, pos: Pos) -> Option<String> {
             (!self.is_air(pos)).then(|| "minecraft:deepslate".to_string())
         }
+        fn name(&mut self, pos: Pos) -> Option<String> {
+            match self.written.get(&pos) {
+                Some(b) => Some(b.name.to_string()),
+                None => self
+                    .solid(pos)
+                    .or_else(|| Some("minecraft:air".to_string())),
+            }
+        }
         fn set(&mut self, pos: Pos, state: BlockSpec) {
             self.written.insert(pos, state);
         }
+    }
+
+    #[test]
+    fn anchor_goes_beside_a_found_floor_once() {
+        let mut w = Rock {
+            open: |p| (-120..-100).contains(&p[1]),
+            written: HashMap::new(),
+        };
+        ensure_anchor_near(&mut w, [0, -120, 0]);
+        let anchors: Vec<_> = w
+            .written
+            .iter()
+            .filter(|(_, b)| b.name == RIFT_ANCHOR)
+            .map(|(p, _)| *p)
+            .collect();
+        assert_eq!(anchors.len(), 3);
+        let before = w.written.len();
+        ensure_anchor_near(&mut w, [2, -120, 2]);
+        assert_eq!(w.written.len(), before, "an anchor within reach is enough");
     }
 
     #[test]
@@ -223,7 +319,13 @@ mod tests {
             written: HashMap::new(),
         };
         let spot = find_or_make(&mut w, 0, 0);
-        assert_eq!(spot, Spot { feet: [0, -120, 0], kind: Kind::Found });
+        assert_eq!(
+            spot,
+            Spot {
+                feet: [0, -120, 0],
+                kind: Kind::Found
+            }
+        );
     }
 
     #[test]

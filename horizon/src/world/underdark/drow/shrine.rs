@@ -3,13 +3,14 @@
 //! sealed by a Dread Ward, a poisoned dart trap on the way in, and the priestess.
 
 use super::common::{DREAD_WARD, Oriented, obstacle, round};
-use super::{DART_LAUNCHER, DROW_PRIESTESS, FAERIE_LANTERN, SHRINE_LOOT, SPIDER_SIGIL_STONE, TRAP_TRIGGER};
+use super::{DART_LAUNCHER, DROW_PRIESTESS, FAERIE_LANTERN, SHRINE_LOOT, SPIDER_SIGIL_STONE};
 use crate::world::layout::block::{AIR, BlockSpec};
 use crate::world::layout::builder::Builder;
 use crate::world::layout::canvas::{BBox, Canvas, Pos};
 use crate::world::layout::dir::{Axis, Dir};
 use crate::world::layout::families::{DROWSTONE_BRICKS, POLISHED_FAERZRESS};
 use crate::world::layout::obstacles::Tier;
+use crate::world::layout::warren::traps::{self, Trap, TrapKind};
 use crate::world::layout::{Piece, PieceData};
 use crate::world::underdark::piece::UnderdarkBuilder;
 
@@ -189,8 +190,7 @@ fn trap(b: &mut Builder<'_>) {
     if !b.canvas.contains(plate) {
         return;
     }
-    b.set_world(plate, BlockSpec::new(TRAP_TRIGGER));
-    // TODO(merge): d20 — set up the trigger's block entity: TrapKind.DART, seed 0, tier TRAP_TIER, the launcher at
-    // local (3, 1, TRAP_B), no other targets, facing north, with drow poison.
-    let _launcher = b.pos(la, 1, TRAP_B);
+    let launcher = [b.pos(la, 1, TRAP_B)];
+    let trap = Trap { linked: &launcher, drow_poison: true, ..Trap::new(TrapKind::Dart, TRAP_TIER) };
+    traps::setup(b.canvas, plate, &trap);
 }

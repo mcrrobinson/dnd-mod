@@ -68,8 +68,12 @@ pub fn activate(host: &mut dyn ServerHost, player: u128, rank: u8) -> bool {
             },
         );
     }
-    // TODO(merge): d20 — Mindless Rage (`ClassConditionFeatures.onRage`) ends Frightened and Charmed for a
-    // Berserker, and Rage's STR-save advantage needs the sheet refreshed (`AbilityScores.invalidate`).
+    // Mindless Rage ends Frightened and Charmed for a Berserker; Rage's STR-save advantage needs the
+    // sheet rebuilt.
+    if let Some(p) = host.player(player) {
+        crate::d20::conditions::class_features::on_rage(host, p);
+        crate::d20::sheet::invalidate(host, p);
+    }
     true
 }
 

@@ -254,9 +254,27 @@ fn refresh(host: &mut dyn ServerHost, player: PlayerRef) -> HashSet<Curse> {
 }
 
 /// Whenever the player's bonds change (and on login): refreshes the cache, Frailty and the Ring's
-/// Call. TODO(merge): d20 — Java also invalidates the ability sheet when Ill Omen comes or goes.
+/// Call, and rebuilds the sheet (Ill Omen).
 pub fn on_bonds_changed(host: &mut dyn ServerHost, player: PlayerRef) {
+    let before = has(player.uuid(), Curse::IllOmen);
     refresh(host, player);
+    if has(player.uuid(), Curse::IllOmen) != before {
+        crate::d20::sheet::invalidate(host, player);
+    }
+}
+
+/// Ill Omen's d20 hooks (Java `Curse.register`): disadvantage on saves and a 1-2 fumble range.
+pub fn register_hooks() {
+    crate::d20::sheet::register("dndclasses:curse/ill_omen", false, |_, p, c| {
+        if has(p.uuid(), Curse::IllOmen) {
+            c.disadvantage(
+                crate::d20::RollFilter::all_saves(),
+                "Ill Omen: disadvantage on saving throws",
+                "Curse: Ill Omen",
+            );
+        }
+    });
+    crate::d20::dice::register_fumble_range(|host, roller, _| roller.uuid(host).map_or(1, fumble_range));
 }
 
 /// The binding message (Java `Curse.bind`/`Attunement.attune`).

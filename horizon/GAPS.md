@@ -501,6 +501,11 @@ What the converted resources and JSON declarations can't express yet. The per-id
 - **Mind Flayer thralls** (`#dndclasses:mind_flayer_thralls`): no entity type tag reads, so the kinds are a list in
   `underdark/mind_flayer.rs`, and only the vanilla zombie and skeleton are spawned until the drow and duergar exist.
   Its revenge goal doesn't call other Mind Flayers (`RevengeGoal(this, MindFlayerEntity.class)` exclusion).
+- **Kobold Trapmaker trades**: no merchant offers on a mod mob, so `KoboldTrades` (Friendly and up) isn't offered.
+- **Kobold faction tag**: `Kobolds.isKobold` also counts anything in `#dndclasses:faction/kobolds`; only the four
+  kobold types are tracked (by id, since the damage and projectile hooks can't read an entity's type).
+- **Dragonshield shield**: the 50% front block is applied at projectile impact for every projectile (no damage
+  type tag read for `#minecraft:is_projectile`), and the projectile is reversed rather than dropped.
 ## classes
 
 | Gap | Java | Port meanwhile |

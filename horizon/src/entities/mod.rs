@@ -13,6 +13,7 @@ pub mod boss;
 pub mod common;
 pub mod geo;
 pub mod goblins;
+pub mod kobolds;
 pub mod stubs;
 pub mod underdark;
 
@@ -36,6 +37,10 @@ const SPECS: &[&MobSpec] = &[
     &goblins::WARRIOR_SPEC,
     &goblins::WARLORD_SPEC,
     &underdark::mind_flayer::SPEC,
+    &kobolds::KOBOLD_SPEC,
+    &kobolds::SLINGER_SPEC,
+    &kobolds::TRAPMAKER_SPEC,
+    &kobolds::DRAGONSHIELD_SPEC,
 ];
 
 fn spec(kind: &str) -> Option<&'static MobSpec> {
@@ -66,6 +71,7 @@ pub fn client_tick(host: &mut dyn ClientHost) {
 /// `Hooks::entity_join_level`.
 pub fn entity_join(host: &mut dyn ServerHost, event: &mut EntityJoinLevelEvent<'_>) {
     goblins::note_entity(event.entity, event.kind, true);
+    kobolds::note_entity(event.entity, event.kind, true);
     if event.kind == "minecraft:marker" {
         boss::structures::note_marker(host, event.entity, true);
     }
@@ -82,6 +88,7 @@ pub fn entity_leave(host: &mut dyn ServerHost, event: &mut EntityLeaveLevelEvent
     boss::on_leave(host, event.entity);
     common::melee::forget(event.entity);
     goblins::note_entity(event.entity, event.kind, false);
+    kobolds::note_entity(event.entity, event.kind, false);
     if event.kind == "minecraft:marker" {
         boss::structures::note_marker(host, event.entity, false);
     }
@@ -120,6 +127,7 @@ pub fn damage_post(_level: &mut dyn LevelRandomHost, event: &mut LivingDamagePos
 
 /// `Hooks::living_death`.
 pub fn living_death(host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>) -> Flow {
+    kobolds::on_any_death(host, event.kind, event.source.causing);
     if let Some(f) = spec(event.kind).and_then(|s| s.prevent_death)
         && let Some(e) = host.entity(event.entity)
         && f(host, e, event.source.damage_type)
@@ -171,6 +179,7 @@ pub fn drops(host: &mut dyn ServerHost, event: &mut mod_api::LivingDropsEvent<'_
 /// `Hooks::server_tick`: pending structure bosses.
 pub fn server_tick(host: &mut dyn ServerHost) {
     boss::structures::tick(host);
+    kobolds::server_tick(host);
 }
 
 /// `Hooks::music`: boss fight tracks.
@@ -217,4 +226,14 @@ pub fn grapple_holding(holder: u32, victim: u32) -> bool {
         || beasts::gelatinous_cube::is_holding(holder, victim)
         || beasts::mimic::is_holding(holder, victim)
         || underdark::mind_flayer::is_holding(holder, victim)
+}
+
+/// `Hooks::projectile_impact`: sling stones and the Kobold Dragonshield's shield.
+pub fn projectile_impact(host: &mut dyn ServerHost, event: &mod_api::ProjectileImpactEvent<'_>) -> Flow {
+    if kobolds::projectile_impact(host, event) { Flow::Cancel } else { Flow::Continue }
+}
+
+/// `Hooks::mob_spawned`: natural kobold packs.
+pub fn mob_spawned(host: &mut dyn ServerHost, event: &mod_api::MobSpawnedEvent<'_>) {
+    kobolds::mob_spawned(host, event.dimension, event.kind, event.pos, event.natural);
 }

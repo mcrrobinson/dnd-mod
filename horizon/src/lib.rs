@@ -426,6 +426,10 @@ impl Hooks for DndMod {
         if let Flow::Cancel = { enchantments::returning::projectile_impact(host, event) } {
             return Flow::Cancel;
         }
+        if let Flow::Cancel = { entities::projectile_impact(host, event) } {
+            event.cancelled = true;
+            return Flow::Cancel;
+        }
         Flow::Continue
     }
 
@@ -459,6 +463,10 @@ impl Hooks for DndMod {
         event: &mut PlayerDestroyedBlockEvent,
     ) {
         enchantments::mining::player_destroyed_block(host, event);
+    }
+
+    fn mob_spawned(&self, host: &mut dyn ServerHost, event: &mut mod_api::MobSpawnedEvent<'_>) {
+        entities::mob_spawned(host, event);
     }
 
     fn hears_projectile_impacts(

@@ -58,8 +58,8 @@ pub fn run(host: &mut dyn ServerHost, source: &CommandSource, command: &CommandI
         Some("reset") => {
             super::reset(host, uuid, &faction);
             if faction.id == ids::KOBOLDS {
-                // TODO(merge): entities — KoboldTribute.forgetDragonSlayer(player) also forgets the
-                // tribes' "wyrm-killer" dread.
+                // KoboldTribute.forgetDragonSlayer: the tribes' "wyrm-killer" dread goes too.
+                crate::entities::kobolds::forget_dragon_slayer(host, uuid);
             }
             let l = line(host, player, &faction);
             let msg = lit("Reset ").append(display_name(host, player)).append(lit("'s ")).append(l);

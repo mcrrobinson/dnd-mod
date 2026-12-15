@@ -110,8 +110,11 @@ impl Hooks for DndMod {
         }
     }
 
-    fn entity_interact(&self, host: HostSide, _event: &mut EntityInteractEvent<'_>) -> Option<InteractionResult> {
+    fn entity_interact(&self, host: HostSide, event: &mut EntityInteractEvent<'_>) -> Option<InteractionResult> {
         match host {
+            HostSide::Server(host) if matches!(event.hand, mod_api::Hand::Main) => {
+                d20::interact_entity(host, event.entity).then_some(InteractionResult::Fail)
+            }
             HostSide::Server(host) => d20::player_action_blocked(host, None, "use entity").then_some(InteractionResult::Fail),
             HostSide::Client(_) => None,
         }

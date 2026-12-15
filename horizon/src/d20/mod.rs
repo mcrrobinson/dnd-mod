@@ -2,6 +2,7 @@
 //! `classes/Feats/`): ability scores and the character sheet, d20 rolls, saving throws, conditions and
 //! skill checks. Other packages code against the API re-exported here; see PORTING.md "Shared core API".
 
+pub mod attacks;
 pub mod checks;
 pub mod class_features;
 pub mod conditions;
@@ -11,6 +12,7 @@ pub mod label;
 pub mod lockpicking;
 pub mod nbt;
 pub mod perception;
+pub mod persuasion;
 pub mod saves;
 pub mod scores;
 pub mod stealth;
@@ -126,6 +128,7 @@ pub fn register(r: &mut dyn Registrar) {
     hud::register(r);
     perception::register(r);
     stealth::register();
+    attacks::register();
 }
 
 pub fn register_commands(out: &mut Vec<mod_api::Command>) {
@@ -147,6 +150,7 @@ pub fn server_tick(host: &mut dyn ServerHost) {
     conditions::ticker::tick(host);
     perception::tick(host);
     lockpicking::tick(host);
+    attacks::tick(host);
 }
 
 pub fn server_stopped() {
@@ -221,7 +225,17 @@ pub fn attack_entity(host: &mut dyn ServerHost, target: u32) -> bool {
         return true;
     }
     conditions::effects::break_charm_on_hit(host, me, t);
-    false
+    attacks::on_attack(host, p, t.entity)
+}
+
+/// The acting player using an entity (Persuasion; blocked while Incapacitated). True cancels it.
+pub fn interact_entity(host: &mut dyn ServerHost, target: i32) -> bool {
+    if player_action_blocked(host, None, "use entity") {
+        return true;
+    }
+    let (Some(p), Ok(id)) = (host.players().acting_player(), u32::try_from(target)) else { return false };
+    let Some(t) = host.entity(id) else { return false };
+    persuasion::on_interact(host, p, t)
 }
 
 /// An Incapacitated player's block/item/entity use or block break; true cancels it.
@@ -264,7 +278,10 @@ pub fn living_incoming_damage(target: i32, source: &mod_api::HurtSource<'_>, vic
     let melee = source.direct >= 0 && source.direct == source.causing;
     let projectile = source.direct >= 0 && source.direct != source.causing;
     let distance = source.position.map(|p| (0..3).map(|i| (p[i] - victim[i]).powi(2)).sum::<f64>().sqrt());
-    let changed = conditions::effects::modify_damage(target, attacker, melee, projectile, distance, amount);
+    let mut changed = conditions::effects::modify_damage(target, attacker, melee, projectile, distance, amount);
+    if melee && let Some(a) = attacker {
+        changed = attacks::critical_damage(a, target, changed);
+    }
     if (changed - amount).abs() > f32::EPSILON {
         container.set_new_damage(changed);
     }

@@ -7,9 +7,6 @@
 //! warning a day). It barters a gold ingot for the barter table (the better one at Honored), fights at an Exalted
 //! player's side, and the fortress king carries a crown.
 
-use std::collections::HashMap;
-use std::sync::Mutex;
-
 use mod_api::{
     AttachmentCodec, AttachmentType, Compound, EntityPart, EntityRef, EquipmentSlot,
     GeneralEntityTickEvent, GoalRegistrar, Hand, Holder, Identifier, ItemStack, LevelRandomHost,
@@ -186,9 +183,19 @@ static DWARF_HOME: AttachmentType<Option<[i32; 3]>> = AttachmentType {
     sync: false,
 };
 
-/// Players warned today, per rules id (`SettlementGrudges.dailyWarning`'s `DndKinTrust`).
-/// TODO(merge): campaign — kept in memory here, so a restart forgets the day's warning.
-static WARNED: Mutex<Option<HashMap<(u128, &'static str), i64>>> = Mutex::new(None);
+/// Each player's warnings (`SettlementGrudges.dailyWarning`'s persistent `DndKinTrust`): rules id to the day of
+/// the last warning.
+static KIN_TRUST: AttachmentType<Compound> = AttachmentType {
+    namespace: crate::core::MOD_ID,
+    name: "kin_trust",
+    default: Compound::new,
+    codec: Some(AttachmentCodec {
+        encode: |c| Ok(c.clone()),
+        decode: |c| Ok(c.clone()),
+    }),
+    copy_on_death: true,
+    sync: false,
+};
 
 pub fn is_dwarf(id: u32) -> bool {
     BRAINS.contains(id)
@@ -207,9 +214,6 @@ pub fn note_entity(id: u32, kind: &str, joined: bool) {
 
 pub fn clear() {
     BRAINS.clear();
-    if let Ok(mut w) = WARNED.lock() {
-        *w = None;
-    }
 }
 
 // ---- Spec ----
@@ -646,10 +650,34 @@ pub fn interact(
         .map(|s| crate::items::stack::item_id(host, s))
         .unwrap_or_default();
     if stack.is_none() && BRAINS.read(me.id(), |d| d.king) {
-        // TODO(merge): campaign — `HomeBonuses.kingAudience` for a dwarf player at the king.
+        // TODO(port): `HomeBonuses.kingAudience` (a Dwarf's daily audience with the king: 3 gold or an enchanted
+        // iron tool, `DndKingAudienceDay`); HomeBonuses isn't ported.
         return;
     }
-    // TODO(merge): magic — a sneaking dwarf friend's unidentified item (`Identify.reveal(player, stack, "dwarf")`).
+    // Exalted with the dwarves: sneak + right-click holding an unidentified magic item, and they name it free.
+    if let Some(stack) = stack
+        && player.entity().is_crouching(host).unwrap_or(false)
+        && crate::magic::identify::is_unidentified(&*host, stack)
+    {
+        if let (Some(mob), Some(eye)) = (host.mob(me), player.entity().eye_position(host)) {
+            mob.look_at(host, eye);
+        }
+        let friend = tiers::dwarf_friend(tiers::tier_with_entity(host, player.uuid(), me));
+        if target_of(host, me).is_none() && friend {
+            let slot = crate::magic::inv::selected(&*host, player);
+            crate::magic::identify::reveal(host, player, slot, stack.clone(), "dwarf");
+            c::sound(host, me, "minecraft:entity.villager.yes", 1.0, pitch());
+        } else {
+            let name = me.name(host).unwrap_or_default();
+            let text = Text::translate(
+                "entity.dndclasses.mountain_dwarf.no_identify",
+                vec![Text::literal(name)],
+            );
+            let _ = player.action_bar(host, crate::items::colored(text, "gray"));
+            c::sound(host, me, "minecraft:entity.villager.no", 1.0, pitch());
+        }
+        return;
+    }
     if held != "minecraft:gold_ingot" {
         return;
     }
@@ -712,9 +740,23 @@ fn barter(
             .flatten()
             .unwrap_or_default()
     };
-    // TODO(merge): campaign — `KinPrices.barter` rolls twice for kin and keeps the rarer result (by the table's
-    // entry weights); one roll here.
+    // Kin (Dwarves) get the rarer of two rolls (Java `KinPrices.barter`): the lower entry weight wins.
     let mut loot = roll(host, table);
+    if is_kin(host, player) {
+        let second = roll(host, table);
+        let weights = barter_weights(table);
+        let (a, b) = (
+            rarest_weight(host, &loot, &weights),
+            rarest_weight(host, &second, &weights),
+        );
+        log::info!(
+            "[KinPrices] Kin barter: weight {a} vs {b}, kept the {}",
+            if b < a { "second" } else { "first" }
+        );
+        if b < a {
+            loot = second;
+        }
+    }
     if c::rand_f32() < tiers::second_barter_roll_chance(tier) {
         loot.extend(roll(host, table));
     }
@@ -875,9 +917,49 @@ fn witness_with(
     }
 }
 
+/// Item id to entry weight in a barter table (Java `KinPrices.weights`, read from the table's JSON: the
+/// loaded table doesn't expose its weights).
+fn barter_weights(table: &str) -> std::collections::HashMap<String, i32> {
+    let json = match table {
+        HONORED_BARTER_LOOT => {
+            include_str!("../../../data/dndclasses/loot_table/gameplay/dwarf_barter_honored.json")
+        }
+        _ => include_str!("../../../data/dndclasses/loot_table/gameplay/dwarf_barter.json"),
+    };
+    let mut weights = std::collections::HashMap::new();
+    let Ok(value) = mod_api::serde_json::from_str::<mod_api::serde_json::Value>(json) else {
+        return weights;
+    };
+    for pool in value["pools"].as_array().into_iter().flatten() {
+        for entry in pool["entries"].as_array().into_iter().flatten() {
+            if let Some(name) = entry["name"].as_str() {
+                let w = entry["weight"].as_i64().unwrap_or(1) as i32;
+                weights
+                    .entry(name.to_owned())
+                    .and_modify(|old: &mut i32| *old = (*old).min(w))
+                    .or_insert(w);
+            }
+        }
+    }
+    weights
+}
+
+/// The lowest entry weight among the stacks (Java `KinPrices.weight`); unknown items count as common as can be.
+fn rarest_weight(
+    host: &dyn mod_api::Host,
+    stacks: &[ItemStack],
+    weights: &std::collections::HashMap<String, i32>,
+) -> i32 {
+    stacks
+        .iter()
+        .map(|s| weights.get(&s.item().id(host)).copied().unwrap_or(i32::MAX))
+        .min()
+        .unwrap_or(i32::MAX)
+}
+
 /// `DwarfRules.judge`: Honored players may open barrels; a dwarf player gets a warning a day, anyone else a grudge.
-/// TODO(merge): world — kin rooms (forge, barracks, brewhall, mine) where a dwarf player may open chests freely
-/// (`RacialHomes.visitOf(...).pieceAt`) aren't checked.
+/// TODO(horizon-api): kin rooms (forge, barracks, brewhall, mine) where a dwarf player may open chests freely
+/// (`RacialHomes.visitOf(...).pieceAt`) need the fortress start's pieces; `structures_at` names none (GAPS.md).
 fn judge(host: &mut dyn ServerHost, player: PlayerRef, offence: Offence, barrel: bool) -> Verdict {
     if offence == Offence::Open
         && barrel
@@ -892,20 +974,26 @@ fn judge(host: &mut dyn ServerHost, player: PlayerRef, offence: Offence, barrel:
     if !is_kin(host, player) {
         return Verdict::Grudge;
     }
-    let today = crate::systems::rest::day(host);
-    daily_warning(player.uuid(), FACTION, today)
+    daily_warning(host, player.uuid(), FACTION)
 }
 
-/// `SettlementGrudges.dailyWarning`: the first offence of the day is a warning, the next a grudge.
-pub fn daily_warning(player: u128, rules: &'static str, today: i64) -> Verdict {
-    let Ok(mut guard) = WARNED.lock() else {
-        return Verdict::Grudge;
-    };
-    let map = guard.get_or_insert_with(HashMap::new);
-    if map.get(&(player, rules)) == Some(&today) {
+/// `SettlementGrudges.dailyWarning`: the first offence of the day is a warning, the next a grudge. Kept in the
+/// player's `kin_trust` attachment.
+pub fn daily_warning(host: &mut dyn ServerHost, player: u128, rules: &'static str) -> Verdict {
+    let today = crate::systems::rest::day(host);
+    let holder = Holder::Player(player);
+    let mut trust = KIN_TRUST.get(host, holder).unwrap_or_default();
+    let verdict = warning_verdict(&mut trust, rules, today);
+    let _ = KIN_TRUST.set(host, holder, trust);
+    verdict
+}
+
+/// The pure rule: warned already today is a grudge, else a warning (and today is noted).
+fn warning_verdict(trust: &mut Compound, rules: &str, today: i64) -> Verdict {
+    if matches!(trust.get(&rules.into()), Some(Tag::Long(day)) if *day == today) {
         return Verdict::Grudge;
     }
-    map.insert((player, rules), today);
+    trust.insert(rules.into(), Tag::Long(today));
     Verdict::Warning
 }
 
@@ -965,8 +1053,10 @@ mod tests {
 
     #[test]
     fn one_warning_a_day() {
-        assert_eq!(daily_warning(7, "test", 3), Verdict::Warning);
-        assert_eq!(daily_warning(7, "test", 3), Verdict::Grudge);
-        assert_eq!(daily_warning(7, "test", 4), Verdict::Warning);
+        let mut trust = Compound::new();
+        assert_eq!(warning_verdict(&mut trust, "test", 3), Verdict::Warning);
+        assert_eq!(warning_verdict(&mut trust, "test", 3), Verdict::Grudge);
+        assert_eq!(warning_verdict(&mut trust, "other", 3), Verdict::Warning);
+        assert_eq!(warning_verdict(&mut trust, "test", 4), Verdict::Warning);
     }
 }

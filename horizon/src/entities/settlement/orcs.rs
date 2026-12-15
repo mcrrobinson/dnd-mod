@@ -599,7 +599,7 @@ fn on_hit(hit: Hit<'_>) {
 // ---- Hostility (`OrcHostility`) ----
 
 fn is_dueling(_player: u128) -> bool {
-    // TODO(merge): campaign — the Trial of Strength (`OrcTrial.isDueling`) isn't ported.
+    // TODO(port): the Trial of Strength (`OrcTrial.isDueling`).
     false
 }
 
@@ -625,7 +625,7 @@ pub fn tolerated(host: &mut dyn ServerHost, orc: EntityRef, player: PlayerRef) -
     if hold == NO_HOLD {
         return false;
     }
-    // TODO(merge): campaign — `BloodSworn.isSworn(hold, player)` and party members within PARTY_RANGE of a sworn
+    // TODO(port): Trial of Strength records — `BloodSworn.isSworn(hold, player)` and party members within PARTY_RANGE of a sworn
     // one; the Trial's records aren't ported.
     false
 }
@@ -1262,7 +1262,7 @@ fn step_to(host: &mut dyn ServerHost, me: EntityRef, spot: [f64; 3]) {
 
 /// `OrcQuartermasterEntity.servesPlayer`: a Half-Orc, or Blood-Sworn at his hold.
 pub fn serves(host: &mut dyn ServerHost, _quartermaster: EntityRef, player: PlayerRef) -> bool {
-    // TODO(merge): campaign — Blood-Sworn players (`BloodSworn.isSworn(hold, player)`) are served too.
+    // TODO(port): Trial of Strength — Blood-Sworn players (`BloodSworn.isSworn(hold, player)`) are served too.
     crate::systems::lifecycle::active_race_of(host, player) == DndRace::HalfOrc
 }
 

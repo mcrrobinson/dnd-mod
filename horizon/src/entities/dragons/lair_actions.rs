@@ -125,7 +125,7 @@ fn magma_vents(host: &mut dyn ServerHost, dragon: EntityRef, in_lair: &[PlayerRe
 }
 
 fn tremor(_host: &mut dyn ServerHost, _dragon: EntityRef, in_lair: &[PlayerRef]) -> Vec<Effect> {
-    // TODO(merge): world — `AncientDragonEvents.TREMOR` (`AncientLairs.tremor`: dust from the hoard hall's ceiling).
+    // TODO(port): `AncientLairs.tremor` — cosmetic dust from the hoard hall's dome (needs the hall's layout lookup).
     vec![Effect::Tremor {
         players: in_lair.iter().map(|p| p.uuid()).collect(),
         age: 0,

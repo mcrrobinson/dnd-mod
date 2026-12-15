@@ -339,8 +339,8 @@ pub(super) fn uuid_list(tag: Option<&Tag>) -> Vec<u128> {
     }
 }
 
-/// The world package's `captive` attachment on a caged prisoner (`world::underdark::piece`).
-/// TODO(merge): campaign — `Captives.isCaptive` owns this read.
+/// The world package's `captive` attachment on a caged prisoner (`world::underdark::piece`); read by `is_captive`
+/// (Java `Captives.isCaptive`).
 static CAPTIVE: AttachmentType<bool> = AttachmentType {
     namespace: crate::core::MOD_ID,
     name: "captive",
@@ -1754,6 +1754,17 @@ fn is_asleep(host: &mut dyn ServerHost, e: EntityRef) -> bool {
         .any(|i| i.condition == Condition::Incapacitated && i.key == SLEEP_KEY)
 }
 
+/// Whether the mob-effect applicability checks (class features, gear) would deny poison to `target`.
+fn poison_blocked(host: &mut dyn ServerHost, target: EntityRef) -> bool {
+    let (Some(living), Some(poison)) = (host.living(target), host.effect_key("minecraft:poison"))
+    else {
+        return false;
+    };
+    let deny = Some(mod_api::EffectApplicable::Deny);
+    crate::classes::effect_applicable(host, living, poison) == deny
+        || crate::magic::effects::effect_applicable(host, living, poison) == deny
+}
+
 /// `DrowPoison.afflict`: a CON save; poisoned either way (half as long on a success), Poisoned on a failure, and
 /// a fresh failure counts towards sleep. Returns whether it failed.
 pub fn afflict(
@@ -1767,9 +1778,10 @@ pub fn afflict(
         return false;
     }
     let creature = Creature::of(host, target);
-    // TODO(merge): d20 — `SaveRules.immune(player, poison)` (data-driven poison immunity) has no read here; the
-    // condition immunity covers the rest.
-    if conditions::is_immune(host, creature, Condition::Poisoned, source) {
+    // `SaveRules.immune(player, poison)`: no save when the poison wouldn't land anyway.
+    if poison_blocked(host, target)
+        || conditions::is_immune(host, creature, Condition::Poisoned, source)
+    {
         return false;
     }
     let result = crate::d20::saves::of(creature, Ability::Con, dc)

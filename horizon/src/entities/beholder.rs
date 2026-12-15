@@ -1137,15 +1137,17 @@ fn apply_ray(host: &mut dyn ServerHost, me: EntityRef, ray: Ray, victim: EntityR
         }
         Ray::Damage => {
             let full = if enraged { 10.0 } else { 8.0 };
-            // TODO(merge): d20 — `DragonSaves.isUnaffected` (nothing to save against) isn't exposed; every victim saves.
-            let result = save.roll(host);
-            victim.hurt(
+            // `DragonSaves.isUnaffected`: nothing to save against, so the full blow lands (and does nothing).
+            let amount = if crate::entities::dragons::breath::is_unaffected(
                 host,
+                victim,
                 "minecraft:indirect_magic",
-                result.damage(full),
-                Some(me),
-                Some(me),
-            );
+            ) {
+                full
+            } else {
+                save.roll(host).damage(full)
+            };
+            victim.hurt(host, "minecraft:indirect_magic", amount, Some(me), Some(me));
         }
         Ray::Fear => {
             let result = save

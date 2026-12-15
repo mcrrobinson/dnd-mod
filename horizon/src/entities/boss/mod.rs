@@ -474,7 +474,7 @@ fn set_music(
 }
 
 /// `Hooks::music`: the local player's fight track replaces the situational music
-/// (Java `EventMusic`). TODO(merge): music — the music package's mood/event tracks share this.
+/// (Java `EventMusic`). Runs after `music::client::music`, so a fight track wins over mood tracks.
 pub fn music(host: &dyn ClientHost, event: &mut MusicEvent<'_>) {
     let Some(me) = host.local_player() else {
         return;

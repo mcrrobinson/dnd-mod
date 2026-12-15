@@ -416,8 +416,7 @@ fn load(host: &mut dyn ServerHost, me: EntityRef) {
     if guard.is_some() && saved_guard.is_none() {
         let _ = placed::GUARD_POS.set(host, Holder::Entity(me.id()), guard);
     }
-    // TODO(merge): world — `findOldCamp` (camps generated before `CampCenter` was saved) needs
-    // `GoblinCampLaw.campCenterNear`.
+    // Java's `findOldCamp` migrated camps generated before `CampCenter` was saved; the port has no such worlds.
     brain(me.id(), |b| {
         b.loaded = true;
         b.camp_center = camp;

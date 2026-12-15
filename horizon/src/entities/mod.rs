@@ -52,6 +52,7 @@ pub fn register_entity_renderers(event: &mut RegisterEntityRenderersEvent<'_>) {
 /// `Hooks::client_tick_post`.
 pub fn client_tick(host: &mut dyn ClientHost) {
     geo::sync::client_tick(host);
+    beasts::gelatinous_cube::client_tick(host);
 }
 
 /// `Hooks::entity_join_level`.
@@ -145,6 +146,11 @@ pub fn drops(host: &mut dyn ServerHost, event: &mut mod_api::LivingDropsEvent<'_
         event.cancelled = true;
         return Flow::Cancel;
     }
+    if let Some(f) = spec(event.kind).and_then(|s| s.extra_drops)
+        && let Some(e) = host.entity(event.entity)
+    {
+        event.drops.extend(f(host, e));
+    }
     Flow::Continue
 }
 
@@ -171,9 +177,10 @@ pub fn server_stopped() {
 /// `Grapple.Holder.breakFree`).
 pub fn grapple_broken(holder: u32, victim: u32) {
     owlbear::break_free(holder, victim);
+    beasts::gelatinous_cube::break_free(holder, victim);
 }
 
 /// Java `Grapple.Holder.isHolding`, for the d20 package's grapple.
 pub fn grapple_holding(holder: u32, victim: u32) -> bool {
-    owlbear::is_holding(holder, victim)
+    owlbear::is_holding(holder, victim) || beasts::gelatinous_cube::is_holding(holder, victim)
 }

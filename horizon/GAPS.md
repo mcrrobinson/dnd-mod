@@ -490,3 +490,7 @@ What the converted resources and JSON declarations can't express yet. The per-id
 - **Troll burn credit** (`setAttacking`): no way to set the kill credit, so a troll burned by fire alone gives no
   player-kill loot. Flint and steel / fire charge on a felled troll (`interactMob`) isn't ported: `entity_interact`
   has no acting player or stack damage call; setting it alight by other means still finishes it.
+- **Translucent entity material** (gelatinous cube jelly, `getRenderType` translucent): `model_part` draws the cutout
+  entity material only, so the jelly is opaque and hides the absorbed items drawn inside it.
+- **Cube item pickup**: no `sendPickup` (the item-flies-in animation) and no `checkDespawn` hook, so a persistent cube
+  discarded on Peaceful loses what it absorbed instead of dropping it.

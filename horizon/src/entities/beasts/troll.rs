@@ -164,6 +164,7 @@ pub static SPEC: MobSpec = MobSpec {
     on_death: None,
     prevent_death: Some(prevent_death),
     no_drops: Some(|id| !BRAINS.read(id, |b| b.burned)),
+    extra_drops: None,
 };
 
 // ---- Damage, felling and burning ----

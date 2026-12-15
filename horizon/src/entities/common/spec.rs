@@ -11,6 +11,9 @@ use mod_api::{
 
 pub type GoalList = Vec<(i32, GoalSpec)>;
 
+/// See [`MobSpec::extra_drops`].
+pub type ExtraDrops = fn(&mut dyn ServerHost, EntityRef) -> Vec<mod_api::ItemDrop>;
+
 /// See [`MobSpec::prevent_death`].
 pub type PreventDeath = fn(&mut dyn ServerHost, EntityRef, &str) -> bool;
 
@@ -68,6 +71,8 @@ pub struct MobSpec {
     pub prevent_death: Option<PreventDeath>,
     /// This death drops no loot or experience (a troll not burned).
     pub no_drops: Option<fn(u32) -> bool>,
+    /// More drops on death (the cube's absorbed items).
+    pub extra_drops: Option<ExtraDrops>,
 }
 
 impl MobSpec {
@@ -89,6 +94,7 @@ impl MobSpec {
         on_death: None,
         prevent_death: None,
         no_drops: None,
+        extra_drops: None,
     };
 }
 

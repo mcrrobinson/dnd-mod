@@ -18,6 +18,7 @@ pub mod canvas;
 pub mod desolation;
 pub mod enclave;
 pub mod dir;
+pub mod dungeon;
 pub mod families;
 pub mod fortress;
 pub mod lair;
@@ -194,6 +195,7 @@ pub fn structures() -> Vec<&'static StructureDef> {
         &ancient::ANCIENT_LAIR,
         &burrow::COGSDEEP,
         &warren::KOBOLD_WARREN,
+        &dungeon::DUNGEON,
     ]
 }
 

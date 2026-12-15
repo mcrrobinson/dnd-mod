@@ -7,7 +7,7 @@
 
 use crate::world::layout::block::{AIR, BlockSpec, pillar, slab};
 use crate::world::layout::canvas::Probe;
-use crate::world::layout::dir::{Axis, Dir};
+use crate::world::layout::dir::Dir;
 use crate::world::layout::families::TARNISHED_GILDING;
 use crate::world::layout::random::JavaRandom;
 
@@ -665,6 +665,7 @@ fn ruined_surrounds(p: &DungeonPiece, b: &mut DungeonBuilder, c: i32, mouth: Dir
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::world::layout::dir::Axis;
 
     #[test]
     fn mound_slopes_from_the_shaft() {

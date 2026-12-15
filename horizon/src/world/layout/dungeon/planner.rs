@@ -579,7 +579,7 @@ pub fn find_site(site: &mut dyn Site, theme: Theme, anywhere: bool) -> Option<Pl
     let ex = grid_min_x + MIDDLE * CELL + CELL / 2 - 1;
     let ez = grid_min_z + MIDDLE * CELL + CELL / 2 - 1;
     let sea_level = site.sea_level();
-    let mut height = |s: &mut dyn Site, x: i32, z: i32, kind: Heightmap| s.height(x, z, kind) - 1;
+    let height = |s: &mut dyn Site, x: i32, z: i32, kind: Heightmap| s.height(x, z, kind) - 1;
     // The entrance: dry land in an allowed biome
     let top = height(site, ex, ez, Heightmap::WorldSurfaceWg);
     if !anywhere && (top != height(site, ex, ez, Heightmap::OceanFloorWg) || top < sea_level) {

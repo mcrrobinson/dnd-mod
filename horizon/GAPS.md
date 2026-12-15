@@ -79,12 +79,11 @@ What the converted resources and JSON declarations can't express yet. The per-id
 
 ### Generated: per-id notes (tools/gen_registry.py)
 
-#### Blocks (131)
+#### Blocks (107)
 
 | id | needs |
 |-|-|
 | `dndclasses:adventurers_signpost` | SignpostBlock has 0 outline shapes (directional/state-dependent): needs `shapes` by state or a Part; behaviour class `SignpostBlock` (HorizontalFacingBlock): needs a BlockPart |
-| `dndclasses:alchemical_seal` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `AlchemicalSealType` (ObstacleType): needs a BlockPart |
 | `dndclasses:ale_cask` | declares state properties ['mugs'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `AleCaskBlock` (HorizontalFacingBlock): needs a BlockPart |
 | `dndclasses:ale_keg_wall` | behaviour class `CarvedFaceBlock` (HorizontalFacingBlock): needs a BlockPart |
 | `dndclasses:ancestor_relief` | behaviour class `AncestorReliefBlock` (HorizontalFacingBlock): needs a BlockPart |
@@ -93,32 +92,24 @@ What the converted resources and JSON declarations can't express yet. The per-id
 | `dndclasses:attunement_table` | behaviour class `AttunementTableBlock` (Block): needs a BlockPart |
 | `dndclasses:barrelstalk` | declares state properties ['filled'] the template lacks; placement/updates of them need a Part (defaults are the first value); BarrelstalkBlock has 2 outline shapes (directional/state-dependent): needs `shapes` by state or a Part; behaviour class `BarrelstalkBlock` (TallPlantBlock): needs a BlockPart |
 | `dndclasses:bedroll` | declares state properties ['occupied', 'part'] the template lacks; placement/updates of them need a Part (defaults are the first value); BedrollBlock: outline shape uses expressions the generator can't evaluate; behaviour class `BedrollBlock` (BedBlock): needs a BlockPart |
-| `dndclasses:blood_seal` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `BloodSealType` (ObstacleType): needs a BlockPart |
 | `dndclasses:blue_bedroll` | declares state properties ['occupied', 'part'] the template lacks; placement/updates of them need a Part (defaults are the first value); BedrollBlock: outline shape uses expressions the generator can't evaluate; behaviour class `BedrollBlock` (BedBlock): needs a BlockPart |
 | `dndclasses:bluecap` | behaviour class `BluecapBlock` (UnderdarkFungusBlock < PlantBlock): needs a BlockPart |
 | `dndclasses:blueprint_table` | behaviour class `BlueprintTableBlock` (HorizontalFacingBlock): needs a BlockPart |
 | `dndclasses:bounty_board` | declares state properties ['facing', 'notice_0', 'notice_1', 'notice_2'] the template lacks; placement/updates of them need a Part (defaults are the first value); BountyBoardBlock has 4 outline shapes (directional/state-dependent): needs `shapes` by state or a Part; behaviour class `BountyBoardBlock` (BlockWithEntity): needs a BlockPart |
-| `dndclasses:bridge_winch` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `ChasmType` (ObstacleType): needs a BlockPart |
 | `dndclasses:brown_bedroll` | declares state properties ['occupied', 'part'] the template lacks; placement/updates of them need a Part (defaults are the first value); BedrollBlock: outline shape uses expressions the generator can't evaluate; behaviour class `BedrollBlock` (BedBlock): needs a BlockPart |
 | `dndclasses:burial_niche_wall` | behaviour class `CarvedFacingBlock` (HorizontalFacingBlock): needs a BlockPart |
 | `dndclasses:chain_cage` | declares state properties ['locked', 'open'] the template lacks; placement/updates of them need a Part (defaults are the first value); ChainCageBlock has 6 outline shapes (directional/state-dependent): needs `shapes` by state or a Part; behaviour class `ChainCageBlock` (HorizontalFacingBlock): needs a BlockPart |
 | `dndclasses:chain_hung_censer` | behaviour class `CenserBlock` (LanternBlock): needs a BlockPart |
-| `dndclasses:chasm` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `ChasmType` (ObstacleType): needs a BlockPart |
 | `dndclasses:clan_crest` | behaviour class `CarvedFaceBlock` (HorizontalFacingBlock): needs a BlockPart |
 | `dndclasses:clockface` | declares state properties ['hour'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `ClockfaceBlock` (HorizontalFacingBlock): needs a BlockPart |
-| `dndclasses:clockwork_door` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `ClockworkDoorType` (ObstacleType): needs a BlockPart |
-| `dndclasses:collapsed_passage` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `CollapsedPassageType` (ObstacleType): needs a BlockPart |
 | `dndclasses:collapsed_rubble` | declares state properties ['layers'] the template lacks; placement/updates of them need a Part (defaults are the first value); RubbleBlock has 0 outline shapes (directional/state-dependent): needs `shapes` by state or a Part; behaviour class `RubbleBlock` (Block): needs a BlockPart |
 | `dndclasses:contract_lectern` | ContractLecternBlock.getOutlineShape is computed in code; behaviour class `ContractLecternBlock` (HorizontalFacingBlock): needs a BlockPart |
 | `dndclasses:crumbling_floor` | declares state properties ['covering'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `CrumblingFloorBlock` (Block): needs a BlockPart |
-| `dndclasses:crumbling_ledge` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `CrumblingLedgeType` (ObstacleType): needs a BlockPart |
 | `dndclasses:dark_oak_tavern_bench` | declares state properties ['axis', 'east', 'north', 'south', 'west'] the template lacks; placement/updates of them need a Part (defaults are the first value); TavernBenchBlock has 0 outline shapes (directional/state-dependent): needs `shapes` by state or a Part; behaviour class `TavernBenchBlock` (TavernFurnitureBlock < Block): needs a BlockPart |
 | `dndclasses:dark_oak_tavern_table` | declares state properties ['east', 'north', 'south', 'west'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `TavernTableBlock` (TavernFurnitureBlock < Block): needs a BlockPart |
 | `dndclasses:dart_launcher` | behaviour class `DartLauncherBlock` (HorizontalFacingBlock): needs a BlockPart |
-| `dndclasses:desecrated_altar` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `DesecratedAltarType` (ObstacleType): needs a BlockPart |
 | `dndclasses:dragon_horn` | DragonHornBlock has 3 outline shapes (directional/state-dependent): needs `shapes` by state or a Part; behaviour class `DragonHornBlock` (RodBlock): needs a BlockPart |
 | `dndclasses:dragon_tribute_bowl` | behaviour class `TributeBowlBlock` (Block): needs a BlockPart |
-| `dndclasses:dread_ward` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `DreadWardType` (ObstacleType): needs a BlockPart |
 | `dndclasses:duergar_brazier` | behaviour class `DuergarBrazierBlock` (Block): needs a BlockPart |
 | `dndclasses:dungeon_ward` | DungeonWardBlock.getOutlineShape is computed in code; behaviour class `DungeonWardBlock` (BlockWithEntity): needs a BlockPart |
 | `dndclasses:ember_dragonstone_eye` | behaviour class `AncestorReliefBlock` (HorizontalFacingBlock): needs a BlockPart |
@@ -127,8 +118,6 @@ What the converted resources and JSON declarations can't express yet. The per-id
 | `dndclasses:faerie_lichen` | light depends on state (`luminance(GlowLichenBlock.getLuminanceSupplier(9))`): declared 9, needs `state_light` or a Part; behaviour class `FaerieLichenBlock` (GlowLichenBlock): needs a BlockPart |
 | `dndclasses:faerzress_stone` | behaviour class `FaerzressStoneBlock` (Block): needs a BlockPart |
 | `dndclasses:fast_brewing_stand` | behaviour class `FastBrewingStandBlock` (BrewingStandBlock): needs a BlockPart |
-| `dndclasses:fire_curtain` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `FireCurtainType` (ObstacleType): needs a BlockPart |
-| `dndclasses:fire_curtain_brazier` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `FireCurtainType` (ObstacleType): needs a BlockPart |
 | `dndclasses:flame_vent` | declares state properties ['lit'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `FlameVentBlock` (Block): needs a BlockPart |
 | `dndclasses:frost_dragonstone_eye` | behaviour class `AncestorReliefBlock` (HorizontalFacingBlock): needs a BlockPart |
 | `dndclasses:frost_incense_brazier` | behaviour class `IncenseBrazierBlock` (Block): needs a BlockPart |
@@ -139,39 +128,28 @@ What the converted resources and JSON declarations can't express yet. The per-id
 | `dndclasses:goblin_junk_pile` | behaviour class `JunkPileBlock` (Block): needs a BlockPart |
 | `dndclasses:grave_candle_cluster` | light depends on state (`luminance(GraveCandleClusterBlock.LIGHT)`): declared 0, needs `state_light` or a Part; behaviour class `GraveCandleClusterBlock` (Block): needs a BlockPart |
 | `dndclasses:green_bedroll` | declares state properties ['occupied', 'part'] the template lacks; placement/updates of them need a Part (defaults are the first value); BedrollBlock: outline shape uses expressions the generator can't evaluate; behaviour class `BedrollBlock` (BedBlock): needs a BlockPart |
-| `dndclasses:guardian_beast` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `GuardianBeastType` (ObstacleType): needs a BlockPart |
 | `dndclasses:hanging_herbs` | behaviour class `HangingBundleBlock` (Block): needs a BlockPart |
 | `dndclasses:hanging_rope_plank` | HangingRopePlankBlock has 4 outline shapes (directional/state-dependent): needs `shapes` by state or a Part; behaviour class `HangingRopePlankBlock` (HorizontalFacingBlock): needs a BlockPart |
 | `dndclasses:heartwood_tavern_bench` | declares state properties ['axis', 'east', 'north', 'south', 'west'] the template lacks; placement/updates of them need a Part (defaults are the first value); TavernBenchBlock has 0 outline shapes (directional/state-dependent): needs `shapes` by state or a Part; behaviour class `TavernBenchBlock` (TavernFurnitureBlock < Block): needs a BlockPart |
 | `dndclasses:heartwood_tavern_table` | declares state properties ['east', 'north', 'south', 'west'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `TavernTableBlock` (TavernFurnitureBlock < Block): needs a BlockPart |
-| `dndclasses:heavy_boulder` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `HeavyBoulderType` (ObstacleType): needs a BlockPart |
-| `dndclasses:hidden_blackstone_door` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `HiddenDoorType` (ObstacleType): needs a BlockPart |
-| `dndclasses:hidden_deepslate_door` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `HiddenDoorType` (ObstacleType): needs a BlockPart |
-| `dndclasses:hidden_door` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `HiddenDoorType` (ObstacleType): needs a BlockPart |
 | `dndclasses:hoard_coffer` | declares state properties ['facing'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `HoardCofferBlock` (BlockWithEntity): needs a BlockPart |
-| `dndclasses:holy_ward` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `HolyWardType` (ObstacleType): needs a BlockPart |
 | `dndclasses:immovable_rod` | behaviour class `ImmovableRodBlock` (Block): needs a BlockPart |
 | `dndclasses:infernal_script_panel` | behaviour class `CarvedPanelBlock` (HorizontalFacingBlock): needs a BlockPart |
 | `dndclasses:kobold_egg_clutch` | behaviour class `KoboldEggClutchBlock` (Block): needs a BlockPart |
 | `dndclasses:kobold_snare` | declares state properties ['waterlogged'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `KoboldSnareBlock` (BlockWithEntity): needs a BlockPart |
 | `dndclasses:kobold_tripline` | declares state properties ['axis'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `KoboldTriplineBlock` (Block): needs a BlockPart |
 | `dndclasses:larder_shelf` | declares state properties ['facing'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `LarderShelfBlock` (BlockWithEntity): needs a BlockPart |
-| `dndclasses:locked_door` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `LockedDoorType` (ObstacleType): needs a BlockPart |
 | `dndclasses:loose_ceiling` | behaviour class `LooseCeilingBlock` (Block): needs a BlockPart |
-| `dndclasses:miasma_vent` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `MiasmaVentType` (ObstacleType): needs a BlockPart |
 | `dndclasses:moonpetal` | declares state properties ['open'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `MoonpetalBlock` (FlowerBlock): needs a BlockPart |
 | `dndclasses:nightlight_spores` | behaviour class `GiantFungusSporesBlock` (PlantBlock): needs a BlockPart |
 | `dndclasses:oak_tavern_bench` | declares state properties ['axis', 'east', 'north', 'south', 'west'] the template lacks; placement/updates of them need a Part (defaults are the first value); TavernBenchBlock has 0 outline shapes (directional/state-dependent): needs `shapes` by state or a Part; behaviour class `TavernBenchBlock` (TavernFurnitureBlock < Block): needs a BlockPart |
 | `dndclasses:oak_tavern_table` | declares state properties ['east', 'north', 'south', 'west'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `TavernTableBlock` (TavernFurnitureBlock < Block): needs a BlockPart |
 | `dndclasses:onion_string` | behaviour class `HangingBundleBlock` (Block): needs a BlockPart |
-| `dndclasses:ossuary_gate` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `OssuaryGateType` (ObstacleType): needs a BlockPart |
 | `dndclasses:paper_lantern` | PaperLanternBlock has 2 outline shapes (directional/state-dependent): needs `shapes` by state or a Part; behaviour class `PaperLanternBlock` (LanternBlock): needs a BlockPart |
 | `dndclasses:petrified_remains` | behaviour class `PetrifiedRemainsBlock` (HorizontalFacingBlock): needs a BlockPart |
 | `dndclasses:phylactery_pedestal` | light depends on state (`luminance(PhylacteryPedestalBlock.LIGHT)`): declared 0, needs `state_light` or a Part; behaviour class `PhylacteryPedestalBlock` (Block): needs a BlockPart |
 | `dndclasses:pipework` | behaviour class `PipeworkBlock` (ConnectingBlock): needs a BlockPart |
 | `dndclasses:portable_hole_passage` | behaviour class `PortableHolePassageBlock` (Block): needs a BlockPart |
-| `dndclasses:portcullis` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `PortcullisType` (ObstacleType): needs a BlockPart |
-| `dndclasses:portcullis_winch` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `PortcullisType` (ObstacleType): needs a BlockPart |
 | `dndclasses:prayer_wheel` | declares state properties ['spinning'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `PrayerWheelBlock` (Block): needs a BlockPart |
 | `dndclasses:red_scale_pile` | behaviour class `ScalePileBlock` (SnowBlock): needs a BlockPart |
 | `dndclasses:rift_anchor` | declares state properties ['top'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `RiftAnchorBlock` (Block): needs a BlockPart |
@@ -183,7 +161,6 @@ What the converted resources and JSON declarations can't express yet. The per-id
 | `dndclasses:runic_deepslate_brick_vertical_slab` | VerticalSlabBlock.getOutlineShape is computed in code; behaviour class `VerticalSlabBlock` (HorizontalFacingBlock): needs a BlockPart |
 | `dndclasses:sarcophagus` | declares state properties ['part'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `SarcophagusBlock` (HorizontalFacingBlock): needs a BlockPart |
 | `dndclasses:sharpened_stake_wall` | StakeWallBlock.getOutlineShape is computed in code; behaviour class `StakeWallBlock` (WallBlock): needs a BlockPart |
-| `dndclasses:singing_door` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `SingingDoorType` (ObstacleType): needs a BlockPart |
 | `dndclasses:soulfire_sconce` | behaviour class `SoulfireSconceBlock` (WallTorchBlock): needs a BlockPart |
 | `dndclasses:sparring_post` | behaviour class `SparringPostBlock` (HorizontalFacingBlock): needs a BlockPart |
 | `dndclasses:spidersilk_curtain` | behaviour class `SpidersilkCurtainBlock` (PaneBlock): needs a BlockPart |
@@ -200,7 +177,6 @@ What the converted resources and JSON declarations can't express yet. The per-id
 | `dndclasses:telescope_lens` | declares state properties ['facing'] the template lacks; placement/updates of them need a Part (defaults are the first value); TelescopeLensBlock has 3 outline shapes (directional/state-dependent): needs `shapes` by state or a Part; behaviour class `TelescopeLensBlock` (FacingBlock): needs a BlockPart |
 | `dndclasses:tent_canvas_trapdoor` | BlockSetType TENT_FLAP (wool/leather open-close sounds): door/trapdoor sounds aren't declarable |
 | `dndclasses:tent_stake` | behaviour class `TentStakeBlock` (HorizontalConnectingBlock): needs a BlockPart |
-| `dndclasses:thornwall` | declares state properties ['state'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `ThornwallType` (ObstacleType): needs a BlockPart |
 | `dndclasses:trap_trigger` | declares state properties ['armed'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `TrapTriggerBlock` (BlockWithEntity): needs a BlockPart |
 | `dndclasses:treasury_coin_pile` | behaviour class `CoinPileBlock` (SnowBlock): needs a BlockPart |
 | `dndclasses:trillimac` | behaviour class `UnderdarkFungusBlock` (PlantBlock): needs a BlockPart |

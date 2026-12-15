@@ -118,7 +118,8 @@ pub fn breathe(host: &mut dyn ServerHost, p: PlayerRef, ancestry: DragonAncestry
         return;
     };
     let mut d = data(host, p);
-    // TODO(merge): items — `BreathWeapon.MODIFY` (racial gear) can change damage and cooldown.
+    // TODO(port): the Dragon Temple shrine's Blessing of the Ancestors (`BreathWeapon.MODIFY`, the only modifier:
+    // +2 damage, half cooldown) waits on the shrine itself (`world::layout::temple::shrine`).
     d.insert(
         READY_AT_KEY.into(),
         Tag::Long(now(host, p) + COOLDOWN_TICKS),

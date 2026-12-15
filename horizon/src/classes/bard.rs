@@ -137,6 +137,68 @@ pub fn adopt(host: &mut dyn ServerHost, mob: LivingRef, player: u128, kind: &str
     }
 }
 
+/// Played an instrument (Java `BardSkills.charmAnimals`): every tiered animal within [`CHARM_RADIUS`] that's
+/// alive, not tamed and not a companion is learned.
+pub fn charm_animals(host: &mut dyn ServerHost, player: u128) {
+    if common::class_of(host, player) != DndClass::Bard {
+        return;
+    }
+    let Some(p) = host.player(player) else {
+        return;
+    };
+    let Some(center) = p.entity().position(host) else {
+        return;
+    };
+    let learned = crate::systems::progression::current(host, player).learned;
+    let animals: Vec<(LivingRef, String)> =
+        common::living_within(host, p.entity(), center, CHARM_RADIUS)
+            .into_iter()
+            .filter(|l| {
+                common::is_alive(host, *l)
+                    && companion_owner(host, l.entity()).is_none()
+                    && l.owner(host).is_none()
+                    && l.entity()
+                        .distance_to_sqr(host, center)
+                        .is_some_and(|d| d <= CHARM_RADIUS * CHARM_RADIUS)
+            })
+            .filter_map(|l| {
+                let kind = common::entity_type(host, l.entity())?;
+                tier(&kind).map(|_| (l, kind))
+            })
+            .collect();
+    let mut charmed: Vec<String> = Vec::new();
+    for (animal, kind) in animals {
+        if learned.contains(&kind) || charmed.contains(&kind) {
+            continue;
+        }
+        if crate::systems::progression::actions::learn(host, p, &kind) {
+            super::fx::particles(host, animal.entity(), "minecraft:heart", 5, 0.4);
+            charmed.push(kind);
+        }
+    }
+    if charmed.is_empty() {
+        return;
+    }
+    // Replaces `learn`'s "Learned ..." line with one for the whole song.
+    let one = charmed.len() == 1;
+    let mut line = Text::literal(if one { "Charmed a " } else { "Charmed " });
+    for (i, kind) in charmed.iter().enumerate() {
+        if i > 0 {
+            line = line.append(Text::literal(", "));
+        }
+        line = line.append(crate::systems::progression::actions::entity_name(kind));
+    }
+    let line = line.append(Text::literal(format!(
+        ": unlock {} at an Attunement Table.",
+        if one { "it" } else { "them" }
+    )));
+    common::action_bar(
+        host,
+        p,
+        crate::systems::util::style(line, |s| s.color = Some("dark_green".into())),
+    );
+}
+
 /// Animal Friends.
 pub fn activate(host: &mut dyn ServerHost, player: u128, rank: u8) -> bool {
     let Some(p) = host.player(player) else {
@@ -152,7 +214,11 @@ pub fn activate(host: &mut dyn ServerHost, player: u128, rank: u8) -> bool {
     let mut nearby: Vec<(f64, LivingRef, String)> =
         common::living_within(host, p.entity(), center, radius)
             .into_iter()
-            .filter(|l| common::is_alive(host, *l) && host.mob(l.entity()).is_some())
+            .filter(|l| {
+                common::is_alive(host, *l)
+                    && host.mob(l.entity()).is_some()
+                    && !crate::entities::boss::is_boss(l.entity().id())
+            })
             .filter_map(|l| {
                 let kind = common::entity_type(host, l.entity())?;
                 unlocked.contains(&kind).then(|| {
@@ -164,7 +230,6 @@ pub fn activate(host: &mut dyn ServerHost, player: u128, rank: u8) -> bool {
                 })
             })
             .collect();
-    // TODO(merge): entities — the mod's bosses (`Boss`) are never adopted; none are in the bestiary tiers.
     nearby.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut adopted = 0;
     for (_, mob, kind) in &nearby {
@@ -185,18 +250,22 @@ pub fn activate(host: &mut dyn ServerHost, player: u128, rank: u8) -> bool {
             break;
         }
         adopt(host, *mob, player, kind);
+        if let Some(bard) = host.player(player) {
+            crate::magic::wondrous::lute::empower_companion(host, *mob, bard);
+        }
         super::fx::particles(host, mob.entity(), "minecraft:heart", 4, 0.3);
         count += 1;
         adopted += 1;
     }
 
-    // Point every companion in range that can fight at the nearest hostile mob (not creepers).
+    // Point every companion in range that can fight at the nearest hostile mob (not creepers or bosses).
     let hostiles: Vec<LivingRef> = common::living_within(host, p.entity(), center, radius)
         .into_iter()
         .filter(|h| {
             common::is_alive(host, *h)
                 && common::is_monster(host, h.entity())
                 && common::entity_type(host, h.entity()).is_some_and(|k| k != "minecraft:creeper")
+                && !crate::entities::boss::is_boss(h.entity().id())
                 && companion_owner(host, h.entity()).is_none()
         })
         .collect();

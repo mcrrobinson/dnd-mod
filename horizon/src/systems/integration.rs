@@ -55,6 +55,11 @@ pub fn register() {
     // Obstacles: Inspire and Assist.
     crate::obstacles::interactions::set_party(obstacle_roll, obstacle_assisters);
 
+    // Power-up (Java `PowerUpRequests`): no specials while unable to act; a Beholder's anti-magic
+    // fizzles the power after the mana check, keeping the mana.
+    super::specials::add_gate(|_host, player| !conditions::can_act(Creature::player(player)));
+    super::specials::add_late_gate(crate::entities::beholder::anti_magic_blocks);
+
     // Entities: boss fights stop rests; minions give no class XP.
     rest::add_danger(boss_danger);
     progression::events::add_no_xp(|host, entity| {

@@ -178,7 +178,7 @@ pub fn second_tick(host: &mut dyn ServerHost, p: PlayerRef, living: LivingRef) {
 }
 
 /// Valor's Combat Inspiration: listeners of a Valor bard's instrument get +2 armor for `ticks`.
-// TODO(merge): items — `InstrumentItem` calls this with the players who heard the song.
+// Called by `items::instruments::play_as_bard` with the players who heard the song.
 pub fn combat_inspiration(host: &mut dyn ServerHost, bard: u128, listeners: &[u128], ticks: i32) {
     if common::class_of(host, bard) != DndClass::Bard || !common::has_subclass(host, bard, VALOR) {
         return;

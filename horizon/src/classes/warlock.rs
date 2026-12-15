@@ -196,11 +196,13 @@ pub fn on_fireball_request(host: &mut dyn ServerHost, player: u128) {
     {
         return;
     }
-    if !crate::d20::conditions::can_act(crate::d20::Creature::player(p)) {
+    // An empty hand, or with War Caster's somatic hands a weapon or shield.
+    if !crate::d20::feats::casting_hand_free(host, p) {
         return;
     }
-    // TODO(merge): items — War Caster's somatic hands and anti-magic.
-    if common::main_hand(host, living).is_some_and(|s| s.count() > 0) {
+    if crate::entities::beholder::anti_magic_blocks(host, p)
+        || !crate::d20::conditions::can_act(crate::d20::Creature::player(p))
+    {
         return;
     }
     let now = server_now().lock().map(|n| *n).unwrap_or(0);

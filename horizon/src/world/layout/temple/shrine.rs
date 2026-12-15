@@ -8,7 +8,7 @@
 //!   player's ancestry to the altar's.
 //! * Other races get "the altar stays cold to you".
 //!
-// TODO(merge): systems/classes — wire `use_altar` to `use_item_on_block` (main hand, server, not spectator),
+// TODO(port): wire `use_altar` to `use_item_on_block` (main hand, server, not spectator),
 // with the sanctum check from racial homes (`RacialHomes.visitOf(..).pieceAt(pos, SANCTUM)`), store `day` and
 // `blessed_until` in a player attachment (Java persistent data `DndShrineDay` / `DndShrineBlessedUntil`),
 // apply `blessed_breath` in the breath weapon's stats, and play the sounds/particles the Java does.

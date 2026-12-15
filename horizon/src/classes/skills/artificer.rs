@@ -126,11 +126,21 @@ pub fn dealt(s: &SkillSnap, hit: &SkillHit<'_>, amount: f32) -> f32 {
     }
 }
 
-/// Whether the main-hand item is an attuned magic weapon.
-// TODO(merge): items — `MagicItems.info` and `Attunement.isActive`; no magic items yet.
+/// Whether the main-hand item (as of the last player tick) is an awake magic weapon.
 fn awake_magic_weapon(s: &SkillSnap) -> bool {
-    let _ = s;
-    false
+    s.awake_magic_weapon
+}
+
+/// Java `ArtificerSkills.isAwakeMagicWeapon`: a magic weapon whose magic works for the player (attuned if it
+/// needs it, `Attunement.isActive`).
+pub fn is_awake_magic_weapon(
+    host: &mut dyn ServerHost,
+    player: u128,
+    stack: &mod_api::ItemStack,
+) -> bool {
+    crate::magic::registry::info(host, stack)
+        .is_some_and(|i| i.kind == crate::magic::tier::MagicKind::Weapon)
+        && crate::magic::attunement::is_active(host, player, stack)
 }
 
 /// Thorned Plating: 2 thorns damage back to a melee attacker.
@@ -215,8 +225,25 @@ pub fn stat_xp(last: Option<StatSnap>, now: StatSnap) -> i32 {
     }
 }
 
+/// `item_durability_cancel` (Java `ArtificerItemStackMixin`): Tinkerer on a player's tools and weapons.
+pub fn item_durability_cancel(
+    host: &mut dyn ServerHost,
+    event: &mut mod_api::ItemDurabilityCancelEvent<'_>,
+) {
+    let Some(player) = event.player else {
+        return;
+    };
+    if event.amount <= 0 || common::class_of(host, player) != crate::core::DndClass::Artificer {
+        return;
+    }
+    // Java skips `ArmorItem`s: anything worn on head, chest, legs or feet.
+    let is_armor = mod_api::ItemResource::of(event.stack)
+        .equippable_slot(host)
+        .is_some_and(|s| matches!(s.as_str(), "head" | "chest" | "legs" | "feet"));
+    event.amount = tinkerer_wear(host, player, is_armor, event.amount);
+}
+
 /// Tinkerer: each point of wear on a tool or weapon has a 50% chance to be skipped.
-// TODO(merge): items — the durability mixin (`ArtificerItemStackMixin`) asks this.
 pub fn tinkerer_wear(host: &mut dyn ServerHost, player: u128, is_armor: bool, amount: i32) -> i32 {
     if amount <= 0 || is_armor || !common::has_passive(host, player, TINKERER) {
         return amount;

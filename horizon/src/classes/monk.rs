@@ -97,10 +97,10 @@ pub fn on_air_jump(host: &mut dyn ServerHost, player: u128) {
         || e.is_passenger(host).unwrap_or(false)
         || e.is_in_water(host).unwrap_or(false)
         || common::has_effect(host, living, "minecraft:levitation")
+        || common::has_effect(host, living, "dndclasses:anti_magic")
     {
         return;
     }
-    // TODO(merge): items — Anti-Magic suppresses it (`AntiMagicEffect.isSuppressed`).
     let Ok(mut map) = air_jumps().lock() else {
         return;
     };

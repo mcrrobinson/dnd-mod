@@ -383,8 +383,9 @@ pub fn hellish_rebuke(host: &mut dyn ServerHost, p: PlayerRef, attacker: EntityR
     if remaining(get_long(&d, REBUKE_READY_AT_KEY), t, REBUKE_COOLDOWN_TICKS) > 0 {
         return;
     }
-    // TODO(merge): items — the full Infernal Regalia halves the cooldown (`RacialGear.rebukeCooldown`).
-    let cooldown = REBUKE_COOLDOWN_TICKS;
+    // The full Infernal Regalia halves the cooldown (Java `RacialGear.rebukeCooldown`).
+    let cooldown =
+        crate::items::gear::rebuke_cooldown(me.id() as i32, REBUKE_COOLDOWN_TICKS as i32) as i64;
     d.insert(REBUKE_READY_AT_KEY.into(), Tag::Long(t + cooldown));
     d.insert(REBUKE_NOTIFY_KEY.into(), Tag::Byte(1));
     save_data(host, p, d);

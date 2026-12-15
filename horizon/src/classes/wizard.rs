@@ -25,11 +25,18 @@ pub const WIZARD_ARMOR_PREFIX: &str = "dndclasses:wizard_";
 
 /// Iron armor points per slot (`ArmorMaterials.IRON`), and the vanilla modifier id each slot's
 /// armor item grants on `minecraft:armor`.
-pub const IRON_LIMITS: [(EquipmentSlot, &str, f64); 4] = [
-    (EquipmentSlot::Head, "minecraft:armor.helmet", 2.0),
-    (EquipmentSlot::Chest, "minecraft:armor.chestplate", 6.0),
-    (EquipmentSlot::Legs, "minecraft:armor.leggings", 5.0),
-    (EquipmentSlot::Feet, "minecraft:armor.boots", 2.0),
+/// Slot, the vanilla armor modifier id, the slot's name in the mod armor's modifier ids
+/// (`dndclasses:armor.<slot>.armor`, `data/dndclasses/horizon/item`), iron's armor.
+pub const IRON_LIMITS: [(EquipmentSlot, &str, &str, f64); 4] = [
+    (EquipmentSlot::Head, "minecraft:armor.helmet", "head", 2.0),
+    (
+        EquipmentSlot::Chest,
+        "minecraft:armor.chestplate",
+        "chest",
+        6.0,
+    ),
+    (EquipmentSlot::Legs, "minecraft:armor.leggings", "legs", 5.0),
+    (EquipmentSlot::Feet, "minecraft:armor.boots", "feet", 2.0),
 ];
 
 /// A vanilla explosion reaches twice its power.
@@ -103,17 +110,19 @@ pub fn remove_heavy_armor(host: &mut dyn ServerHost, p: PlayerRef, living: Livin
     let modifiers = living
         .attribute_modifiers(host, "minecraft:armor")
         .unwrap_or_default();
-    for (slot, modifier_id, iron) in IRON_LIMITS {
+    for (slot, vanilla_id, mod_slot, iron) in IRON_LIMITS {
+        let mod_path = format!("armor.{mod_slot}.armor");
         let Some(stack) = living.equipment(host, slot) else {
             continue;
         };
         let armor: f64 = modifiers
             .iter()
-            .filter(|m| m.id.to_string() == modifier_id)
+            .filter(|m| {
+                m.id.to_string() == vanilla_id
+                    || m.id.namespace() == crate::core::MOD_ID && m.id.path() == mod_path
+            })
             .map(|m| m.amount)
             .sum();
-        // TODO(merge): items — mod armor must grant its armor under the vanilla per-slot modifier id for this
-        // check to see it.
         if !too_heavy(armor, iron, &common::item_id(host, &stack)) {
             continue;
         }

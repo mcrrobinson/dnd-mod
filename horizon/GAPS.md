@@ -840,6 +840,7 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 | No `setDestroyedOnLanding` for a spawned falling block | rockfall rocks vanish on landing, the rubble is set separately | the rocks fall as one-layer rubble that lands as a block (`world/traps.rs`) |
 | `PieceContext` can't read block entities, hardness, material or face shapes | `Withering` skips blocks with a block entity, unbreakable ones, judges debris by `Material.STONE` and support by `isSideSolidFullSquare`; it empties containers in place | name tests (`layout/withering.rs`); containers are written empty as desolate pieces place them (`desolation::strip_contents`, `glue/canvas.rs` `Desolate`) |
 | No configured-feature placement from a structure piece | an overgrown settlement grows oak and birch trees inside (`Withering.trees`) | none planted |
+| No forced pose; no `NoPenaltyTargeting` | `Captives`: a captive kneels (`EntityPose.CROUCHING`); a freed one walks off to `NoPenaltyTargeting.find/findFrom(16, 4)` | captives stand (NoAI only); the walk-off spot is a random standing spot up to 16 blocks off, in the half-turn away from the rescuer (`underdark/captives.rs`) |
 ## d20 (horizon/d20)
 
 | Gap | Java | Port meanwhile |

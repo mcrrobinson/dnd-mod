@@ -179,6 +179,7 @@ impl Hooks for DndMod {
             world::underdark::travel::server_tick(host);
             world::underdark::maps::server_tick(host, event.context.tick.get());
             world::traps::server_tick(host, event.context.tick.get());
+            world::underdark::captives::server_tick(host);
         }
         d20::server_tick(host);
         obstacles::server_tick(host);
@@ -335,6 +336,7 @@ impl Hooks for DndMod {
             return Flow::Cancel;
         }
         classes::effect_modifiers::entity_joined(host, event.entity);
+        world::underdark::captives::entity_joined(host, event.entity);
         Flow::Continue
     }
 
@@ -346,6 +348,7 @@ impl Hooks for DndMod {
         entities::entity_leave(host, event);
         quest::hooks::entity_left(host, event.entity);
         d20::entity_leave_level(event.entity, event.kind);
+        world::underdark::captives::entity_left(event.entity);
     }
 
     fn living_damage_post(

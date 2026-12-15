@@ -1,0 +1,165 @@
+//! Mobs, bosses, AI and their renderers (Java `entity/`, `classes/Entities`, `classes/Goals`,
+//! `client/model`, `client/renderer`).
+//!
+//! Each mob type is declared in `data/dndclasses/horizon/entity_type/<name>.json` (a vanilla
+//! template plus attributes, box and sounds) and given its Java behaviour here: an `EntityPart`
+//! with its own goals and per-tick rules, a [`common::spec::MobSpec`] that swaps the template's
+//! goals for the Java ones when it joins a level, and a [`geo`] renderer on the client.
+//!
+//! `lib.rs` calls the functions at the bottom of this file from its hooks.
+
+pub mod beasts;
+pub mod boss;
+pub mod common;
+pub mod geo;
+pub mod goblins;
+pub mod stubs;
+
+use mod_api::{
+    ClientHost, EntityJoinLevelEvent, EntityLeaveLevelEvent, Flow, LevelRandomHost, LivingDamagePostEvent,
+    LivingDeathEvent, LivingExperienceDropEvent, LivingIncomingDamageEvent, Registrar, RegisterEntityRenderersEvent,
+    ServerHost,
+};
+
+use beasts::owlbear;
+use common::spec::MobSpec;
+
+/// Every mob type this package gives behaviour to.
+const SPECS: &[&MobSpec] = &[&owlbear::SPEC, &beasts::rust_monster::SPEC,
+    &goblins::WARRIOR_SPEC,
+    &goblins::WARLORD_SPEC,
+];
+
+fn spec(kind: &str) -> Option<&'static MobSpec> {
+    SPECS.iter().copied().find(|s| s.id == kind)
+}
+
+/// `Hooks::register`: entity parts and particle keys.
+pub fn register(r: &mut dyn Registrar) {
+    common::register_particles(r);
+    for f in SPECS.iter().filter_map(|s| s.register) {
+        f(r);
+    }
+}
+
+/// `Hooks::register_entity_renderers`.
+pub fn register_entity_renderers(event: &mut RegisterEntityRenderersEvent<'_>) {
+    for f in SPECS.iter().filter_map(|s| s.renderer) {
+        f(event);
+    }
+}
+
+/// `Hooks::client_tick_post`.
+pub fn client_tick(host: &mut dyn ClientHost) {
+    geo::sync::client_tick(host);
+}
+
+/// `Hooks::entity_join_level`.
+pub fn entity_join(host: &mut dyn ServerHost, event: &mut EntityJoinLevelEvent<'_>) {
+    goblins::note_entity(event.entity, event.kind, true);
+    let Some(spec) = spec(event.kind) else {
+        return;
+    };
+    if let Some(entity) = host.entity(event.entity) {
+        spec.join(host, entity, !event.loaded_from_disk);
+    }
+}
+
+/// `Hooks::entity_leave_level`.
+pub fn entity_leave(host: &mut dyn ServerHost, event: &mut EntityLeaveLevelEvent<'_>) {
+    boss::on_leave(host, event.entity);
+    goblins::note_entity(event.entity, event.kind, false);
+    if let Some(forget) = spec(event.kind).and_then(|s| s.forget) {
+        forget(event.entity);
+    }
+}
+
+/// `Hooks::living_incoming_damage`.
+pub fn incoming_damage(level: &mut dyn LevelRandomHost, event: &mut LivingIncomingDamageEvent<'_>) -> Flow {
+    for f in SPECS.iter().filter_map(|s| s.on_incoming) {
+        f(level, event);
+        if event.cancelled {
+            return Flow::Cancel;
+        }
+    }
+    Flow::Continue
+}
+
+/// `Hooks::living_damage_post`.
+pub fn damage_post(_level: &mut dyn LevelRandomHost, event: &mut LivingDamagePostEvent<'_>) {
+    if event.entity <= 0 {
+        return;
+    }
+    let hit = common::spec::Hit {
+        victim: event.entity as u32,
+        attacker: event.source.causing.max(0) as u32,
+        direct: event.source.direct.max(0) as u32,
+        damage_type: event.source.damage_type,
+        amount: event.container.original(),
+    };
+    for f in SPECS.iter().filter_map(|s| s.on_hit) {
+        f(hit);
+    }
+}
+
+/// `Hooks::living_death`.
+pub fn living_death(host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>) {
+    if let Some(f) = spec(event.kind).and_then(|s| s.on_death)
+        && let Some(e) = host.entity(event.entity)
+    {
+        f(host, e);
+    }
+}
+
+/// `Hooks::living_experience_drop`: the Java's `experiencePoints` in place of the template's.
+/// Boss minions and no-loot encounter mobs drop none.
+pub fn experience_drop(host: &mut dyn ServerHost, event: &mut LivingExperienceDropEvent<'_>) {
+    if let Some(spec) = spec(event.kind)
+        && event.original > 0
+    {
+        event.amount = spec.xp;
+    }
+    if host.entity(event.entity).is_some_and(|e| boss::minions::gives_nothing(host, e)) {
+        event.amount = 0;
+    }
+}
+
+/// `Hooks::living_drops`: boss minions and no-loot encounter mobs drop nothing (Java
+/// `BossMinionDropMixin`).
+pub fn drops(host: &mut dyn ServerHost, event: &mut mod_api::LivingDropsEvent<'_>) -> Flow {
+    if host.entity(event.entity).is_some_and(|e| boss::minions::gives_nothing(host, e)) {
+        event.drops.clear();
+        event.cancelled = true;
+        return Flow::Cancel;
+    }
+    Flow::Continue
+}
+
+/// `Hooks::server_tick`: pending structure bosses.
+pub fn server_tick(host: &mut dyn ServerHost) {
+    boss::structures::tick(host);
+}
+
+/// `Hooks::music`: boss fight tracks.
+pub fn music(host: &dyn ClientHost, event: &mut mod_api::MusicEvent<'_>) {
+    boss::music(host, event);
+}
+
+/// `Hooks::server_stopped`: the per-mob tables hold ids of a world that is gone.
+pub fn server_stopped() {
+    boss::clear();
+    for clear in SPECS.iter().filter_map(|s| s.clear) {
+        clear();
+    }
+}
+
+/// Called by the d20 package's grapple when `victim` struggles free of `holder` (Java
+/// `Grapple.Holder.breakFree`).
+pub fn grapple_broken(holder: u32, victim: u32) {
+    owlbear::break_free(holder, victim);
+}
+
+/// Java `Grapple.Holder.isHolding`, for the d20 package's grapple.
+pub fn grapple_holding(holder: u32, victim: u32) -> bool {
+    owlbear::is_holding(holder, victim)
+}

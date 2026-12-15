@@ -37,7 +37,7 @@ The Fabric 1.19.4 Java mod under `src/` is the spec. This folder is the same mod
 | `Screen` subclasses | mod screens (`how-to/client/screens.md`) |
 | `CommandRegistrationCallback` | `register_commands` |
 | `GameRules.register` | game rule registration (see `how-to/world/game-rule-categories.md`) |
-| geckolib models/animations | Horizon entity models (`how-to/client/model-drawing.md`, `entity-renderers.md`); convert with a tool in `tools/` |
+| geckolib models/animations | `entities::geo`: the `.geo.json`/`.animation.json` files are embedded (`entities/geo/res`) and baked to `ModelPart`s and animated at runtime (no converter) |
 | 1.19.4 JSON (recipes, loot, tags, advancements, worldgen, item models) | 26.3 formats: `data/*/recipe/` (singular folders), `items/` item model definitions, components instead of NBT |
 
 ## Rules
@@ -58,3 +58,16 @@ See `STATUS.md` (one row per work package).
 - `core::mana`: `MANA_ICONS`, `get`, `set`, `has_full`, `try_spend`, `regenerate` (player ids are `u128`, `core::mana::PlayerId`).
 - `core::nbt`: compound helpers for attachment codecs.
 - New per-system state goes in that system's own `AttachmentType`s, namespace `dndclasses`.
+
+## Entities API (`src/entities/`)
+
+- **A mob** = data `entity_type` declaration (template, box, sounds, loot table; assets package) + a `common::spec::MobSpec` in `entities::SPECS` (attributes, xp, the Java vanilla goals swapped in on join, hook callbacks) + an `EntityPart` (mod goals, per-tick logic) + a `geo::renderer::GeoVisual`. Runtime state lives in `common::Brains<T>` tables keyed by entity id; saved state in an attachment named after the mob.
+- **Geo animation sync**: `geo::sync::set_flag(host, e, FLAG, on)` (looping state) and `geo::sync::trigger(host, e, "anim")` (one-shot), read by the client renderer.
+- **Bosses**: `entities::boss::BossFight` (a `static` per boss: colour, overlay, `range`, `music`, `phases: &[Phase { below, color, on_enter }]`, `advancement`, `active_when`, `title`). Call `FIGHT.tick(host, boss)` each server tick and `FIGHT.on_death(host, boss)`; the bar goes when the boss leaves its level. Queries for other packages: `boss::phase(id)`, `boss::fight_near(host, player) -> Option<EntityRef>`, `boss::in_any_fight(host, player)` (rests, death saves), `boss::is_party_wiped(host, boss)`, `boss::register_death_listener(fn(host, boss, &[PlayerRef]))`, `boss::grant_advancement`.
+- **Minions**: `boss::minions::mark(host, e)`; `gives_nothing(host, e)` (minion or `dndclasses.no_loot` encounter mob): progression, quests, bounties and factions should skip rewards for these. Their drops and xp are already removed.
+- **Legendary Resistance**: `boss::legendary::LegendaryResistance { max, left }`; the d20 save roll should call `boss::legendary::overrule(host, creature, Some(&mut res), fresh, succeeded, halves_damage)`.
+- **Structure bosses** (`boss::structures`, for world/campaign): `place(host, dimension, kind, pos, yaw, extra)` (spawns now, or pending on Peaceful), `place_ancient(host, dimension, kind, perch, yaw, lair)` (always pending), `spawn_boss(host, level, pos, yaw, BossType::{Lich, GoblinWarlord, Beholder}, health_mult, phylactery_spot) -> Option<EntityRef>` (dungeon boss rooms; None on Peaceful), `scale_health(host, mob, mult)`, `spawn_at(...)`. Kind constants: `LICH`, `GOBLIN_WARLORD`, `BEHOLDER`, `MEDUSA`, `MATRON`, `ANCIENT_RED_DRAGON`. A boss reads its spot back with `structures::home` / `extra_spot`.
+- **Goblins** (for world/campaign/faction): `goblins::set_camp_center(host, goblin, fire)`, `camp_center(id)`, `provoke_by_theft(host, goblin, player)`, `provoked_by(host, goblin, uuid)`.
+- **Stubs to replace on merge** (`entities/stubs.rs`, `TODO(merge)`): `d20::roll_save`, `apply_condition`/`remove_condition`, `grapple_hold`/`grapple_release`; `systems::party_members`, `is_downed`, `is_dm`; `faction::goblin_may_target`. The d20 grapple calls back `entities::grapple_broken(holder, victim)` and `entities::grapple_holding(holder, victim)`.
+- **Still to port**: Troll, Basilisk, Gelatinous Cube, Mimic, River Pikehorn, Magmamunchers (+ Alpha), Mind Flayer, kobolds, Clockwork Sentinel, wyverns/drakes, the humanoid NPC races (dwarves, duergar, elves, hobbits, tieflings, gnomes, dragonborn, orcs, drow), bosses Lich (+ phylactery), Orc War Chief, Beholder, Matron Mother, Medusa, Ancient Red Dragon, and multipart dragons (`DragonPart`/layouts).
+

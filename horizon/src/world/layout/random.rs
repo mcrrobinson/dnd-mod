@@ -86,6 +86,12 @@ impl JavaRandom {
     }
 }
 
+/// Java `Math.round(double)` (half rounds up, towards positive infinity), as an int. Rust's `f64::round` rounds
+/// half away from zero, which differs on negative halves.
+pub fn java_round(x: f64) -> i32 {
+    (x + 0.5).floor() as i32
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

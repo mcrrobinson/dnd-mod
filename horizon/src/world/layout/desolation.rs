@@ -31,3 +31,72 @@ impl Canvas for NoEntities<'_> {
     }
     fn entity(&mut self, _nbt: Nbt) {}
 }
+
+/// How far gone a desolate settlement is (Java `DesolationLevel`), rolled per start.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Level {
+    /// Sacked not long ago: walls breached, rubble everywhere, doors smashed.
+    Raided,
+    /// Left in a hurry: tidy, empty and cold.
+    Abandoned,
+    Forsaken,
+    Overgrown,
+}
+
+impl Level {
+    pub const ALL: [Level; 4] = [Level::Raided, Level::Abandoned, Level::Forsaken, Level::Overgrown];
+
+    /// `DesolationLevel.pick`.
+    pub fn pick(roll: f32) -> Level {
+        Self::ALL[((roll * 4.0) as usize).min(3)]
+    }
+
+    /// `Desolation.levelOf(start)`: the level a start at chunk (cx, cz) rolls.
+    // TODO(port): the Java `/dndhome desolation` override (`Desolation.force`) has no counterpart yet.
+    pub fn of_start(cx: i32, cz: i32) -> Level {
+        Level::pick(roll(chunk_key(cx, cz), cx, 0, cz, 0x5EED))
+    }
+}
+
+/// `ChunkPos.toLong`.
+pub fn chunk_key(cx: i32, cz: i32) -> i64 {
+    (i64::from(cx) & 0xFFFF_FFFF) | ((i64::from(cz) & 0xFFFF_FFFF) << 32)
+}
+
+/// The chunk of a `ChunkPos.toLong` key.
+pub fn chunk_of(key: i64) -> [i32; 2] {
+    [key as i32, (key >> 32) as i32]
+}
+
+/// `MathHelper.hashCode(x, y, z)`.
+pub fn hash3(x: i32, y: i32, z: i32) -> i64 {
+    let mut l = i64::from(x.wrapping_mul(3_129_871)) ^ i64::from(z).wrapping_mul(116_129_781) ^ i64::from(y);
+    l = l.wrapping_mul(l).wrapping_mul(42_317_861).wrapping_add(l.wrapping_mul(11));
+    l >> 16
+}
+
+/// `Desolation.roll`: a number in [0, 1) fixed by `salt`, the position and `k`, the same in every chunk.
+pub fn roll(salt: i64, x: i32, y: i32, z: i32, k: i32) -> f32 {
+    let mut h = hash3(x, y, z)
+        ^ salt.wrapping_mul(0x9E37_79B9_7F4A_7C15_u64 as i64)
+        ^ i64::from(k).wrapping_mul(0xC2B2_AE3D_27D4_EB4F_u64 as i64);
+    h = (h ^ ((h as u64) >> 33) as i64).wrapping_mul(0xFF51_AFD7_ED55_8CCD_u64 as i64);
+    h = (h ^ ((h as u64) >> 33) as i64).wrapping_mul(0xC4CE_B9FE_1A85_EC53_u64 as i64);
+    h ^= ((h as u64) >> 33) as i64;
+    ((h as u64) >> 40) as f32 / (1 << 24) as f32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn roll_is_in_range_and_stable() {
+        for i in 0..100 {
+            let r = roll(12345, i, -i, i * 3, 7);
+            assert!((0.0..1.0).contains(&r));
+            assert_eq!(r, roll(12345, i, -i, i * 3, 7));
+        }
+        assert_eq!(chunk_of(chunk_key(-5, 9)), [-5, 9]);
+    }
+}

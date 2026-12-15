@@ -35,6 +35,7 @@ pub fn write_fields(fields: &PieceData, tag: &mut Compound) {
             Field::Long(l) => Tag::Long(*l),
             Field::Pos(p) => Tag::IntArray(p.to_vec()),
             Field::Str(s) => Tag::String(s.as_str().into()),
+            Field::PosList(list) => Tag::IntArray(list.iter().flat_map(|p| p.iter().copied()).collect()),
         };
         tag.insert(k.as_str().into(), value);
     }
@@ -51,6 +52,9 @@ pub fn read_fields(tag: &Compound) -> PieceData {
             Tag::Int(i) => Field::Int(*i),
             Tag::Long(l) => Field::Long(*l),
             Tag::IntArray(a) if a.len() == 3 => Field::Pos([a[0], a[1], a[2]]),
+            Tag::IntArray(a) if a.len() % 3 == 0 => {
+                Field::PosList(a.as_chunks::<3>().0.to_vec())
+            }
             Tag::String(s) => Field::Str(s.to_string_lossy()),
             _ => continue,
         };

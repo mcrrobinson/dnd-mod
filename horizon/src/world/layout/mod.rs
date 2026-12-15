@@ -10,6 +10,7 @@
 
 pub mod block;
 pub mod builder;
+pub mod burrow;
 pub mod camp;
 pub mod canvas;
 pub mod desolation;
@@ -20,6 +21,7 @@ pub mod place;
 pub mod random;
 pub mod site;
 pub mod spread;
+pub mod warren;
 
 use canvas::{BBox, Canvas, Pos};
 use std::fmt::Debug;
@@ -32,6 +34,8 @@ pub enum Field {
     Long(i64),
     Pos(Pos),
     Str(String),
+    /// A list of positions (saved as one flat int array).
+    PosList(Vec<Pos>),
 }
 
 /// A piece's saved fields (beside the engine's own box), read back by its structure's loader.
@@ -53,6 +57,10 @@ impl PieceData {
     }
     pub fn str(&mut self, key: &str, v: &str) -> &mut Self {
         self.0.push((key.into(), Field::Str(v.into())));
+        self
+    }
+    pub fn pos_list(&mut self, key: &str, v: &[Pos]) -> &mut Self {
+        self.0.push((key.into(), Field::PosList(v.to_vec())));
         self
     }
     fn find(&self, key: &str) -> Result<&Field, String> {
@@ -86,6 +94,17 @@ impl PieceData {
             Field::Str(v) => Ok(v),
             _ => Err(format!("saved {key} is not a string")),
         }
+    }
+    /// A saved position list (a one-element list may come back as a single position).
+    pub fn get_pos_list(&self, key: &str) -> Result<Vec<Pos>, String> {
+        match self.find(key)? {
+            Field::PosList(v) => Ok(v.clone()),
+            Field::Pos(p) => Ok(vec![*p]),
+            _ => Err(format!("saved {key} is not a position list")),
+        }
+    }
+    pub fn has(&self, key: &str) -> bool {
+        self.find(key).is_ok()
     }
     pub fn get_bool(&self, key: &str) -> bool {
         matches!(self.find(key), Ok(Field::Int(1)))
@@ -138,7 +157,7 @@ pub struct StructureDef {
 
 /// Every structure type, in registration order.
 pub fn structures() -> Vec<&'static StructureDef> {
-    vec![&camp::GOBLIN_CAMP]
+    vec![&camp::GOBLIN_CAMP, &burrow::COGSDEEP, &warren::KOBOLD_WARREN]
 }
 
 #[cfg(test)]

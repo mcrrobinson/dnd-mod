@@ -17,6 +17,7 @@ pub mod persuasion;
 pub mod saves;
 pub mod scores;
 pub mod stealth;
+pub mod study;
 pub mod traps;
 pub mod sheet;
 
@@ -131,15 +132,17 @@ pub fn register(r: &mut dyn Registrar) {
     stealth::register();
     attacks::register();
     feats::register(r);
+    study::register();
 }
 
 pub fn register_commands(out: &mut Vec<mod_api::Command>) {
     conditions::command::commands(out);
+    study::commands(out);
 }
 
 /// True when a d20 command handled it.
 pub fn run_command(host: &mut dyn ServerHost, cmd: &mod_api::CommandInvocation) -> bool {
-    conditions::command::run_root(host, cmd)
+    conditions::command::run_root(host, cmd) || study::run(host, cmd)
 }
 
 pub fn register_gui_layers(layers: &mut Vec<mod_api::GuiLayer>) {
@@ -178,6 +181,7 @@ pub fn player_logged_out(player: u128) {
     conditions::unload_player(player);
     perception::forget(player);
     feats::forget(player);
+    study::forget(player);
 }
 
 pub fn player_respawned(host: &mut dyn ServerHost, player: u128) {

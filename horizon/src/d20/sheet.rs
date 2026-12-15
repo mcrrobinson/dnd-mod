@@ -105,7 +105,7 @@ fn any_dynamic() -> bool {
 /// counts as level 1.
 pub type LevelSource = fn(&mut dyn ServerHost, u128) -> i32;
 
-// TODO(merge): systems — call `d20::sheet::set_level_source(progression::level)` from systems' register.
+// Set by `systems::integration`.
 static LEVEL_SOURCE: RwLock<Option<LevelSource>> = RwLock::new(None);
 
 pub fn set_level_source(f: LevelSource) {
@@ -348,8 +348,7 @@ pub(crate) fn bootstrap() {
         let class = class_of(host, player.uuid());
         ClassAbilities::contribute(class, c);
     });
-    // TODO(merge): systems — replace with the real contributor: `c.add(a, n, "Ability Score Improvement")`
-    // for each point spent in the current class (Java `AbilityIncreases.contribute`).
+    // Placeholder; `systems::integration` re-registers the real contributor (Java `AbilityIncreases`).
     register(ASI, false, |_, _, _| {});
     register(ADMIN, false, |host, player, c| {
         for a in Ability::ALL {

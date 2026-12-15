@@ -446,6 +446,53 @@ pub fn perceive(
     }
 }
 
+/// A mimic as a d20 `Perceivable` (Java `MimicEntity implements Perceivable`), so a Search finds it.
+struct Disguised(EntityRef);
+
+impl crate::d20::perception::Perceivable for Disguised {
+    fn perception_dc(&self) -> i32 {
+        perception_dc()
+    }
+
+    fn perception_pos(&self, host: &mut dyn ServerHost) -> Option<[f64; 3]> {
+        c::is_alive(host, self.0).then(|| c::pos(host, self.0))
+    }
+
+    fn hidden_from(&self, _host: &mut dyn ServerHost, _player: mod_api::PlayerRef) -> bool {
+        hidden(self.0.id())
+    }
+
+    fn perceive(&self, host: &mut dyn ServerHost, player: mod_api::PlayerRef, searched: bool) {
+        perceive(host, self.0, player, searched);
+    }
+
+    fn describe(&self) -> String {
+        format!("mimic #{}", self.0.id())
+    }
+
+    fn entity_id(&self) -> Option<u32> {
+        Some(self.0.id())
+    }
+}
+
+/// The mimics within `range` of a point, for `d20::perception::register_provider`.
+pub fn perceivables(
+    host: &mut dyn ServerHost,
+    at: [f64; 3],
+    range: f64,
+) -> Vec<std::sync::Arc<dyn crate::d20::perception::Perceivable>> {
+    let mut out: Vec<std::sync::Arc<dyn crate::d20::perception::Perceivable>> = Vec::new();
+    for id in BRAINS.ids() {
+        let Some(e) = host.entity(id) else {
+            continue;
+        };
+        if c::is_alive(host, e) && c::dist_sq(c::pos(host, e), at) <= range * range {
+            out.push(std::sync::Arc::new(Disguised(e)));
+        }
+    }
+    out
+}
+
 fn passive_tell(host: &mut dyn ServerHost, me: EntityRef) {
     let at = c::pos(host, me);
     let players = me

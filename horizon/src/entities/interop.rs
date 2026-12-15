@@ -378,6 +378,7 @@ pub fn register() {
             )],
         ),
     );
+    crate::d20::perception::register_provider(beasts::mimic::perceivables);
     lich::register_saves();
     crate::entities::beholder::register_saves();
     crate::entities::medusa::register_saves();

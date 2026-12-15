@@ -4,30 +4,39 @@
 //! work packages add a line here and keep their logic in their own module.
 #![allow(dead_code)]
 
+pub mod blocks;
 pub mod classes;
 pub mod core;
 pub mod dialogue;
 pub mod dm;
+pub mod enchantments;
 pub mod entities;
 pub mod faction;
+pub mod items;
+pub mod magic;
 pub mod music;
 pub mod quest;
 pub mod races;
 pub mod tavern;
+pub mod world;
 
 use mod_api::{
     self, AddServerReloadListenersEvent, AnvilUpdateEvent, ArrowLooseEvent, AttackEntityEvent,
     BrewingCompleteEvent, BrewingStartEvent, ClientHost, ClientTickPostEvent,
     ComputeFovModifierEvent, ContainerClickEvent, ContainerOpenedEvent, CriticalHitEvent,
     EnchantmentLevelSetEvent, EntityInteractEvent, EntityShootBowEvent, Flow,
-    FoodLevelChangedEvent, Hooks, Host, HostSide, InteractionResult, ItemCraftedEvent,
-    ItemPickedUpEvent, ItemTossEvent, LevelRandomHost, LevelTickPostEvent, LivingChangeTargetEvent,
-    LivingDeathEvent, LivingDropsEvent, LivingEntityUseItemFinishEvent,
+    FoodLevelChangedEvent, GetEnchantmentLevelEvent, GuiLayerDrawEvent,
+    HearsProjectileImpactsEvent, Hooks, Host, HostSide, InteractionResult,
+    ItemAttributeModifierEvent, ItemCraftedEvent, ItemPickedUpEvent, ItemTooltipEvent,
+    ItemTossEvent, LevelRandomHost, LevelTickPostEvent, LivingChangeTargetEvent, LivingDeathEvent,
+    LivingDeathPostEvent, LivingDropsEvent, LivingEntityUseItemFinishEvent,
     LivingEntityUseItemStartEvent, LivingGetProjectileEvent, LivingIncomingDamageEvent,
-    MobDiedEvent, MobEffectApplicableEvent, PlayerContainerCloseEvent, PlayerLoggedInEvent,
-    PlayerLoggedOutEvent, PlayerTickPostEvent, ProjectileImpactEvent, RegisterCommandsEvent,
-    Registrar, RegistrationContext, RenderFogEvent, RightClickEmptyEvent, RunModCommandEvent,
-    ServerHost, ServerStoppedEvent, ServerTickEvent, ServerTickPhase,
+    LootFunctionEvent, LootTableLoadEvent, MobDiedEvent, MobEffectApplicableEvent,
+    ModifyDefaultComponentsEvent, PlayerContainerCloseEvent, PlayerDestroyedBlockEvent,
+    PlayerLoggedInEvent, PlayerLoggedOutEvent, PlayerTickPostEvent, PotionBrewPostEvent,
+    PotionBrewPreEvent, ProjectileImpactEvent, RegisterCommandsEvent, RegisterGuiLayersEvent,
+    Registrar, RegistrationContext, RenderFogEvent, RightClickEmptyEvent, RightClickItemEvent,
+    RunModCommandEvent, ServerHost, ServerStoppedEvent, ServerTickEvent, ServerTickPhase,
 };
 
 #[derive(Default)]
@@ -35,21 +44,32 @@ struct DndMod;
 
 #[mod_api::horizon_mod]
 impl Hooks for DndMod {
-    fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
+    fn register(&self, r: &mut dyn Registrar, cx: &RegistrationContext) {
         entities::register(r);
         classes::register(r);
         quest::hooks::register_parts(r);
+        items::register(r);
+        enchantments::register(r);
+        magic::register(r);
+        blocks::register(r);
+        world::register(r, cx);
     }
 
     fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
         // Touch the character so a first-time player gets the synced default.
         let _ = core::CHARACTER.get(host, mod_api::Holder::Player(event.player));
         quest::hooks::player_logged_in(host, event.player);
+        enchantments::use_actions::player_logged_in(host, event.player);
+        if let Some(player) = host.player(event.player) {
+            magic::player_logged_in(host, player);
+        }
     }
 
     fn player_logged_out(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedOutEvent<'_>) {
         quest::hooks::player_logged_out(host, event.player);
         classes::player_logged_out(event.player);
+        items::player_logged_out(event.player);
+        magic::player_logged_out(host, event.player);
     }
 
     fn add_server_reload_listeners(
@@ -62,6 +82,7 @@ impl Hooks for DndMod {
 
     fn register_commands(&self, _host: &mut dyn ServerHost, event: &mut RegisterCommandsEvent<'_>) {
         quest::hooks::register_commands(event.commands);
+        magic::commands::register_commands(event.commands);
     }
 
     fn run_mod_command(
@@ -69,7 +90,19 @@ impl Hooks for DndMod {
         host: &mut dyn ServerHost,
         event: &mut RunModCommandEvent<'_>,
     ) -> Flow {
-        quest::hooks::run_command(host, event.source, event.command)
+        if let Flow::Cancel = { quest::hooks::run_command(host, event.source, event.command) } {
+            return Flow::Cancel;
+        }
+        if let Flow::Cancel = {
+            if magic::commands::run(host, event.command) {
+                Flow::Cancel
+            } else {
+                Flow::Continue
+            }
+        } {
+            return Flow::Cancel;
+        }
+        Flow::Continue
     }
 
     fn server_tick(&self, host: &mut dyn ServerHost, event: &mut ServerTickEvent<'_>) {
@@ -85,6 +118,14 @@ impl Hooks for DndMod {
         entities::server_tick(host);
         if let ServerTickPhase::ServerTickEnd { .. } = event.phase {
             classes::server_tick(host, event.context.tick.get());
+        }
+        if let ServerTickPhase::ServerTickEnd { .. } = event.phase {
+            items::combat::server_tick_end(host);
+            items::staffs::server_tick_end(host);
+            enchantments::returning::server_tick_end(host);
+            magic::attunement::server_tick_end(host);
+            magic::wondrous::vorpal::server_tick_end(host);
+            blocks::server_tick_end(host);
         }
     }
 
@@ -113,10 +154,20 @@ impl Hooks for DndMod {
 
     fn entity_interact(
         &self,
-        host: HostSide,
+        mut host: HostSide,
         event: &mut EntityInteractEvent<'_>,
     ) -> Option<InteractionResult> {
-        quest::hooks::entity_interact(host, event.hand, event.entity, event.stack)
+        let answer = {
+            quest::hooks::entity_interact(host.reborrow(), event.hand, event.entity, event.stack)
+        };
+        if answer.is_some() {
+            return answer;
+        }
+        let answer = { items::misc::entity_interact(host.reborrow(), event) };
+        if answer.is_some() {
+            return answer;
+        }
+        None
     }
 
     fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {
@@ -163,6 +214,7 @@ impl Hooks for DndMod {
         event: &mut mod_api::LivingDamagePostEvent<'_>,
     ) {
         entities::damage_post(level, event);
+        items::combat::living_damage_post(event);
     }
 
     fn living_experience_drop(
@@ -184,18 +236,34 @@ impl Hooks for DndMod {
             event.cancelled = true;
             return Flow::Cancel;
         }
-        if let Flow::Cancel = entities::incoming_damage(level, event) {
+        if let Flow::Cancel = {
+            if let Flow::Cancel = entities::incoming_damage(level, event) {
+                return Flow::Cancel;
+            }
+            classes::incoming_damage(level, event)
+        } {
             return Flow::Cancel;
         }
-        classes::incoming_damage(level, event)
+        if let Flow::Cancel = { items::combat::living_incoming_damage(event) } {
+            return Flow::Cancel;
+        }
+        Flow::Continue
     }
 
     fn living_death(&self, host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>) -> Flow {
-        let flow = classes::living_death(host, event.entity, event.source);
-        if let Flow::Cancel = flow {
-            return flow;
+        if let Flow::Cancel = {
+            let flow = classes::living_death(host, event.entity, event.source);
+            if let Flow::Cancel = flow {
+                return flow;
+            }
+            entities::living_death(host, event);
+            Flow::Continue
+        } {
+            return Flow::Cancel;
         }
-        entities::living_death(host, event);
+        if let Flow::Cancel = { magic::wondrous::boss::living_death(host, event) } {
+            return Flow::Cancel;
+        }
         Flow::Continue
     }
 
@@ -207,10 +275,11 @@ impl Hooks for DndMod {
         Flow::Continue
     }
 
-    fn player_tick_post(&self, host: HostSide, event: &mut PlayerTickPostEvent) {
-        if let HostSide::Server(host) = host {
+    fn player_tick_post(&self, mut host: HostSide, event: &mut PlayerTickPostEvent) {
+        if let HostSide::Server(host) = host.reborrow() {
             classes::player_tick(host, event.player);
         }
+        items::player_tick_post(host.reborrow(), event);
     }
 
     fn attack_entity(&self, host: &mut dyn ServerHost, event: &mut AttackEntityEvent<'_>) -> Flow {
@@ -218,7 +287,19 @@ impl Hooks for DndMod {
         if host.players().acting_player().is_some_and(|p| dm::guard::is_frozen_entity(p.entity().id())) {
             return Flow::Cancel;
         }
-        classes::attack_entity(host, event.entity)
+        if let Flow::Cancel = { classes::attack_entity(host, event.entity) } {
+            return Flow::Cancel;
+        }
+        if let Flow::Cancel = {
+            if items::combat::attack_entity(host, event) {
+                Flow::Continue
+            } else {
+                Flow::Cancel
+            }
+        } {
+            return Flow::Cancel;
+        }
+        Flow::Continue
     }
 
     fn mob_effect_applicable(
@@ -226,7 +307,15 @@ impl Hooks for DndMod {
         host: &mut dyn ServerHost,
         event: &mut MobEffectApplicableEvent,
     ) -> Option<mod_api::EffectApplicable> {
-        classes::effect_applicable(host, event.entity, event.effect)
+        let answer = { classes::effect_applicable(host, event.entity, event.effect) };
+        if answer.is_some() {
+            return answer;
+        }
+        let answer = { magic::effects::effect_applicable(host, event.entity, event.effect) };
+        if answer.is_some() {
+            return answer;
+        }
+        None
     }
 
     fn living_change_target(
@@ -276,6 +365,8 @@ impl Hooks for DndMod {
 
     fn entity_shoot_bow(&self, host: &mut dyn ServerHost, event: &mut EntityShootBowEvent<'_>) {
         classes::ranger::on_shoot_bow(host, event.player, event.projectile);
+        items::weapons::entity_shoot_bow(host, event.player, event.projectile);
+        magic::gear::entity_shoot_bow(host, event.player, event.projectile);
     }
 
     fn living_get_projectile(&self, host: HostSide, event: &mut LivingGetProjectileEvent<'_>) {
@@ -326,6 +417,7 @@ impl Hooks for DndMod {
 
     fn brewing_start(&self, host: &mut dyn ServerHost, event: &mut BrewingStartEvent<'_>) {
         classes::alchemist::on_brewing_start(host, event.pos);
+        items::potions::brewing_start(host, event);
     }
 
     fn brewing_complete(&self, host: &mut dyn ServerHost, event: &mut BrewingCompleteEvent) {
@@ -337,7 +429,15 @@ impl Hooks for DndMod {
         host: &mut dyn ServerHost,
         event: &mut ProjectileImpactEvent<'_>,
     ) -> Flow {
-        classes::alchemist::on_projectile_impact(host, event.projectile, event.at);
+        if let Flow::Cancel = {
+            classes::alchemist::on_projectile_impact(host, event.projectile, event.at);
+            Flow::Continue
+        } {
+            return Flow::Cancel;
+        }
+        if let Flow::Cancel = { enchantments::returning::projectile_impact(host, event) } {
+            return Flow::Cancel;
+        }
         Flow::Continue
     }
 
@@ -359,5 +459,93 @@ impl Hooks for DndMod {
 
     fn right_click_empty(&self, host: &mut dyn ClientHost, event: &mut RightClickEmptyEvent) {
         classes::client::right_click_empty(host, event.hand);
+    }
+
+    fn right_click_item(&self, host: HostSide, event: &mut RightClickItemEvent<'_>) -> Flow {
+        enchantments::use_actions::right_click_item(host, event)
+    }
+
+    fn player_destroyed_block(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut PlayerDestroyedBlockEvent,
+    ) {
+        enchantments::mining::player_destroyed_block(host, event);
+    }
+
+    fn hears_projectile_impacts(
+        &self,
+        _host: &dyn mod_api::Host,
+        event: &mut HearsProjectileImpactsEvent,
+    ) {
+        event.hears = true;
+    }
+
+    fn get_enchantment_level(&self, event: &mut GetEnchantmentLevelEvent<'_>) {
+        items::weapons::get_enchantment_level(event);
+    }
+
+    fn item_attribute_modifier(&self, event: &mut ItemAttributeModifierEvent<'_>) {
+        magic::gear::item_attribute_modifier(event.stack, event.modifiers);
+    }
+
+    fn item_tooltip(&self, host: &dyn ClientHost, event: &mut ItemTooltipEvent<'_>) {
+        magic::names::item_tooltip(host, event.player, event.stack, event.lines);
+    }
+
+    fn modify_default_components(
+        &self,
+        _context: &dyn mod_api::DataLoadContext,
+        event: &mut ModifyDefaultComponentsEvent<'_>,
+    ) {
+        magic::names::modify_default_components(event.item, event.components);
+    }
+
+    fn living_death_post(&self, host: &mut dyn ServerHost, event: &mut LivingDeathPostEvent<'_>) {
+        let (Some(killed), Some(killer)) = (host.entity(event.entity), host.entity(event.attacker))
+        else {
+            return;
+        };
+        if let Some(uuid) = killer.known_uuid(host)
+            && host.player(uuid).is_some()
+        {
+            magic::curse::on_kill(host, uuid, killed);
+        }
+    }
+
+    fn potion_brew_pre(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut PotionBrewPreEvent<'_>,
+    ) -> Flow {
+        items::potions::potion_brew_pre(host, event)
+    }
+
+    fn potion_brew_post(&self, host: &mut dyn ServerHost, event: &mut PotionBrewPostEvent<'_>) {
+        items::potions::potion_brew_post(host, event);
+    }
+
+    fn loot_function(&self, event: &mut LootFunctionEvent<'_>) {
+        magic::loot::loot_function(event.kind, event.data, event.stack);
+    }
+
+    fn loot_table_load(
+        &self,
+        _context: &dyn mod_api::DataLoadContext,
+        event: &mut LootTableLoadEvent<'_>,
+    ) {
+        magic::loot::loot_table_load(event.id, event.table);
+    }
+
+    fn register_gui_layers(
+        &self,
+        _context: &RegistrationContext,
+        event: &mut RegisterGuiLayersEvent<'_>,
+    ) {
+        items::goggles::register_gui_layers(event);
+    }
+
+    fn gui_layer_draw(&self, host: &dyn ClientHost, event: &mut GuiLayerDrawEvent<'_>) {
+        items::goggles::gui_layer_draw(host, event);
     }
 }

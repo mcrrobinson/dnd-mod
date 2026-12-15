@@ -25,7 +25,7 @@ pub mod tavern;
 pub mod world;
 
 use mod_api::{
-    self, AddServerReloadListenersEvent, AnvilUpdateEvent, ArrowLooseEvent, AttackEntityEvent, BlocksEvent, BreakBlockEvent, BrewingCompleteEvent, BrewingStartEvent, ClientHost, ClientTickPostEvent, ComputeFovModifierEvent, ContainerClickEvent, ContainerOpenedEvent, CriticalHitEvent, EnchantmentLevelSetEvent, EntityInteractEvent, EntityShootBowEvent, Flow, FoodLevelChangedEvent, GetEnchantmentLevelEvent, GuiLayerDrawEvent, HearsProjectileImpactsEvent, Hooks, Host, HostSide, InteractionResult, ItemAttributeModifierEvent, ItemCraftedEvent, ItemPickedUpEvent, ItemTooltipEvent, ItemTossEvent, LeftClickBlockEvent, LevelRandomHost, LevelTickPostEvent, LivingChangeTargetEvent, LivingDeathEvent, LivingDeathPostEvent, LivingDropsEvent, LivingEntityUseItemFinishEvent, LivingEntityUseItemStartEvent, LivingGetProjectileEvent, LivingHealEvent, LivingIncomingDamageEvent, LivingVisibilityEvent, LoopContext, LootFunctionEvent, LootTableLoadEvent, MobDiedEvent, MobEffectAddedDetailEvent, MobEffectApplicableEvent, ModifyDefaultComponentsEvent, PickupXpEvent, PlayerChangedDimensionEvent, PlayerCloneEvent, PlayerContainerCloseEvent, PlayerDestroyedBlockEvent, PlayerDiedEvent, PlayerLoggedInEvent, PlayerLoggedOutEvent, PlayerRespawnedEvent, PlayerTickPostEvent, PotionBrewPostEvent, PotionBrewPreEvent, ProjectileImpactEvent, RegisterCommandsEvent, RegisterGuiLayersEvent, Registrar, RegistrationContext, RenderFogEvent, RightClickBlockEvent, RightClickEmptyEvent, RightClickItemEvent, RunModCommandEvent, ScreenCharTypedPreEvent, ScreenClosingEvent, ScreenKeyPressedPreEvent, ScreenMouseButtonPressedPreEvent, ScreenMouseButtonReleasedPreEvent, ScreenMouseScrolledPreEvent, ScreenRenderPostEvent, ServerHost, ServerStoppedEvent, ServerStoppingEvent, ServerTickEvent, ServerTickPhase, SleepFinishedTimeEvent,
+    self, AddServerReloadListenersEvent, AnvilUpdateEvent, ArrowLooseEvent, AttackEntityEvent, BlocksEvent, BreakBlockEvent, BrewingStartEvent, ClientHost, ClientTickPostEvent, ComputeFovModifierEvent, ContainerClickEvent, ContainerOpenedEvent, CriticalHitEvent, EnchantmentLevelSetEvent, EntityInteractEvent, EntityShootBowEvent, Flow, FoodLevelChangedEvent, GetEnchantmentLevelEvent, GuiLayerDrawEvent, HearsProjectileImpactsEvent, Hooks, Host, HostSide, InteractionResult, ItemAttributeModifierEvent, ItemCraftedEvent, ItemPickedUpEvent, ItemTooltipEvent, ItemTossEvent, LeftClickBlockEvent, LevelRandomHost, LevelTickPostEvent, LivingChangeTargetEvent, LivingDeathEvent, LivingDeathPostEvent, LivingDropsEvent, LivingEntityUseItemFinishEvent, LivingEntityUseItemStartEvent, LivingGetProjectileEvent, LivingHealEvent, LivingIncomingDamageEvent, LivingVisibilityEvent, LoopContext, LootFunctionEvent, LootTableLoadEvent, MobDiedEvent, MobEffectAddedDetailEvent, MobEffectApplicableEvent, ModifyDefaultComponentsEvent, PickupXpEvent, PlayerChangedDimensionEvent, PlayerCloneEvent, PlayerContainerCloseEvent, PlayerDestroyedBlockEvent, PlayerDiedEvent, PlayerLoggedInEvent, PlayerLoggedOutEvent, PlayerRespawnedEvent, PlayerTickPostEvent, PotionBrewPostEvent, PotionBrewPreEvent, ProjectileImpactEvent, RegisterCommandsEvent, RegisterGuiLayersEvent, Registrar, RegistrationContext, RenderFogEvent, RightClickBlockEvent, RightClickEmptyEvent, RightClickItemEvent, RunModCommandEvent, ScreenCharTypedPreEvent, ScreenClosingEvent, ScreenKeyPressedPreEvent, ScreenMouseButtonPressedPreEvent, ScreenMouseButtonReleasedPreEvent, ScreenMouseScrolledPreEvent, ScreenRenderPostEvent, ServerHost, ServerStoppedEvent, ServerStoppingEvent, ServerTickEvent, ServerTickPhase, SleepFinishedTimeEvent,
 };
 
 #[derive(Default)]
@@ -568,12 +568,7 @@ impl Hooks for DndMod {
     }
 
     fn brewing_start(&self, host: &mut dyn ServerHost, event: &mut BrewingStartEvent<'_>) {
-        classes::alchemist::on_brewing_start(host, event.pos);
         items::potions::brewing_start(host, event);
-    }
-
-    fn brewing_complete(&self, host: &mut dyn ServerHost, event: &mut BrewingCompleteEvent) {
-        classes::alchemist::on_brewing_complete(host, event.pos);
     }
 
     fn projectile_impact(

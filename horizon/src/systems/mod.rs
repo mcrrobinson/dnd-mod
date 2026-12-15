@@ -9,6 +9,7 @@ pub mod downed;
 pub mod guidebook;
 pub mod lifecycle;
 pub mod log;
+pub mod party;
 pub mod payloads;
 pub mod progression;
 pub mod rest;

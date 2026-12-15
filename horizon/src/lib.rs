@@ -6,20 +6,28 @@
 
 pub mod classes;
 pub mod core;
+pub mod dialogue;
+pub mod dm;
 pub mod entities;
+pub mod faction;
+pub mod music;
+pub mod quest;
 pub mod races;
+pub mod tavern;
 
 use mod_api::{
-    self, AnvilUpdateEvent, ArrowLooseEvent, AttackEntityEvent, BrewingCompleteEvent,
-    BrewingStartEvent, ClientHost, ClientTickPostEvent, ComputeFovModifierEvent,
-    ContainerClickEvent, ContainerOpenedEvent, CriticalHitEvent, EnchantmentLevelSetEvent,
-    EntityShootBowEvent, Flow, FoodLevelChangedEvent, Hooks, Host, HostSide, ItemCraftedEvent,
-    ItemPickedUpEvent, ItemTossEvent, LevelRandomHost, LivingChangeTargetEvent, LivingDeathEvent,
-    LivingDropsEvent, LivingEntityUseItemStartEvent, LivingGetProjectileEvent,
-    LivingIncomingDamageEvent, MobEffectApplicableEvent, PlayerContainerCloseEvent,
-    PlayerLoggedInEvent, PlayerLoggedOutEvent, PlayerTickPostEvent, ProjectileImpactEvent,
-    Registrar, RegistrationContext, RenderFogEvent, RightClickEmptyEvent, ServerHost,
-    ServerTickEvent, ServerTickPhase,
+    self, AddServerReloadListenersEvent, AnvilUpdateEvent, ArrowLooseEvent, AttackEntityEvent,
+    BrewingCompleteEvent, BrewingStartEvent, ClientHost, ClientTickPostEvent,
+    ComputeFovModifierEvent, ContainerClickEvent, ContainerOpenedEvent, CriticalHitEvent,
+    EnchantmentLevelSetEvent, EntityInteractEvent, EntityShootBowEvent, Flow,
+    FoodLevelChangedEvent, Hooks, Host, HostSide, InteractionResult, ItemCraftedEvent,
+    ItemPickedUpEvent, ItemTossEvent, LevelRandomHost, LevelTickPostEvent, LivingChangeTargetEvent,
+    LivingDeathEvent, LivingDropsEvent, LivingEntityUseItemFinishEvent,
+    LivingEntityUseItemStartEvent, LivingGetProjectileEvent, LivingIncomingDamageEvent,
+    MobDiedEvent, MobEffectApplicableEvent, PlayerContainerCloseEvent, PlayerLoggedInEvent,
+    PlayerLoggedOutEvent, PlayerTickPostEvent, ProjectileImpactEvent, RegisterCommandsEvent,
+    Registrar, RegistrationContext, RenderFogEvent, RightClickEmptyEvent, RunModCommandEvent,
+    ServerHost, ServerStoppedEvent, ServerTickEvent, ServerTickPhase,
 };
 
 #[derive(Default)]
@@ -30,11 +38,96 @@ impl Hooks for DndMod {
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
         entities::register(r);
         classes::register(r);
+        quest::hooks::register_parts(r);
     }
 
     fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
         // Touch the character so a first-time player gets the synced default.
         let _ = core::CHARACTER.get(host, mod_api::Holder::Player(event.player));
+        quest::hooks::player_logged_in(host, event.player);
+    }
+
+    fn player_logged_out(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedOutEvent<'_>) {
+        quest::hooks::player_logged_out(host, event.player);
+        classes::player_logged_out(event.player);
+    }
+
+    fn add_server_reload_listeners(
+        &self,
+        _host: &dyn Host,
+        event: &mut AddServerReloadListenersEvent<'_>,
+    ) {
+        quest::hooks::add_server_reload_listeners(event.listeners);
+    }
+
+    fn register_commands(&self, _host: &mut dyn ServerHost, event: &mut RegisterCommandsEvent<'_>) {
+        quest::hooks::register_commands(event.commands);
+    }
+
+    fn run_mod_command(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut RunModCommandEvent<'_>,
+    ) -> Flow {
+        quest::hooks::run_command(host, event.source, event.command)
+    }
+
+    fn server_tick(&self, host: &mut dyn ServerHost, event: &mut ServerTickEvent<'_>) {
+        if matches!(
+            event.phase,
+            mod_api::ServerTickPhase::ServerTickEnd {
+                world_running: true,
+                ..
+            }
+        ) {
+            quest::hooks::server_tick(host, event.context.tick.get());
+        }
+        entities::server_tick(host);
+        if let ServerTickPhase::ServerTickEnd { .. } = event.phase {
+            classes::server_tick(host, event.context.tick.get());
+        }
+    }
+
+    fn level_tick_post(&self, host: HostSide, event: &mut LevelTickPostEvent) {
+        if let HostSide::Server(host) = host {
+            quest::hooks::level_tick_post(host, event.level);
+        }
+    }
+
+    fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
+        quest::hooks::server_stopped();
+        entities::server_stopped();
+    }
+
+    fn mob_died(&self, host: &mut dyn ServerHost, event: &mut MobDiedEvent<'_>) {
+        quest::hooks::mob_died(host, event.entity, event.kind, event.killer);
+    }
+
+    fn living_entity_use_item_finish(
+        &self,
+        host: HostSide,
+        event: &mut LivingEntityUseItemFinishEvent<'_>,
+    ) {
+        tavern::ale::on_finish(host, event);
+    }
+
+    fn entity_interact(
+        &self,
+        host: HostSide,
+        event: &mut EntityInteractEvent<'_>,
+    ) -> Option<InteractionResult> {
+        quest::hooks::entity_interact(host, event.hand, event.entity, event.stack)
+    }
+
+    fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {
+        quest::hooks::client_tick(host);
+        entities::client_tick(host);
+        classes::client::tick(host);
+    }
+
+    fn music(&self, host: &dyn mod_api::ClientHost, event: &mut mod_api::MusicEvent<'_>) {
+        music::client::music(event);
+        entities::music(host, event);
     }
 
     fn register_entity_renderers(
@@ -79,19 +172,6 @@ impl Hooks for DndMod {
         mod_api::Flow::Continue
     }
 
-    fn music(&self, host: &dyn mod_api::ClientHost, event: &mut mod_api::MusicEvent<'_>) {
-        entities::music(host, event);
-    }
-
-    fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut mod_api::ServerStoppedEvent) {
-        entities::server_stopped();
-    }
-
-    fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {
-        entities::client_tick(host);
-        classes::client::tick(host);
-    }
-
     fn living_incoming_damage(
         &self,
         level: &mut dyn LevelRandomHost,
@@ -118,17 +198,6 @@ impl Hooks for DndMod {
         }
         classes::living_drops(host, event.entity, event.drops);
         Flow::Continue
-    }
-
-    fn server_tick(&self, host: &mut dyn ServerHost, event: &mut ServerTickEvent<'_>) {
-        entities::server_tick(host);
-        if let ServerTickPhase::ServerTickEnd { .. } = event.phase {
-            classes::server_tick(host, event.context.tick.get());
-        }
-    }
-
-    fn player_logged_out(&self, _host: &mut dyn ServerHost, event: &mut PlayerLoggedOutEvent<'_>) {
-        classes::player_logged_out(event.player);
     }
 
     fn player_tick_post(&self, host: HostSide, event: &mut PlayerTickPostEvent) {

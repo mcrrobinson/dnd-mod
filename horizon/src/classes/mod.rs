@@ -12,6 +12,7 @@ pub mod cleric;
 pub mod client;
 pub mod common;
 pub mod druid;
+pub mod effect_modifiers;
 pub mod fighter;
 pub mod fx;
 pub mod monk;

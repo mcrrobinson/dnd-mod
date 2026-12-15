@@ -158,6 +158,7 @@ impl Hooks for DndMod {
     fn level_tick_post(&self, host: HostSide, event: &mut LevelTickPostEvent) {
         if let HostSide::Server(host) = host {
             quest::hooks::level_tick_post(host, event.level);
+            classes::effect_modifiers::level_tick(host, event.level);
         }
     }
 
@@ -165,6 +166,7 @@ impl Hooks for DndMod {
         quest::hooks::server_stopped();
         entities::server_stopped();
         d20::server_stopped();
+        classes::effect_modifiers::server_stopped();
         obstacles::server_stopped();
         systems::server_stopped();
     }
@@ -280,6 +282,7 @@ impl Hooks for DndMod {
         } {
             return Flow::Cancel;
         }
+        classes::effect_modifiers::entity_joined(host, event.entity);
         Flow::Continue
     }
 
@@ -765,6 +768,7 @@ impl Hooks for DndMod {
 
     fn mob_effect_added_detail(&self, host: &mut dyn ServerHost, event: &mut MobEffectAddedDetailEvent<'_>) {
         d20::mob_effect_added(host, event);
+        classes::effect_modifiers::effect_added(host, event.effect, event.entity);
     }
 
     fn player_respawned(&self, host: &mut dyn ServerHost, event: &mut PlayerRespawnedEvent<'_>) {

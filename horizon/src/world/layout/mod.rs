@@ -20,6 +20,7 @@ pub mod place;
 pub mod random;
 pub mod site;
 pub mod spread;
+pub mod temple;
 
 use canvas::{BBox, Canvas, Pos};
 use std::fmt::Debug;
@@ -138,7 +139,7 @@ pub struct StructureDef {
 
 /// Every structure type, in registration order.
 pub fn structures() -> Vec<&'static StructureDef> {
-    vec![&camp::GOBLIN_CAMP]
+    vec![&camp::GOBLIN_CAMP, &temple::DRAGON_TEMPLE]
 }
 
 #[cfg(test)]

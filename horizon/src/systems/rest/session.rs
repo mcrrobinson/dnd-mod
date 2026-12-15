@@ -67,7 +67,7 @@ pub fn set_seat(sit: SitHook, stand: StandHook) {
 }
 
 fn sit(host: &mut dyn ServerHost, player: PlayerRef, campfire: [i32; 3]) {
-    // TODO(merge): entities — `RestSeatEntity` (an invisible seat the player rides).
+    // `RestSeatEntity`: `entities::rest_seat`.
     if let Some((sit, _)) = *SEAT.read().unwrap_or_else(|e| e.into_inner()) {
         sit(host, player, campfire);
     }

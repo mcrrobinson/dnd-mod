@@ -566,6 +566,9 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
   box and its Heart Tree chest isn't watched, the Duergar Law watches only Greysteel hold-wide, and the goblin camp's
   chest rule takes any chest in a camp piece. The kin warnings' day is kept in memory (a restart forgets it).
   `FortressForgiveness` is one server-wide attachment (`Holder::Level`), not per level.
+- **Rest seat** (`entities/rest_seat.rs`, Java `RestSeatEntity`): no code-registered entity types, so the seat is an
+  invisible, invulnerable marker armour stand (not saved); the rider sits at the armour stand's passenger height, and
+  vanilla's sneak-to-dismount can't be turned off (`RestSeatDismountMixin`), so any sneak gets up and ends the rest.
 - **`sling_stone`**: the SDK has no code-registered entity types (only entity parts on declared types), so the
   Halfling Sling's and kobold slingers' stone can't be registered from code yet; `TODO(horizon-api)`.
 ## classes

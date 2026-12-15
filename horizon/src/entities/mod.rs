@@ -17,6 +17,7 @@ pub mod goblins;
 pub mod kobolds;
 pub mod lich;
 pub mod medusa;
+pub mod rest_seat;
 pub mod settlement;
 pub mod interop;
 pub mod underdark;
@@ -86,6 +87,7 @@ fn spec(kind: &str) -> Option<&'static MobSpec> {
 pub fn register(r: &mut dyn Registrar) {
     common::register_particles(r);
     interop::register();
+    rest_seat::register();
     for f in SPECS.iter().filter_map(|s| s.register) {
         f(r);
     }
@@ -236,6 +238,7 @@ pub fn server_tick(host: &mut dyn ServerHost) {
     boss::structures::tick(host);
     kobolds::server_tick(host);
     underdark::drow::server_tick(host);
+    rest_seat::server_tick(host);
 }
 
 /// `Hooks::music`: boss fight tracks.
@@ -250,6 +253,7 @@ pub fn server_stopped() {
     interop::d20::clear_holders();
     settlement::orcs::clear();
     settlement::tieflings::clear();
+    rest_seat::clear();
     underdark::drow::clear();
     for clear in SPECS.iter().filter_map(|s| s.clear) {
         clear();

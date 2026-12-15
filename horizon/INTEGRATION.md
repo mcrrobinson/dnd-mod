@@ -19,12 +19,6 @@ row once done.
 | races | `mod.rs` ancestry | `lifecycle::ancestry_of` |
 | races | `mod.rs` downed | `downed::is_downed_now` |
 | races | `breath.rs` | d20 `conditions::can_act` / saves |
-| magic | `attunement.rs` level / subclass / table | `progression::current(..).level()`, `ClassProgress::has_subclass`, `progression::actions::at_attunement_table` |
-| magic | `attunement.rs`, `identify.rs`, `wondrous/mod.rs`, `wondrous/boss.rs` long-rest hooks | `rest::add_after_rest` (check `RestKind::Long`) |
-| magic | `wondrous/boss.rs` party / conditions | `party::nearby_members`; d20 conditions |
-| magic | `wondrous/rod.rs` | `obstacles::interactions::is_protected` |
-| items | `potions.rs`, `staffs.rs`, `instruments.rs` class | `lifecycle::class_of` (or keep the `CHARACTER` read) |
-| items | `misc.rs` conditions | d20 conditions |
 | quest | `contracts.rs` party / XP | `party::members` / `same_party`; `progression::add_xp` |
 | quest | `mod.rs` party leave | `party::command::add_leave_listener` |
 | entities | `stubs.rs` party | `party::members_loaded(uuid)` (needs no host) |

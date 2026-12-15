@@ -14,7 +14,7 @@ use mod_api::{
 
 use mod_api::HostBlockStates;
 
-use crate::core::{CHARACTER, DndClass};
+use crate::core::DndClass;
 use crate::magic::data as magic_data;
 
 pub const STAFF_OF_FIRE: &str = "dndclasses:staff_of_fire";
@@ -60,9 +60,8 @@ pub fn outwards(r: i32) -> Vec<[i32; 3]> {
 }
 
 /// Only Wizards can wield the elemental staffs (Java `ExtendedSwordItem.canWield`).
-// TODO(merge): systems — Java reads `Progression.classOf`; the base class is the same here.
 pub fn can_wield(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
-    CHARACTER.get(host, Holder::Player(player.uuid())).is_ok_and(|c| c.class == DndClass::Wizard)
+    crate::systems::lifecycle::class_of(host, player.uuid()) == DndClass::Wizard
 }
 
 /// An Evocation Wizard's Sculpt Spells spares `entity` (party members, pets).

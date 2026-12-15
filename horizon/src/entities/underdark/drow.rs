@@ -340,8 +340,8 @@ pub(super) fn uuid_list(tag: Option<&Tag>) -> Vec<u128> {
 }
 
 /// The world package's `captive` attachment on a caged prisoner (`world::underdark::piece`); read by `is_captive`
-/// (Java `Captives.isCaptive`).
-static CAPTIVE: AttachmentType<bool> = AttachmentType {
+/// (Java `Captives.isCaptive`), cleared by `world::underdark::captives::free`.
+pub static CAPTIVE: AttachmentType<bool> = AttachmentType {
     namespace: crate::core::MOD_ID,
     name: "captive",
     default: || false,

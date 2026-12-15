@@ -12,6 +12,11 @@ use mod_api::{
 };
 
 use super::{action_bar, dir_name, horizontal_facing, with};
+use crate::core::nbt;
+use crate::dungeon::{
+    self,
+    state::{self, Theme},
+};
 use crate::items::colored;
 
 pub const BEDROLLS: [&str; 4] = [
@@ -38,6 +43,13 @@ pub fn register(r: &mut dyn mod_api::Registrar) {
     super::on_block(r, ATTUNEMENT_TABLE, AttunementTable);
     super::on_block(r, SIGNPOST, Signpost);
     super::on_item(r, SIGNPOST, SignpostItem);
+    let kind = r
+        .block_entity_type("adventurers_signpost")
+        .blocks(&["adventurers_signpost"])
+        .build();
+    if let Err(e) = r.block_entity_part(&kind, SignpostEntity) {
+        log::warn!("[Blocks] signpost entity part refused: {e:?}");
+    }
 }
 
 // ---- bedroll -----------------------------------------------------------------------------
@@ -211,15 +223,20 @@ impl mod_api::BlockPart for Signpost {
         with(level, event.state, "facing", dir_name(facing)).map(Some)
     }
 
-    /// Read the sign out on the action bar.
-    /// TODO(port): refresh from the dungeon registry first (the `Dungeon` id the layout hands over, the
-    /// dark-red tier line and the dark-green `block.dndclasses.adventurers_signpost.cleared` line).
+    /// Read the sign out on the action bar. An entrance signpost refreshes from the dungeon registry
+    /// first (Java `SignpostBlockEntity.refresh`).
     fn use_without_item(
         &self,
         host: &mut dyn ServerHost,
         event: &mut UseWithoutItemEvent<'_>,
     ) -> Option<InteractionResult> {
-        let key = signpost_key(&super::dim_id(event.click.dimension), event.click.pos);
+        let dim = super::dim_id(event.click.dimension);
+        let pos = event.click.pos;
+        if let Some(text) = dungeon_lines(host, event.click.player, &dim, pos) {
+            action_bar(host, event.click.player, text);
+            return Some(InteractionResult::Success);
+        }
+        let key = signpost_key(&dim, pos);
         let lines = SIGNPOSTS
             .get(host, Holder::Level)
             .ok()
@@ -244,6 +261,60 @@ impl mod_api::BlockPart for Signpost {
         None
     }
 }
+
+/// An entrance signpost's lines, joined (Java `SignpostBlockEntity.refresh` + `joined`): the dungeon's
+/// name, its Challenge tier in dark red and, once its boss is dead, "Cleared" in dark green. The
+/// worldgen data (`Dungeon` start key, `Theme`, `Tier`: `world::layout::dungeon::campaign::signpost`)
+/// stands in for the registry until the dungeon is known, as the Java's lines set at generation did.
+fn dungeon_lines(
+    host: &mut dyn ServerHost,
+    player: u128,
+    dim: &str,
+    pos: [i32; 3],
+) -> Option<Text> {
+    let level = host.player(player)?.level(host)?;
+    let data = host.block_entity(level, pos)?.data(host)?;
+    let Some(Tag::Long(start_key)) = data.get(&"Dungeon".into()) else {
+        return None;
+    };
+    let start_key = *start_key;
+    let (name, tier, cleared) = match dungeon::get(dim, start_key) {
+        Some(d) => (d.name(), d.tier_text(), d.is_cleared()),
+        None => {
+            let theme = Theme::by_id(&nbt::string(&data, "Theme")?);
+            let tier = nbt::int(&data, "Tier").unwrap_or(1);
+            (
+                state::dungeon_name(start_key, theme),
+                state::tier_text(tier),
+                false,
+            )
+        }
+    };
+    let mut lines = vec![name, colored(tier, "dark_red")];
+    if cleared {
+        lines.push(colored(
+            Text::translate("block.dndclasses.adventurers_signpost.cleared", vec![]),
+            "dark_green",
+        ));
+    }
+    let mut out = Text::literal("");
+    for (i, line) in lines.into_iter().enumerate() {
+        if i > 0 {
+            out = out.append(colored(Text::literal(" - "), "gray"));
+        }
+        out = out.append(line);
+    }
+    Some(out)
+}
+
+/// Keeps the worldgen data an entrance signpost is handed (Java `SignpostBlockEntity`).
+struct SignpostEntity;
+
+#[mod_api::horizon_part]
+impl mod_api::BlockPart for SignpostEntity {}
+
+#[mod_api::horizon_part]
+impl mod_api::BlockEntityPart for SignpostEntity {}
 
 fn set_lines(host: &mut dyn ServerHost, key: &str, lines: Vec<String>) {
     let mut map = SIGNPOSTS.get(host, Holder::Level).unwrap_or_default();

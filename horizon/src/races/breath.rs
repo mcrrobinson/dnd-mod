@@ -117,16 +117,17 @@ pub fn breathe(host: &mut dyn ServerHost, p: PlayerRef, ancestry: DragonAncestry
     else {
         return;
     };
+    // `BreathWeapon.MODIFY`: the Dragon Temple shrine's Blessing of the Ancestors is the only modifier.
+    let base = base_damage(common::class_level(host, p.uuid()));
+    let (damage, cooldown) =
+        crate::world::layout::temple::shrine::modify_breath(host, p, base, COOLDOWN_TICKS as i32);
     let mut d = data(host, p);
-    // TODO(port): the Dragon Temple shrine's Blessing of the Ancestors (`BreathWeapon.MODIFY`, the only modifier:
-    // +2 damage, half cooldown) waits on the shrine itself (`world::layout::temple::shrine`).
     d.insert(
         READY_AT_KEY.into(),
-        Tag::Long(now(host, p) + COOLDOWN_TICKS),
+        Tag::Long(now(host, p) + i64::from(cooldown)),
     );
-    d.insert(TOTAL_KEY.into(), Tag::Int(COOLDOWN_TICKS as i32));
+    d.insert(TOTAL_KEY.into(), Tag::Int(cooldown));
     save_data(host, p, d);
-    let damage = base_damage(common::class_level(host, p.uuid()));
     let dc = save_dc(host, p);
 
     let r = RANGE + 1.0;

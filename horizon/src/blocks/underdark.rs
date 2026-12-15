@@ -10,11 +10,13 @@ use std::sync::OnceLock;
 use mod_api::{
     BlockKey, BlockState, Direction, EntityInsideEvent, EntityWrite, Flow, Hand, InsideEffect,
     InteractionResult, IsPathfindableEvent, IsValidBonemealTargetEvent, LevelHost, LevelRandomHost,
-    LevelSide, LevelTicksHost, LevelWriteHost, MayPlaceOnEvent, PerformBonemealEvent,
-    PistonPushReactionEvent, PushReaction, RandomTickEvent, ServerHost, SoundSource,
-    StateForPlacementEvent, Text, TickBlockEvent, UpdateShapeEvent, UseItemOnEvent,
+    LevelSide, LevelTicksHost, LevelWriteHost, MayPlaceOnEvent, OnDestroyedByPlayerEvent,
+    PerformBonemealEvent, PistonPushReactionEvent, PushReaction, RandomTickEvent, ServerHost,
+    SoundSource, StateForPlacementEvent, Text, TickBlockEvent, UpdateShapeEvent, UseItemOnEvent,
     UseWithoutItemEvent,
 };
+
+use crate::world::underdark::captives;
 
 use super::{
     action_bar, dim_id, dir_name, horizontal_facing, is_air, is_block, notify_all,
@@ -243,14 +245,28 @@ impl mod_api::BlockPart for ChainCage {
             ) {
                 set_stack(host, level, click.pos, &text, true, true);
                 cage_sound(host, level, click.pos, true);
-                // TODO(port): `Captives.freeNear(world, pos, player)`.
+                captives::free_near(host, level, click.pos, Some(player));
             }
             return Some(InteractionResult::Consume);
         }
         set_stack(host, level, click.pos, &text, !open, false);
         cage_sound(host, level, click.pos, !open);
-        // TODO(port): `Captives.freeNear(world, pos, player)` when opened, and on break.
+        if !open {
+            captives::free_near(host, level, click.pos, Some(player));
+        }
         Some(InteractionResult::Success)
+    }
+
+    /// Breaking a cage frees its captives too, for whoever broke it (Java `onBreak`).
+    fn on_destroyed_by_player(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut OnDestroyedByPlayerEvent<'_>,
+    ) -> Option<bool> {
+        let player = host.player(event.player)?;
+        let level = player.level(host)?;
+        captives::free_near(host, level, event.pos, Some(player));
+        None
     }
 
     /// Mobs path through an open cage only (Java `canPathfindThrough`).

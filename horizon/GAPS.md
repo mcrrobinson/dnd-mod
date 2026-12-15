@@ -194,7 +194,7 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 | `dndclasses:storm_scale_pile` | behaviour class `ScalePileBlock` (SnowBlock): needs a BlockPart |
 | `dndclasses:stretched_hide_trapdoor` | BlockSetType TENT_FLAP (wool/leather open-close sounds): door/trapdoor sounds aren't declarable |
 | `dndclasses:sulphur_vent` | behaviour class `SulphurVentBlock` (Block): needs a BlockPart |
-| `dndclasses:sylvan_glyph_stone` | declares state properties ['half'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `SylvanGlyphStoneBlock` (Block): needs a BlockPart |
+| `dndclasses:sylvan_glyph_stone` | two-high Part in `blocks/elven.rs` (placement, `can_survive`, either half breaks the other); floor test is the `lair::solid_below` stand-in; the creative top-half break skips the lower half's break effect (level event 2001 needs a raw state id the API lacks) |
 | `dndclasses:telescope_lens` | declares state properties ['facing'] the template lacks; placement/updates of them need a Part (defaults are the first value); TelescopeLensBlock has 3 outline shapes (directional/state-dependent): needs `shapes` by state or a Part; behaviour class `TelescopeLensBlock` (FacingBlock): needs a BlockPart |
 | `dndclasses:tent_canvas_trapdoor` | BlockSetType TENT_FLAP (wool/leather open-close sounds): door/trapdoor sounds aren't declarable |
 | `dndclasses:tent_stake` | behaviour class `TentStakeBlock` (HorizontalConnectingBlock): needs a BlockPart |
@@ -679,7 +679,7 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 - **World SavedData** (Java `DungeonManager`): dungeon states are a `dndclasses:dungeons` Level attachment per
   dimension, loaded on first `level_tick_post`.
 - **Titles and lectern books**: no title call on a player and no way to write a lectern's book, so entry/clear
-  titles use `/title` and the rune riddle book goes in through `/data merge block`. Obstacles and spikes also
+  titles use `/title` and the rune riddle book goes back in through `/data merge block` when a dungeon resets (worldgen writes it with the lectern's block entity). Obstacles and spikes also
   go through `/setblock` with NBT.
 - **Heightmap** (`/dungeon cutaway`): no heightmap read, so the cut goes to the top of the dungeon's bounds.
 - **Game rules** (Java `doMobLoot` check before elite loot): not readable; elite loot always drops.
@@ -799,7 +799,7 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 - **Sending Stones message entry.** The dialog's text input has no length or word callback while typing, so the 25-word / 256-char cap is enforced on send; chat filtering (`TextFilter`) isn't applied.
 - **Deck: Vizier's structure search** is capped like Dragon Sense (100 chunks).
 - **Astral Rift (bag in hole):** passages laid by a hole that's inside a bag aren't closed by the rift (they time out after 300 ticks).
-- **`can_survive` has no face-sturdiness query.** `LevelHost` lacks `isSideSolidFullSquare`/`sideCoversSmallSquare`, so the scale piles, Fulgurite Spike and Kobold Egg Clutch treat "not air, fluid or a tagged non-solid (replaceable, leaves, flowers, saplings, slabs, fences)" as solid ground (`blocks/lair.rs`).
+- **`can_survive` has no face-sturdiness query.** `LevelHost` lacks `isSideSolidFullSquare`/`sideCoversSmallSquare`, so the scale piles, Fulgurite Spike, Kobold Egg Clutch and Sylvan Glyph Stone (`blocks/elven.rs`) treat "not air, fluid or a tagged non-solid (replaceable, leaves, flowers, saplings, slabs, fences)" as solid ground (`blocks/lair.rs`).
 - **Locket and huge hits.** `living_death` doesn't carry the hit's amount, so the Phylactery Locket only skips Downed-bypassing damage types, not Java's `amount >= Float.MAX/2` (`/kill`-sized) hits.
 - **Magic Items tab has no scroll hook.** Extra skill-tree tabs get no mouse-wheel event, so the carried-items list pages with `<`/`>` instead of scrolling. The client polls the server for its snapshot every 10 frames while the tab is drawn (Java pushed it on change).
 - **Immovable Rod collision vs entities.** No shape-vs-entity test before placing the rod block (Java refused spots an entity stood in).
@@ -844,6 +844,8 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 | No `setDestroyedOnLanding` for a spawned falling block | rockfall rocks vanish on landing, the rubble is set separately | the rocks fall as one-layer rubble that lands as a block (`world/traps.rs`) |
 | `PieceContext` can't read block entities, hardness, material or face shapes | `Withering` skips blocks with a block entity, unbreakable ones, judges debris by `Material.STONE` and support by `isSideSolidFullSquare`; it empties containers in place | name tests (`layout/withering.rs`); containers are written empty as desolate pieces place them (`desolation::strip_contents`, `glue/canvas.rs` `Desolate`) |
 | No configured-feature placement from a structure piece | an overgrown settlement grows oak and birch trees inside (`Withering.trees`) | none planted |
+| No forced pose; no `NoPenaltyTargeting` | `Captives`: a captive kneels (`EntityPose.CROUCHING`); a freed one walks off to `NoPenaltyTargeting.find/findFrom(16, 4)` | captives stand (NoAI only); the walk-off spot is a random standing spot up to 16 blocks off, in the half-turn away from the rescuer (`underdark/captives.rs`) |
+| `structures_at` names no piece | `TempleShrine.atAltar` (`Visit.pieceAt(pos, SANCTUM)`) | an altar counts inside any Dragon Temple piece when the clicked block is part of a whole altar: a plinth with its campfire, soul campfire or lightning rod on top, both of the same ancestry (`layout/temple/shrine.rs`) |
 ## d20 (horizon/d20)
 
 | Gap | Java | Port meanwhile |

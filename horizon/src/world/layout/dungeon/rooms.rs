@@ -769,8 +769,6 @@ pub fn puzzle(p: &DungeonPiece, b: &mut DungeonBuilder) {
                 .int("glyph", start[i]),
         );
     }
-    // TODO(port): the lectern's riddle book (`PuzzleRooms.riddleBook`) at generation; `dungeon::puzzle` only
-    // writes it when the puzzle resets.
     b.set(
         mx,
         1,
@@ -779,6 +777,10 @@ pub fn puzzle(p: &DungeonPiece, b: &mut DungeonBuilder) {
             .facing(entry)
             .flag("has_book", true),
     );
+    if b.contains(lectern) {
+        let book = campaign::riddle_book(p.theme().id(), solution[defaced]);
+        b.canvas().block_entity(lectern, book);
+    }
     b.light(mx, p.height, mz, true);
     b.puzzle = Some(campaign::puzzle_state(
         &solution, defaced, &pillars, &seal, &vents, lectern,
@@ -922,8 +924,8 @@ fn gallery(p: &DungeonPiece, b: &mut DungeonBuilder, w: i32, d: i32) {
         order.swap(i, j);
     }
     let spots = gallery_spots(w, d);
-    // The first GALLERY_MIMICS spots are left for the champion's mimics. TODO(port): the Ruin's gallery
-    // (`spawnGallery`, see `dungeon::ward::spawn_champion`).
+    // The first GALLERY_MIMICS spots are left for the champion's mimics, which the room's ward puts there
+    // when the fight starts (`dungeon::ward::spawn_gallery`).
     for (i, &o) in order.iter().enumerate() {
         if i >= GALLERY_MIMICS {
             let (x, z, facing) = spots[o];

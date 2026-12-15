@@ -2,6 +2,7 @@
 //! its giant fungi, and the settlements and lairs built in it. Pure layout lives in the submodules (built on
 //! `world::layout`); the dimension registration is Horizon glue in `dimension`.
 
+pub mod captives;
 pub mod dimension;
 pub mod drow;
 pub mod duergar;

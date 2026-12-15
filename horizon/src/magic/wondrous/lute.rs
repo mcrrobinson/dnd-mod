@@ -19,9 +19,8 @@ fn lute() -> &'static instruments::Instrument {
     instruments::instrument(LUTE).expect("the lute is an instrument")
 }
 
-/// The empowered song: Regeneration II for everyone within 24 blocks (Java `playEmpowered`).
-// TODO(port): the Bard's instrument slot (Java `BardInstrumentSlot`: G key, `play_bard_instrument` C2S,
-// `InstrumentSlotHud`) plays this when an attuned Doss Lute is carried.
+/// The empowered song: Regeneration II for everyone within 24 blocks (Java `playEmpowered`); the Bard's
+/// instrument slot (`items::instrument_slot`) plays it too while an attuned Doss Lute is carried.
 pub fn play_empowered(host: &mut dyn ServerHost, player: PlayerRef) {
     instruments::play_as_bard(host, player, lute(), AMPLIFIER, RADIUS);
 }

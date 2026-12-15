@@ -461,6 +461,10 @@ impl EntityPart for OrcPart {
             return;
         }
         tick(host, me);
+        if kind_of(me.id()) == Some(Kind::Quartermaster) {
+            let age = me.tick_count(host).unwrap_or(0) as i64;
+            super::merchant::tick(host, me, QUARTERMASTER, age);
+        }
         if kind_of(me.id()) == Some(Kind::WarChief) {
             WAR_CHIEF_FIGHT.tick(host, me);
         }
@@ -1262,41 +1266,20 @@ pub fn serves(host: &mut dyn ServerHost, _quartermaster: EntityRef, player: Play
     crate::systems::lifecycle::active_race_of(host, player) == DndRace::HalfOrc
 }
 
-/// Right-click on an orc. The `wandering_trader` template would open its own trades, so the click is always
-/// consumed; the Quartermaster refuses players he won't serve (`NpcMerchant.interact`).
-pub fn interact(host: &mut dyn ServerHost, orc: EntityRef, player: PlayerRef) {
+/// Right-click on an orc. The `wandering_trader` template would open its own trades, so the click is consumed;
+/// the Quartermaster's goes to `merchant::interact` (`NpcMerchant.interact`: he refuses players he won't serve,
+/// and sets his offers for the rest).
+pub fn interact(
+    host: &mut dyn ServerHost,
+    orc: EntityRef,
+    player: PlayerRef,
+    hand: mod_api::Hand,
+    held: Option<&mod_api::ItemStack>,
+) -> Option<mod_api::InteractionResult> {
     if kind_of(orc.id()) != Some(Kind::Quartermaster) {
-        return;
+        return Some(mod_api::InteractionResult::Consume);
     }
-    let tier = crate::faction::effects::tier_with_entity(host, player.uuid(), orc);
-    if crate::faction::effects::refuses_service(tier) || !serves(host, orc, player) {
-        let name = orc.name(host).unwrap_or_default();
-        let line = crate::items::colored(
-            Text::translate(
-                "entity.dndclasses.orc_quartermaster.refuses",
-                vec![Text::literal(name)],
-            ),
-            "red",
-        );
-        let _ = player.action_bar(host, line);
-        c::sound(
-            host,
-            orc,
-            "minecraft:entity.piglin_brute.angry",
-            1.0,
-            sound_pitch(Kind::Quartermaster),
-        );
-        return;
-    }
-    // TODO(horizon-api): no merchant offers on a mod mob: `OrcTrades.quartermaster` and the Orcish Warplate kin
-    // stock aren't offered.
-    c::sound(
-        host,
-        orc,
-        "minecraft:entity.piglin_brute.ambient",
-        1.0,
-        sound_pitch(Kind::Quartermaster) * 1.2,
-    );
+    super::merchant::interact(host, orc, player, QUARTERMASTER, hand, held)
 }
 
 pub fn clear() {

@@ -1496,8 +1496,9 @@ fn tick_dragonshield(host: &mut dyn ServerHost, me: EntityRef, age: i64) {
 // ---- Trapmaker and snares (`KoboldSnares`) ----
 
 fn tick_trapmaker(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityRef>, age: i64) {
-    // TODO(horizon-api): no merchant offers on a mod mob: the Trapmaker's trades (`KoboldTrades`,
-    // Friendly and up, else "entity.dndclasses.kobold_trapmaker.refuses") aren't offered.
+    // TODO(horizon-api): the Trapmaker is a `zombie` template, which the merchants API doesn't reach (it narrows
+    // villagers and wandering traders only), and there's no way to open a trade screen without a trader. So its
+    // trades (`KoboldTrades`, Friendly and up, else "entity.dndclasses.kobold_trapmaker.refuses") aren't offered.
     let Some(t) = target else {
         return;
     };

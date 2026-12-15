@@ -352,16 +352,36 @@ pub fn interact(
             .then_some(mod_api::InteractionResult::Consume);
     }
     if settlement::orcs::Kind::of(event.kind).is_some() {
-        // The `wandering_trader` template would open its own trades: an orc's click is always consumed.
+        // The `wandering_trader` template would open its own trades: an orc's click is consumed, but the
+        // Quartermaster's goes on to his trade screen once the server has set his offers.
         if let mod_api::HostSide::Server(host) = host
             && let (Some(orc), Some(player)) = (
                 host.entity(event.entity as u32),
                 host.players().acting_player(),
             )
         {
-            settlement::orcs::interact(host, orc, player);
+            return settlement::orcs::interact(host, orc, player, event.hand, event.stack);
         }
-        return Some(mod_api::InteractionResult::Consume);
+        return (event.kind != settlement::orcs::QUARTERMASTER)
+            .then_some(mod_api::InteractionResult::Consume);
+    }
+    if event.kind == crate::tavern::INNKEEPER {
+        // What the dialogue didn't take: bounty notices, identification and the trades.
+        if let mod_api::HostSide::Server(host) = host
+            && let (Some(me), Some(player)) = (
+                host.entity(event.entity as u32),
+                host.players().acting_player(),
+            )
+        {
+            return settlement::merchant::innkeeper_interact(
+                host,
+                me,
+                player,
+                event.hand,
+                event.stack,
+            );
+        }
+        return None;
     }
     if event.kind != beasts::mimic::ID {
         return None;
@@ -469,14 +489,14 @@ fn settlement_interact_server(
         settlement::hobbits::interact(host, npc, player, event.hand, empty);
     }
     if settlement::merchant::is_merchant(kind.id) {
-        return settlement::merchant::interact(host, npc, player, kind, event.hand, event.stack);
+        return settlement::merchant::interact(host, npc, player, kind.id, event.hand, event.stack);
     }
     Some(mod_api::InteractionResult::Consume)
 }
 
 /// `Hooks::trade_with_villager`: a settlement merchant's trade.
 pub fn trade_with_villager(host: &mut dyn ServerHost, event: &mut mod_api::TradeWithVillagerEvent<'_>) {
-    settlement::merchant::traded(host, event.merchant, event.offer);
+    settlement::merchant::traded(host, event.merchant, event.kind, event.offer);
 }
 
 /// `Hooks::mob_spawned`: natural kobold packs.

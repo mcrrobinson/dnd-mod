@@ -756,7 +756,7 @@ fn tick(host: &mut dyn ServerHost, me: EntityRef, kind: &'static Kind) {
         Race::Gnome => {}
     }
     if super::merchant::is_merchant(kind.id) {
-        super::merchant::tick(host, me, kind, age);
+        super::merchant::tick(host, me, kind.id, age);
     }
 
     if let Some(victim) = melee::take_strike(me.id()).and_then(|id| host.entity(id)) {

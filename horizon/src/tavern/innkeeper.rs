@@ -1,9 +1,6 @@
 //! The innkeeper's prices and stock (Java `InnkeeperTrades` and `TierEffects.reputationPriceDelta`).
-//! The innkeeper entity itself (dialogue, trade screen, the Honored round and free daily key) belongs to
-//! the NPC package; this is the data and the price rules it trades with.
-//!
-//! TODO(horizon-api): no merchant offers API on a mod mob, so the trade list isn't applied to a live
-//! innkeeper yet.
+//! The innkeeper entity's trade screen, the Honored round and the free daily key are applied to the live
+//! innkeeper by `entities::settlement::merchant`; this is the data and the price rules it trades with.
 
 use crate::faction::ReputationTier;
 

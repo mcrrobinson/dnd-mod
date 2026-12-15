@@ -136,6 +136,9 @@ impl EntityPart for InnkeeperPart {
         event: &mut GeneralEntityTickEvent<'_>,
     ) {
         tick(host, event.entity);
+        // The innkeeper's trades (`settlement::merchant`): watching the customer, the morning restock.
+        let age = event.entity.tick_count(host).unwrap_or(0) as i64;
+        crate::entities::settlement::merchant::tick(host, event.entity, INNKEEPER, age);
     }
 }
 

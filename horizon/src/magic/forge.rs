@@ -110,7 +110,7 @@ fn red(host: &mut dyn ServerHost, player: PlayerRef, text: &str) {
 }
 
 /// The Items tab's Bless button (Java `ForgeBlessing.bless`). Called by the Attunement Table's
-/// screen. TODO(merge): systems (AttunementScreen).
+/// Magic Items tab (`table_tab`).
 pub fn bless(host: &mut dyn ServerHost, player: PlayerRef, slot: u32) -> bool {
     if !is_forge_cleric(host, player) {
         return false;

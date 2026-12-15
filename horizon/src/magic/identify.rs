@@ -97,7 +97,7 @@ pub fn short_rest(host: &mut dyn ServerHost, player: PlayerRef) {
 }
 
 /// At the Attunement Table: identifies the stack in `slot`, spending a Scroll of Identify (Java
-/// `Identify.identifyAtTable`). For the table screen. TODO(merge): systems.
+/// `Identify.identifyAtTable`). For the Magic Items tab.
 pub fn identify_at_table(host: &mut dyn ServerHost, player: PlayerRef, slot: u32) {
     if !attunement::at_attunement_table(host, player) {
         return;

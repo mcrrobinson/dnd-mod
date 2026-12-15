@@ -485,7 +485,7 @@ pub fn forget(player: u128) {
     channels(|c| c.remove(&player));
 }
 
-/// The remaining channel ticks and slot, for the table screen. TODO(merge): systems.
+/// The remaining channel ticks and slot, for the Magic Items tab.
 pub fn channel_of(host: &mut dyn ServerHost, player: u128) -> Option<(u32, i64)> {
     let now = now(host);
     channels(|c| c.get(&player).map(|ch| (ch.slot, (ch.end - now).max(0))))

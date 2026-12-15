@@ -16,6 +16,7 @@ pub mod names;
 pub mod registry;
 pub mod remove_curse;
 pub mod scrolls;
+pub mod table_tab;
 pub mod tier;
 pub mod wondrous;
 
@@ -54,6 +55,7 @@ pub fn register(r: &mut dyn mod_api::Registrar) {
     loot::register(r);
     wondrous::register(r);
     forge::register(r);
+    table_tab::register(r);
     crate::systems::rest::add_after_rest(after_rest);
     crate::d20::attacks::set_weapon_bonus(|host, stack| gear::attack_bonus(host, stack));
     effects::register_hooks();

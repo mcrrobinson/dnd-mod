@@ -545,4 +545,9 @@ impl Hooks for DndMod {
     ) {
         world::spawns::placement_check(host, event);
     }
+
+    fn potential_spawns(&self, _host: &dyn Host, event: &mut mod_api::PotentialSpawnsEvent<'_>) -> Flow {
+        world::spawns::potential_spawns(event);
+        Flow::Continue
+    }
 }

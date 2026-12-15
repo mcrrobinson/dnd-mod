@@ -449,6 +449,33 @@ pub fn placement_check(host: &dyn Host, event: &mut mod_api::MobSpawnPlacementCh
     }
 }
 
+/// Goblin Warriors joining the Nether Fortress's monster list (Java `SpawnHelperMixin`), weight 6 in groups of 1-3.
+pub const FORTRESS_GOBLINS: (&str, u32, u32, u32) = ("dndclasses:goblin_warrior", 6, 1, 3);
+
+/// `potential_spawns`: adds the goblins wherever the game picked the fortress's list (the only monster list with
+/// wither skeletons).
+pub fn potential_spawns(event: &mut mod_api::PotentialSpawnsEvent<'_>) {
+    if event.category != "monster"
+        || !event
+            .entries
+            .iter()
+            .any(|e| e.entity == "minecraft:wither_skeleton")
+    {
+        return;
+    }
+    let (entity, weight, min, max) = FORTRESS_GOBLINS;
+    if event.entries.iter().any(|e| e.entity == entity) {
+        return;
+    }
+    event.entries.push(mod_api::SpawnEntry {
+        entity: entity.into(),
+        weight,
+        min,
+        max,
+        constant: false,
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

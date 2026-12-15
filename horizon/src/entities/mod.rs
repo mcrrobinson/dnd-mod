@@ -9,6 +9,7 @@
 //! `lib.rs` calls the functions at the bottom of this file from its hooks.
 
 pub mod beasts;
+pub mod boss;
 pub mod common;
 pub mod geo;
 pub mod stubs;
@@ -60,7 +61,8 @@ pub fn entity_join(host: &mut dyn ServerHost, event: &mut EntityJoinLevelEvent<'
 }
 
 /// `Hooks::entity_leave_level`.
-pub fn entity_leave(_host: &mut dyn ServerHost, event: &mut EntityLeaveLevelEvent<'_>) {
+pub fn entity_leave(host: &mut dyn ServerHost, event: &mut EntityLeaveLevelEvent<'_>) {
+    boss::on_leave(host, event.entity);
     if let Some(forget) = spec(event.kind).and_then(|s| s.forget) {
         forget(event.entity);
     }
@@ -104,15 +106,42 @@ pub fn living_death(host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>)
 }
 
 /// `Hooks::living_experience_drop`: the Java's `experiencePoints` in place of the template's.
-pub fn experience_drop(event: &mut LivingExperienceDropEvent<'_>) {
+/// Boss minions and no-loot encounter mobs drop none.
+pub fn experience_drop(host: &mut dyn ServerHost, event: &mut LivingExperienceDropEvent<'_>) {
     if let Some(spec) = spec(event.kind)
-        && event.original > 0 {
-            event.amount = spec.xp;
-        }
+        && event.original > 0
+    {
+        event.amount = spec.xp;
+    }
+    if host.entity(event.entity).is_some_and(|e| boss::minions::gives_nothing(host, e)) {
+        event.amount = 0;
+    }
+}
+
+/// `Hooks::living_drops`: boss minions and no-loot encounter mobs drop nothing (Java
+/// `BossMinionDropMixin`).
+pub fn drops(host: &mut dyn ServerHost, event: &mut mod_api::LivingDropsEvent<'_>) -> Flow {
+    if host.entity(event.entity).is_some_and(|e| boss::minions::gives_nothing(host, e)) {
+        event.drops.clear();
+        event.cancelled = true;
+        return Flow::Cancel;
+    }
+    Flow::Continue
+}
+
+/// `Hooks::server_tick`: pending structure bosses.
+pub fn server_tick(host: &mut dyn ServerHost) {
+    boss::structures::tick(host);
+}
+
+/// `Hooks::music`: boss fight tracks.
+pub fn music(host: &dyn ClientHost, event: &mut mod_api::MusicEvent<'_>) {
+    boss::music(host, event);
 }
 
 /// `Hooks::server_stopped`: the per-mob tables hold ids of a world that is gone.
 pub fn server_stopped() {
+    boss::clear();
     for clear in SPECS.iter().filter_map(|s| s.clear) {
         clear();
     }

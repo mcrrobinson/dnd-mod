@@ -63,11 +63,23 @@ impl Hooks for DndMod {
 
     fn living_experience_drop(
         &self,
-        _host: &mut dyn ServerHost,
+        host: &mut dyn ServerHost,
         event: &mut mod_api::LivingExperienceDropEvent<'_>,
     ) -> mod_api::Flow {
-        entities::experience_drop(event);
+        entities::experience_drop(host, event);
         mod_api::Flow::Continue
+    }
+
+    fn living_drops(&self, host: &mut dyn ServerHost, event: &mut mod_api::LivingDropsEvent<'_>) -> mod_api::Flow {
+        entities::drops(host, event)
+    }
+
+    fn server_tick(&self, host: &mut dyn ServerHost, _event: &mut mod_api::ServerTickEvent<'_>) {
+        entities::server_tick(host);
+    }
+
+    fn music(&self, host: &dyn mod_api::ClientHost, event: &mut mod_api::MusicEvent<'_>) {
+        entities::music(host, event);
     }
 
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut mod_api::ServerStoppedEvent) {

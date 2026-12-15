@@ -96,4 +96,16 @@ pub mod systems {
     pub fn party_members(_host: &dyn Host, player: PlayerRef) -> Vec<PlayerRef> {
         vec![player]
     }
+
+    /// TODO(merge): systems — `systems::downed::is(host, player)`: the player is Downed
+    /// (crawling, making death saves). Until then nobody is.
+    pub fn is_downed(_host: &dyn Host, _player: PlayerRef) -> bool {
+        false
+    }
+
+    /// TODO(merge): dm — `dm::is_dm(host, player)`: a Dungeon Master, who neither starts nor
+    /// keeps up boss fights. Until then nobody is.
+    pub fn is_dm(_host: &dyn Host, _player: PlayerRef) -> bool {
+        false
+    }
 }

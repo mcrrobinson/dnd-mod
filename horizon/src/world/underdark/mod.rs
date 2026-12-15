@@ -4,8 +4,10 @@
 
 pub mod dimension;
 pub mod fungi;
+pub mod lair;
 pub mod landing;
 pub mod piece;
+pub mod rift;
 pub mod site;
 
 /// The Underdark level and dimension type id.
@@ -33,5 +35,11 @@ pub const HABITAT_RUST_MONSTER: &str = "#dndclasses:habitat/rust_monster";
 
 /// The Underdark's structure types, registered with the overworld ones.
 pub fn structures() -> Vec<&'static crate::world::layout::StructureDef> {
-    vec![]
+    vec![
+        &rift::UNDERDARK_RIFT,
+        &rift::RIFT_LANDING,
+        &lair::BASILISK_DEN,
+        &lair::TROLL_BRIDGE,
+        &lair::ILLITHID_COLONY,
+    ]
 }

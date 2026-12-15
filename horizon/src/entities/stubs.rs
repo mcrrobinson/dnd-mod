@@ -109,3 +109,14 @@ pub mod systems {
         false
     }
 }
+
+pub mod faction {
+    use mod_api::{EntityRef, Host, PlayerRef};
+
+    /// TODO(merge): faction — `faction::tier_effects::goblin_may_target(host, goblin, player,
+    /// engaged)` (Java `TierEffects.goblinMayTarget`): Hostile standing, provoked, or Unfriendly and
+    /// engaged or within parley range. Until then every player is fair game.
+    pub fn goblin_may_target(_host: &dyn Host, _goblin: EntityRef, _player: PlayerRef, _engaged: bool) -> bool {
+        true
+    }
+}

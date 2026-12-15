@@ -280,6 +280,47 @@ pub fn game_time(host: &mut dyn ServerHost, e: EntityRef) -> i64 {
     e.level(host).and_then(|l| l.game_time(host)).unwrap_or(0)
 }
 
+/// Java `StandingRoom.around`: tries `attempts` random spots `min`..`max` blocks (horizontally)
+/// round `at`, each column scanned from `up` blocks above to `down` below for a floor where a box
+/// `half_width` wide each way and `height` tall fits. The spot's feet position, if any.
+#[allow(clippy::too_many_arguments)]
+pub fn standing_room(
+    host: &mut dyn ServerHost,
+    level: mod_api::LevelRef,
+    at: [f64; 3],
+    min: f64,
+    max: f64,
+    attempts: i32,
+    up: i32,
+    down: i32,
+    half_width: f64,
+    height: f64,
+) -> Option<[f64; 3]> {
+    for _ in 0..attempts {
+        let angle = rand_f32() as f64 * std::f64::consts::TAU;
+        let distance = min + rand_f32() as f64 * (max - min);
+        let column = [
+            (at[0] + angle.cos() * distance).floor() as i32,
+            at[1].floor() as i32,
+            (at[2] + angle.sin() * distance).floor() as i32,
+        ];
+        for dy in (-down..=up).rev() {
+            let y = (column[1] + dy) as f64;
+            let (x, z) = (column[0] as f64 + 0.5, column[2] as f64 + 0.5);
+            // A floor: the top of the block below is solid across the middle.
+            let floor = [x - 0.25, y - 0.05, z - 0.25, x + 0.25, y - 0.01, z + 0.25];
+            if !level.has_collisions(host, floor).unwrap_or(false) {
+                continue;
+            }
+            let space = [x - half_width, y + 0.01, z - half_width, x + half_width, y + height, z + half_width];
+            if level.has_collisions(host, space) == Some(false) {
+                return Some([x, y, z]);
+            }
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

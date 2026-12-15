@@ -12,6 +12,7 @@ pub mod beasts;
 pub mod boss;
 pub mod common;
 pub mod geo;
+pub mod goblins;
 pub mod stubs;
 
 use mod_api::{
@@ -24,7 +25,10 @@ use beasts::owlbear;
 use common::spec::MobSpec;
 
 /// Every mob type this package gives behaviour to.
-const SPECS: &[&MobSpec] = &[&owlbear::SPEC, &beasts::rust_monster::SPEC];
+const SPECS: &[&MobSpec] = &[&owlbear::SPEC, &beasts::rust_monster::SPEC,
+    &goblins::WARRIOR_SPEC,
+    &goblins::WARLORD_SPEC,
+];
 
 fn spec(kind: &str) -> Option<&'static MobSpec> {
     SPECS.iter().copied().find(|s| s.id == kind)
@@ -52,6 +56,7 @@ pub fn client_tick(host: &mut dyn ClientHost) {
 
 /// `Hooks::entity_join_level`.
 pub fn entity_join(host: &mut dyn ServerHost, event: &mut EntityJoinLevelEvent<'_>) {
+    goblins::note_entity(event.entity, event.kind, true);
     let Some(spec) = spec(event.kind) else {
         return;
     };
@@ -63,6 +68,7 @@ pub fn entity_join(host: &mut dyn ServerHost, event: &mut EntityJoinLevelEvent<'
 /// `Hooks::entity_leave_level`.
 pub fn entity_leave(host: &mut dyn ServerHost, event: &mut EntityLeaveLevelEvent<'_>) {
     boss::on_leave(host, event.entity);
+    goblins::note_entity(event.entity, event.kind, false);
     if let Some(forget) = spec(event.kind).and_then(|s| s.forget) {
         forget(event.entity);
     }

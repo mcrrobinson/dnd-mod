@@ -25,3 +25,9 @@ and what the port does meanwhile. Code marks them `TODO(horizon-api)`.
   instead, raised once a second when the block is loaded off Peaceful.
 - **Entity custom name / team as `Text`**: the boss bar name is built from `EntityRef::name` (plain string), so a
   team colour or styled custom name is lost on the bar.
+- **`RevengeGoal(mob, excluded...)`** (goblins ignore zombified piglins): `GoalSpec::HurtByTarget` takes no exclusions.
+- **Attacker kind in `living_incoming_damage`**: `LevelRandomHost` can't look an entity up, so goblins keep a table of
+  loaded orc ids (from `entity_join_level`) to refuse the horde's friendly fire.
+- **`MoveTowardsRestrictionGoal`** (Java `GoToWalkTargetGoal`) has no `GoalSpec`; goblins use a small mod goal.
+- **`Mob.setTarget` override** (goblins refuse orcs and players their faction standing protects): no target-change hook;
+  the part's tick drops a refused target the next tick.

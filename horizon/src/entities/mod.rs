@@ -149,7 +149,7 @@ pub fn drops(host: &mut dyn ServerHost, event: &mut mod_api::LivingDropsEvent<'_
     if let Some(f) = spec(event.kind).and_then(|s| s.extra_drops)
         && let Some(e) = host.entity(event.entity)
     {
-        event.drops.extend(f(host, e));
+        f(host, e, event.drops);
     }
     Flow::Continue
 }
@@ -178,9 +178,27 @@ pub fn server_stopped() {
 pub fn grapple_broken(holder: u32, victim: u32) {
     owlbear::break_free(holder, victim);
     beasts::gelatinous_cube::break_free(holder, victim);
+    beasts::mimic::break_free(holder, victim);
+}
+
+/// `Hooks::entity_interact`: right-clicking a mob (a dormant mimic wakes and bites).
+pub fn interact(host: mod_api::HostSide<'_>, event: &mut mod_api::EntityInteractEvent<'_>) -> Option<mod_api::InteractionResult> {
+    if event.kind != beasts::mimic::ID {
+        return None;
+    }
+    match host {
+        mod_api::HostSide::Server(host) => {
+            let e = host.entity(event.entity as u32)?;
+            beasts::mimic::interact(host, e).then_some(mod_api::InteractionResult::SuccessServer)
+        }
+        // The client can't see dormancy here; the server answers.
+        mod_api::HostSide::Client(_) => None,
+    }
 }
 
 /// Java `Grapple.Holder.isHolding`, for the d20 package's grapple.
 pub fn grapple_holding(holder: u32, victim: u32) -> bool {
-    owlbear::is_holding(holder, victim) || beasts::gelatinous_cube::is_holding(holder, victim)
+    owlbear::is_holding(holder, victim)
+        || beasts::gelatinous_cube::is_holding(holder, victim)
+        || beasts::mimic::is_holding(holder, victim)
 }

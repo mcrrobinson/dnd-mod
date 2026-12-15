@@ -122,6 +122,22 @@ pub mod d20 {
         apply_condition(host, target, condition, source, key, INDEFINITE);
     }
 
+    /// TODO(merge): d20 — `PerceptionService.noticesPassively(player, Skill.PERCEPTION, dc)`.
+    pub fn notices_passively(_host: &mut dyn ServerHost, _player: mod_api::PlayerRef, _dc: i32) -> bool {
+        false
+    }
+
+    /// Java `Perception.Mark`.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum PerceptionMark {
+        Breath,
+        Outline,
+    }
+
+    /// TODO(merge): d20 — `Perception.mark(player, entity, mark, ticks)`: shows `player` the
+    /// tell on `entity` (breath puffs, an outline).
+    pub fn perception_mark(_host: &mut dyn ServerHost, _player: mod_api::PlayerRef, _entity: EntityRef, _mark: PerceptionMark, _ticks: i32) {}
+
     /// TODO(merge): d20 — `d20::grapple::hold(host, victim, holder, dc, lang_key)` (Java
     /// `Grapple.hold`): the victim may struggle free with jump against `dc`; when it does the d20
     /// package calls back [`crate::entities::grapple_broken`].

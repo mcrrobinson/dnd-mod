@@ -73,6 +73,14 @@ impl Hooks for DndMod {
         entities::drops(host, event)
     }
 
+    fn entity_interact(
+        &self,
+        host: mod_api::HostSide<'_>,
+        event: &mut mod_api::EntityInteractEvent<'_>,
+    ) -> Option<mod_api::InteractionResult> {
+        entities::interact(host, event)
+    }
+
     fn server_tick(&self, host: &mut dyn ServerHost, _event: &mut mod_api::ServerTickEvent<'_>) {
         entities::server_tick(host);
     }

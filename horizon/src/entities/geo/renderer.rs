@@ -56,6 +56,10 @@ pub trait GeoVisual: Send + Sync + 'static {
     }
     /// Last word on the bone offsets (`setCustomAnimations`).
     fn adjust(&self, _asset: &GeoAsset, _view: &AnimView<'_>, _pose: &mut [BonePose]) {}
+    /// A second texture drawn over the model at its own light (the mimic's mouth over the chest).
+    fn overlay(&self, _view: &AnimView<'_>) -> Option<&'static str> {
+        None
+    }
     /// `getDeathMaxRotation`: how far it tips over dying, in degrees.
     fn death_rotation(&self) -> f32 {
         90.0
@@ -175,6 +179,9 @@ impl EntityRenderer for GeoRenderer {
         let tint = if living.is_some_and(|l| l.has_red_overlay) { 0xFF9999 } else { 0xFFFFFF };
         let texture = visual.texture(&view);
         let drawn = draw.model_part(tree, texture, tint);
+        if let Some(overlay) = visual.overlay(&view) {
+            draw.model_part(tree, overlay, tint);
+        }
         if let Some(glow) = visual.glowmask() {
             let light = draw.light();
             draw.set_light(FULL_BRIGHT);

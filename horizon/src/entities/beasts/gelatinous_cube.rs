@@ -379,17 +379,18 @@ pub fn absorb(host: &mut dyn ServerHost, me: EntityRef, stack: ItemStack) -> Opt
 }
 
 /// `dropInventory`: everything it soaked up falls out where it dies (added to its drops).
-pub fn absorbed_drops(host: &mut dyn ServerHost, me: EntityRef) -> Vec<ItemDrop> {
+pub fn absorbed_drops(host: &mut dyn ServerHost, me: EntityRef, drops: &mut Vec<ItemDrop>) {
     let holder = Holder::Entity(me.id());
     let slots = ABSORBED.get(host, holder).unwrap_or_default();
     let _ = ABSORBED.set(host, holder, Vec::new());
     let at = c::pos(host, me);
-    slots
-        .into_iter()
-        .flatten()
-        .filter_map(|(r, n)| r.to_stack(n))
-        .map(|s| ItemDrop::new(s, [at[0], at[1] + 1.0, at[2]], [0.0, 0.2, 0.0], 10))
-        .collect()
+    drops.extend(
+        slots
+            .into_iter()
+            .flatten()
+            .filter_map(|(r, n)| r.to_stack(n))
+            .map(|s| ItemDrop::new(s, [at[0], at[1] + 1.0, at[2]], [0.0, 0.2, 0.0], 10)),
+    );
 }
 
 // ---- Client ----

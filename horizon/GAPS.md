@@ -494,3 +494,7 @@ What the converted resources and JSON declarations can't express yet. The per-id
   entity material only, so the jelly is opaque and hides the absorbed items drawn inside it.
 - **Cube item pickup**: no `sendPickup` (the item-flies-in animation) and no `checkDespawn` hook, so a persistent cube
   discarded on Peaceful loses what it absorbed instead of dropping it.
+- **Mimic as a chest** (`isCollidable`, `isPushable`, shadow off while dormant): no per-entity collision or shadow
+  control, so a dormant mimic can't be stood on and casts its declared shadow. Its chest-plus-mouth texture is drawn
+  as two passes (`minecraft:entity/chest/normal` then `dndclasses:entity/mimic/mouth`) instead of Java's composited
+  dynamic texture.

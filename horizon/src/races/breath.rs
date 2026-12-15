@@ -7,7 +7,8 @@
 //!   of the first for half damage.
 
 use mod_api::{
-    BlockFace, BlockState, BlockUpdateFlags, ClipBlock, ClipFluid, GameRuleValue, LevelRef,
+    AttachmentCodec, AttachmentError, AttachmentType, BlockFace, BlockState, BlockUpdateFlags,
+    ClientHost, ClipBlock, ClipFluid, Compound, DrawContext, GameRuleValue, Holder, LevelRef,
     LivingRef, PayloadCodec, PlayerRef, ServerHost, Tag, Text,
 };
 
@@ -171,6 +172,126 @@ pub fn breathe(host: &mut dyn ServerHost, p: PlayerRef, ancestry: DragonAncestry
         }
         _ => fx::sound_pitched(host, me, "minecraft:entity.blaze.shoot", 1.0, 0.7),
     }
+}
+
+// ---- The cooldown icon (client) ----
+
+/// The owner's Breath Weapon HUD state (Java `S2C_COOLDOWN`): synced, refreshed every second.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BreathView {
+    pub usable: bool,
+    pub ancestry: DragonAncestry,
+    /// Game time the breath is ready again.
+    pub ready_at: i64,
+    /// Length of the cooldown in ticks.
+    pub total: i32,
+}
+
+fn encode_view(v: &BreathView) -> Result<Compound, AttachmentError> {
+    let mut d = Compound::new();
+    d.insert("usable".into(), Tag::Byte(i8::from(v.usable)));
+    d.insert("ancestry".into(), Tag::Int(v.ancestry.value()));
+    d.insert("readyAt".into(), Tag::Long(v.ready_at));
+    d.insert("total".into(), Tag::Int(v.total));
+    Ok(d)
+}
+
+fn decode_view(d: &Compound) -> Result<BreathView, AttachmentError> {
+    Ok(BreathView {
+        usable: matches!(d.get(&"usable".into()), Some(Tag::Byte(b)) if *b != 0),
+        ancestry: match d.get(&"ancestry".into()) {
+            Some(Tag::Int(i)) => DragonAncestry::from_value(*i).unwrap_or_default(),
+            _ => DragonAncestry::None,
+        },
+        ready_at: get_long(d, "readyAt"),
+        total: match d.get(&"total".into()) {
+            Some(Tag::Int(i)) => *i,
+            _ => COOLDOWN_TICKS as i32,
+        },
+    })
+}
+
+pub static BREATH_VIEW: AttachmentType<BreathView> = AttachmentType {
+    namespace: "dndclasses",
+    name: "breath_view",
+    default: BreathView::default,
+    codec: Some(AttachmentCodec {
+        encode: encode_view,
+        decode: decode_view,
+    }),
+    copy_on_death: false,
+    sync: true,
+};
+
+/// From the race player tick, once a second: the HUD state, written only when it changes.
+pub fn sync_view(host: &mut dyn ServerHost, p: PlayerRef, race: DndRace) {
+    let ancestry = ancestry_of(host, p.uuid());
+    let d = data(host, p);
+    let view = BreathView {
+        usable: race == DndRace::Dragonborn && ancestry != DragonAncestry::None,
+        ancestry,
+        ready_at: get_long(&d, READY_AT_KEY),
+        total: match d.get(&TOTAL_KEY.into()) {
+            Some(Tag::Int(i)) if *i > 0 => *i,
+            _ => COOLDOWN_TICKS as i32,
+        },
+    };
+    let holder = Holder::Player(p.uuid());
+    if BREATH_VIEW.get(host, holder).ok() != Some(view) {
+        let _ = BREATH_VIEW.set(host, holder, view);
+    }
+}
+
+fn client_view() -> &'static std::sync::Mutex<BreathView> {
+    static V: std::sync::OnceLock<std::sync::Mutex<BreathView>> = std::sync::OnceLock::new();
+    V.get_or_init(Default::default)
+}
+
+/// `client_tick_post`: copies the local player's synced state for the HUD draw.
+pub fn client_tick(host: &mut dyn ClientHost) {
+    let view = host
+        .local_player()
+        .and_then(|p| {
+            BREATH_VIEW
+                .get_existing(host, Holder::Player(p.uuid()))
+                .ok()
+                .flatten()
+        })
+        .unwrap_or_default();
+    if let Ok(mut v) = client_view().lock() {
+        *v = view;
+    }
+}
+
+/// The cooldown icon right of the mana bar (Java `BreathWeaponClient.renderIcon`): the ancestry's
+/// glyph, greyed from the top while recharging. `now` is the level's game time.
+pub fn draw_icon(draw: &mut dyn DrawContext, x: f32, y: f32, now: i64) {
+    let Some(v) = client_view().lock().ok().map(|v| *v) else {
+        return;
+    };
+    let sprite = match v.ancestry {
+        DragonAncestry::Ember => "dndclasses:power/breath_ember",
+        DragonAncestry::Frost => "dndclasses:power/breath_frost",
+        DragonAncestry::Storm => "dndclasses:power/breath_storm",
+        _ => return,
+    };
+    if !v.usable {
+        return;
+    }
+    draw.sprite(sprite, [0.0, 0.0, 9.0, 9.0], [x, y, 9.0, 9.0], None);
+    let covered = covered_rows(v.ready_at - now, v.total);
+    if covered > 0 {
+        draw.fill([x, y, 9.0, covered as f32], 0xB000_0000);
+    }
+}
+
+/// Rows of the 9-pixel icon greyed out with `left` ticks of `total` to go.
+pub fn covered_rows(left: i64, total: i32) -> i32 {
+    if left <= 0 {
+        return 0;
+    }
+    let total = i64::from(total.max(1));
+    ((9 * left.min(total)) as f64 / total as f64).ceil() as i32
 }
 
 // ---- Block effects ----
@@ -515,7 +636,9 @@ fn arc_particles(host: &mut dyn ServerHost, from: LivingRef, to: LivingRef) {
 }
 
 /// Java draws the cone on each client (`S2C_BREATH`); here the server sends particles along it.
-// TODO(merge): client — a client-drawn cone like Java's.
+/// The cone, sent from the server to everyone near (Java draws it on each client from `S2C_BREATH`).
+// TODO(merge): assets — Java's cone uses `dndclasses:dragon_flame` / `dragon_frost`, whose particle
+// types aren't registered yet; vanilla flame, snowflake and spark particles stand in.
 fn cone_particles(
     host: &mut dyn ServerHost,
     p: PlayerRef,
@@ -566,6 +689,14 @@ mod tests {
         assert!(within_angle(eye, look, [5.0, 0.0, 1.0]));
         assert!(!within_angle(eye, look, [1.0, 0.0, 1.0]));
         assert!(!within_angle(eye, look, [-3.0, 0.0, 0.0]));
+    }
+
+    #[test]
+    fn icon_cover() {
+        assert_eq!(covered_rows(0, 1200), 0);
+        assert_eq!(covered_rows(1200, 1200), 9);
+        assert_eq!(covered_rows(1, 1200), 1);
+        assert_eq!(covered_rows(600, 1200), 5);
     }
 
     #[test]

@@ -66,7 +66,9 @@ fn draw(host: &dyn ClientHost, draw: &mut dyn DrawContext) {
     if charges {
         draw_charges(draw, rest, x, y);
     }
-    // TODO(merge): classes — the Dragonborn Breath Weapon cooldown icon at x + BAR_RIGHT + 2.
+    // The Dragonborn Breath Weapon cooldown icon, right of the bar.
+    let now = player.level(host).and_then(|l| l.game_time(host)).unwrap_or(0);
+    crate::races::breath::draw_icon(draw, x + BAR_RIGHT + 2.0, y, now);
     let progress = state.progress();
     if let Some(active) = progress.active_node() {
         let cost = specials::mana_cost_for(&progress, &active).min(MANA_ICONS);

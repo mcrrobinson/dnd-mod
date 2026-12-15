@@ -518,8 +518,8 @@ What the converted resources and JSON declarations can't express yet. The per-id
 | Player morphs | Druid Hardy Form, Primal Strike, form kill XP | Never transformed, so they don't apply |
 | No block flammability query (`FireBlock` ignite odds) | Ember Breath Weapon (`Material.isBurnable`) | A list of burnable block tags and ids (`breath::BURNABLE_TAGS`) |
 | Level rays only have `ClipFluid::None` | Ember Breath Weapon rays (`FluidHandling.ANY`) | Rays pass through water and lava to the block behind |
+| No sprite name for a player's skin | Elf ears drawn from the skin's head pixels (`RaceFeatures`) | Ears drawn from the race features texture in a skin tone |
 | No block-tick scheduling | Frost Breath Weapon frosted ice (melt tick in 60-120 ticks) | The ice melts on its random ticks only |
-| No d20 sheet yet | Diplomat (+2 Persuasion/Deception/Intimidation), Stonecunning's Hidden Door checks and camp watches, Fey Ancestry | `races::passives::skill_bonus` and `immune_to_magical_sleep` for systems (`TODO(merge): systems`); secret-door outlines and checks left to the world/dungeon package |
 ## campaign
 
 - **World SavedData** (Java `QuestManager extends PersistentState`, `dndclasses_quests`): no world-wide saved data.

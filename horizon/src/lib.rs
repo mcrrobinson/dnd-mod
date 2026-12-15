@@ -620,6 +620,10 @@ impl Hooks for DndMod {
         Flow::Continue
     }
 
+    fn render_player_post(&self, host: &dyn ClientHost, event: &mut mod_api::RenderPlayerPostEvent<'_>) {
+        races::features::render_player(host, event.player.id, event.parts, event.draw);
+    }
+
     fn entity_outline(&self, host: &dyn ClientHost, event: &mut mod_api::EntityOutlineEvent<'_>) {
         races::passives::keen_senses(host, event.entity_id, event.kind, event.outline);
     }

@@ -11,8 +11,8 @@ use mod_api::{
 use super::{action_bar, dir_name, horizontal_facing, notify_all, opposite, prop_int, with};
 
 pub const ALE_CASK: &str = "dndclasses:ale_cask";
-/// TODO(merge): campaign — Java `Tavern.ALE`, declared with the tavern.
-pub const ALE: &str = "dndclasses:ale";
+/// Java `Tavern.ALE`.
+pub const ALE: &str = crate::tavern::ALE;
 pub const GLASS_BOTTLE: &str = "minecraft:glass_bottle";
 pub const MAX_MUGS: i32 = 4;
 pub const REFILL_ODDS: i32 = 4;

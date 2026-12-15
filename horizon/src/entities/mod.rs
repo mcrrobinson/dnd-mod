@@ -103,6 +103,7 @@ pub fn register(r: &mut dyn Registrar) {
     rest_seat::register();
     dragons::register();
     kobolds::register_blocks(r);
+    settlement::orc_trial::register(r);
     for f in SPECS.iter().filter_map(|s| s.register) {
         f(r);
     }

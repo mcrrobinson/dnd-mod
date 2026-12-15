@@ -513,10 +513,14 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
   are dealt in code (base + weapon modifier); no crossbow charge pose or `LongDoorInteractGoal`; no equipment drop
   chances; piglin-brute sounds and pitch are the declaration's; zombies still hunt them as traders. The racial humanoid
   renderer (player model, race head features, armour, held items, the six skin variants) has no Horizon equivalent, so
-  they draw as the template. Not ported: the Trial of Strength and Blood-Sworn records (`OrcTrial`, `BloodSworn`: the
-  Fighting Pit's drum needs `RacialHomes.Visit.pieceAt`), OrcLaw (the Longhouse hoard: same), the hold key lookup for
-  orcs without an `orc_home` attachment. The Quartermaster's trades are in `settlement::merchant` (Blood-Sworn players
-  aren't served yet, see the campaign TODO in `orcs::serves`).
+  they draw as the template. Not ported: OrcLaw (the Longhouse hoard needs `RacialHomes.Visit.pieceAt`), the hold key
+  lookup for orcs without an `orc_home` attachment. The Quartermaster's trades are in `settlement::merchant`.
+- **Trial of Strength** (`entities/settlement/orc_trial.rs`): no piece lookup, so the Fighting Pit is read off the world
+  round a drum in an Orc Stronghold (the sand floor 8 blocks out and 4 down) and the hold key is the pit middle's
+  chunk. The non-lethal clamp works on the incoming damage against each duellist's health as of the last tick (no
+  health read in the damage hook, no `setHealth` override). The duel bar is a custom boss bar; titles go through
+  `/title`; the Blood-Sworn records are one server-wide attachment (`Holder::Level`), not per level. Not ported: the
+  `/dndhome` Blood-Sworn and trial-reset dev commands (`orc_trial::{set_sworn, clear_lost}` are there for them).
 - **Beholder** (`entities/beholder.rs`): no multipart hit shapes, so its eyestalks can't be struck shut
   (`beholder::shut_eye` is ready for a part hook); ray origins are the eye bones' rest pivots. The `zombie` template
   has no flying speed (a constant) and still burns in daylight (its lair is underground); body control isn't

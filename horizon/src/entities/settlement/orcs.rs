@@ -598,9 +598,8 @@ fn on_hit(hit: Hit<'_>) {
 
 // ---- Hostility (`OrcHostility`) ----
 
-fn is_dueling(_player: u128) -> bool {
-    // TODO(port): the Trial of Strength (`OrcTrial.isDueling`).
-    false
+fn is_dueling(player: u128) -> bool {
+    super::orc_trial::is_dueling(player)
 }
 
 fn is_peaceful(host: &mut dyn ServerHost, me: EntityRef) -> bool {
@@ -625,9 +624,12 @@ pub fn tolerated(host: &mut dyn ServerHost, orc: EntityRef, player: PlayerRef) -
     if hold == NO_HOLD {
         return false;
     }
-    // TODO(port): Trial of Strength records — `BloodSworn.isSworn(hold, player)` and party members within PARTY_RANGE of a sworn
-    // one; the Trial's records aren't ported.
-    false
+    if super::orc_trial::is_sworn(host, hold, player.uuid()) {
+        return true;
+    }
+    crate::systems::party::nearby_members(host, player, PARTY_RANGE)
+        .into_iter()
+        .any(|m| super::orc_trial::is_sworn(host, hold, m.uuid()))
 }
 
 /// `OrcHostility.attacksOnSight`.
@@ -856,7 +858,7 @@ fn tick(host: &mut dyn ServerHost, me: EntityRef) {
             // A Champion whose duel is gone (no duel survives a restart) climbs back out of the pit.
             if age % 20 == 0
                 && ORCS.read(me.id(), |o| o.duelist.is_some())
-                && !is_dueling(ORCS.read(me.id(), |o| o.duelist.unwrap_or(0)))
+                && !super::orc_trial::is_champion(me.id())
             {
                 me.discard(host);
             }
@@ -1261,9 +1263,43 @@ fn step_to(host: &mut dyn ServerHost, me: EntityRef, spot: [f64; 3]) {
 // ---- The Quartermaster ----
 
 /// `OrcQuartermasterEntity.servesPlayer`: a Half-Orc, or Blood-Sworn at his hold.
-pub fn serves(host: &mut dyn ServerHost, _quartermaster: EntityRef, player: PlayerRef) -> bool {
-    // TODO(port): Trial of Strength — Blood-Sworn players (`BloodSworn.isSworn(hold, player)`) are served too.
-    crate::systems::lifecycle::active_race_of(host, player) == DndRace::HalfOrc
+pub fn serves(host: &mut dyn ServerHost, quartermaster: EntityRef, player: PlayerRef) -> bool {
+    if crate::systems::lifecycle::active_race_of(host, player) == DndRace::HalfOrc {
+        return true;
+    }
+    let hold = ORCS.read(quartermaster.id(), |o| o.hold);
+    super::orc_trial::is_sworn(host, hold, player.uuid())
+}
+
+/// The Trial of Strength's Champion: its home is the pit (`setHome(middle, radius)`), its hold the pit's, and it
+/// fights only `duelist` (`setDuelist`).
+pub fn enter_duel(
+    host: &mut dyn ServerHost,
+    champion: EntityRef,
+    duelist: u128,
+    middle: [i32; 3],
+    radius: i32,
+    hold: i64,
+) {
+    let home = OrcHome {
+        pos: Some(middle),
+        range: radius,
+        hold,
+    };
+    let _ = ORC_HOME.set(host, Holder::Entity(champion.id()), home);
+    placed::restrict(host, champion, middle, radius);
+    ORCS.with(champion.id(), |o| {
+        o.home = Some((middle, radius));
+        o.hold = hold;
+        o.duelist = Some(duelist);
+    });
+    save(host, champion);
+}
+
+/// The duel is over (`setDuelist(null)`).
+pub fn leave_duel(host: &mut dyn ServerHost, champion: EntityRef) {
+    ORCS.with(champion.id(), |o| o.duelist = None);
+    save(host, champion);
 }
 
 /// Right-click on an orc. The `wandering_trader` template would open its own trades, so the click is consumed;
@@ -1285,6 +1321,7 @@ pub fn interact(
 pub fn clear() {
     ORCS.clear();
     ALLIES.clear();
+    super::orc_trial::clear();
 }
 
 #[cfg(test)]

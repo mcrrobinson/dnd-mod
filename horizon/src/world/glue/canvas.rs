@@ -131,6 +131,10 @@ impl Canvas for PieceCanvas<'_> {
         self.ctx.height(kind, x, z)
     }
 
+    fn surface_no_leaves(&mut self, x: i32, z: i32) -> Option<i32> {
+        self.ctx.height(HeightmapType::MotionBlockingNoLeaves, x, z)
+    }
+
     fn block_entity(&mut self, pos: Pos, data: Nbt) {
         if self.chunk_box.contains(pos) {
             self.ctx.block_entity(pos, nbt::to_compound(&data));

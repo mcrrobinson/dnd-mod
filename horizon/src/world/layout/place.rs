@@ -11,6 +11,7 @@ fn container_entity(block: &BlockSpec) -> &'static str {
     match block.name {
         "minecraft:barrel" => "minecraft:barrel",
         "minecraft:trapped_chest" => "minecraft:trapped_chest",
+        "dndclasses:larder_shelf" => "dndclasses:larder_shelf",
         n if n.ends_with("shulker_box") => "minecraft:shulker_box",
         _ => "minecraft:chest",
     }

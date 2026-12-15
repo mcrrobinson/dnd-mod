@@ -506,6 +506,9 @@ What the converted resources and JSON declarations can't express yet. The per-id
   kobold types are tracked (by id, since the damage and projectile hooks can't read an entity's type).
 - **Dragonshield shield**: the 50% front block is applied at projectile impact for every projectile (no damage
   type tag read for `#minecraft:is_projectile`), and the projectile is reversed rather than dropped.
+- **Magmamuncher**: no `SitGoal`/`FollowOwnerGoal`/owner target goals in the goal spec (inert, as the Java never
+  tames one); the wolf template's bone taming is refused through `entity_interact`. The Alpha's tint
+  (`getRenderColor`) has no colour multiplier in the geo draw.
 ## classes
 
 | Gap | Java | Port meanwhile |

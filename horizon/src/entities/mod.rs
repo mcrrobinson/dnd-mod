@@ -34,6 +34,8 @@ const SPECS: &[&MobSpec] = &[
     &beasts::basilisk::SPEC,
     &beasts::gelatinous_cube::SPEC,
     &beasts::mimic::SPEC,
+    &beasts::magmamuncher::MUNCHER_SPEC,
+    &beasts::magmamuncher::ALPHA_SPEC,
     &goblins::WARRIOR_SPEC,
     &goblins::WARLORD_SPEC,
     &underdark::mind_flayer::SPEC,
@@ -207,6 +209,13 @@ pub fn grapple_broken(holder: u32, victim: u32) {
 
 /// `Hooks::entity_interact`: right-clicking a mob (a dormant mimic wakes and bites).
 pub fn interact(host: mod_api::HostSide<'_>, event: &mut mod_api::EntityInteractEvent<'_>) -> Option<mod_api::InteractionResult> {
+    if event.kind == beasts::magmamuncher::MUNCHER {
+        let refused = match &host {
+            mod_api::HostSide::Server(h) => beasts::magmamuncher::refuses_item(&**h, event.stack),
+            mod_api::HostSide::Client(h) => beasts::magmamuncher::refuses_item(&**h, event.stack),
+        };
+        return refused.then_some(mod_api::InteractionResult::Consume);
+    }
     if event.kind != beasts::mimic::ID {
         return None;
     }

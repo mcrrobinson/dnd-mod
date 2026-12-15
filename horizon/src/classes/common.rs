@@ -405,6 +405,8 @@ pub fn update_snapshot(entity_id: u32, update: impl FnOnce(&mut Snapshot)) {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Deferred {
     Heal(f32),
+    /// Hellish Rebuke on the attacker with this network id.
+    Rebuke(u32),
 }
 
 fn deferred() -> &'static Mutex<HashMap<u128, Vec<Deferred>>> {
@@ -465,50 +467,73 @@ pub fn take_messages(uuid: u128) -> Vec<Text> {
 
 // ---- Damage type tags ----
 
-fn fire_types() -> &'static RwLock<Option<HashSet<String>>> {
-    static F: OnceLock<RwLock<Option<HashSet<String>>>> = OnceLock::new();
+/// Damage type tags the damage hooks need, read from the server's registry once (the damage hook's
+/// level host can't query tags).
+pub const DAMAGE_TAGS: &[&str] =
+    &["minecraft:is_fire", "minecraft:is_freezing", "minecraft:is_lightning", "dndclasses:magic_damage"];
+
+type TagSets = RwLock<Option<HashMap<String, HashSet<String>>>>;
+
+fn damage_tags() -> &'static TagSets {
+    static F: OnceLock<TagSets> = OnceLock::new();
     F.get_or_init(|| RwLock::new(None))
 }
 
-/// The vanilla `#minecraft:is_fire` members, used until the server's own tag has been read.
-const VANILLA_FIRE_TYPES: &[&str] = &[
-    "minecraft:in_fire",
-    "minecraft:campfire",
-    "minecraft:on_fire",
-    "minecraft:lava",
-    "minecraft:hot_floor",
-    "minecraft:unattributed_fireball",
-    "minecraft:fireball",
-];
+/// The vanilla members of each tag, used until the server's own tags have been read.
+fn vanilla_members(tag: &str) -> &'static [&'static str] {
+    match tag {
+        "minecraft:is_fire" => &[
+            "minecraft:in_fire",
+            "minecraft:campfire",
+            "minecraft:on_fire",
+            "minecraft:lava",
+            "minecraft:hot_floor",
+            "minecraft:unattributed_fireball",
+            "minecraft:fireball",
+        ],
+        "minecraft:is_freezing" => &["minecraft:freeze"],
+        "minecraft:is_lightning" => &["minecraft:lightning_bolt"],
+        "dndclasses:magic_damage" => &["minecraft:magic", "minecraft:indirect_magic"],
+        _ => &[],
+    }
+}
 
-/// Reads the damage types in `#minecraft:is_fire` from the server's registry, once.
+/// Reads the members of [`DAMAGE_TAGS`] from the server's registry, once.
 pub fn load_damage_tags(host: &mut dyn ServerHost) {
-    if fire_types().read().map(|f| f.is_some()).unwrap_or(true) {
+    if damage_tags().read().map(|f| f.is_some()).unwrap_or(true) {
         return;
     }
     let Some(entries) = host.registry_entries("minecraft:damage_type") else {
         return;
     };
-    let mut set = HashSet::new();
+    let mut sets: HashMap<String, HashSet<String>> = HashMap::new();
     for id in entries {
         let name = id.to_string();
-        if let Some(entry) = host.registry_entry("minecraft:damage_type", &name)
-            && host.registry_entry_in_tag(&entry, "minecraft:is_fire") == Some(true)
-        {
-            set.insert(name);
+        let Some(entry) = host.registry_entry("minecraft:damage_type", &name) else {
+            continue;
+        };
+        for tag in DAMAGE_TAGS {
+            if host.registry_entry_in_tag(&entry, tag) == Some(true) {
+                sets.entry((*tag).to_owned()).or_default().insert(name.clone());
+            }
         }
     }
-    if let Ok(mut f) = fire_types().write() {
-        *f = Some(set);
+    if let Ok(mut f) = damage_tags().write() {
+        *f = Some(sets);
+    }
+}
+
+/// Java `source.isIn(tag)` for one of [`DAMAGE_TAGS`].
+pub fn damage_in_tag(damage_type: &str, tag: &str) -> bool {
+    match damage_tags().read().ok().as_deref().and_then(Option::as_ref) {
+        Some(sets) => sets.get(tag).is_some_and(|s| s.contains(damage_type)),
+        None => vanilla_members(tag).contains(&damage_type),
     }
 }
 
 /// Java `source.isIn(DamageTypeTags.IS_FIRE)`.
 pub fn is_fire_damage(damage_type: &str) -> bool {
-    match fire_types().read().ok().as_deref().and_then(Option::as_ref) {
-        Some(set) => set.contains(damage_type),
-        None => VANILLA_FIRE_TYPES.contains(&damage_type),
-    }
+    damage_in_tag(damage_type, "minecraft:is_fire")
 }
 
 /// Damage that `/kill` and the void deal (`#minecraft:bypasses_invulnerability`).

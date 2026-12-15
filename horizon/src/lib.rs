@@ -6,10 +6,11 @@
 
 pub mod classes;
 pub mod core;
+pub mod races;
 
 use mod_api::{
     self, AnvilUpdateEvent, ArrowLooseEvent, AttackEntityEvent, BrewingCompleteEvent, BrewingStartEvent, ClientHost,
-    ClientTickPostEvent, ComputeFovModifierEvent, ContainerClickEvent, ContainerOpenedEvent, EnchantmentLevelSetEvent, EntityShootBowEvent, Flow,
+    ClientTickPostEvent, ComputeFovModifierEvent, ContainerClickEvent, ContainerOpenedEvent, CriticalHitEvent, EnchantmentLevelSetEvent, EntityShootBowEvent, Flow,
     FoodLevelChangedEvent, Host, HostSide, Hooks, ItemCraftedEvent, ItemPickedUpEvent, ItemTossEvent, LevelRandomHost,
     LivingChangeTargetEvent, LivingDeathEvent, LivingDropsEvent, LivingEntityUseItemStartEvent, LivingGetProjectileEvent,
     LivingIncomingDamageEvent, MobEffectApplicableEvent, PlayerContainerCloseEvent, PlayerLoggedInEvent,
@@ -56,8 +57,7 @@ impl Hooks for DndMod {
     }
 
     fn living_death(&self, host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>) -> Flow {
-        classes::living_death(host, event.source);
-        Flow::Continue
+        classes::living_death(host, event.entity, event.source)
     }
 
     fn living_drops(&self, host: &mut dyn ServerHost, event: &mut LivingDropsEvent<'_>) -> Flow {
@@ -159,6 +159,10 @@ impl Hooks for DndMod {
 
     fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {
         classes::client::tick(host);
+    }
+
+    fn critical_hit(&self, host: &mut dyn ServerHost, event: &mut CriticalHitEvent<'_>) {
+        races::critical_hit(host, event.critical, &mut event.damage_multiplier);
     }
 
     fn right_click_empty(&self, host: &mut dyn ClientHost, event: &mut RightClickEmptyEvent) {

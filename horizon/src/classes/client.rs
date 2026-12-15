@@ -20,6 +20,7 @@ pub const AIR_JUMP_PAYLOAD: &str = "dndclasses:double_jump";
 
 pub static AIR_JUMP: OnceLock<ToServer<AirJumpRequest>> = OnceLock::new();
 pub static FIREBALL: OnceLock<ToServer<warlock::FireballRequest>> = OnceLock::new();
+pub static RACIAL_POWER: OnceLock<ToServer<crate::races::breath::RacialPowerRequest>> = OnceLock::new();
 
 #[derive(Default)]
 struct Local {
@@ -95,6 +96,12 @@ pub fn compute_fov(host: &dyn ClientHost, event: &mut ComputeFovModifierEvent<'_
 
 /// `client_tick_post`: remember the local player's class, and watch for Monk air jumps.
 pub fn tick(host: &mut dyn ClientHost) {
+    // The racial key (B): the server checks race, ancestry and cooldown.
+    while host.consume_click("dndclasses", crate::races::breath::KEY_ID) {
+        if let Some(token) = RACIAL_POWER.get() {
+            let _ = token.send(host, &crate::races::breath::RacialPowerRequest {});
+        }
+    }
     let Some(p) = host.local_player() else {
         return;
     };

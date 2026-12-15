@@ -79,6 +79,9 @@ pub fn power_up(host: &mut dyn ServerHost, player: u128) -> bool {
 
 pub fn register(r: &mut dyn Registrar) {
     fx::register(r);
+    r.register_key_mapping(
+        mod_api::KeyRegistration::new(crate::races::breath::KEY_ID, "key.keyboard.b").label(crate::races::breath::KEY_LABEL),
+    );
     let mut payloads = r.payload_handlers();
     let mut reg = payloads.registrar("1");
     let air_jump = reg.play_to_server_typed::<client::AirJumpRequest>(PayloadId(client::AIR_JUMP_PAYLOAD.into()), |_, cx| {
@@ -93,6 +96,16 @@ pub fn register(r: &mut dyn Registrar) {
         warlock::on_fireball_request(host, player);
         Ok(())
     });
+    let racial = reg.play_to_server_typed::<crate::races::breath::RacialPowerRequest>(
+        PayloadId(crate::races::breath::PAYLOAD.into()),
+        |_, cx| {
+            let player = cx.player().map_err(|e| format!("{e:?}"))?.uuid();
+            let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
+            crate::races::breath::use_racial_power(host, player);
+            Ok(())
+        },
+    );
+    let _ = client::RACIAL_POWER.set(racial);
     let _ = client::AIR_JUMP.set(air_jump);
     let _ = client::FIREBALL.set(fireball);
 }
@@ -163,6 +176,11 @@ pub fn player_tick(host: &mut dyn ServerHost, p: PlayerRef) {
                     living.heal(host, amount);
                 }
             }
+            Deferred::Rebuke(attacker) => {
+                if alive && let Some(attacker) = host.entity(attacker) {
+                    crate::races::hellish_rebuke(host, p, attacker);
+                }
+            }
         }
     }
     for text in common::take_messages(uuid) {
@@ -193,6 +211,7 @@ pub fn player_tick(host: &mut dyn ServerHost, p: PlayerRef) {
         druid::update_animal_hearts(host, p, living, class == DndClass::Druid);
     }
     ranger::tick_arrow_storm(host, p, living, class, age);
+    crate::races::player_tick(host, p, living, race, tick);
     if !alive {
         return;
     }
@@ -284,6 +303,11 @@ pub fn incoming_damage(_level: &mut dyn LevelRandomHost, event: &mut mod_api::Li
             let d = event.container.new_damage();
             event.container.set_new_damage(d * barbarian::BEAR_TOTEM_MULTIPLIER);
         }
+        let d = event.container.new_damage();
+        let raced = crate::races::incoming_damage(&victim, damage_type, event.source.causing, event.source.direct, d);
+        if raced != d {
+            event.container.set_new_damage(raced);
+        }
     }
     if event.source.causing > 0
         && let Some(attacker) = common::snapshot(event.source.causing)
@@ -296,8 +320,15 @@ pub fn incoming_damage(_level: &mut dyn LevelRandomHost, event: &mut mod_api::Li
     Flow::Continue
 }
 
-/// `living_death`: Berserker Frenzy on melee kills.
-pub fn living_death(host: &mut dyn ServerHost, source: &mod_api::HurtSource<'_>) {
+/// `living_death`: Half-Orc Relentless Endurance (cancels the death), then Berserker Frenzy on melee kills.
+pub fn living_death(host: &mut dyn ServerHost, entity: u32, source: &mod_api::HurtSource<'_>) -> Flow {
+    if let Some(e) = host.entity(entity)
+        && let Some(uuid) = common::player_uuid_of(host, e)
+        && let Some(p) = host.player(uuid)
+        && crate::races::relentless_endurance(host, p, source.damage_type)
+    {
+        return Flow::Cancel;
+    }
     if source.causing > 0
         && source.causing == source.direct
         && let Some(killer) = common::snapshot(source.causing)
@@ -305,6 +336,7 @@ pub fn living_death(host: &mut dyn ServerHost, source: &mod_api::HurtSource<'_>)
     {
         barbarian::on_melee_kill(host, killer.uuid);
     }
+    Flow::Continue
 }
 
 /// `living_drops`: Necromancer summons drop nothing.

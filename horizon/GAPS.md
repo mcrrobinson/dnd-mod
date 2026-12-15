@@ -592,6 +592,26 @@ What the converted resources and JSON declarations can't express yet. The per-id
   filters by item.
 - **Block placement source**: a block Part's `on_place` doesn't tell a player placement from worldgen, so a
   bounty board placed by a player starts bare through a separate call.
+- **Hireling persistence across logouts and portals** (Java `Hirelings.onLeave/onJoin/followThroughPortal`): no
+  way to take an entity's full NBT or spawn one from it, and no player-changed-dimension hook, so a follower
+  isn't stashed with its owner's logout or brought along through a portal. It stays where it was left and
+  teleports to its owner once they're in the same level. The HUD shows an unloaded hireling as "away" with its
+  name only (Java reads the snapshot's health, loyalty and purse).
+- **Hireling AI on wasm**: entity Parts are native-only, so in a wasm build the hireling's goals and tick (and the
+  innkeeper's daily roster) don't run.
+- **Sellsword's bow** (Java `HirelingGoals.BowAttackGoal`, `shootArrow`, `holdForRange`): no ranged GoalSpec and
+  no arrow spawn with an owner, so the Damage hireling fights in melee only.
+- **Knocked-out pose**: no pose setter; a knocked-out hireling stands still (a goal holds it) instead of lying
+  down, and is made untargetable.
+- **Friendly fire for pets and Bard companions**: the damage hook has no host to read an entity's owner, so a
+  hireling's blow can still land on a side's pet (its target choice skips tamed mobs).
+- **Food check**: no edible-item component read; a knocked-out hireling wakes for a fixed list of vanilla foods,
+  stews and soups, or a Potion of Healing.
+- **Equipment drop chances**: not settable; gear isn't dropped (a knock-out never kills, and the entity type's
+  loot table is empty).
+- **Innkeeper Part**: the roster runs from an entity Part on `dndclasses:innkeeper`; a later innkeeper Part from
+  another package must call `hireling::roster` instead of attaching a second one. The roster's seed follows the
+  Java (inn centre and day), but the random sequence differs.
 
 ### music
 

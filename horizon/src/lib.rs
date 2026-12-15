@@ -15,6 +15,7 @@ pub mod dungeon;
 pub mod enchantments;
 pub mod entities;
 pub mod faction;
+pub mod hireling;
 pub mod items;
 pub mod magic;
 pub mod music;
@@ -308,7 +309,7 @@ impl Hooks for DndMod {
         event: &mut mod_api::EntityLeaveLevelEvent<'_>,
     ) {
         entities::entity_leave(host, event);
-        quest::hooks::entity_left(event.entity);
+        quest::hooks::entity_left(host, event.entity);
         d20::entity_leave_level(event.entity, event.kind);
     }
 
@@ -339,6 +340,9 @@ impl Hooks for DndMod {
         // Frozen creatures and veiled DMs take no damage.
         if dm::guard::is_protected(event.entity) {
             event.cancelled = true;
+            return Flow::Cancel;
+        }
+        if let Flow::Cancel = hireling::incoming_damage(event) {
             return Flow::Cancel;
         }
         if let Flow::Cancel = {
@@ -377,6 +381,10 @@ impl Hooks for DndMod {
     }
 
     fn living_death(&self, host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>) -> Flow {
+        // A hired hireling is knocked out instead.
+        if let Flow::Cancel = quest::hooks::living_death(host, event.entity, event.source.damage_type) {
+            return Flow::Cancel;
+        }
         // The Deck's Fates comes before the Downed rules and the locket.
         if let Some(p) = host.entity(event.entity).and_then(|e| e.known_uuid(host)).and_then(|u| host.player(u))
             && magic::wondrous::deck::fates(host, p, event.source.damage_type)
@@ -440,6 +448,7 @@ impl Hooks for DndMod {
         if host.players().acting_player().is_some_and(|p| dm::guard::is_frozen_entity(p.entity().id())) {
             return Flow::Cancel;
         }
+        quest::hooks::attack_entity(host, event.entity);
         if let Flow::Cancel = {
         if let Flow::Cancel = {
         if let Flow::Cancel = { classes::attack_entity(host, event.entity) } {

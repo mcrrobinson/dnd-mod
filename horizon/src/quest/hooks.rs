@@ -22,6 +22,8 @@ pub fn register_parts(r: &mut dyn mod_api::Registrar) {
     crate::systems::party::command::add_leave_listener(super::on_party_left);
     crate::d20::persuasion::set_dc_shift(crate::faction::effects::dc_shift_with);
     super::client::register();
+    crate::hireling::register(r);
+    crate::systems::party::synergies::add_excluded(crate::dm::is_dm);
 }
 
 pub fn register_commands(commands: &mut Vec<Command>) {
@@ -30,10 +32,11 @@ pub fn register_commands(commands: &mut Vec<Command>) {
     crate::dm::command::register(commands);
     crate::dialogue::register_commands(commands);
     crate::dungeon::command::register(commands);
+    crate::hireling::command::register(commands);
 }
 
 pub fn run_command(host: &mut dyn ServerHost, source: &CommandSource, command: &CommandInvocation) -> Flow {
-    for handler in [super::command::run, crate::faction::command::run, crate::dm::command::run, crate::dialogue::run_command, crate::dungeon::command::run] {
+    for handler in [super::command::run, crate::faction::command::run, crate::dm::command::run, crate::dialogue::run_command, crate::dungeon::command::run, crate::hireling::command::run] {
         if let Flow::Cancel = handler(host, source, command) {
             return Flow::Cancel;
         }
@@ -45,11 +48,13 @@ pub fn player_logged_in(host: &mut dyn ServerHost, player: PlayerId) {
     crate::faction::sync(host, player);
     super::on_login(host, player);
     crate::dm::on_login(host, player);
+    crate::hireling::on_login(host, player);
 }
 
 pub fn player_logged_out(_host: &mut dyn ServerHost, player: PlayerId) {
     crate::faction::on_logout(player);
     crate::dialogue::manager::forget(player);
+    crate::hireling::on_logout(player);
 }
 
 pub fn server_tick(host: &mut dyn ServerHost, tick: u64) {
@@ -60,6 +65,7 @@ pub fn server_tick(host: &mut dyn ServerHost, tick: u64) {
     crate::dialogue::manager::tick(host);
     crate::music::server_tick(host, tick);
     crate::dungeon::server_tick(host, tick);
+    crate::hireling::server_tick(host, tick);
 }
 
 pub fn level_tick_post(host: &mut dyn ServerHost, level: LevelRef) {
@@ -67,6 +73,7 @@ pub fn level_tick_post(host: &mut dyn ServerHost, level: LevelRef) {
     if level.dimension().id(host).as_deref() == Some("minecraft:overworld") {
         super::overworld_tick(host);
         crate::dm::overworld_tick(host);
+        crate::hireling::overworld_tick(host);
     }
 }
 
@@ -75,11 +82,13 @@ pub fn server_stopped() {
     crate::dm::server_stopped();
     crate::dungeon::server_stopped();
     crate::dungeon::ward::clear_runtime();
+    crate::hireling::server_stopped();
 }
 
 /// A mob died: credit its killer (a player, or a pet's owner) for quests and reputation.
 pub fn mob_died(host: &mut dyn ServerHost, entity: u32, kind: &str, killer: u32) {
     crate::dungeon::on_mob_died(host, entity, killer);
+    crate::hireling::mob_died(host, entity, kind, killer);
     let Some(killed) = host.entity(entity) else { return };
     let Some(killer_ref) = host.entity(killer) else { return };
     let player = killer_ref
@@ -95,7 +104,7 @@ pub fn mob_died(host: &mut dyn ServerHost, entity: u32, kind: &str, killer: u32)
     crate::tavern::on_kill(host, player, killed, kind);
 }
 
-/// A player right-clicked an entity: NPC dialogue.
+/// A player right-clicked an entity: NPC dialogue, then hirelings.
 pub fn entity_interact(
     host: mod_api::HostSide,
     hand: mod_api::Hand,
@@ -104,19 +113,35 @@ pub fn entity_interact(
 ) -> Option<mod_api::InteractionResult> {
     let mod_api::HostSide::Server(host) = host else { return None };
     crate::dialogue::manager::entity_interact(host, hand, entity, stack)
+        .or_else(|| crate::hireling::entity_interact(host, hand, entity, stack))
 }
 
 /// Once a client tick: event music, the quest view and toasts.
 pub fn client_tick(host: &mut dyn mod_api::ClientHost) {
     crate::music::client::tick(host);
     super::client::client_tick(host);
+    crate::hireling::hud::client_tick(host);
 }
 
-/// An entity joined a level: DM freeze state.
+/// An entity joined a level: DM freeze state and hirelings.
 pub fn entity_joined(host: &mut dyn ServerHost, entity: u32) {
     crate::dm::guard::entity_joined(host, entity);
+    crate::hireling::entity_joined(host, entity);
 }
 
-pub fn entity_left(entity: u32) {
+pub fn entity_left(host: &mut dyn ServerHost, entity: u32) {
     crate::dm::guard::entity_left(entity);
+    crate::hireling::entity_left(host, entity);
+}
+
+/// `ALLOW_DEATH`: a hired hireling is knocked out instead.
+pub fn living_death(host: &mut dyn ServerHost, entity: u32, damage_type: &str) -> Flow {
+    crate::hireling::living_death(host, entity, damage_type)
+}
+
+/// A player swung at an entity: their hirelings go for it.
+pub fn attack_entity(host: &mut dyn ServerHost, entity: i32) {
+    if let Ok(target) = u32::try_from(entity) {
+        crate::hireling::attack_entity(host, target);
+    }
 }

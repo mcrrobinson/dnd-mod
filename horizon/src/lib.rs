@@ -82,6 +82,7 @@ impl Hooks for DndMod {
     fn register_commands(&self, _host: &mut dyn ServerHost, event: &mut RegisterCommandsEvent<'_>) {
         quest::hooks::register_commands(event.commands);
         magic::commands::register_commands(event.commands);
+        world::commands::register_commands(event.commands);
         d20::register_commands(event.commands);
         systems::commands::register_commands(event.commands);
     }
@@ -103,6 +104,9 @@ impl Hooks for DndMod {
                 Flow::Continue
             }
         } {
+            return Flow::Cancel;
+        }
+        if let Flow::Cancel = { world::commands::run(host, event.source, event.command) } {
             return Flow::Cancel;
         }
         Flow::Continue
@@ -150,6 +154,9 @@ impl Hooks for DndMod {
             magic::wondrous::passages::server_tick_end(host);
             magic::wondrous::deck::server_tick_end(host);
             blocks::server_tick_end(host);
+            world::underdark::travel::server_tick(host);
+            world::underdark::maps::server_tick(host, event.context.tick.get());
+            world::traps::server_tick(host, event.context.tick.get());
         }
         d20::server_tick(host);
         obstacles::server_tick(host);
@@ -614,6 +621,9 @@ impl Hooks for DndMod {
         if let Flow::Cancel = { enchantments::returning::projectile_impact(host, event) } {
             return Flow::Cancel;
         }
+        if event.entity.is_none() {
+            world::traps::projectile_impact(host, event.dimension, event.projectile, event.block);
+        }
         Flow::Continue
     }
 
@@ -905,6 +915,19 @@ impl Hooks for DndMod {
 
     fn screen_closing(&self, host: &dyn ClientHost, event: &mut ScreenClosingEvent<'_>) {
         client::screens::closing(host, event.screen);
+    }
+
+    fn mob_spawn_placement_check(
+        &self,
+        host: &dyn Host,
+        event: &mut mod_api::MobSpawnPlacementCheckEvent<'_>,
+    ) {
+        world::spawns::placement_check(host, event);
+    }
+
+    fn potential_spawns(&self, _host: &dyn Host, event: &mut mod_api::PotentialSpawnsEvent<'_>) -> Flow {
+        world::spawns::potential_spawns(event);
+        Flow::Continue
     }
 }
 

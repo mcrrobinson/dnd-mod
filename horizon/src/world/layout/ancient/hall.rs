@@ -10,13 +10,12 @@ use crate::world::layout::canvas::{BBox, Canvas, Nbt, Pos, as_long};
 use crate::world::layout::dir::{Axis, Dir};
 use crate::world::layout::place;
 use crate::world::layout::random::JavaRandom;
+use crate::world::layout::warren::traps::{self, Trap, TrapKind};
 use crate::world::layout::{Piece, PieceData};
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
 /// Trap tier of the stairwell's traps (DC 15).
-// TODO(merge): campaign — passed to TrapTriggerBlockEntity.setup once trap triggers exist.
-#[allow(dead_code)]
 pub const TRAP_TIER: i32 = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -599,8 +598,9 @@ impl HoardHallPiece {
         let l = &self.layout;
         let launcher = l.stair(DART_LAUNCHER[0], DART_LAUNCHER[1], DART_LAUNCHER[2]);
         c.set(launcher, BlockSpec::new("dndclasses:dart_launcher").facing(Way::MinusB.world(l)));
-        // TODO(merge): campaign — TrapTriggerBlockEntity.setup(DART, 0, TRAP_TIER, [launcher], [], none, north).
-        c.set(plate, BlockSpec::new("dndclasses:trap_trigger"));
+        let linked = [launcher];
+        let trap = Trap { linked: &linked, ..Trap::new(TrapKind::Dart, TRAP_TIER) };
+        traps::setup(c, plate, &trap);
     }
 
     fn pit_trap(&self, c: &mut dyn Canvas, plate: Pos) {
@@ -625,9 +625,14 @@ impl HoardHallPiece {
                 c.set(l.stair(a, b, -9 - PIT_DEPTH - 1), BlockSpec::new("minecraft:polished_blackstone"));
             }
         }
-        // TODO(merge): campaign — TrapTriggerBlockEntity.setup(PIT, 0, TRAP_TIER, [], the six crumbling floor
-        // blocks at stair(-1..0, -4..-2, -9), ladder stair(PIT_LADDER), ladder facing).
-        c.set(plate, BlockSpec::new("dndclasses:trap_trigger"));
+        let crumbles: Vec<Pos> = (-1..=0).flat_map(|a| (-4..=-2).map(move |b| l.stair(a, b, -9))).collect();
+        let trap = Trap {
+            crumbles: &crumbles,
+            ladder: Some(l.stair(PIT_LADDER[0], PIT_LADDER[1], PIT_LADDER[2])),
+            ladder_facing,
+            ..Trap::new(TrapKind::Pit, TRAP_TIER)
+        };
+        traps::setup(c, plate, &trap);
     }
 
     /// The kobolds' barracks, 9x7x4, off the second landing: hay beds along the walls and a weapon rack.

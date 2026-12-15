@@ -1,7 +1,7 @@
 //! A Beholder's lair (Java `world/gen/beholder`): a great domed cavern deep in the deepslate, reached by a spiral
 //! stair from the surface. Two pieces: [`CavernPiece`] and [`ShaftPiece`].
 
-mod statues;
+use super::petrified as statues;
 
 use super::block::{AIR, BlockSpec};
 use super::canvas::{BBox, Canvas, Nbt, Pos};

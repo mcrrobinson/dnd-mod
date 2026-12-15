@@ -23,6 +23,7 @@ pub mod families;
 pub mod fortress;
 pub mod lair;
 pub mod obstacles;
+pub mod petrified;
 pub mod place;
 pub mod random;
 pub mod sanctum;
@@ -32,6 +33,7 @@ pub mod stronghold;
 pub mod temple;
 pub mod village;
 pub mod warren;
+pub mod withering;
 
 use canvas::{BBox, Canvas, Pos};
 use std::fmt::Debug;

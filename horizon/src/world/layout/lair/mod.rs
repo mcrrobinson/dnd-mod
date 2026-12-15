@@ -11,9 +11,9 @@ use super::obstacles::Tier;
 use super::place;
 use super::random::JavaRandom;
 use super::site::{self, Columns, Site};
-use super::spread::{RandomSpread, SpreadType};
 use super::{PieceData, Piece, Start, StructureDef};
 use std::sync::Arc;
+pub use super::spread::{DRAGON_LAIRS, DWARVEN_FORTRESSES, FROST_LAIRS};
 
 pub const DRAGON_LAIR: StructureDef = StructureDef {
     name: "dragon_lair",
@@ -27,33 +27,6 @@ pub const FROST_LAIR: StructureDef = StructureDef {
     blocks: BLOCKS,
     locate: locate_frost,
     load,
-};
-
-/// `dndclasses:dragon_lairs`.
-pub const DRAGON_LAIRS: RandomSpread = RandomSpread {
-    spacing: 12,
-    separation: 4,
-    salt: 1_847_203_916,
-    spread: SpreadType::Linear,
-    exclusion: Some((&DWARVEN_FORTRESSES, 6)),
-};
-
-/// `dndclasses:frost_lairs`.
-pub const FROST_LAIRS: RandomSpread = RandomSpread {
-    spacing: 12,
-    separation: 4,
-    salt: 1_239_847_611,
-    spread: SpreadType::Linear,
-    exclusion: None,
-};
-
-/// `dndclasses:dwarven_fortresses`.
-pub const DWARVEN_FORTRESSES: RandomSpread = RandomSpread {
-    spacing: 16,
-    separation: 6,
-    salt: 1_630_284_471,
-    spread: SpreadType::Linear,
-    exclusion: None,
 };
 
 /// Which dragon's lair.

@@ -11,7 +11,7 @@
 mod cloister;
 pub mod gorgon;
 mod grounds;
-pub mod petrified;
+pub use super::petrified;
 mod sanctum;
 pub mod shrine;
 mod slope;

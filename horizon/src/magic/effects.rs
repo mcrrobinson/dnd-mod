@@ -329,7 +329,9 @@ fn heart_wet(host: &mut dyn ServerHost, player: PlayerRef) {
         l.is_raining_at(host, p).unwrap_or(false) || l.is_raining_at(host, [p[0], p[1] + 1, p[2]]).unwrap_or(false)
     });
     let wet = entity.is_in_water(host).unwrap_or(false) || rain;
-    // TODO(merge): classes — Java exempts Warlocks (`WarlockRules.isWarlock`).
+    if crate::systems::lifecycle::class_of(host, player.uuid()) == crate::core::DndClass::Warlock {
+        return;
+    }
     if !wet || player.is_creative(host).unwrap_or(false) || player.is_spectator(host).unwrap_or(false) {
         with(|s| s.heart_wet.remove(&player.uuid()));
         return;

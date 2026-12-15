@@ -9,5 +9,5 @@
 | d20 | horizon/d20 | ability scores, saves, conditions, skill checks, stealth, creature study, feats, obstacles | todo |
 | items | horizon/items | items, armor, magic items, enchantments, potions, staffs, instruments, banner patterns, block behaviour | todo |
 | entities | horizon/entities | mobs, bosses, AI, renderers, geckolib conversion | todo |
-| world | horizon/world | structures, Underdark dimension, features | todo |
+| world | horizon/world | structures, Underdark dimension, features | in progress: structure registration route (`world/glue`), shared builder/frames/families, Goblin Camp, Underdark dimension + site finder + fungus features + landing search; other structures being merged |
 | campaign | horizon/campaign | quests, factions, dialogue, DM, dungeons, tavern, raids, hirelings, music | todo |

@@ -9,6 +9,7 @@ pub mod classes;
 pub mod core;
 pub mod dialogue;
 pub mod dm;
+pub mod dungeon;
 pub mod enchantments;
 pub mod entities;
 pub mod faction;
@@ -527,6 +528,10 @@ impl Hooks for DndMod {
 
     fn loot_function(&self, event: &mut LootFunctionEvent<'_>) {
         magic::loot::loot_function(event.kind, event.data, event.stack);
+    }
+
+    fn loot_condition(&self, event: &mut mod_api::LootConditionEvent<'_>) {
+        dungeon::loot_condition(event.kind, event.data, event.ctx, &mut event.holds);
     }
 
     fn loot_table_load(

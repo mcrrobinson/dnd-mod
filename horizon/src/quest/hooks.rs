@@ -11,12 +11,14 @@ pub fn add_server_reload_listeners(listeners: &mut dyn ServerReloadListeners) {
     super::reload::add(listeners, "quests", super::reload::quests);
     super::reload::add(listeners, "dialogue", crate::dialogue::reload);
     super::reload::add(listeners, crate::dm::encounter::FOLDER, super::reload::encounters);
+    super::reload::add(listeners, crate::dungeon::encounters::FOLDER, crate::dungeon::encounters::reload);
 }
 
 /// Block, item and entity Parts, and payloads.
 pub fn register_parts(r: &mut dyn mod_api::Registrar) {
     crate::tavern::register(r);
     crate::dialogue::net::register(r);
+    crate::dungeon::register(r);
 }
 
 pub fn register_commands(commands: &mut Vec<Command>) {
@@ -24,10 +26,11 @@ pub fn register_commands(commands: &mut Vec<Command>) {
     crate::faction::command::register(commands);
     crate::dm::command::register(commands);
     crate::dialogue::register_commands(commands);
+    crate::dungeon::command::register(commands);
 }
 
 pub fn run_command(host: &mut dyn ServerHost, source: &CommandSource, command: &CommandInvocation) -> Flow {
-    for handler in [super::command::run, crate::faction::command::run, crate::dm::command::run, crate::dialogue::run_command] {
+    for handler in [super::command::run, crate::faction::command::run, crate::dm::command::run, crate::dialogue::run_command, crate::dungeon::command::run] {
         if let Flow::Cancel = handler(host, source, command) {
             return Flow::Cancel;
         }
@@ -53,9 +56,11 @@ pub fn server_tick(host: &mut dyn ServerHost, tick: u64) {
     crate::dm::server_tick(host, tick);
     crate::dialogue::manager::tick(host);
     crate::music::server_tick(host, tick);
+    crate::dungeon::server_tick(host, tick);
 }
 
 pub fn level_tick_post(host: &mut dyn ServerHost, level: LevelRef) {
+    crate::dungeon::level_tick(host, level);
     if level.dimension().id(host).as_deref() == Some("minecraft:overworld") {
         super::overworld_tick(host);
         crate::dm::overworld_tick(host);
@@ -65,10 +70,13 @@ pub fn level_tick_post(host: &mut dyn ServerHost, level: LevelRef) {
 pub fn server_stopped() {
     super::server_stopped();
     crate::dm::server_stopped();
+    crate::dungeon::server_stopped();
+    crate::dungeon::ward::clear_runtime();
 }
 
 /// A mob died: credit its killer (a player, or a pet's owner) for quests and reputation.
 pub fn mob_died(host: &mut dyn ServerHost, entity: u32, kind: &str, killer: u32) {
+    crate::dungeon::on_mob_died(host, entity, killer);
     let Some(killed) = host.entity(entity) else { return };
     let Some(killer_ref) = host.entity(killer) else { return };
     let player = killer_ref

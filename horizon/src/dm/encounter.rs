@@ -39,7 +39,7 @@ impl Spawn {
         self.min + if self.max > self.min { next_int(self.max - self.min + 1) } else { 0 }
     }
 
-    fn parse(value: &Value) -> ParseResult<Self> {
+    pub(crate) fn parse(value: &Value) -> ParseResult<Self> {
         let json = util::object(Some(value), "spawn")?;
         let entity = util::id_field(json, "entity")?;
         let (min, max) = match json.get("count") {

@@ -1,8 +1,7 @@
 //! Dungeon clearance notices (Java `DungeonBounties`): binding a notice to the nearest uncleared
 //! dungeon of its theme, and completing it when that dungeon is cleared.
 //!
-//! The dungeon registry belongs to the dungeons package; [`nearest`] and [`is_registered`] are the
-//! contract it fills in (TODO(merge): dungeons). Until then no dungeon bounty is posted.
+//! [`nearest`] and [`is_registered`] read the dungeon registry (`crate::dungeon`).
 
 use mod_api::{ItemStack, LevelRef, ServerHost, Text};
 
@@ -30,14 +29,45 @@ pub struct DungeonInfo {
     pub entrance: [i32; 3],
 }
 
-/// The nearest uncleared dungeon of `theme` within `radius` blocks. TODO(merge): dungeons.
-pub fn nearest(_host: &mut dyn ServerHost, _level: LevelRef, _pos: [i32; 3], _theme: DungeonTheme, _radius: i32) -> Option<DungeonInfo> {
-    None
+/// The nearest uncleared dungeon of `theme` within `radius` blocks: a recorded one, or the nearest
+/// structure of that theme not yet visited (Java `DungeonRegistry.nearest` with `locateStructure`).
+pub fn nearest(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], theme: DungeonTheme, radius: i32) -> Option<DungeonInfo> {
+    let dim = level.dimension().id(host).unwrap_or_default();
+    let t = crate::dungeon::Theme::by_id(theme.id());
+    let known = crate::dungeon::nearest(&dim, pos, Some(t), true, f64::from(radius));
+    let info = |s: &crate::dungeon::DungeonState| DungeonInfo { start_key: s.start_key, name: s.name(), tier: s.tier(), entrance: s.entrance };
+    let best = known.as_ref().map(info);
+    let dist = |e: [i32; 3]| f64::from(e[0] - pos[0]).powi(2) + f64::from(e[2] - pos[2]).powi(2);
+    let structure = format!("dndclasses:{}", theme.id());
+    let search = mod_api::StructureSearch::new(pos, (radius >> 4).max(1));
+    let located = level.find_nearest_structure(host, &structure, search).and_then(|r| {
+        let key = super::notice::chunk_long(r.position);
+        let known = crate::dungeon::get(&dim, key);
+        if known.as_ref().is_some_and(|s| s.is_cleared()) {
+            return None;
+        }
+        // An unvisited dungeon: the start chunk's middle, at the tier its distance from spawn gives.
+        // TODO(horizon-api): no structure start access, so its rolled tier and entrance aren't known
+        // until a ward reports in; the distance tier (without the planner's 25% nudge) stands in.
+        Some(known.as_ref().map(info).unwrap_or_else(|| {
+            let entrance = [r.position[0] + 8, pos[1], r.position[2] + 8];
+            DungeonInfo {
+                start_key: key,
+                name: crate::dungeon::state::dungeon_name(key, t),
+                tier: crate::dungeon::state::estimated_tier(t, entrance[0], entrance[2]),
+                entrance,
+            }
+        }))
+    });
+    match (best, located) {
+        (Some(b), Some(l)) => Some(if dist(l.entrance) < dist(b.entrance) && dist(l.entrance) <= f64::from(radius).powi(2) { l } else { b }),
+        (b, l) => b.or(l.filter(|l| dist(l.entrance) <= f64::from(radius).powi(2))),
+    }
 }
 
-/// Whether any structure of `theme` is registered (Java `DungeonRegistry.isRegistered`). TODO(merge): dungeons.
-pub fn is_registered(_host: &mut dyn ServerHost, _theme: DungeonTheme) -> bool {
-    false
+/// Whether any structure of `theme` is registered (Java `DungeonRegistry.isRegistered`).
+pub fn is_registered(host: &mut dyn ServerHost, theme: DungeonTheme) -> bool {
+    crate::quest::host::in_tag(host, "minecraft:worldgen/structure", &format!("dndclasses:{}", theme.id()), "dndclasses:dungeons")
 }
 
 /// A map to the dungeon (Java `DungeonMaps.create`). TODO(merge): dungeons; an explorer-style map until then.

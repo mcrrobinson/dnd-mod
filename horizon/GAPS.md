@@ -540,6 +540,24 @@ What the converted resources and JSON declarations can't express yet. The per-id
   frozen entities and veiled DMs are tracked by entity id in `dm::guard` (refreshed each server tick). Block use,
   item use and block breaking by frozen players aren't cancelled yet (only attacks).
 
+### dungeons
+
+- **Dungeon summary / structure start** (Java `DungeonState` built from the `DungeonStructure` start): no hook
+  hands the runtime a structure start, so the registry learns each dungeon room by room from its wards (world
+  gen writes StartKey, RoomId, Role, Box, Theme, Tier, FloorY into the ward NBT). The entrance is guessed from
+  the Entrance room's box. Unvisited dungeons found with `find_nearest_structure` use the chunk centre and an
+  estimated tier.
+- **World SavedData** (Java `DungeonManager`): dungeon states are a `dndclasses:dungeons` Level attachment per
+  dimension, loaded on first `level_tick_post`.
+- **Titles and lectern books**: no title call on a player and no way to write a lectern's book, so entry/clear
+  titles use `/title` and the rune riddle book goes in through `/data merge block`. Obstacles and spikes also
+  go through `/setblock` with NBT.
+- **Heightmap** (`/dungeon cutaway`): no heightmap read, so the cut goes to the top of the dungeon's bounds.
+- **Game rules** (Java `doMobLoot` check before elite loot): not readable; elite loot always drops.
+- **Angerable mobs** (Java `Angerable.setAngryAt` when rousing an encounter): no API; `Mob::set_target` only.
+- **d20 checks**: trap saves, rune studying and obstacle rolls use the `entities::stubs::d20` stand-ins
+  (`TODO(merge): systems`).
+
 ### dialogue and journal
 
 - **Run an entity's own interaction** (Java "Let's trade." falls through to the villager's trade screen): no

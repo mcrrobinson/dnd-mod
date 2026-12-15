@@ -80,10 +80,6 @@ pub fn power_up(host: &mut dyn ServerHost, player: u128) -> bool {
 
 pub fn register(r: &mut dyn Registrar) {
     fx::register(r);
-    r.register_key_mapping(
-        mod_api::KeyRegistration::new(crate::races::breath::KEY_ID, "key.keyboard.b")
-            .label(crate::races::breath::KEY_LABEL),
-    );
     let mut payloads = r.payload_handlers();
     let mut reg = payloads.registrar("1");
     let air_jump = reg.play_to_server_typed::<client::AirJumpRequest>(

@@ -2,3 +2,4 @@ gradlew text eol=lf
 *.bat text eol=crlf
 horizon/GAPS.md merge=union
 horizon/STATUS.md merge=union
+horizon/PORTING.md merge=union

@@ -53,11 +53,19 @@ pub fn has_passive(host: &mut dyn ServerHost, player: u128, id: &str) -> bool {
     current(host, player).has_passive(id)
 }
 
-/// Writes one class's progress (synced to the owner at the end of the tick).
+/// Writes one class's progress (synced to the owner at the end of the tick). A change to what the
+/// character sheet reads (level, ability score improvements, feats) in the current class rebuilds
+/// the sheet.
 pub fn save(host: &mut dyn ServerHost, player: u128, progress: ClassProgress) {
     let mut all = PROGRESSION.get(host, Holder::Player(player)).unwrap_or_default();
+    let before = all.get(progress.class);
+    let sheet_changed = progress.class == class_of(host, player)
+        && (before.level() != progress.level() || before.increases != progress.increases || before.feats != progress.feats);
     all.put(progress);
     let _ = PROGRESSION.set(host, Holder::Player(player), all);
+    if sheet_changed && let Some(p) = host.player(player) {
+        crate::d20::sheet::invalidate(host, p);
+    }
 }
 
 /// Wipes a class's progress.

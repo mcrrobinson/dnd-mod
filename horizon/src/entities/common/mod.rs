@@ -88,6 +88,7 @@ const PARTICLES: &[&str] = &[
     "minecraft:ash",
     "minecraft:sculk_soul",
     "minecraft:item_snowball",
+    "minecraft:campfire_cosy_smoke",
 ];
 
 fn particle_keys() -> &'static OnceLock<HashMap<&'static str, ParticleKey>> {

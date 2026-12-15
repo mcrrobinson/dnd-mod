@@ -511,6 +511,13 @@ What the converted resources and JSON declarations can't express yet. The per-id
   unpushable or immune to effects (no per-entity push/effect control); it only shrugs off environmental damage. The
   Lich's Necromancer-first target selector runs in the tick (no target predicate in the goal spec). The consecrated
   altar (`DESECRATED_ALTAR.consecratedNear`) waits on obstacles (`TODO(merge)` in `entities/lich.rs`).
+- **Orcs** (`entities/settlement/orcs.rs`): the `wandering_trader` template has no attack damage attribute, so blows
+  are dealt in code (base + weapon modifier); no crossbow charge pose or `LongDoorInteractGoal`; no equipment drop
+  chances; piglin-brute sounds and pitch are the declaration's; zombies still hunt them as traders. The racial humanoid
+  renderer (player model, race head features, armour, held items, the six skin variants) has no Horizon equivalent, so
+  they draw as the template. Not ported: the Trial of Strength and Blood-Sworn records (`OrcTrial`, `BloodSworn`: the
+  Fighting Pit's drum needs `RacialHomes.Visit.pieceAt`), OrcLaw (the Longhouse hoard: same), the hold key lookup for
+  orcs without an `orc_home` attachment, and the Quartermaster's trades (no merchant offers on a mod mob).
 ## classes
 
 | Gap | Java | Port meanwhile |

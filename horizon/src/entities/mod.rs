@@ -15,6 +15,7 @@ pub mod geo;
 pub mod goblins;
 pub mod kobolds;
 pub mod lich;
+pub mod settlement;
 pub mod interop;
 pub mod underdark;
 
@@ -46,6 +47,11 @@ const SPECS: &[&MobSpec] = &[
     &kobolds::DRAGONSHIELD_SPEC,
     &lich::LICH_SPEC,
     &lich::PHYLACTERY_SPEC,
+    &settlement::orcs::WARRIOR_SPEC,
+    &settlement::orcs::ARCHER_SPEC,
+    &settlement::orcs::CHAMPION_SPEC,
+    &settlement::orcs::QUARTERMASTER_SPEC,
+    &settlement::orcs::WAR_CHIEF_SPEC,
 ];
 
 fn spec(kind: &str) -> Option<&'static MobSpec> {
@@ -79,6 +85,7 @@ pub fn entity_join(host: &mut dyn ServerHost, event: &mut EntityJoinLevelEvent<'
     goblins::note_entity(event.entity, event.kind, true);
     kobolds::note_entity(event.entity, event.kind, true);
     lich::note_entity(host, event.entity, event.kind, true);
+    settlement::orcs::note_entity(event.entity, event.kind, true);
     if event.kind == "minecraft:marker" {
         boss::structures::note_marker(host, event.entity, true);
     }
@@ -98,6 +105,7 @@ pub fn entity_leave(host: &mut dyn ServerHost, event: &mut EntityLeaveLevelEvent
     goblins::note_entity(event.entity, event.kind, false);
     kobolds::note_entity(event.entity, event.kind, false);
     lich::note_entity(host, event.entity, event.kind, false);
+    settlement::orcs::note_entity(event.entity, event.kind, false);
     if event.kind == "minecraft:marker" {
         boss::structures::note_marker(host, event.entity, false);
     }
@@ -201,6 +209,7 @@ pub fn server_stopped() {
     boss::clear();
     common::melee::clear();
     interop::d20::clear_holders();
+    settlement::orcs::clear();
     for clear in SPECS.iter().filter_map(|s| s.clear) {
         clear();
     }
@@ -223,6 +232,15 @@ pub fn interact(host: mod_api::HostSide<'_>, event: &mut mod_api::EntityInteract
             mod_api::HostSide::Client(h) => beasts::magmamuncher::refuses_item(&**h, event.stack),
         };
         return refused.then_some(mod_api::InteractionResult::Consume);
+    }
+    if settlement::orcs::Kind::of(event.kind).is_some() {
+        // The `wandering_trader` template would open its own trades: an orc's click is always consumed.
+        if let mod_api::HostSide::Server(host) = host
+            && let (Some(orc), Some(player)) = (host.entity(event.entity as u32), host.players().acting_player())
+        {
+            settlement::orcs::interact(host, orc, player);
+        }
+        return Some(mod_api::InteractionResult::Consume);
     }
     if event.kind != beasts::mimic::ID {
         return None;

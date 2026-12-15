@@ -185,7 +185,7 @@ pub type SlainCheck = fn(&mut dyn ServerHost, &Pending) -> bool;
 
 static SLAIN: std::sync::Mutex<Option<SlainCheck>> = std::sync::Mutex::new(None);
 
-/// Set by the dragons module (TODO: with the Ancient lairs).
+/// Set by the dragons module (`entities::dragons`, the Ancient lairs' slain state).
 pub fn set_slain_check(check: SlainCheck) {
     if let Ok(mut s) = SLAIN.lock() {
         *s = Some(check);
@@ -289,7 +289,12 @@ pub fn spawn_at(
     }
     placed::set_home(host, boss, pos, None);
     let _ = EXTRA.set(host, Holder::Entity(boss.id()), extra);
-    log::info!("[StructureBosses] {kind} takes its place at {} {} {}", pos[0], pos[1], pos[2]);
+    log::info!(
+        "[StructureBosses] {kind} takes its place at {} {} {}",
+        pos[0],
+        pos[1],
+        pos[2]
+    );
     Some(boss)
 }
 
@@ -354,7 +359,10 @@ pub fn note_marker(host: &mut dyn ServerHost, id: u32, joined: bool) {
 
 /// What a marker's tags ask for: the boss kind and its extra spot (lair, phylactery).
 pub fn marker_boss(tags: &[String]) -> Option<(String, Option<[i32; 3]>)> {
-    let spot = |prefix: &str| tags.iter().find_map(|t| t.strip_prefix(prefix).and_then(parse_pos));
+    let spot = |prefix: &str| {
+        tags.iter()
+            .find_map(|t| t.strip_prefix(prefix).and_then(parse_pos))
+    };
     if let Some(color) = tags.iter().find_map(|t| t.strip_prefix(ANCIENT_TAG)) {
         return Some((format!("dndclasses:ancient_{color}_dragon"), spot(LAIR_TAG)));
     }
@@ -375,15 +383,24 @@ fn tick_markers(host: &mut dyn ServerHost) {
         let Some(marker) = host.entity(id) else {
             continue;
         };
-        let (Some(level), Some(tags), Some(pos)) = (marker.level(host), marker.tags(host), marker.block_position(host))
-        else {
+        let (Some(level), Some(tags), Some(pos)) = (
+            marker.level(host),
+            marker.tags(host),
+            marker.block_position(host),
+        ) else {
             continue;
         };
         let Some((kind, extra)) = marker_boss(&tags) else {
             continue;
         };
         let yaw = marker.rotation(host).map_or(0.0, |r| r[0]);
-        let pending = Pending { kind: kind.clone(), dimension: String::new(), pos, yaw, extra };
+        let pending = Pending {
+            kind: kind.clone(),
+            dimension: String::new(),
+            pos,
+            yaw,
+            extra,
+        };
         if kind.contains("ancient_") && slain.is_some_and(|f| f(host, &pending)) {
             // Its lair's dragon is dead: it never comes back.
             log::info!("[StructureBosses] dropped the Ancient marker of a slain lair");
@@ -398,7 +415,12 @@ fn tick_markers(host: &mut dyn ServerHost) {
             extra = Some(pos);
         }
         if spawn_at(host, level, &kind, pos, yaw, extra).is_some() {
-            log::info!("[StructureBosses] raised a boss from its marker at {} {} {}", pos[0], pos[1], pos[2]);
+            log::info!(
+                "[StructureBosses] raised a boss from its marker at {} {} {}",
+                pos[0],
+                pos[1],
+                pos[2]
+            );
             marker.discard(host);
         }
     }
@@ -495,11 +517,19 @@ mod tests {
     fn marker_tags_name_the_boss() {
         let tags = |t: &[&str]| t.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         assert_eq!(
-            marker_boss(&tags(&[PENDING_TAG, "dndclasses.pending_boss.ancient.red", "dndclasses.lair=1,2,3"])),
+            marker_boss(&tags(&[
+                PENDING_TAG,
+                "dndclasses.pending_boss.ancient.red",
+                "dndclasses.lair=1,2,3"
+            ])),
             Some(("dndclasses:ancient_red_dragon".into(), Some([1, 2, 3])))
         );
         assert_eq!(
-            marker_boss(&tags(&[PENDING_TAG, "dndclasses.pending_boss.lich", "dndclasses.phylactery=4,5,6"])),
+            marker_boss(&tags(&[
+                PENDING_TAG,
+                "dndclasses.pending_boss.lich",
+                "dndclasses.phylactery=4,5,6"
+            ])),
             Some((LICH.into(), Some([4, 5, 6])))
         );
         assert_eq!(marker_boss(&tags(&[PENDING_TAG])), None);

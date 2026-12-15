@@ -335,7 +335,6 @@ pub fn check(
         "rust_monster" => !natural || dimension != "minecraft:overworld" || (pos[1] < 0 && !sky()),
         "mind_flayer" => !natural || (pos[1] < MIND_FLAYER_MAX_Y && !sky()),
         "lightning_chaser" | "frost_drake" => {
-            // TODO(merge): entities — LairRespawns.canRespawn(lair, time): the lair waits after its dragon died.
             let lair = if path == "lightning_chaser" {
                 "dndclasses:dragon_lair"
             } else {
@@ -344,6 +343,7 @@ pub fn check(
             !natural
                 || (!peaceful()
                     && in_structure(host, level, pos, lair, false)
+                    && !crate::entities::dragons::lair_waiting_near(pos, level.game_time(host).unwrap_or(0), 64.0)
                     && near(&[kind], 64.0) == 0)
         }
         "hobbit" => {

@@ -55,11 +55,19 @@ impl Anger {
 }
 
 pub fn uuid_ints(u: u128) -> [i32; 4] {
-    [(u >> 96) as u32 as i32, (u >> 64) as u32 as i32, (u >> 32) as u32 as i32, u as u32 as i32]
+    [
+        (u >> 96) as u32 as i32,
+        (u >> 64) as u32 as i32,
+        (u >> 32) as u32 as i32,
+        u as u32 as i32,
+    ]
 }
 
 pub fn ints_uuid(v: [i32; 4]) -> u128 {
-    ((v[0] as u32 as u128) << 96) | ((v[1] as u32 as u128) << 64) | ((v[2] as u32 as u128) << 32) | (v[3] as u32 as u128)
+    ((v[0] as u32 as u128) << 96)
+        | ((v[1] as u32 as u128) << 64)
+        | ((v[2] as u32 as u128) << 32)
+        | (v[3] as u32 as u128)
 }
 
 /// What the tick asks of the mob after [`tick`].
@@ -72,7 +80,10 @@ pub enum AngerOutcome {
 
 /// Vanilla `Angerable.tickAngerLogic(world, true)`, one tick of it.
 pub fn tick(host: &mut dyn ServerHost, me: EntityRef, anger: &mut Anger) -> AngerOutcome {
-    let target = host.mob(me).and_then(|m| m.target(host)).map(|t| t.entity());
+    let target = host
+        .mob(me)
+        .and_then(|m| m.target(host))
+        .map(|t| t.entity());
     let target_alive = target.is_some_and(|t| c::is_alive(host, t));
     if !target_alive
         && let Some(u) = anger.angry_at
@@ -84,7 +95,8 @@ pub fn tick(host: &mut dyn ServerHost, me: EntityRef, anger: &mut Anger) -> Ange
         return AngerOutcome::Stopped;
     }
     let target_uuid = target.and_then(|t| t.known_uuid(host));
-    if target.is_some() && target_uuid != anger.angry_at
+    if target.is_some()
+        && target_uuid != anger.angry_at
         && let Some(u) = target_uuid
     {
         anger.set(u);
@@ -102,7 +114,12 @@ pub fn tick(host: &mut dyn ServerHost, me: EntityRef, anger: &mut Anger) -> Ange
 
 /// `SettlementGuard.provoke`: the guard turns on `player`; `shout` plays if it wasn't angry at them already.
 /// True when it shouted.
-pub fn provoke(host: &mut dyn ServerHost, me: EntityRef, anger: &mut Anger, player: mod_api::PlayerRef) -> bool {
+pub fn provoke(
+    host: &mut dyn ServerHost,
+    me: EntityRef,
+    anger: &mut Anger,
+    player: mod_api::PlayerRef,
+) -> bool {
     let shout = !anger.at(player.uuid());
     anger.set(player.uuid());
     if let Some(mob) = host.mob(me) {

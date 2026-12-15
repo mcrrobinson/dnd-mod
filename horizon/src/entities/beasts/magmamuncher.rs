@@ -8,8 +8,9 @@
 //!   [`SPIT_COOLDOWN`] ticks at targets [`SPIT_MIN_RANGE`]-[`SPIT_MAX_RANGE`] blocks off.
 
 use mod_api::{
-    AttributeModifier, AttributeOperation, BossBarColor, BossBarOverlay, Compound, EntityPart, EntityRef,
-    GeneralEntityTickEvent, GoalRegistrar, Identifier, LivingRef, ModifierLifetime, ServerHost, SpawnReason,
+    AttributeModifier, AttributeOperation, BossBarColor, BossBarOverlay, Compound, EntityPart,
+    EntityRef, GeneralEntityTickEvent, GoalRegistrar, Identifier, LivingRef, ModifierLifetime,
+    ServerHost, SpawnReason,
 };
 
 use crate::entities::boss::{self, BossFight, Phase};
@@ -74,7 +75,13 @@ pub static MUNCHER_SPEC: MobSpec = MobSpec {
         #[cfg(not(target_arch = "wasm32"))]
         _r.entity_part(MUNCHER, MuncherPart);
     }),
-    renderer: Some(|e| crate::entities::geo::renderer::register(e, MUNCHER, std::sync::Arc::new(MuncherVisual(false)))),
+    renderer: Some(|e| {
+        crate::entities::geo::renderer::register(
+            e,
+            MUNCHER,
+            std::sync::Arc::new(MuncherVisual(false)),
+        )
+    }),
     ..MobSpec::BASE
 };
 
@@ -86,7 +93,11 @@ impl EntityPart for MuncherPart {
         goals.add_goal(3, MeleeGoal::new("MagmamuncherMelee", 1.0, true));
     }
 
-    fn general_entity_tick(&self, host: &mut dyn ServerHost, event: &mut GeneralEntityTickEvent<'_>) {
+    fn general_entity_tick(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut GeneralEntityTickEvent<'_>,
+    ) {
         let me = event.entity;
         if let Some(victim) = melee::take_strike(me.id()).and_then(|id| host.entity(id))
             && let Some(mob) = host.mob(me)
@@ -124,7 +135,11 @@ fn alpha_targets() -> GoalList {
 pub static ALPHA_FIGHT: BossFight = BossFight {
     range: 48.0,
     music: Some("dndclasses:music.dragon_fight"),
-    phases: &[Phase { below: 0.5, color: BossBarColor::Red, on_enter: enrage }],
+    phases: &[Phase {
+        below: 0.5,
+        color: BossBarColor::Red,
+        on_enter: enrage,
+    }],
     ..BossFight::new(BossBarColor::Yellow, BossBarOverlay::Notched10)
 };
 
@@ -150,7 +165,9 @@ pub static ALPHA_SPEC: MobSpec = MobSpec {
         #[cfg(not(target_arch = "wasm32"))]
         _r.entity_part(ALPHA, AlphaPart);
     }),
-    renderer: Some(|e| crate::entities::geo::renderer::register(e, ALPHA, std::sync::Arc::new(MuncherVisual(true)))),
+    renderer: Some(|e| {
+        crate::entities::geo::renderer::register(e, ALPHA, std::sync::Arc::new(MuncherVisual(true)))
+    }),
     on_death: Some(|host, e| ALPHA_FIGHT.on_death(host, e)),
     ..MobSpec::BASE
 };
@@ -163,7 +180,11 @@ impl EntityPart for AlphaPart {
         goals.add_goal(2, MeleeGoal::new("MagmamuncherAlphaMelee", 1.1, true));
     }
 
-    fn general_entity_tick(&self, host: &mut dyn ServerHost, event: &mut GeneralEntityTickEvent<'_>) {
+    fn general_entity_tick(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut GeneralEntityTickEvent<'_>,
+    ) {
         let me = event.entity;
         if !c::is_alive(host, me) {
             return;
@@ -191,7 +212,10 @@ fn alpha_tick(host: &mut dyn ServerHost, me: EntityRef) {
     let Some(mob) = host.mob(me) else {
         return;
     };
-    let target = mob.target(host).map(|t| t.entity()).filter(|t| c::is_alive(host, *t));
+    let target = mob
+        .target(host)
+        .map(|t| t.entity())
+        .filter(|t| c::is_alive(host, *t));
     // `isTeammate`: it never goes for a wild Magmamuncher.
     if let Some(t) = target
         && is_wild_muncher(host, t)
@@ -207,8 +231,16 @@ fn alpha_tick(host: &mut dyn ServerHost, me: EntityRef) {
         // Embers drifting off its back.
         let p = c::pos(host, me);
         let w = c::width(host, me) * 0.6;
-        let at = [p[0] + c::rand_signed() as f64 * w, c::body_y(host, me, 0.7 + c::rand_f32() as f64 * 0.3), p[2] + c::rand_signed() as f64 * w];
-        let kind = if c::rand_f32() < 0.5 { "minecraft:flame" } else { "minecraft:lava" };
+        let at = [
+            p[0] + c::rand_signed() as f64 * w,
+            c::body_y(host, me, 0.7 + c::rand_f32() as f64 * 0.3),
+            p[2] + c::rand_signed() as f64 * w,
+        ];
+        let kind = if c::rand_f32() < 0.5 {
+            "minecraft:flame"
+        } else {
+            "minecraft:lava"
+        };
         c::particles(host, me, kind, at, 1, [0.0, 0.0, 0.0], 0.02);
     }
     let Some(t) = target else {
@@ -217,7 +249,12 @@ fn alpha_tick(host: &mut dyn ServerHost, me: EntityRef) {
     let now = c::game_time(host, me);
     if is_enraged(me.id()) && now >= ALPHAS.read(me.id(), |a| a.next_spit) {
         let d = c::dist_sq(c::pos(host, me), c::pos(host, t)).sqrt();
-        if d > SPIT_MIN_RANGE && d < SPIT_MAX_RANGE && LivingRef::new(me).has_line_of_sight(host, t).unwrap_or(false) {
+        if d > SPIT_MIN_RANGE
+            && d < SPIT_MAX_RANGE
+            && LivingRef::new(me)
+                .has_line_of_sight(host, t)
+                .unwrap_or(false)
+        {
             ALPHAS.with(me.id(), |a| a.next_spit = now + SPIT_COOLDOWN);
             spit_fire(host, me, t);
         }
@@ -229,7 +266,11 @@ fn bite(host: &mut dyn ServerHost, me: EntityRef, victim: EntityRef) {
         return;
     };
     if mob.attack(host, LivingRef::new(victim)) {
-        let seconds = if is_enraged(me.id()) { ENRAGED_BITE_FIRE_SECONDS } else { BITE_FIRE_SECONDS };
+        let seconds = if is_enraged(me.id()) {
+            ENRAGED_BITE_FIRE_SECONDS
+        } else {
+            BITE_FIRE_SECONDS
+        };
         // `setOnFireFor`: never shortens a longer burn.
         let ticks = victim.fire_ticks(host).unwrap_or(0).max(seconds * 20);
         victim.set_remaining_fire_ticks(host, ticks);
@@ -250,14 +291,30 @@ fn spit_fire(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef) {
     let p = c::pos(host, me);
     let mouth_y = c::body_y(host, me, 0.6);
     let t = c::pos(host, target);
-    let (dx, dy, dz) = (t[0] - p[0], c::body_y(host, target, 0.5) - mouth_y, t[2] - p[2]);
+    let (dx, dy, dz) = (
+        t[0] - p[0],
+        c::body_y(host, target, 0.5) - mouth_y,
+        t[2] - p[2],
+    );
     let distance = c::dist_sq(p, t).sqrt().max(1.0);
     let spread = (dx * dx + dz * dz).sqrt().sqrt() * 0.4;
     for _ in 0..SPIT_VOLLEY {
         let dir = [dx + gaussian() * spread, dy, dz + gaussian() * spread];
-        let at = [p[0] + dx / distance * 1.5, mouth_y, p[2] + dz / distance * 1.5];
+        let at = [
+            p[0] + dx / distance * 1.5,
+            mouth_y,
+            p[2] + dz / distance * 1.5,
+        ];
         // `new SmallFireballEntity(world, owner, dx, dy, dz)`
-        c::summon_hurting_projectile(host, &dimension, "minecraft:small_fireball", at, dir, me, Compound::new());
+        c::summon_hurting_projectile(
+            host,
+            &dimension,
+            "minecraft:small_fireball",
+            at,
+            dir,
+            me,
+            Compound::new(),
+        );
     }
     c::sound(host, me, "minecraft:entity.blaze.shoot", 2.0, 0.6);
 }
@@ -270,26 +327,62 @@ fn gaussian() -> f64 {
 
 /// Below half health: faster, harder bites, longer burns, fireball volleys and a pack.
 fn enrage(host: &mut dyn ServerHost, me: EntityRef) {
-    let target = host.mob(me).and_then(|m| m.target(host)).map(|t| t.entity());
+    let target = host
+        .mob(me)
+        .and_then(|m| m.target(host))
+        .map(|t| t.entity());
     c::log_action(host, me, "enrage", target);
     let living = LivingRef::new(me);
     for (attribute, id, amount, op) in [
-        ("minecraft:movement_speed", ENRAGE_SPEED_ID, 0.3, AttributeOperation::AddMultipliedBase),
-        ("minecraft:attack_damage", ENRAGE_DAMAGE_ID, 6.0, AttributeOperation::AddValue),
+        (
+            "minecraft:movement_speed",
+            ENRAGE_SPEED_ID,
+            0.3,
+            AttributeOperation::AddMultipliedBase,
+        ),
+        (
+            "minecraft:attack_damage",
+            ENRAGE_DAMAGE_ID,
+            6.0,
+            AttributeOperation::AddValue,
+        ),
     ] {
         let Ok(id) = Identifier::parse(id) else {
             continue;
         };
-        let has = living.attribute_modifiers(host, attribute).is_some_and(|m| m.iter().any(|m| m.id == id));
+        let has = living
+            .attribute_modifiers(host, attribute)
+            .is_some_and(|m| m.iter().any(|m| m.id == id));
         if !has {
-            living.add_attribute_modifier(host, attribute, AttributeModifier::new(id, amount, op), ModifierLifetime::Permanent);
+            living.add_attribute_modifier(
+                host,
+                attribute,
+                AttributeModifier::new(id, amount, op),
+                ModifierLifetime::Permanent,
+            );
         }
     }
     c::sound(host, me, "minecraft:entity.ravager.roar", 3.0, 0.6);
     let p = c::pos(host, me);
     let (high, mid) = (c::body_y(host, me, 0.8), c::body_y(host, me, 0.5));
-    c::particles(host, me, "minecraft:lava", [p[0], high, p[2]], 30, [1.2, 0.6, 1.2], 0.0);
-    c::particles(host, me, "minecraft:flame", [p[0], mid, p[2]], 60, [1.5, 0.8, 1.5], 0.05);
+    c::particles(
+        host,
+        me,
+        "minecraft:lava",
+        [p[0], high, p[2]],
+        30,
+        [1.2, 0.6, 1.2],
+        0.0,
+    );
+    c::particles(
+        host,
+        me,
+        "minecraft:flame",
+        [p[0], mid, p[2]],
+        60,
+        [1.5, 0.8, 1.5],
+        0.05,
+    );
     summon_pack(host, me);
     let now = c::game_time(host, me);
     ALPHAS.with(me.id(), |a| a.next_spit = now + 20);
@@ -318,9 +411,25 @@ fn summon_pack(host: &mut dyn ServerHost, me: EntityRef) {
         if let (Some(t), Some(m)) = (target, host.mob(minion)) {
             m.set_target(host, Some(LivingRef::new(t)));
         }
-        c::particles(host, minion, "minecraft:lava", [spot[0], spot[1] + 0.2, spot[2]], 12, [0.5, 0.2, 0.5], 0.0);
+        c::particles(
+            host,
+            minion,
+            "minecraft:lava",
+            [spot[0], spot[1] + 0.2, spot[2]],
+            12,
+            [0.5, 0.2, 0.5],
+            0.0,
+        );
         let mid = c::body_y(host, minion, 0.5);
-        c::particles(host, minion, "minecraft:large_smoke", [spot[0], mid, spot[2]], 15, [0.5, 0.5, 0.5], 0.02);
+        c::particles(
+            host,
+            minion,
+            "minecraft:large_smoke",
+            [spot[0], mid, spot[2]],
+            15,
+            [0.5, 0.5, 0.5],
+            0.02,
+        );
     }
 }
 

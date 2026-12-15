@@ -10,8 +10,8 @@
 //! The gaze runs from the tick, not a goal, so it works on a `NoAI` Medusa too.
 
 use mod_api::{
-    BossBarColor, BossBarOverlay, Compound, EntityPart, EntityRef, GeneralEntityTickEvent, Goal, GoalContext,
-    GoalFlags, GoalRegistrar, LivingRef, PlayerRef, ServerHost, Tag, Text,
+    BossBarColor, BossBarOverlay, Compound, EntityPart, EntityRef, GeneralEntityTickEvent, Goal,
+    GoalContext, GoalFlags, GoalRegistrar, LivingRef, PlayerRef, ServerHost, Tag, Text,
 };
 
 use crate::core::Ability;
@@ -95,7 +95,11 @@ fn is_enraged(me: u32) -> bool {
 }
 
 pub fn gaze_dc(me: u32) -> i32 {
-    if is_enraged(me) { ENRAGED_GAZE_DC } else { GAZE_DC }
+    if is_enraged(me) {
+        ENRAGED_GAZE_DC
+    } else {
+        GAZE_DC
+    }
 }
 
 // ---- Specs ----
@@ -113,13 +117,20 @@ fn targets() -> GoalList {
     vec![
         (1, spec::revenge(false)),
         (2, spec::target_players(true)),
-        (3, spec::target_species(&["minecraft:iron_golem"], 10, true, false)),
+        (
+            3,
+            spec::target_species(&["minecraft:iron_golem"], 10, true, false),
+        ),
     ]
 }
 
 pub static FIGHT: BossFight = BossFight {
     range: SPEECH_RANGE,
-    phases: &[Phase { below: 0.5, color: BossBarColor::Red, on_enter: enrage }],
+    phases: &[Phase {
+        below: 0.5,
+        color: BossBarColor::Red,
+        on_enter: enrage,
+    }],
     ..BossFight::new(BossBarColor::Green, BossBarOverlay::Notched10)
 };
 
@@ -144,7 +155,9 @@ pub static SPEC: MobSpec = MobSpec {
         #[cfg(not(target_arch = "wasm32"))]
         _r.entity_part(ID, MedusaPart);
     }),
-    renderer: Some(|e| crate::entities::geo::renderer::register(e, ID, std::sync::Arc::new(MedusaVisual))),
+    renderer: Some(|e| {
+        crate::entities::geo::renderer::register(e, ID, std::sync::Arc::new(MedusaVisual))
+    }),
     on_death: Some(on_death),
     ..MobSpec::BASE
 };
@@ -157,7 +170,11 @@ impl EntityPart for MedusaPart {
         goals.add_goal(2, CombatGoal);
     }
 
-    fn general_entity_tick(&self, host: &mut dyn ServerHost, event: &mut GeneralEntityTickEvent<'_>) {
+    fn general_entity_tick(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut GeneralEntityTickEvent<'_>,
+    ) {
         let me = event.entity;
         FIGHT.tick(host, me);
         if !c::is_alive(host, me) {
@@ -180,7 +197,8 @@ impl Goal for CombatGoal {
     fn can_use(&mut self, cx: &mut GoalContext<'_>) -> bool {
         let mob = cx.mob();
         let host = cx.host();
-        mob.target(host).is_some_and(|t| t.health(host).is_some_and(|h| h > 0.0))
+        mob.target(host)
+            .is_some_and(|t| t.health(host).is_some_and(|h| h > 0.0))
     }
     fn stop(&mut self, cx: &mut GoalContext<'_>) {
         BRAINS.with(cx.mob().entity().id(), |b| {
@@ -205,7 +223,11 @@ fn load(host: &mut dyn ServerHost, me: EntityRef) {
             placed::restrict(host, me, h, KEEP_MAX as i32);
             // A structure boss (`StructureBosses.placeMedusa`) is the temple's.
             if crate::entities::boss::structures::home(host, me).is_some()
-                && !me.tags(host).unwrap_or_default().iter().any(|t| t == LAIR_TAG)
+                && !me
+                    .tags(host)
+                    .unwrap_or_default()
+                    .iter()
+                    .any(|t| t == LAIR_TAG)
             {
                 me.add_tag(host, LAIR_TAG);
             }
@@ -232,7 +254,11 @@ fn tick(host: &mut dyn ServerHost, me: EntityRef) {
         load(host, me);
     }
     let age = me.tick_count(host).unwrap_or(0) as i64;
-    let interval = if is_enraged(me.id()) { ENRAGED_GAZE_INTERVAL } else { GAZE_INTERVAL };
+    let interval = if is_enraged(me.id()) {
+        ENRAGED_GAZE_INTERVAL
+    } else {
+        GAZE_INTERVAL
+    };
     if age % interval == 0 && conditions::can_act(Creature::of(host, me)) {
         gaze(host, me);
     }
@@ -241,15 +267,27 @@ fn tick(host: &mut dyn ServerHost, me: EntityRef) {
         && let Some(home) = BRAINS.read(me.id(), |b| b.home)
         && let Some(bp) = me.block_position(host)
     {
-        let d = [(bp[0] - home[0]) as f64, (bp[1] - home[1]) as f64, (bp[2] - home[2]) as f64];
+        let d = [
+            (bp[0] - home[0]) as f64,
+            (bp[1] - home[1]) as f64,
+            (bp[2] - home[2]) as f64,
+        ];
         if (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt() > LEASH
             && let Some(mob) = host.mob(me)
         {
             mob.set_target(host, None);
-            mob.move_to(host, [home[0] as f64 + 0.5, home[1] as f64, home[2] as f64 + 0.5], 1.1);
+            mob.move_to(
+                host,
+                [home[0] as f64 + 0.5, home[1] as f64, home[2] as f64 + 0.5],
+                1.1,
+            );
         }
     }
-    let target = host.mob(me).and_then(|m| m.target(host)).map(|t| t.entity()).filter(|t| c::is_alive(host, *t));
+    let target = host
+        .mob(me)
+        .and_then(|m| m.target(host))
+        .map(|t| t.entity())
+        .filter(|t| c::is_alive(host, *t));
     if let Some(t) = target {
         combat_tick(host, me, t, age);
     }
@@ -257,7 +295,11 @@ fn tick(host: &mut dyn ServerHost, me: EntityRef) {
 
 fn broadcast(host: &mut dyn ServerHost, me: EntityRef, line: Text) {
     let p = c::pos(host, me);
-    for player in me.level(host).and_then(|l| l.online_players(host)).unwrap_or_default() {
+    for player in me
+        .level(host)
+        .and_then(|l| l.online_players(host))
+        .unwrap_or_default()
+    {
         if c::dist_sq(c::pos(host, player.entity()), p) < SPEECH_RANGE * SPEECH_RANGE {
             let _ = player.tell(host, line.clone());
         }
@@ -273,9 +315,16 @@ fn styled(key: &str, name: String, color: &str) -> Text {
 
 fn enrage(host: &mut dyn ServerHost, me: EntityRef) {
     let name = me.name(host).unwrap_or_default();
-    broadcast(host, me, styled("chat.dndclasses.medusa.enrage", name, "dark_green"));
+    broadcast(
+        host,
+        me,
+        styled("chat.dndclasses.medusa.enrage", name, "dark_green"),
+    );
     c::sound(host, me, "minecraft:entity.cat.hiss", 2.0, 0.6);
-    let target = host.mob(me).and_then(|m| m.target(host)).map(|t| t.entity());
+    let target = host
+        .mob(me)
+        .and_then(|m| m.target(host))
+        .map(|t| t.entity());
     c::log_action(host, me, "enrage", target);
 }
 
@@ -307,7 +356,10 @@ fn eye(host: &mut dyn ServerHost, e: EntityRef) -> [f64; 3] {
 /// Where `e`'s face points: its head yaw and pitch.
 fn facing(host: &mut dyn ServerHost, e: EntityRef) -> [f64; 3] {
     let pitch = e.rotation(host).map_or(0.0, |r| r[1]);
-    let yaw = e.head_yaw(host).or_else(|| e.rotation(host).map(|r| r[0])).unwrap_or(0.0);
+    let yaw = e
+        .head_yaw(host)
+        .or_else(|| e.rotation(host).map(|r| r[0]))
+        .unwrap_or(0.0);
     polar(pitch, yaw)
 }
 
@@ -319,7 +371,11 @@ fn blind(host: &mut dyn ServerHost, e: EntityRef) -> bool {
     let creature = Creature::of(host, e);
     conditions::has(creature, Condition::Blinded)
         || host.effect_key("minecraft:blindness").is_some_and(|k| {
-            LivingRef::new(e).effects(host).unwrap_or_default().iter().any(|x| x.id == k)
+            LivingRef::new(e)
+                .effects(host)
+                .unwrap_or_default()
+                .iter()
+                .any(|x| x.id == k)
         })
 }
 
@@ -327,7 +383,9 @@ fn blind(host: &mut dyn ServerHost, e: EntityRef) -> bool {
 fn petrifying(host: &mut dyn ServerHost, e: EntityRef) -> bool {
     let creature = Creature::of(host, e);
     conditions::has(creature, Condition::Petrified)
-        || conditions::all(creature).iter().any(|i| i.condition == Condition::Restrained && i.key == "petrifying")
+        || conditions::all(creature)
+            .iter()
+            .any(|i| i.condition == Condition::Restrained && i.key == "petrifying")
 }
 
 /// One gaze check: every player and mob in range who meets her eyes.
@@ -336,20 +394,35 @@ fn gaze(host: &mut dyn ServerHost, me: EntityRef) {
     let my_look = facing(host, me);
     let p = c::pos(host, me);
     let mut met = false;
-    for player in me.level(host).and_then(|l| l.online_players(host)).unwrap_or_default() {
+    for player in me
+        .level(host)
+        .and_then(|l| l.online_players(host))
+        .unwrap_or_default()
+    {
         let e = player.entity();
-        if !c::is_alive(host, e) || c::is_untouchable_player(host, e) || c::dist_sq(c::pos(host, e), p) > GAZE_RANGE * GAZE_RANGE {
+        if !c::is_alive(host, e)
+            || c::is_untouchable_player(host, e)
+            || c::dist_sq(c::pos(host, e), p) > GAZE_RANGE * GAZE_RANGE
+        {
             continue;
         }
         let their_eye = eye(host, e);
         let faces = within(my_look, sub(their_eye, my_eye), FACE_ANGLE);
-        if !faces || !LivingRef::new(me).has_line_of_sight(host, e).unwrap_or(false) || blind(host, e) || petrifying(host, e) {
+        if !faces
+            || !LivingRef::new(me)
+                .has_line_of_sight(host, e)
+                .unwrap_or(false)
+            || blind(host, e)
+            || petrifying(host, e)
+        {
             continue;
         }
         let rot = e.rotation(host).unwrap_or([0.0; 2]);
         let their_look = polar(rot[1], rot[0]);
         let toward_her = sub(my_eye, their_eye);
-        if LivingRef::new(e).is_blocking(host).unwrap_or(false) && within(their_look, toward_her, FACE_ANGLE) {
+        if LivingRef::new(e).is_blocking(host).unwrap_or(false)
+            && within(their_look, toward_her, FACE_ANGLE)
+        {
             met |= reflect(host, me, player);
             continue;
         }
@@ -359,15 +432,26 @@ fn gaze(host: &mut dyn ServerHost, me: EntityRef) {
     }
     let (min, max) = c::box_grown(host, me, MOB_GAZE_RANGE);
     for mob in c::living_in(host, me, min, max) {
-        if mob.id() == me.id() || host.mob(mob).is_none() || !c::is_alive(host, mob) || boss::is_boss(mob.id()) {
+        if mob.id() == me.id()
+            || host.mob(mob).is_none()
+            || !c::is_alive(host, mob)
+            || boss::is_boss(mob.id())
+        {
             continue;
         }
-        if c::dist_sq(c::pos(host, mob), p) > MOB_GAZE_RANGE * MOB_GAZE_RANGE || blind(host, mob) || petrifying(host, mob) {
+        if c::dist_sq(c::pos(host, mob), p) > MOB_GAZE_RANGE * MOB_GAZE_RANGE
+            || blind(host, mob)
+            || petrifying(host, mob)
+        {
             continue;
         }
         let mob_eye = eye(host, mob);
         let mob_look = facing(host, mob);
-        if !within(mob_look, sub(my_eye, mob_eye), FACE_ANGLE) || !LivingRef::new(me).has_line_of_sight(host, mob).unwrap_or(false) {
+        if !within(mob_look, sub(my_eye, mob_eye), FACE_ANGLE)
+            || !LivingRef::new(me)
+                .has_line_of_sight(host, mob)
+                .unwrap_or(false)
+        {
             continue;
         }
         let creature = Creature::of(host, mob);
@@ -413,7 +497,10 @@ fn gaze_at(host: &mut dyn ServerHost, me: EntityRef, player: PlayerRef) -> bool 
         return false;
     }
     c::log_action(host, me, "gaze", Some(player.entity()));
-    let warning = crate::items::colored(Text::translate("entity.dndclasses.medusa.gaze_warning", vec![]), "dark_green");
+    let warning = crate::items::colored(
+        Text::translate("entity.dndclasses.medusa.gaze_warning", vec![]),
+        "dark_green",
+    );
     let _ = player.action_bar(host, warning);
     if save.failed() {
         if save.roll.total() <= dc - FAIL_BY_PETRIFIES {
@@ -446,18 +533,36 @@ fn reflect(host: &mut dyn ServerHost, me: EntityRef, player: PlayerRef) -> bool 
     BRAINS.with(me.id(), |b| b.next_reflect = now + REFLECT_COOLDOWN);
     c::log_action(host, me, "reflect", Some(player.entity()));
     let name = me.name(host).unwrap_or_default();
-    broadcast(host, me, styled("chat.dndclasses.medusa.reflect", name, "green"));
+    broadcast(
+        host,
+        me,
+        styled("chat.dndclasses.medusa.reflect", name, "green"),
+    );
     let creature = Creature::of(host, me);
     conditions::of(creature, Condition::Stunned)
         .source(host, Some(player.entity()))
         .key("reflection")
         .ticks(REFLECT_STUN_TICKS)
         .apply(host);
-    me.hurt(host, "minecraft:indirect_magic", REFLECT_DAMAGE, Some(player.entity()), Some(player.entity()));
+    me.hurt(
+        host,
+        "minecraft:indirect_magic",
+        REFLECT_DAMAGE,
+        Some(player.entity()),
+        Some(player.entity()),
+    );
     let _ = sync::trigger(host, me, "reel");
     let p = c::pos(host, me);
     let ey = c::eye_y(host, me);
-    c::particles(host, me, "minecraft:end_rod", [p[0], ey, p[2]], 12, [0.3, 0.2, 0.3], 0.02);
+    c::particles(
+        host,
+        me,
+        "minecraft:end_rod",
+        [p[0], ey, p[2]],
+        12,
+        [0.3, 0.2, 0.3],
+        0.02,
+    );
     true
 }
 
@@ -488,7 +593,15 @@ fn bite(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef) {
             .ticks(SNAKE_POISON_TICKS)
             .apply(host);
         // No source: the data-driven poison save would roll a second time for the same bite.
-        c::effect(host, target, "minecraft:poison", SNAKE_POISON_TICKS, 0, false, true);
+        c::effect(
+            host,
+            target,
+            "minecraft:poison",
+            SNAKE_POISON_TICKS,
+            0,
+            false,
+            true,
+        );
     }
 }
 
@@ -502,9 +615,16 @@ fn gaussian() -> f64 {
 pub fn volley_aims(dx: f64, dz: f64, arrows: i32) -> Vec<(f64, f64)> {
     (0..arrows)
         .map(|i| {
-            let offset = if arrows == 1 { 0.0 } else { -VOLLEY_SPREAD / 2.0 + VOLLEY_SPREAD * i as f32 / (arrows - 1) as f32 };
+            let offset = if arrows == 1 {
+                0.0
+            } else {
+                -VOLLEY_SPREAD / 2.0 + VOLLEY_SPREAD * i as f32 / (arrows - 1) as f32
+            };
             let rad = (offset as f64).to_radians();
-            (dx * rad.cos() - dz * rad.sin(), dx * rad.sin() + dz * rad.cos())
+            (
+                dx * rad.cos() - dz * rad.sin(),
+                dx * rad.sin() + dz * rad.cos(),
+            )
         })
         .collect()
 }
@@ -514,7 +634,11 @@ fn volley(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef) {
     let Some(dimension) = me.level(host).and_then(|l| l.dimension().id(host)) else {
         return;
     };
-    let arrows = if is_enraged(me.id()) { ENRAGED_VOLLEY_ARROWS } else { VOLLEY_ARROWS };
+    let arrows = if is_enraged(me.id()) {
+        ENRAGED_VOLLEY_ARROWS
+    } else {
+        VOLLEY_ARROWS
+    };
     let p = c::pos(host, me);
     let t = c::pos(host, target);
     let (dx, dz) = (t[0] - p[0], t[2] - p[2]);
@@ -523,8 +647,13 @@ fn volley(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef) {
     let dy = c::body_y(host, target, 1.0 / 3.0) - from[1];
     for (rx, rz) in volley_aims(dx, dz, arrows) {
         let dir = [rx, dy + flat * 0.2, rz];
-        let len = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).sqrt().max(1.0e-9);
-        let motion: Vec<Tag> = dir.iter().map(|d| Tag::Double(((d / len + gaussian() * 0.0075) * ARROW_SPEED).to_bits())).collect();
+        let len = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2])
+            .sqrt()
+            .max(1.0e-9);
+        let motion: Vec<Tag> = dir
+            .iter()
+            .map(|d| Tag::Double(((d / len + gaussian() * 0.0075) * ARROW_SPEED).to_bits()))
+            .collect();
         let mut nbt = Compound::new();
         nbt.insert("Motion".into(), Tag::List(motion));
         nbt.insert("damage".into(), Tag::Double(ARROW_DAMAGE.to_bits()));
@@ -554,7 +683,11 @@ pub fn spot_away(host: &mut dyn ServerHost, me: EntityRef, from: [f64; 3]) -> Op
         let (s, co) = angle.sin_cos();
         let (ux, uz) = (ax / len * co - az / len * s, ax / len * s + az / len * co);
         let d = 3.0 + c::rand_f32() as f64 * 7.0;
-        let spot = [p[0] + ux * d, p[1] + (c::rand_int(9) - 4) as f64, p[2] + uz * d];
+        let spot = [
+            p[0] + ux * d,
+            p[1] + (c::rand_int(9) - 4) as f64,
+            p[2] + uz * d,
+        ];
         if let Some(found) = c::standing_room(host, level, spot, 0.0, 1.5, 6, 3, 3, 0.3, 1.9) {
             return Some(found);
         }
@@ -573,7 +706,9 @@ fn combat_tick(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef, age:
         mob.look_at(host, e);
     }
     let distance = c::dist_sq(c::pos(host, me), c::pos(host, target)).sqrt();
-    let sees = LivingRef::new(me).has_line_of_sight(host, target).unwrap_or(false);
+    let sees = LivingRef::new(me)
+        .has_line_of_sight(host, target)
+        .unwrap_or(false);
 
     if distance <= BITE_RANGE {
         let bite_now = BRAINS.with(me.id(), |b| {
@@ -605,8 +740,15 @@ fn combat_tick(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef, age:
         if loose && sees && distance <= VOLLEY_MAX + 4.0 {
             volley(host, me, target);
         }
-    } else if sees && (VOLLEY_MIN..=VOLLEY_MAX).contains(&distance) && now >= BRAINS.read(me.id(), |b| b.next_volley) {
-        let cooldown = if is_enraged(me.id()) { ENRAGED_VOLLEY_COOLDOWN } else { VOLLEY_COOLDOWN };
+    } else if sees
+        && (VOLLEY_MIN..=VOLLEY_MAX).contains(&distance)
+        && now >= BRAINS.read(me.id(), |b| b.next_volley)
+    {
+        let cooldown = if is_enraged(me.id()) {
+            ENRAGED_VOLLEY_COOLDOWN
+        } else {
+            VOLLEY_COOLDOWN
+        };
         BRAINS.with(me.id(), |b| {
             b.next_volley = now + cooldown;
             b.drawing = DRAW_TICKS;
@@ -637,14 +779,29 @@ fn on_death(host: &mut dyn ServerHost, me: EntityRef) {
     FIGHT.on_death(host, me);
     let p = c::pos(host, me);
     let y = c::body_y(host, me, 0.6);
-    c::particles(host, me, "minecraft:item_snowball", [p[0], y, p[2]], 30, [0.4, 0.8, 0.4], 0.05);
+    c::particles(
+        host,
+        me,
+        "minecraft:item_snowball",
+        [p[0], y, p[2]],
+        30,
+        [0.4, 0.8, 0.4],
+        0.05,
+    );
     c::sound(host, me, "minecraft:entity.cat.hiss", 2.0, 0.5);
 }
 
 /// The gaze and snake saves for creature study (`MedusaSaves`).
 pub fn register_saves() {
     crate::d20::saves::register_mob_save(ID, GAZE_SAVE, Ability::Con, GAZE_DC, false, GAZE_EFFECT);
-    crate::d20::saves::register_mob_save(ID, SNAKES_SAVE, Ability::Con, SNAKES_DC, false, SNAKES_EFFECT);
+    crate::d20::saves::register_mob_save(
+        ID,
+        SNAKES_SAVE,
+        Ability::Con,
+        SNAKES_DC,
+        false,
+        SNAKES_EFFECT,
+    );
 }
 
 // ---- Client ----

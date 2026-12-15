@@ -568,6 +568,11 @@ pub fn on_hit(hit: Hit<'_>) {
 
 /// `callGuards` / `defend`: every guard of `race` within [`DEFENCE_RANGE`] of `npc` turns on `player`.
 pub fn call_guards(host: &mut dyn ServerHost, npc: EntityRef, race: Race, player: PlayerRef) {
+    if race == Race::Gnome {
+        // `GnomeTinkerEntity.defend`: the Clockwork Sentinels within range.
+        crate::entities::sentinel::defend(host, npc, player);
+        return;
+    }
     let guards = race.guards();
     if guards.is_empty() {
         return;

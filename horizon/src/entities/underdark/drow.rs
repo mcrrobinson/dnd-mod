@@ -17,10 +17,10 @@
 use std::sync::Mutex;
 
 use mod_api::{
-    AttachmentCodec, AttachmentType, AttributeModifier, AttributeOperation, Compound, EntityPart, EntityRef,
-    EquipmentSlot, GeneralEntityTickEvent, Goal, GoalContext, GoalFlags, GoalRegistrar, Hand, Holder, Identifier,
-    ItemStack, LevelRandomHost, LevelRef, LivingIncomingDamageEvent, LivingRef, ModifierLifetime, ParticleOptions,
-    PlayerRef, ServerHost, SpawnReason, Tag, Text,
+    AttachmentCodec, AttachmentType, AttributeModifier, AttributeOperation, Compound, EntityPart,
+    EntityRef, EquipmentSlot, GeneralEntityTickEvent, Goal, GoalContext, GoalFlags, GoalRegistrar,
+    Hand, Holder, Identifier, ItemStack, LevelRandomHost, LevelRef, LivingIncomingDamageEvent,
+    LivingRef, ModifierLifetime, ParticleOptions, PlayerRef, ServerHost, SpawnReason, Tag, Text,
 };
 
 use super::matron;
@@ -115,16 +115,54 @@ pub const DARKNESS_PULSE: i64 = 10;
 pub const DARKNESS_KEY: &str = "drow_darkness";
 
 /// `ElfEntity` and its kinds: the drow go for them on sight.
-pub const ELVES: &[&str] = &["dndclasses:wood_elf", "dndclasses:elf_warden", "dndclasses:elf_speaker", "dndclasses:elf_fletcher"];
+pub const ELVES: &[&str] = &[
+    "dndclasses:wood_elf",
+    "dndclasses:elf_warden",
+    "dndclasses:elf_speaker",
+    "dndclasses:elf_fletcher",
+];
 
 const FIRST_NAMES: &[&str] = &[
-    "Zaknafein", "Dinin", "Nalfein", "Jarlaxle", "Ryld", "Pharaun", "Valas", "Tsabrak", "Quenthel", "Triel", "Vierna",
-    "Maya", "Briza", "Zesstra", "Ilphrin", "Nathrae", "Viconia", "Halisstra", "Danifae", "Sabal", "Chalithra",
-    "Belaern", "Ilmryn", "Merinid", "Szordrin", "Vhurdaer",
+    "Zaknafein",
+    "Dinin",
+    "Nalfein",
+    "Jarlaxle",
+    "Ryld",
+    "Pharaun",
+    "Valas",
+    "Tsabrak",
+    "Quenthel",
+    "Triel",
+    "Vierna",
+    "Maya",
+    "Briza",
+    "Zesstra",
+    "Ilphrin",
+    "Nathrae",
+    "Viconia",
+    "Halisstra",
+    "Danifae",
+    "Sabal",
+    "Chalithra",
+    "Belaern",
+    "Ilmryn",
+    "Merinid",
+    "Szordrin",
+    "Vhurdaer",
 ];
 const HOUSES: &[&str] = &[
-    "Do'Urden", "Baenre", "Xorlarrin", "Mizzrym", "Melarn", "Agrach Dyrr", "Barrison Del'Armgo", "Faen Tlabbar",
-    "Hun'ett", "Tlin'orzza", "Vandree", "Auvryndar",
+    "Do'Urden",
+    "Baenre",
+    "Xorlarrin",
+    "Mizzrym",
+    "Melarn",
+    "Agrach Dyrr",
+    "Barrison Del'Armgo",
+    "Faen Tlabbar",
+    "Hun'ett",
+    "Tlin'orzza",
+    "Vandree",
+    "Auvryndar",
 ];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -156,7 +194,11 @@ impl Kind {
 
     /// `DrowSaves.poisonOf`.
     pub fn poison_dc(self) -> i32 {
-        if self == Kind::Matron { MATRON_POISON_DC } else { POISON_DC }
+        if self == Kind::Matron {
+            MATRON_POISON_DC
+        } else {
+            POISON_DC
+        }
     }
 
     /// The attack damage attribute (`createXAttributes`), dealt as is: the Java stripped its blades' modifiers.
@@ -252,7 +294,11 @@ static SAVED: AttachmentType<Saved> = AttachmentType {
             let mut c = Compound::new();
             c.insert("Init".into(), Tag::Byte(s.initialised as i8));
             c.insert("Variant".into(), Tag::Int(s.variant));
-            let list = s.summons.iter().map(|u| Tag::IntArray(anger::uuid_ints(*u).to_vec())).collect();
+            let list = s
+                .summons
+                .iter()
+                .map(|u| Tag::IntArray(anger::uuid_ints(*u).to_vec()))
+                .collect();
             c.insert("Summons".into(), Tag::List(list));
             if let Some(p) = s.called_to {
                 c.insert("CalledTo".into(), Tag::IntArray(p.to_vec()));
@@ -283,7 +329,9 @@ pub(super) fn uuid_list(tag: Option<&Tag>) -> Vec<u128> {
         Some(Tag::List(l)) => l
             .iter()
             .filter_map(|t| match t {
-                Tag::IntArray(v) if v.len() == 4 => Some(anger::ints_uuid([v[0], v[1], v[2], v[3]])),
+                Tag::IntArray(v) if v.len() == 4 => {
+                    Some(anger::ints_uuid([v[0], v[1], v[2], v[3]]))
+                }
                 _ => None,
             })
             .collect(),
@@ -381,7 +429,12 @@ fn targets() -> GoalList {
     ]
 }
 
-const KEEP: &[&str] = &["DrowMelee", "DrowCrossbow", "DrowKeepDistance", "DrowAnswerCall"];
+const KEEP: &[&str] = &[
+    "DrowMelee",
+    "DrowCrossbow",
+    "DrowKeepDistance",
+    "DrowAnswerCall",
+];
 
 macro_rules! drow_spec {
     ($id:expr, $kind:expr, $xp:expr, [$($attr:expr),* $(,)?]) => {
@@ -408,59 +461,84 @@ pub static WARRIOR_SPEC: MobSpec = MobSpec {
     on_hit: Some(on_hit),
     on_incoming: Some(on_incoming),
     on_death: Some(on_death),
-    ..drow_spec!(WARRIOR, Kind::Warrior, 10, [
-        ("minecraft:max_health", 26.0),
-        ("minecraft:armor", 4.0),
-        ("minecraft:movement_speed", 0.30),
-        ("minecraft:attack_damage", 5.0),
-        ("minecraft:follow_range", 24.0),
-    ])
+    ..drow_spec!(
+        WARRIOR,
+        Kind::Warrior,
+        10,
+        [
+            ("minecraft:max_health", 26.0),
+            ("minecraft:armor", 4.0),
+            ("minecraft:movement_speed", 0.30),
+            ("minecraft:attack_damage", 5.0),
+            ("minecraft:follow_range", 24.0),
+        ]
+    )
 };
 
 pub static MAGE_SPEC: MobSpec = MobSpec {
     on_death: Some(on_death),
-    ..drow_spec!(MAGE, Kind::Mage, 12, [
-        ("minecraft:max_health", 22.0),
-        ("minecraft:armor", 2.0),
-        ("minecraft:movement_speed", 0.28),
-        ("minecraft:attack_damage", 3.0),
-        ("minecraft:follow_range", 24.0),
-    ])
+    ..drow_spec!(
+        MAGE,
+        Kind::Mage,
+        12,
+        [
+            ("minecraft:max_health", 22.0),
+            ("minecraft:armor", 2.0),
+            ("minecraft:movement_speed", 0.28),
+            ("minecraft:attack_damage", 3.0),
+            ("minecraft:follow_range", 24.0),
+        ]
+    )
 };
 
 pub static PRIESTESS_SPEC: MobSpec = MobSpec {
     on_death: Some(on_death),
-    ..drow_spec!(PRIESTESS, Kind::Priestess, 20, [
-        ("minecraft:max_health", 40.0),
-        ("minecraft:armor", 5.0),
-        ("minecraft:movement_speed", 0.28),
-        ("minecraft:attack_damage", 6.0),
-        ("minecraft:follow_range", 24.0),
-    ])
+    ..drow_spec!(
+        PRIESTESS,
+        Kind::Priestess,
+        20,
+        [
+            ("minecraft:max_health", 40.0),
+            ("minecraft:armor", 5.0),
+            ("minecraft:movement_speed", 0.28),
+            ("minecraft:attack_damage", 6.0),
+            ("minecraft:follow_range", 24.0),
+        ]
+    )
 };
 
 pub static ELITE_SPEC: MobSpec = MobSpec {
     on_death: Some(on_death),
-    ..drow_spec!(ELITE, Kind::Elite, 20, [
-        ("minecraft:max_health", 40.0),
-        ("minecraft:armor", 8.0),
-        ("minecraft:movement_speed", 0.32),
-        ("minecraft:attack_damage", 7.0),
-        ("minecraft:follow_range", 28.0),
-    ])
+    ..drow_spec!(
+        ELITE,
+        Kind::Elite,
+        20,
+        [
+            ("minecraft:max_health", 40.0),
+            ("minecraft:armor", 8.0),
+            ("minecraft:movement_speed", 0.32),
+            ("minecraft:attack_damage", 7.0),
+            ("minecraft:follow_range", 28.0),
+        ]
+    )
 };
 
 pub static MATRON_SPEC: MobSpec = MobSpec {
     on_death: Some(on_death),
     clear: Some(matron::clear),
-    ..drow_spec!(MATRON, Kind::Matron, matron::XP, [
-        ("minecraft:max_health", 220.0),
-        ("minecraft:armor", 10.0),
-        ("minecraft:movement_speed", 0.28),
-        ("minecraft:attack_damage", 8.0),
-        ("minecraft:knockback_resistance", 0.5),
-        ("minecraft:follow_range", 32.0),
-    ])
+    ..drow_spec!(
+        MATRON,
+        Kind::Matron,
+        matron::XP,
+        [
+            ("minecraft:max_health", 220.0),
+            ("minecraft:armor", 10.0),
+            ("minecraft:movement_speed", 0.28),
+            ("minecraft:attack_damage", 8.0),
+            ("minecraft:knockback_resistance", 0.5),
+            ("minecraft:follow_range", 32.0),
+        ]
+    )
 };
 
 fn forget(id: u32) {
@@ -495,7 +573,11 @@ impl EntityPart for DrowPart {
         }
     }
 
-    fn general_entity_tick(&self, host: &mut dyn ServerHost, event: &mut GeneralEntityTickEvent<'_>) {
+    fn general_entity_tick(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut GeneralEntityTickEvent<'_>,
+    ) {
         let me = event.entity;
         if self.0 == Kind::Matron {
             matron::FIGHT.tick(host, me);
@@ -539,7 +621,8 @@ impl Goal for KeepDistanceGoal {
     fn can_use(&mut self, cx: &mut GoalContext<'_>) -> bool {
         let mob = cx.mob();
         let host = cx.host();
-        mob.target(host).is_some_and(|t| t.health(host).is_some_and(|h| h > 0.0))
+        mob.target(host)
+            .is_some_and(|t| t.health(host).is_some_and(|h| h > 0.0))
     }
     fn stop(&mut self, cx: &mut GoalContext<'_>) {
         cx.stop_navigation();
@@ -581,7 +664,11 @@ pub fn house() -> &'static str {
 
 /// A random "First House" name (`DrowEntity.drowName`).
 pub fn random_name() -> String {
-    format!("{} {}", FIRST_NAMES[c::rand_int(FIRST_NAMES.len() as i32) as usize], house())
+    format!(
+        "{} {}",
+        FIRST_NAMES[c::rand_int(FIRST_NAMES.len() as i32) as usize],
+        house()
+    )
 }
 
 fn on_join(host: &mut dyn ServerHost, me: EntityRef, _fresh: bool) {
@@ -632,8 +719,11 @@ fn on_join(host: &mut dyn ServerHost, me: EntityRef, _fresh: bool) {
 }
 
 fn placed_by_structure(host: &mut dyn ServerHost, me: EntityRef) -> bool {
-    host.mob(me).is_some_and(|m| m.has_restriction(host).unwrap_or(false))
-        || crate::entities::common::placed::home(host, me).pos.is_some()
+    host.mob(me)
+        .is_some_and(|m| m.has_restriction(host).unwrap_or(false))
+        || crate::entities::common::placed::home(host, me)
+            .pos
+            .is_some()
 }
 
 fn initialise(host: &mut dyn ServerHost, me: EntityRef, kind: Kind) {
@@ -653,12 +743,24 @@ fn initialise(host: &mut dyn ServerHost, me: EntityRef, kind: Kind) {
                 equip(host, me, EquipmentSlot::OffHand, "minecraft:shield");
             }
         }
-        Kind::Mage => equip(host, me, EquipmentSlot::MainHand, "minecraft:amethyst_shard"),
-        Kind::Priestess | Kind::Matron => equip(host, me, EquipmentSlot::MainHand, "minecraft:chain"),
+        Kind::Mage => equip(
+            host,
+            me,
+            EquipmentSlot::MainHand,
+            "minecraft:amethyst_shard",
+        ),
+        Kind::Priestess | Kind::Matron => {
+            equip(host, me, EquipmentSlot::MainHand, "minecraft:chain")
+        }
         Kind::Elite => {
             equip(host, me, EquipmentSlot::MainHand, "minecraft:crossbow");
             equip(host, me, EquipmentSlot::OffHand, "minecraft:iron_sword");
-            equip(host, me, EquipmentSlot::Chest, "minecraft:chainmail_chestplate");
+            equip(
+                host,
+                me,
+                EquipmentSlot::Chest,
+                "minecraft:chainmail_chestplate",
+            );
         }
     }
 }
@@ -698,20 +800,34 @@ fn on_incoming(_level: &mut dyn LevelRandomHost, e: &mut LivingIncomingDamageEve
             e.cancelled = true;
             return;
         }
-        let front = e.source.position.is_some_and(|from| in_front(e.victim.view, e.victim.position, from));
+        let front = e
+            .source
+            .position
+            .is_some_and(|from| in_front(e.victim.view, e.victim.position, from));
         let shield = BRAINS.read(victim, |d| d.shield);
-        if shield && direct != 0 && direct != causing && front && c::rand_f32() < SHIELD_BLOCK_CHANCE {
+        if shield
+            && direct != 0
+            && direct != causing
+            && front
+            && c::rand_f32() < SHIELD_BLOCK_CHANCE
+        {
             BRAINS.with(victim, |d| d.blocked = Some(0.9 + c::rand_f32() * 0.2));
             e.cancelled = true;
             return;
         }
-        if kind == Kind::Elite && causing != 0 && direct == causing && front && c::rand_f32() < PARRY_CHANCE {
+        if kind == Kind::Elite
+            && causing != 0
+            && direct == causing
+            && front
+            && c::rand_f32() < PARRY_CHANCE
+        {
             BRAINS.with(victim, |d| d.blocked = Some(1.4));
             e.cancelled = true;
             return;
         }
     }
-    if e.container.new_damage() > 0.0 && SLEEPERS.contains(victim)
+    if e.container.new_damage() > 0.0
+        && SLEEPERS.contains(victim)
         && let Ok(mut w) = WAKE.lock()
     {
         w.push(victim);
@@ -721,7 +837,8 @@ fn on_incoming(_level: &mut dyn LevelRandomHost, e: &mut LivingIncomingDamageEve
         && FAERIE.contains(victim)
         && FAERIE.read(victim, |until| *until) > crate::classes::server_tick_count()
     {
-        e.container.set_new_damage(e.container.new_damage() + FAERIE_BONUS);
+        e.container
+            .set_new_damage(e.container.new_damage() + FAERIE_BONUS);
     }
 }
 
@@ -744,7 +861,9 @@ fn on_death(host: &mut dyn ServerHost, me: EntityRef) {
 // ---- Hostility (`DrowHostility`, `DrowEntity.mayTarget`) ----
 
 fn is_peaceful(host: &mut dyn ServerHost, me: EntityRef) -> bool {
-    me.level(host).and_then(|l| l.difficulty(host)).is_some_and(|d| d == "peaceful")
+    me.level(host)
+        .and_then(|l| l.difficulty(host))
+        .is_some_and(|d| d == "peaceful")
 }
 
 /// `DrowHostility.targets`: below Neutral with the drow.
@@ -752,7 +871,8 @@ pub fn targets_player(host: &mut dyn ServerHost, drow: EntityRef, player: Player
     if c::is_untouchable_player(host, player.entity()) || is_peaceful(host, drow) {
         return false;
     }
-    !crate::faction::effects::tier_with_entity(host, player.uuid(), drow).at_least(ReputationTier::Neutral)
+    !crate::faction::effects::tier_with_entity(host, player.uuid(), drow)
+        .at_least(ReputationTier::Neutral)
 }
 
 /// `DrowHostility.mayFight`: the player struck it, or it targets them anyway.
@@ -760,7 +880,10 @@ pub fn may_fight(host: &mut dyn ServerHost, drow: EntityRef, player: PlayerRef) 
     if c::is_untouchable_player(host, player.entity()) {
         return false;
     }
-    LivingRef::new(drow).last_attacker(host).is_some_and(|a| a.id() == player.entity().id()) || targets_player(host, drow, player)
+    LivingRef::new(drow)
+        .last_attacker(host)
+        .is_some_and(|a| a.id() == player.entity().id())
+        || targets_player(host, drow, player)
 }
 
 pub fn is_captive(host: &mut dyn ServerHost, e: EntityRef) -> bool {
@@ -779,7 +902,10 @@ pub fn may_target(host: &mut dyn ServerHost, drow: EntityRef, target: EntityRef)
 }
 
 fn target_of(host: &mut dyn ServerHost, me: EntityRef) -> Option<EntityRef> {
-    host.mob(me).and_then(|m| m.target(host)).map(|t| t.entity()).filter(|t| c::is_alive(host, *t))
+    host.mob(me)
+        .and_then(|m| m.target(host))
+        .map(|t| t.entity())
+        .filter(|t| c::is_alive(host, *t))
 }
 
 fn set_target(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityRef>) {
@@ -792,7 +918,11 @@ fn set_target(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityRef
 fn rally(host: &mut dyn ServerHost, me: EntityRef, player: PlayerRef) {
     let (min, max) = c::box_grown(host, me, RALLY_RANGE);
     for other in c::living_in(host, me, min, max) {
-        if other.id() == me.id() || !is_drow(other.id()) || !c::is_alive(host, other) || target_of(host, other).is_some() {
+        if other.id() == me.id()
+            || !is_drow(other.id())
+            || !c::is_alive(host, other)
+            || target_of(host, other).is_some()
+        {
             continue;
         }
         if may_target(host, other, player.entity()) {
@@ -811,7 +941,12 @@ fn tick(host: &mut dyn ServerHost, me: EntityRef, kind: Kind) {
 
     if let Some(pitch) = BRAINS.with(me.id(), |d| d.blocked.take()) {
         c::sound(host, me, "minecraft:item.shield.block", 1.0, pitch);
-        c::log_action(host, me, if pitch > 1.2 { "parry" } else { "shield block" }, None);
+        c::log_action(
+            host,
+            me,
+            if pitch > 1.2 { "parry" } else { "shield block" },
+            None,
+        );
     }
 
     let struck = BRAINS.with(me.id(), |d| std::mem::take(&mut d.struck_by));
@@ -825,7 +960,9 @@ fn tick(host: &mut dyn ServerHost, me: EntityRef, kind: Kind) {
 
     // `setTarget`'s `mayTarget` for a new target, and the stand-down check every second.
     let target = target_of(host, me);
-    let last = BRAINS.with(me.id(), |d| std::mem::replace(&mut d.last_target, target.map(|t| t.id())));
+    let last = BRAINS.with(me.id(), |d| {
+        std::mem::replace(&mut d.last_target, target.map(|t| t.id()))
+    });
     let mut target = target;
     if let Some(t) = target {
         let new = last != Some(t.id());
@@ -868,7 +1005,10 @@ fn tick(host: &mut dyn ServerHost, me: EntityRef, kind: Kind) {
 /// The attack damage with Strength and Weakness (`GENERIC_ATTACK_DAMAGE` without the stripped blade).
 fn blow_damage(host: &mut dyn ServerHost, me: EntityRef, kind: Kind) -> f32 {
     let mut damage = kind.attack_damage();
-    let (strength, weakness) = (host.effect_key("minecraft:strength"), host.effect_key("minecraft:weakness"));
+    let (strength, weakness) = (
+        host.effect_key("minecraft:strength"),
+        host.effect_key("minecraft:weakness"),
+    );
     for effect in LivingRef::new(me).effects(host).unwrap_or_default() {
         if Some(effect.id) == strength {
             damage += 3.0 * (effect.amplifier + 1) as f32;
@@ -891,15 +1031,20 @@ pub(super) fn strike(host: &mut dyn ServerHost, me: EntityRef, kind: Kind, victi
 
 /// `DrowEntity.swapWeapon`: a sword within reach, the hand crossbow beyond.
 fn swap_weapon(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityRef>) {
-    let close = target.is_some_and(|t| c::dist_sq(c::pos(host, me), c::pos(host, t)) <= (MELEE_RANGE + 0.5) * (MELEE_RANGE + 0.5));
-    let mainhand = LivingRef::new(me).equipment(host, EquipmentSlot::MainHand).map(|s| crate::items::stack::item_id(host, &s));
+    let close = target.is_some_and(|t| {
+        c::dist_sq(c::pos(host, me), c::pos(host, t)) <= (MELEE_RANGE + 0.5) * (MELEE_RANGE + 0.5)
+    });
+    let mainhand = LivingRef::new(me)
+        .equipment(host, EquipmentSlot::MainHand)
+        .map(|s| crate::items::stack::item_id(host, &s));
     let crossbow_in_hand = mainhand.as_deref() == Some("minecraft:crossbow");
     if close && crossbow_in_hand {
         equip(host, me, EquipmentSlot::MainHand, "minecraft:iron_sword");
     } else if !close && target.is_some() && !crossbow_in_hand {
         equip(host, me, EquipmentSlot::MainHand, "minecraft:crossbow");
     }
-    let ranged = target.is_some_and(|t| c::dist_sq(c::pos(host, me), c::pos(host, t)) > MELEE_RANGE * MELEE_RANGE);
+    let ranged = target
+        .is_some_and(|t| c::dist_sq(c::pos(host, me), c::pos(host, t)) > MELEE_RANGE * MELEE_RANGE);
     BRAINS.with(me.id(), |d| {
         if ranged && !d.ranged {
             // `HandCrossbowGoal.start`: never a bolt the moment it starts.
@@ -920,7 +1065,9 @@ fn crossbow_tick(host: &mut dyn ServerHost, me: EntityRef, target: Option<Entity
     let Some(mob) = host.mob(me) else {
         return;
     };
-    let sees = LivingRef::new(me).has_line_of_sight(host, target).unwrap_or(false);
+    let sees = LivingRef::new(me)
+        .has_line_of_sight(host, target)
+        .unwrap_or(false);
     let (cooldown, seen, repath) = BRAINS.with(me.id(), |d| {
         if d.bolt_cooldown > 0 {
             d.bolt_cooldown -= 1;
@@ -981,9 +1128,13 @@ pub fn shoot_bolt(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef) {
         divergence += 10.0;
     }
     let dir = [dx, dy + horizontal * 0.12, dz];
-    let len = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).sqrt().max(1.0e-9);
-    let motion: Vec<Tag> =
-        dir.iter().map(|d| Tag::Double(((d / len + gaussian() * 0.0075 * divergence) * BOLT_SPEED).to_bits())).collect();
+    let len = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2])
+        .sqrt()
+        .max(1.0e-9);
+    let motion: Vec<Tag> = dir
+        .iter()
+        .map(|d| Tag::Double(((d / len + gaussian() * 0.0075 * divergence) * BOLT_SPEED).to_bits()))
+        .collect();
     let mut nbt = Compound::new();
     nbt.insert("Motion".into(), Tag::List(motion));
     nbt.insert("pickup".into(), Tag::Byte(0));
@@ -996,13 +1147,22 @@ pub fn shoot_bolt(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef) {
         }
         BOLTS.with(id, |o| *o = me.id());
     }
-    c::sound(host, me, "minecraft:item.crossbow.shoot", 1.0, 1.3 + c::rand_f32() * 0.2);
+    c::sound(
+        host,
+        me,
+        "minecraft:item.crossbow.shoot",
+        1.0,
+        1.3 + c::rand_f32() * 0.2,
+    );
     c::log_action(host, me, "hand crossbow", Some(target));
 }
 
 /// `Hooks::projectile_impact` for a hand-crossbow bolt (`DrowBoltEntity.canHit` / `onEntityHit`). True to cancel
 /// vanilla's impact.
-pub fn projectile_impact(host: &mut dyn ServerHost, event: &mod_api::ProjectileImpactEvent<'_>) -> bool {
+pub fn projectile_impact(
+    host: &mut dyn ServerHost,
+    event: &mod_api::ProjectileImpactEvent<'_>,
+) -> bool {
     if !BOLTS.contains(event.projectile) {
         return false;
     }
@@ -1023,7 +1183,13 @@ pub fn projectile_impact(host: &mut dyn ServerHost, event: &mod_api::ProjectileI
         && victim.hurt(host, "minecraft:arrow", BOLT_DAMAGE, Some(bolt), owner) == Some(true)
         && host.living(victim).is_some()
     {
-        c::sound(host, bolt, "minecraft:item.crossbow.hit", 1.0, 1.2 / (c::rand_f32() * 0.2 + 0.9));
+        c::sound(
+            host,
+            bolt,
+            "minecraft:item.crossbow.hit",
+            1.0,
+            1.2 / (c::rand_f32() * 0.2 + 0.9),
+        );
         let dc = kind_of(owner_id).map_or(POISON_DC, Kind::poison_dc);
         afflict(host, victim, owner, dc);
     }
@@ -1035,7 +1201,12 @@ pub fn projectile_impact(host: &mut dyn ServerHost, event: &mod_api::ProjectileI
 
 fn mage_tick(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityRef>) {
     BRAINS.with(me.id(), |d| {
-        for cd in [&mut d.darkness_cooldown, &mut d.faerie_cooldown, &mut d.missile_cooldown, &mut d.global_cooldown] {
+        for cd in [
+            &mut d.darkness_cooldown,
+            &mut d.faerie_cooldown,
+            &mut d.missile_cooldown,
+            &mut d.global_cooldown,
+        ] {
             if *cd > 0 {
                 *cd -= 1;
             }
@@ -1048,17 +1219,29 @@ fn mage_tick(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityRef>
     let distance_sq = c::dist_sq(c::pos(host, me), c::pos(host, target));
     if BRAINS.read(me.id(), |d| d.global_cooldown > 0)
         || distance_sq > CAST_RANGE * CAST_RANGE
-        || !LivingRef::new(me).has_line_of_sight(host, target).unwrap_or(false)
+        || !LivingRef::new(me)
+            .has_line_of_sight(host, target)
+            .unwrap_or(false)
     {
         return;
     }
-    let (darkness, faerie, missile) = BRAINS.read(me.id(), |d| (d.darkness_cooldown, d.faerie_cooldown, d.missile_cooldown));
+    let (darkness, faerie, missile) = BRAINS.read(me.id(), |d| {
+        (d.darkness_cooldown, d.faerie_cooldown, d.missile_cooldown)
+    });
     if darkness <= 0 {
         let from = c::pos(host, me);
         let to = c::pos(host, target);
         let d = c::dist_sq(from, to).sqrt();
-        let f = if d < 1.0e-3 { 1.0 } else { ((d - 2.0) / d).max(0.5) };
-        let center = [from[0] + (to[0] - from[0]) * f, from[1] + (to[1] - from[1]) * f + 1.0, from[2] + (to[2] - from[2]) * f];
+        let f = if d < 1.0e-3 {
+            1.0
+        } else {
+            ((d - 2.0) / d).max(0.5)
+        };
+        let center = [
+            from[0] + (to[0] - from[0]) * f,
+            from[1] + (to[1] - from[1]) * f + 1.0,
+            from[2] + (to[2] - from[2]) * f,
+        ];
         c::log_action(host, me, "darkness", Some(target));
         c::sound(host, me, "minecraft:entity.illusioner.cast_spell", 1.0, 0.8);
         cast_darkness(host, me, center, DARKNESS_RADIUS);
@@ -1070,11 +1253,26 @@ fn mage_tick(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityRef>
         c::log_action(host, me, "faerie fire", Some(target));
         let at = c::pos(host, target);
         if let Some(level) = target.level(host) {
-            level.play_sound(host, "minecraft:block.amethyst_block.chime", at, mod_api::SoundSource::Hostile, 1.5, 0.7);
+            level.play_sound(
+                host,
+                "minecraft:block.amethyst_block.chime",
+                at,
+                mod_api::SoundSource::Hostile,
+                1.5,
+                0.7,
+            );
         }
         let t = c::pos(host, target);
         let y = c::body_y(host, target, 0.5);
-        c::particles(host, target, "minecraft:witch", [t[0], y, t[2]], 30, [0.4, 0.8, 0.4], 0.02);
+        c::particles(
+            host,
+            target,
+            "minecraft:witch",
+            [t[0], y, t[2]],
+            30,
+            [0.4, 0.8, 0.4],
+            0.02,
+        );
         faerie_fire(host, target, FAERIE_FIRE_TICKS);
         BRAINS.with(me.id(), |d| {
             d.faerie_cooldown = FAERIE_FIRE_COOLDOWN;
@@ -1110,7 +1308,9 @@ fn keep_distance(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef) {
     }
     let t = c::pos(host, target);
     let distance = c::dist_sq(c::pos(host, me), t).sqrt();
-    let sees = LivingRef::new(me).has_line_of_sight(host, target).unwrap_or(false);
+    let sees = LivingRef::new(me)
+        .has_line_of_sight(host, target)
+        .unwrap_or(false);
     if distance <= 2.2 && stab <= 0 {
         strike(host, me, Kind::Mage, target);
         BRAINS.with(me.id(), |d| d.stab_cooldown = 20);
@@ -1136,7 +1336,11 @@ fn keep_distance(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef) {
 
 fn priestess_tick(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityRef>, age: i64) {
     BRAINS.with(me.id(), |d| {
-        for cd in [&mut d.summon_cooldown, &mut d.heal_cooldown, &mut d.dread_cooldown] {
+        for cd in [
+            &mut d.summon_cooldown,
+            &mut d.heal_cooldown,
+            &mut d.dread_cooldown,
+        ] {
             if *cd > 0 {
                 *cd -= 1;
             }
@@ -1169,7 +1373,8 @@ pub(super) fn living_summons(host: &mut dyn ServerHost, me: EntityRef) -> Vec<En
     for u in uuids {
         if let Some(e) = host.entity_by_uuid(mod_api::EntityUuid(u))
             && c::is_alive(host, e)
-            && e.kind(host).is_some_and(|k| k.id(host) == "minecraft:cave_spider")
+            && e.kind(host)
+                .is_some_and(|k| k.id(host) == "minecraft:cave_spider")
         {
             alive.push(e);
             kept.push(u);
@@ -1187,7 +1392,14 @@ pub(super) fn living_summons(host: &mut dyn ServerHost, me: EntityRef) -> Vec<En
 }
 
 /// Up to `count` cave spiders round `me`, at most `max` alive. Boss summons (the Matron's) are boss minions.
-pub(super) fn summon_spiders(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef, count: usize, max: usize, boss: bool) -> usize {
+pub(super) fn summon_spiders(
+    host: &mut dyn ServerHost,
+    me: EntityRef,
+    target: EntityRef,
+    count: usize,
+    max: usize,
+    boss: bool,
+) -> usize {
     let room = max.saturating_sub(living_summons(host, me).len());
     if room == 0 {
         return 0;
@@ -1196,10 +1408,20 @@ pub(super) fn summon_spiders(host: &mut dyn ServerHost, me: EntityRef, target: E
         return 0;
     };
     let at = c::pos(host, me);
-    let label = if boss { "spider swarm" } else { "summon spiders" };
+    let label = if boss {
+        "spider swarm"
+    } else {
+        "summon spiders"
+    };
     c::log_action(host, me, label, Some(target));
     let (volume, pitch) = if boss { (1.2, 0.9) } else { (1.0, 1.2) };
-    c::sound(host, me, "minecraft:entity.evoker.prepare_summon", volume, pitch);
+    c::sound(
+        host,
+        me,
+        "minecraft:entity.evoker.prepare_summon",
+        volume,
+        pitch,
+    );
     let mut spawned = 0;
     for _ in 0..count.min(room) {
         let spot = if boss {
@@ -1208,7 +1430,12 @@ pub(super) fn summon_spiders(host: &mut dyn ServerHost, me: EntityRef, target: E
             spider_spot(host, level, at)
         }
         .unwrap_or(at);
-        let Some(spider) = level.spawn_mob(host, "minecraft:cave_spider", spot, SpawnReason::MobSummoned) else {
+        let Some(spider) = level.spawn_mob(
+            host,
+            "minecraft:cave_spider",
+            spot,
+            SpawnReason::MobSummoned,
+        ) else {
             continue;
         };
         spider.add_tag(host, SUMMON_TAG);
@@ -1217,20 +1444,36 @@ pub(super) fn summon_spiders(host: &mut dyn ServerHost, me: EntityRef, target: E
             crate::entities::boss::minions::mark(host, spider);
         }
         set_target(host, spider, Some(target));
-        c::particles(host, spider, "minecraft:squid_ink", [spot[0], spot[1] + 0.3, spot[2]], 8, [0.3, 0.2, 0.3], 0.01);
+        c::particles(
+            host,
+            spider,
+            "minecraft:squid_ink",
+            [spot[0], spot[1] + 0.3, spot[2]],
+            8,
+            [0.3, 0.2, 0.3],
+            0.01,
+        );
         if let Some(u) = spider.known_uuid(host) {
             BRAINS.with(me.id(), |d| d.summons.push(u));
         }
         spawned += 1;
     }
     save(host, me);
-    log::info!("[Drow] {} summons spiders ({} alive)", me.name(host).unwrap_or_default(), BRAINS.read(me.id(), |d| d.summons.len()));
+    log::info!(
+        "[Drow] {} summons spiders ({} alive)",
+        me.name(host).unwrap_or_default(),
+        BRAINS.read(me.id(), |d| d.summons.len())
+    );
     spawned
 }
 
 /// `DrowPriestessEntity.summonSpiders`' spot: a block up to 2 off on her level, if there's room, else her own.
 fn spider_spot(host: &mut dyn ServerHost, level: LevelRef, at: [f64; 3]) -> Option<[f64; 3]> {
-    let (x, y, z) = (at[0].floor() + (c::rand_int(5) - 2) as f64 + 0.5, at[1].floor(), at[2].floor() + (c::rand_int(5) - 2) as f64 + 0.5);
+    let (x, y, z) = (
+        at[0].floor() + (c::rand_int(5) - 2) as f64 + 0.5,
+        at[1].floor(),
+        at[2].floor() + (c::rand_int(5) - 2) as f64 + 0.5,
+    );
     let space = [x - 0.35, y + 0.01, z - 0.35, x + 0.35, y + 0.5, z + 0.35];
     (level.has_collisions(host, space) == Some(false)).then_some([x, y, z])
 }
@@ -1252,7 +1495,15 @@ pub(super) fn direct_summons(host: &mut dyn ServerHost, me: EntityRef, target: O
 fn dismiss_summons(host: &mut dyn ServerHost, me: EntityRef) {
     for spider in living_summons(host, me) {
         let p = c::pos(host, spider);
-        c::particles(host, spider, "minecraft:smoke", [p[0], p[1] + 0.3, p[2]], 8, [0.3, 0.2, 0.3], 0.01);
+        c::particles(
+            host,
+            spider,
+            "minecraft:smoke",
+            [p[0], p[1] + 0.3, p[2]],
+            8,
+            [0.3, 0.2, 0.3],
+            0.01,
+        );
         spider.discard(host);
     }
     BRAINS.with(me.id(), |d| d.summons.clear());
@@ -1271,7 +1522,12 @@ fn healing_word(host: &mut dyn ServerHost, me: EntityRef) {
         let (Some(health), Some(max_health)) = (l.health(host), l.max_health(host)) else {
             continue;
         };
-        if health > max_health - 3.0 || (e.id() != me.id() && !LivingRef::new(me).has_line_of_sight(host, e).unwrap_or(false)) {
+        if health > max_health - 3.0
+            || (e.id() != me.id()
+                && !LivingRef::new(me)
+                    .has_line_of_sight(host, e)
+                    .unwrap_or(false))
+        {
             continue;
         }
         let ratio = health / max_health;
@@ -1285,21 +1541,44 @@ fn healing_word(host: &mut dyn ServerHost, me: EntityRef) {
     BRAINS.with(me.id(), |d| d.heal_cooldown = HEAL_COOLDOWN);
     LivingRef::new(hurt).heal(host, HEAL_AMOUNT);
     c::log_action(host, me, "healing word", Some(hurt));
-    c::sound(host, hurt, "minecraft:entity.illusioner.prepare_mirror", 0.8, 1.4);
+    c::sound(
+        host,
+        hurt,
+        "minecraft:entity.illusioner.prepare_mirror",
+        0.8,
+        1.4,
+    );
     let p = c::pos(host, hurt);
     let y = c::body_y(host, hurt, 0.6);
-    c::particles(host, hurt, "minecraft:happy_villager", [p[0], y, p[2]], 8, [0.4, 0.5, 0.4], 0.0);
+    c::particles(
+        host,
+        hurt,
+        "minecraft:happy_villager",
+        [p[0], y, p[2]],
+        8,
+        [0.4, 0.5, 0.4],
+        0.0,
+    );
 }
 
 /// Players within `range` of `me` who can be hurt.
-pub(super) fn players_within(host: &mut dyn ServerHost, me: EntityRef, range: f64) -> Vec<PlayerRef> {
+pub(super) fn players_within(
+    host: &mut dyn ServerHost,
+    me: EntityRef,
+    range: f64,
+) -> Vec<PlayerRef> {
     let p = c::pos(host, me);
-    let players = me.level(host).and_then(|l| l.online_players(host)).unwrap_or_default();
+    let players = me
+        .level(host)
+        .and_then(|l| l.online_players(host))
+        .unwrap_or_default();
     players
         .into_iter()
         .filter(|pl| {
             let e = pl.entity();
-            c::is_alive(host, e) && !c::is_untouchable_player(host, e) && c::dist_sq(c::pos(host, e), p) <= range * range
+            c::is_alive(host, e)
+                && !c::is_untouchable_player(host, e)
+                && c::dist_sq(c::pos(host, e), p) <= range * range
         })
         .collect()
 }
@@ -1316,12 +1595,36 @@ fn dread(host: &mut dyn ServerHost, me: EntityRef) {
     c::sound(host, me, "minecraft:entity.spider.ambient", 1.5, 0.5);
     let p = c::pos(host, me);
     let y = c::body_y(host, me, 0.5);
-    c::particles(host, me, "minecraft:squid_ink", [p[0], y, p[2]], 30, [DREAD_RANGE * 0.3, 0.4, DREAD_RANGE * 0.3], 0.05);
-    frighten(host, me, &players, DREAD_DC, DREAD_SAVE, "save.dndclasses.effect.drow_dread.failed", DREAD_TICKS);
+    c::particles(
+        host,
+        me,
+        "minecraft:squid_ink",
+        [p[0], y, p[2]],
+        30,
+        [DREAD_RANGE * 0.3, 0.4, DREAD_RANGE * 0.3],
+        0.05,
+    );
+    frighten(
+        host,
+        me,
+        &players,
+        DREAD_DC,
+        DREAD_SAVE,
+        "save.dndclasses.effect.drow_dread.failed",
+        DREAD_TICKS,
+    );
 }
 
 /// A WIS save against fear for each of `players`; a failure is Frightened of `me` for `ticks`.
-pub(super) fn frighten(host: &mut dyn ServerHost, me: EntityRef, players: &[PlayerRef], dc: i32, label: &str, failure: &str, ticks: i32) {
+pub(super) fn frighten(
+    host: &mut dyn ServerHost,
+    me: EntityRef,
+    players: &[PlayerRef],
+    dc: i32,
+    label: &str,
+    failure: &str,
+    ticks: i32,
+) {
     for player in players {
         let creature = Creature::player(*player);
         if conditions::is_immune(host, creature, Condition::Frightened, Some(me)) {
@@ -1334,7 +1637,10 @@ pub(super) fn frighten(host: &mut dyn ServerHost, me: EntityRef, players: &[Play
             .on_failure(failure)
             .roll(host);
         if save.failed() {
-            conditions::of(creature, Condition::Frightened).source(host, Some(me)).ticks(ticks).apply(host);
+            conditions::of(creature, Condition::Frightened)
+                .source(host, Some(me))
+                .ticks(ticks)
+                .apply(host);
         }
     }
 }
@@ -1349,7 +1655,10 @@ fn elite_tick(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityRef
     if let Some(to) = BRAINS.read(me.id(), |d| d.called_to) {
         let center = [to[0] as f64 + 0.5, to[1] as f64, to[2] as f64 + 0.5];
         let p = c::pos(host, me);
-        let en_route = c::dist_sq(p, [to[0] as f64 + 0.5, to[1] as f64 + 0.5, to[2] as f64 + 0.5]) >= CALL_ARRIVED * CALL_ARRIVED;
+        let en_route = c::dist_sq(
+            p,
+            [to[0] as f64 + 0.5, to[1] as f64 + 0.5, to[2] as f64 + 0.5],
+        ) >= CALL_ARRIVED * CALL_ARRIVED;
         let repath = BRAINS.with(me.id(), |d| {
             d.en_route = en_route;
             d.repath -= 1;
@@ -1383,17 +1692,32 @@ fn elite_tick(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityRef
 }
 
 /// `DrowEliteEntity.answerCall`: Strength I, a longer reach for targets, and off to the Sanctum.
-pub fn answer_call(host: &mut dyn ServerHost, elite: EntityRef, sanctum: [i32; 3], target: Option<EntityRef>) {
+pub fn answer_call(
+    host: &mut dyn ServerHost,
+    elite: EntityRef,
+    sanctum: [i32; 3],
+    target: Option<EntityRef>,
+) {
     BRAINS.with(elite.id(), |d| {
         d.called_to = Some(sanctum);
         d.en_route = true;
         d.repath = 0;
     });
     save(host, elite);
-    c::effect(host, elite, "minecraft:strength", CALL_STRENGTH_TICKS, 0, false, true);
+    c::effect(
+        host,
+        elite,
+        "minecraft:strength",
+        CALL_STRENGTH_TICKS,
+        0,
+        false,
+        true,
+    );
     let l = LivingRef::new(elite);
     if let Ok(id) = Identifier::parse(CALL_FOLLOW_ID)
-        && !l.attribute_modifiers(host, "minecraft:follow_range").is_some_and(|m| m.iter().any(|m| m.id == id))
+        && !l
+            .attribute_modifiers(host, "minecraft:follow_range")
+            .is_some_and(|m| m.iter().any(|m| m.id == id))
     {
         l.add_attribute_modifier(
             host,
@@ -1409,7 +1733,15 @@ pub fn answer_call(host: &mut dyn ServerHost, elite: EntityRef, sanctum: [i32; 3
         {
             mob.set_target(host, Some(LivingRef::new(t)));
         }
-        mob.move_to(host, [sanctum[0] as f64 + 0.5, sanctum[1] as f64, sanctum[2] as f64 + 0.5], 1.3);
+        mob.move_to(
+            host,
+            [
+                sanctum[0] as f64 + 0.5,
+                sanctum[1] as f64,
+                sanctum[2] as f64 + 0.5,
+            ],
+            1.3,
+        );
     }
     c::log_action(host, elite, "answer the call", target);
 }
@@ -1417,13 +1749,21 @@ pub fn answer_call(host: &mut dyn ServerHost, elite: EntityRef, sanctum: [i32; 3
 // ---- Drow Poison ----
 
 fn is_asleep(host: &mut dyn ServerHost, e: EntityRef) -> bool {
-    conditions::all(Creature::of(host, e)).iter().any(|i| i.condition == Condition::Incapacitated && i.key == SLEEP_KEY)
+    conditions::all(Creature::of(host, e))
+        .iter()
+        .any(|i| i.condition == Condition::Incapacitated && i.key == SLEEP_KEY)
 }
 
 /// `DrowPoison.afflict`: a CON save; poisoned either way (half as long on a success), Poisoned on a failure, and
 /// a fresh failure counts towards sleep. Returns whether it failed.
-pub fn afflict(host: &mut dyn ServerHost, target: EntityRef, source: Option<EntityRef>, dc: i32) -> bool {
-    if !c::is_alive(host, target) || c::is_untouchable_player(host, target) || is_ally(target.id()) {
+pub fn afflict(
+    host: &mut dyn ServerHost,
+    target: EntityRef,
+    source: Option<EntityRef>,
+    dc: i32,
+) -> bool {
+    if !c::is_alive(host, target) || c::is_untouchable_player(host, target) || is_ally(target.id())
+    {
         return false;
     }
     let creature = Creature::of(host, target);
@@ -1445,7 +1785,11 @@ pub fn afflict(host: &mut dyn ServerHost, target: EntityRef, source: Option<Enti
         return false;
     }
     c::effect(host, target, POISON_EFFECT_ID, FAIL_TICKS, 0, false, true);
-    conditions::of(creature, Condition::Poisoned).source(host, source).key("drow_poison").ticks(FAIL_TICKS).apply(host);
+    conditions::of(creature, Condition::Poisoned)
+        .source(host, source)
+        .key("drow_poison")
+        .ticks(FAIL_TICKS)
+        .apply(host);
     if result.fresh {
         add_stack(host, target, source);
     }
@@ -1462,14 +1806,22 @@ pub fn push_stack(stacks: &mut Vec<i64>, now: i64) -> usize {
 fn add_stack(host: &mut dyn ServerHost, target: EntityRef, source: Option<EntityRef>) {
     let now = c::game_time(host, target);
     let count = STACKS.with(target.id(), |s| push_stack(s, now));
-    log::info!("[Drow] {} drow poison stack {}/{}", target.name(host).unwrap_or_default(), count, SLEEP_STACKS);
+    log::info!(
+        "[Drow] {} drow poison stack {}/{}",
+        target.name(host).unwrap_or_default(),
+        count,
+        SLEEP_STACKS
+    );
     if count >= SLEEP_STACKS {
         STACKS.forget(target.id());
         sleep(host, target, source);
     } else if let Some(player) = c::as_player(host, target) {
         let text = Text::translate(
             "message.dndclasses.drow_poison.stack",
-            vec![Text::literal(count.to_string()), Text::literal(SLEEP_STACKS.to_string())],
+            vec![
+                Text::literal(count.to_string()),
+                Text::literal(SLEEP_STACKS.to_string()),
+            ],
         );
         let _ = player.action_bar(host, crate::items::colored(text, "dark_green"));
     }
@@ -1478,11 +1830,34 @@ fn add_stack(host: &mut dyn ServerHost, target: EntityRef, source: Option<Entity
 /// `DrowPoison.sleep`: Incapacitated (and slowed to a halt) until hurt or [`SLEEP_TICKS`] pass.
 pub fn sleep(host: &mut dyn ServerHost, target: EntityRef, source: Option<EntityRef>) {
     let creature = Creature::of(host, target);
-    conditions::of(creature, Condition::Incapacitated).source(host, source).key(SLEEP_KEY).ticks(SLEEP_TICKS).apply(host);
-    c::effect(host, target, "minecraft:slowness", SLEEP_TICKS, 5, false, false);
-    c::effect(host, target, "minecraft:mining_fatigue", SLEEP_TICKS, 2, false, false);
+    conditions::of(creature, Condition::Incapacitated)
+        .source(host, source)
+        .key(SLEEP_KEY)
+        .ticks(SLEEP_TICKS)
+        .apply(host);
+    c::effect(
+        host,
+        target,
+        "minecraft:slowness",
+        SLEEP_TICKS,
+        5,
+        false,
+        false,
+    );
+    c::effect(
+        host,
+        target,
+        "minecraft:mining_fatigue",
+        SLEEP_TICKS,
+        2,
+        false,
+        false,
+    );
     SLEEPERS.with(target.id(), |_| ());
-    log::info!("[Drow] {} falls asleep from drow poison", target.name(host).unwrap_or_default());
+    log::info!(
+        "[Drow] {} falls asleep from drow poison",
+        target.name(host).unwrap_or_default()
+    );
     if let Some(player) = c::as_player(host, target) {
         let text = Text::translate("message.dndclasses.drow_poison.sleep", vec![]);
         let _ = player.action_bar(host, crate::items::colored(text, "dark_green"));
@@ -1500,7 +1875,10 @@ pub fn wake(host: &mut dyn ServerHost, target: EntityRef) {
     let l = LivingRef::new(target);
     for (id, amplifier) in [("minecraft:slowness", 5), ("minecraft:mining_fatigue", 2)] {
         if let Some(key) = host.effect_key(id)
-            && l.effects(host).unwrap_or_default().iter().any(|e| e.id == key && e.amplifier == amplifier)
+            && l.effects(host)
+                .unwrap_or_default()
+                .iter()
+                .any(|e| e.id == key && e.amplifier == amplifier)
         {
             l.remove_effect(host, key);
         }
@@ -1517,15 +1895,25 @@ pub fn wake(host: &mut dyn ServerHost, target: EntityRef) {
 /// `FaerieFire.apply`: outlined (Glowing) and hit for [`FAERIE_BONUS`] more by anyone for `ticks`.
 pub fn faerie_fire(host: &mut dyn ServerHost, target: EntityRef, ticks: i32) {
     if let Some(key) = host.effect_key(FAERIE_FIRE_ID) {
-        LivingRef::new(target).add_effect(host, &mod_api::ActiveEffect::new(key, ticks, 0, false, true, true));
+        LivingRef::new(target).add_effect(
+            host,
+            &mod_api::ActiveEffect::new(key, ticks, 0, false, true, true),
+        );
     }
     c::effect(host, target, "minecraft:glowing", ticks, 0, false, false);
-    FAERIE.with(target.id(), |until| *until = crate::classes::server_tick_count() + ticks.max(0) as u64);
+    FAERIE.with(target.id(), |until| {
+        *until = crate::classes::server_tick_count() + ticks.max(0) as u64
+    });
 }
 
 fn has_faerie_fire(host: &mut dyn ServerHost, target: EntityRef) -> bool {
-    host.effect_key(FAERIE_FIRE_ID)
-        .is_some_and(|k| LivingRef::new(target).effects(host).unwrap_or_default().iter().any(|e| e.id == k))
+    host.effect_key(FAERIE_FIRE_ID).is_some_and(|k| {
+        LivingRef::new(target)
+            .effects(host)
+            .unwrap_or_default()
+            .iter()
+            .any(|e| e.id == k)
+    })
 }
 
 // ---- Darkness ----
@@ -1541,19 +1929,50 @@ pub fn cast_darkness(host: &mut dyn ServerHost, caster: EntityRef, center: [f64;
     };
     let now = level.game_time(host).unwrap_or(0);
     if let Ok(mut zones) = ZONES.lock() {
-        zones.push(Zone { dimension, center, radius, ends_at: now + DARKNESS_DURATION, caster: Some(caster.id()) });
+        zones.push(Zone {
+            dimension,
+            center,
+            radius,
+            ends_at: now + DARKNESS_DURATION,
+            caster: Some(caster.id()),
+        });
     }
-    log::info!("[Drow] Darkness at {} {} {}", center[0].round(), center[1].round(), center[2].round());
+    log::info!(
+        "[Drow] Darkness at {} {} {}",
+        center[0].round(),
+        center[1].round(),
+        center[2].round()
+    );
 }
 
 /// `DrowDarkness.isInside`.
 pub fn in_darkness(dimension: &str, pos: [f64; 3]) -> bool {
-    ZONES.lock().is_ok_and(|z| z.iter().any(|zone| zone.dimension == dimension && c::dist_sq(zone.center, pos) <= zone.radius * zone.radius))
+    ZONES.lock().is_ok_and(|z| {
+        z.iter().any(|zone| {
+            zone.dimension == dimension && c::dist_sq(zone.center, pos) <= zone.radius * zone.radius
+        })
+    })
 }
 
-fn level_particles(host: &mut dyn ServerHost, level: LevelRef, id: &str, at: [f64; 3], count: i32, spread: [f64; 3], speed: f64) {
+fn level_particles(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    id: &str,
+    at: [f64; 3],
+    count: i32,
+    spread: [f64; 3],
+    speed: f64,
+) {
     if let Some(key) = c::particle(id) {
-        level.send_particles(host, &ParticleOptions::simple(key), None, at, spread, speed, count);
+        level.send_particles(
+            host,
+            &ParticleOptions::simple(key),
+            None,
+            at,
+            spread,
+            speed,
+            count,
+        );
     }
 }
 
@@ -1599,15 +2018,33 @@ fn darkness_pulse(host: &mut dyn ServerHost, level: LevelRef, zone: &Zone) {
     let caster = zone.caster.and_then(|id| host.entity(id));
     let ticks = (DARKNESS_PULSE + 15) as i32;
     for e in level.entities_in(host, min, max).unwrap_or_default() {
-        if host.living(e).is_none() || is_ally(e.id()) || !c::is_alive(host, e) || c::is_untouchable_player(host, e) {
+        if host.living(e).is_none()
+            || is_ally(e.id())
+            || !c::is_alive(host, e)
+            || c::is_untouchable_player(host, e)
+        {
             continue;
         }
-        let center = e.bounding_box(host).map_or_else(|| c::pos(host, e), |b| [(b[0][0] + b[1][0]) / 2.0, (b[0][1] + b[1][1]) / 2.0, (b[0][2] + b[1][2]) / 2.0]);
+        let center = e.bounding_box(host).map_or_else(
+            || c::pos(host, e),
+            |b| {
+                [
+                    (b[0][0] + b[1][0]) / 2.0,
+                    (b[0][1] + b[1][1]) / 2.0,
+                    (b[0][2] + b[1][2]) / 2.0,
+                ]
+            },
+        );
         if c::dist_sq(center, zone.center) > r * r {
             continue;
         }
         let creature = Creature::of(host, e);
-        conditions::of(creature, Condition::Blinded).source(host, caster).key(DARKNESS_KEY).ticks(ticks).silent().apply(host);
+        conditions::of(creature, Condition::Blinded)
+            .source(host, caster)
+            .key(DARKNESS_KEY)
+            .ticks(ticks)
+            .silent()
+            .apply(host);
         c::effect(host, e, "minecraft:darkness", ticks + 20, 0, false, false);
         c::effect(host, e, "minecraft:blindness", ticks, 0, false, false);
     }
@@ -1619,19 +2056,37 @@ fn darkness_edge(host: &mut dyn ServerHost, level: LevelRef, zone: &Zone) {
         let u = c::rand_f32() as f64 * 2.0 - 1.0;
         let theta = c::rand_f32() as f64 * std::f64::consts::TAU;
         let s = (1.0 - u * u).sqrt();
-        let at = [zone.center[0] + zone.radius * s * theta.cos(), zone.center[1] + zone.radius * u, zone.center[2] + zone.radius * s * theta.sin()];
+        let at = [
+            zone.center[0] + zone.radius * s * theta.cos(),
+            zone.center[1] + zone.radius * u,
+            zone.center[2] + zone.radius * s * theta.sin(),
+        ];
         level_particles(host, level, "minecraft:large_smoke", at, 1, [0.0; 3], 0.0);
     }
     let spread = zone.radius * 0.4;
-    level_particles(host, level, "minecraft:squid_ink", zone.center, 6, [spread; 3], 0.0);
+    level_particles(
+        host,
+        level,
+        "minecraft:squid_ink",
+        zone.center,
+        6,
+        [spread; 3],
+        0.0,
+    );
 }
 
 /// `Hooks::server_tick`: sleepers hurt since the last tick wake, and the Darkness zones pulse.
 pub fn server_tick(host: &mut dyn ServerHost) {
-    let woken: Vec<u32> = WAKE.lock().map(|mut w| std::mem::take(&mut *w)).unwrap_or_default();
+    let woken: Vec<u32> = WAKE
+        .lock()
+        .map(|mut w| std::mem::take(&mut *w))
+        .unwrap_or_default();
     for id in woken {
         if let Some(e) = host.entity(id) {
-            log::info!("[Drow] {} hurt while asleep", e.name(host).unwrap_or_default());
+            log::info!(
+                "[Drow] {} hurt while asleep",
+                e.name(host).unwrap_or_default()
+            );
             wake(host, e);
         }
     }
@@ -1642,26 +2097,79 @@ pub fn server_tick(host: &mut dyn ServerHost) {
 
 /// `MagicMissiles.fire`: `darts` glowing darts that curve onto `target` and always hit, dealt as one hit of magic
 /// damage (which ignores armour). Returns whether it hurt.
-pub fn magic_missiles(host: &mut dyn ServerHost, caster: EntityRef, target: EntityRef, darts: i32, dart_damage: f32) -> bool {
+pub fn magic_missiles(
+    host: &mut dyn ServerHost,
+    caster: EntityRef,
+    target: EntityRef,
+    darts: i32,
+    dart_damage: f32,
+) -> bool {
     let Some(level) = caster.level(host) else {
         return false;
     };
     let rot = caster.rotation(host).unwrap_or([0.0; 2]);
     let look = crate::entities::medusa::polar(rot[1], rot[0]);
-    let eye = caster.eye_position(host).unwrap_or_else(|| c::pos(host, caster));
-    let from = [eye[0] + look[0] * 0.6, eye[1] + look[1] * 0.6 - 0.2, eye[2] + look[2] * 0.6];
-    let to = target.bounding_box(host).map_or_else(|| c::pos(host, target), |b| [(b[0][0] + b[1][0]) / 2.0, (b[0][1] + b[1][1]) / 2.0, (b[0][2] + b[1][2]) / 2.0]);
+    let eye = caster
+        .eye_position(host)
+        .unwrap_or_else(|| c::pos(host, caster));
+    let from = [
+        eye[0] + look[0] * 0.6,
+        eye[1] + look[1] * 0.6 - 0.2,
+        eye[2] + look[2] * 0.6,
+    ];
+    let to = target.bounding_box(host).map_or_else(
+        || c::pos(host, target),
+        |b| {
+            [
+                (b[0][0] + b[1][0]) / 2.0,
+                (b[0][1] + b[1][1]) / 2.0,
+                (b[0][2] + b[1][2]) / 2.0,
+            ]
+        },
+    );
     for p in missile_path(from, to, darts) {
-        level_particles(host, level, "minecraft:enchanted_hit", p.0, 1, [0.0; 3], 0.0);
+        level_particles(
+            host,
+            level,
+            "minecraft:enchanted_hit",
+            p.0,
+            1,
+            [0.0; 3],
+            0.0,
+        );
         if p.1 {
             level_particles(host, level, "minecraft:end_rod", p.0, 1, [0.0; 3], 0.0);
         }
     }
-    let source = if c::as_player(host, caster).is_some() { mod_api::SoundSource::Players } else { mod_api::SoundSource::Hostile };
+    let source = if c::as_player(host, caster).is_some() {
+        mod_api::SoundSource::Players
+    } else {
+        mod_api::SoundSource::Hostile
+    };
     let (at_caster, at_target) = (c::pos(host, caster), c::pos(host, target));
-    level.play_sound(host, "minecraft:entity.evoker.cast_spell", at_caster, source, 0.8, 1.6);
-    level.play_sound(host, "minecraft:block.amethyst_block.hit", at_target, source, 1.0, 1.2);
-    target.hurt(host, "minecraft:indirect_magic", dart_damage * darts as f32, Some(caster), Some(caster)) == Some(true)
+    level.play_sound(
+        host,
+        "minecraft:entity.evoker.cast_spell",
+        at_caster,
+        source,
+        0.8,
+        1.6,
+    );
+    level.play_sound(
+        host,
+        "minecraft:block.amethyst_block.hit",
+        at_target,
+        source,
+        1.0,
+        1.2,
+    );
+    target.hurt(
+        host,
+        "minecraft:indirect_magic",
+        dart_damage * darts as f32,
+        Some(caster),
+        Some(caster),
+    ) == Some(true)
 }
 
 /// The particle points of `darts` darts from `from` to `to`, each bowed a different way; true on every third step
@@ -1672,9 +2180,19 @@ pub fn missile_path(from: [f64; 3], to: [f64; 3], darts: i32) -> Vec<([f64; 3], 
     // side = dir x up, up' = side x dir.
     let mut side = [-dir[2], 0.0, dir[0]];
     let sl = (side[0] * side[0] + side[2] * side[2]).sqrt();
-    side = if sl * sl < 1.0e-4 { [1.0, 0.0, 0.0] } else { [side[0] / sl, 0.0, side[2] / sl] };
-    let up = [side[1] * dir[2] - side[2] * dir[1], side[2] * dir[0] - side[0] * dir[2], side[0] * dir[1] - side[1] * dir[0]];
-    let ul = (up[0] * up[0] + up[1] * up[1] + up[2] * up[2]).sqrt().max(1.0e-9);
+    side = if sl * sl < 1.0e-4 {
+        [1.0, 0.0, 0.0]
+    } else {
+        [side[0] / sl, 0.0, side[2] / sl]
+    };
+    let up = [
+        side[1] * dir[2] - side[2] * dir[1],
+        side[2] * dir[0] - side[0] * dir[2],
+        side[0] * dir[1] - side[1] * dir[0],
+    ];
+    let ul = (up[0] * up[0] + up[1] * up[1] + up[2] * up[2])
+        .sqrt()
+        .max(1.0e-9);
     let up = [up[0] / ul, up[1] / ul, up[2] / ul];
     let bow = (len * 0.2).min(2.0);
     let scale = |v: [f64; 3], k: f64| [v[0] * k, v[1] * k, v[2] * k];
@@ -1683,7 +2201,10 @@ pub fn missile_path(from: [f64; 3], to: [f64; 3], darts: i32) -> Vec<([f64; 3], 
         scale(side, -bow),
         scale(up, bow),
         scale(up, -bow),
-        scale([side[0] + up[0], side[1] + up[1], side[2] + up[2]], bow * 0.7),
+        scale(
+            [side[0] + up[0], side[1] + up[1], side[2] + up[2]],
+            bow * 0.7,
+        ),
     ];
     let steps = 8.max((len * 3.0) as i32);
     let mut points = Vec::new();
@@ -1711,15 +2232,39 @@ pub fn register() {
     use crate::d20::saves::register_mob_save;
     use crate::d20::study::register_weakness;
     for kind in [WARRIOR, ELITE, PRIESTESS] {
-        register_mob_save(kind, POISON_SAVE, Ability::Con, POISON_DC, false, POISON_EFFECT);
+        register_mob_save(
+            kind,
+            POISON_SAVE,
+            Ability::Con,
+            POISON_DC,
+            false,
+            POISON_EFFECT,
+        );
     }
-    register_mob_save(PRIESTESS, DREAD_SAVE, Ability::Wis, DREAD_DC, false, DREAD_EFFECT);
-    register_mob_save(MATRON, POISON_SAVE, Ability::Con, MATRON_POISON_DC, false, POISON_EFFECT);
+    register_mob_save(
+        PRIESTESS,
+        DREAD_SAVE,
+        Ability::Wis,
+        DREAD_DC,
+        false,
+        DREAD_EFFECT,
+    );
+    register_mob_save(
+        MATRON,
+        POISON_SAVE,
+        Ability::Con,
+        MATRON_POISON_DC,
+        false,
+        POISON_EFFECT,
+    );
     matron::register_saves();
     for kind in [WARRIOR, MAGE, PRIESTESS, ELITE] {
         register_weakness(kind, Label::tr("study.dndclasses.weakness.drow_sunlight"));
     }
-    register_weakness(PRIESTESS, Label::tr("study.dndclasses.weakness.drow_priestess"));
+    register_weakness(
+        PRIESTESS,
+        Label::tr("study.dndclasses.weakness.drow_priestess"),
+    );
     register_weakness(MATRON, Label::tr("study.dndclasses.weakness.drow_matron"));
 }
 
@@ -1732,7 +2277,11 @@ mod tests {
         for id in KINDS {
             assert!(Kind::of(id).is_some());
         }
-        assert!(Kind::Warrior.has_crossbow() && Kind::Elite.has_crossbow() && !Kind::Mage.has_crossbow());
+        assert!(
+            Kind::Warrior.has_crossbow()
+                && Kind::Elite.has_crossbow()
+                && !Kind::Mage.has_crossbow()
+        );
         assert_eq!(Kind::Matron.poison_dc(), 14);
         assert_eq!(Kind::Priestess.poison_dc(), 13);
     }

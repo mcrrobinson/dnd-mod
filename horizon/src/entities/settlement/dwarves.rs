@@ -11,9 +11,9 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use mod_api::{
-    AttachmentCodec, AttachmentType, Compound, EntityPart, EntityRef, EquipmentSlot, GeneralEntityTickEvent,
-    GoalRegistrar, Hand, Holder, Identifier, ItemStack, LevelRandomHost, LivingIncomingDamageEvent, LivingRef,
-    PlayerRef, ServerHost, Tag, Text,
+    AttachmentCodec, AttachmentType, Compound, EntityPart, EntityRef, EquipmentSlot,
+    GeneralEntityTickEvent, GoalRegistrar, Hand, Holder, Identifier, ItemStack, LevelRandomHost,
+    LivingIncomingDamageEvent, LivingRef, PlayerRef, ServerHost, Tag, Text,
 };
 
 use super::anger::{self, Anger, AngerOutcome};
@@ -37,14 +37,32 @@ pub const FACTION: &str = crate::faction::model::ids::MOUNTAIN_DWARVES;
 pub const COIN_PILE: &str = "dndclasses:treasury_coin_pile";
 
 const FIRST_NAMES: &[&str] = &[
-    "Thorin", "Balin", "Dwalin", "Gimli", "Gloin", "Oin", "Bombur", "Bofur", "Bifur", "Dori", "Nori", "Ori", "Fili",
-    "Kili", "Dain", "Thror", "Thrain", "Fundin", "Groin", "Nain", "Borin", "Farin", "Floi", "Frar", "Loni", "Nali",
-    "Narvi", "Durin", "Telchar", "Hilda", "Brunhild", "Dagna", "Kathra", "Helga",
+    "Thorin", "Balin", "Dwalin", "Gimli", "Gloin", "Oin", "Bombur", "Bofur", "Bifur", "Dori",
+    "Nori", "Ori", "Fili", "Kili", "Dain", "Thror", "Thrain", "Fundin", "Groin", "Nain", "Borin",
+    "Farin", "Floi", "Frar", "Loni", "Nali", "Narvi", "Durin", "Telchar", "Hilda", "Brunhild",
+    "Dagna", "Kathra", "Helga",
 ];
 const SURNAMES: &[&str] = &[
-    "Ironfoot", "Stonebeard", "Goldhand", "Deepdelver", "Anvilborn", "Hammerfell", "Coppervein", "Blackforge",
-    "Granitebrow", "Firebeard", "Longbeard", "Stoneshield", "Runecarver", "Ambershard", "Oreheart", "Flintaxe",
-    "Bronzebelly", "Deepmantle", "Gemcutter", "Ironbraid",
+    "Ironfoot",
+    "Stonebeard",
+    "Goldhand",
+    "Deepdelver",
+    "Anvilborn",
+    "Hammerfell",
+    "Coppervein",
+    "Blackforge",
+    "Granitebrow",
+    "Firebeard",
+    "Longbeard",
+    "Stoneshield",
+    "Runecarver",
+    "Ambershard",
+    "Oreheart",
+    "Flintaxe",
+    "Bronzebelly",
+    "Deepmantle",
+    "Gemcutter",
+    "Ironbraid",
 ];
 
 /// `instanceof Monster` but creepers (and dormant mimics): the mobs a dwarf goes for on sight.
@@ -212,7 +230,10 @@ fn targets() -> GoalList {
         (1, spec::revenge(true)),
         // `shouldAngerAt` is checked in the tick.
         (2, spec::target_players(true)),
-        (2, spec::target_species(&["dndclasses:rust_monster"], 10, true, false)),
+        (
+            2,
+            spec::target_species(&["dndclasses:rust_monster"], 10, true, false),
+        ),
         (3, spec::target_species(MONSTERS, 5, true, false)),
     ]
 }
@@ -251,7 +272,11 @@ impl EntityPart for DwarfPart {
         goals.add_goal(1, MeleeGoal::new("DwarfMelee", 1.1, true));
     }
 
-    fn general_entity_tick(&self, host: &mut dyn ServerHost, event: &mut GeneralEntityTickEvent<'_>) {
+    fn general_entity_tick(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut GeneralEntityTickEvent<'_>,
+    ) {
         let me = event.entity;
         if !c::is_alive(host, me) {
             return;
@@ -311,7 +336,10 @@ pub fn helmet_for(roll: f32) -> Option<&'static str> {
 }
 
 fn is_king(host: &mut dyn ServerHost, me: EntityRef) -> bool {
-    me.tags(host).unwrap_or_default().iter().any(|t| t == KING_TAG)
+    me.tags(host)
+        .unwrap_or_default()
+        .iter()
+        .any(|t| t == KING_TAG)
 }
 
 fn on_join(host: &mut dyn ServerHost, me: EntityRef, _fresh: bool) {
@@ -379,7 +407,11 @@ fn save(host: &mut dyn ServerHost, me: EntityRef) {
 
 fn on_incoming(_level: &mut dyn LevelRandomHost, e: &mut LivingIncomingDamageEvent<'_>) {
     // Dwarves don't hurt each other (a stray swing in a crowd).
-    if e.entity > 0 && is_dwarf(e.entity as u32) && e.source.causing > 0 && is_dwarf(e.source.causing as u32) {
+    if e.entity > 0
+        && is_dwarf(e.entity as u32)
+        && e.source.causing > 0
+        && is_dwarf(e.source.causing as u32)
+    {
         e.cancelled = true;
     }
 }
@@ -400,7 +432,10 @@ pub fn should_anger_at(host: &mut dyn ServerHost, dwarf: EntityRef, player: Play
     if BRAINS.read(dwarf.id(), |d| d.anger.at(player.uuid())) {
         return true;
     }
-    let peaceful = dwarf.level(host).and_then(|l| l.difficulty(host)).is_some_and(|d| d == "peaceful");
+    let peaceful = dwarf
+        .level(host)
+        .and_then(|l| l.difficulty(host))
+        .is_some_and(|d| d == "peaceful");
     !peaceful && tiers::attacks_on_sight(tiers::tier_with_entity(host, player.uuid(), dwarf))
 }
 
@@ -408,7 +443,9 @@ pub fn should_anger_at(host: &mut dyn ServerHost, dwarf: EntityRef, player: Play
 /// TODO(horizon-api): the Java also counted a player who struck another dwarf in the last 10 s
 /// (`getAttacking` / `getLastAttackTime`); no read, so only the struck dwarf's neighbours are provoked.
 pub fn has_grudge_against(host: &mut dyn ServerHost, dwarf: EntityRef, player: PlayerRef) -> bool {
-    LivingRef::new(dwarf).last_attacker(host).is_some_and(|a| a.id() == player.entity().id())
+    LivingRef::new(dwarf)
+        .last_attacker(host)
+        .is_some_and(|a| a.id() == player.entity().id())
         || should_anger_at(host, dwarf, player)
 }
 
@@ -418,7 +455,13 @@ pub fn provoke(host: &mut dyn ServerHost, dwarf: EntityRef, player: PlayerRef) {
     let shout = !should_anger_at(host, dwarf, player);
     anger::provoke(host, dwarf, &mut a, player);
     if shout {
-        c::sound(host, dwarf, "minecraft:entity.vindicator.ambient", 1.0, pitch());
+        c::sound(
+            host,
+            dwarf,
+            "minecraft:entity.vindicator.ambient",
+            1.0,
+            pitch(),
+        );
     }
     BRAINS.with(dwarf.id(), |d| d.anger = a);
     save(host, dwarf);
@@ -426,7 +469,10 @@ pub fn provoke(host: &mut dyn ServerHost, dwarf: EntityRef, player: PlayerRef) {
 
 /// `SettlementGrudges.forgive` for a dwarf: drops its grudge against `player`. True if it held one.
 pub fn forgive(host: &mut dyn ServerHost, dwarf: EntityRef, player: PlayerRef) -> bool {
-    let targeting = host.mob(dwarf).and_then(|m| m.target(host)).is_some_and(|t| t.entity().id() == player.entity().id());
+    let targeting = host
+        .mob(dwarf)
+        .and_then(|m| m.target(host))
+        .is_some_and(|t| t.entity().id() == player.entity().id());
     if !should_anger_at(host, dwarf, player) && !targeting {
         return false;
     }
@@ -449,7 +495,10 @@ fn set_target(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityRef
 }
 
 fn target_of(host: &mut dyn ServerHost, me: EntityRef) -> Option<EntityRef> {
-    host.mob(me).and_then(|m| m.target(host)).map(|t| t.entity()).filter(|t| c::is_alive(host, *t))
+    host.mob(me)
+        .and_then(|m| m.target(host))
+        .map(|t| t.entity())
+        .filter(|t| c::is_alive(host, *t))
 }
 
 // ---- The tick (`mobTick`) ----
@@ -488,7 +537,9 @@ fn tick(host: &mut dyn ServerHost, me: EntityRef) {
 
     // `setTarget`: a player only with a grudge; dropped when the grudge is gone.
     let target = target_of(host, me);
-    let last = BRAINS.with(me.id(), |d| std::mem::replace(&mut d.last_target, target.map(|t| t.id())));
+    let last = BRAINS.with(me.id(), |d| {
+        std::mem::replace(&mut d.last_target, target.map(|t| t.id()))
+    });
     if let Some(t) = target
         && (last != Some(t.id()) || age % 20 == 0)
         && let Some(player) = c::as_player(host, t)
@@ -530,7 +581,11 @@ pub fn blow(item: &str) -> f32 {
 fn friend_tick(host: &mut dyn ServerHost, me: EntityRef) {
     let range = tiers::DWARF_ALLY_RANGE;
     let p = c::pos(host, me);
-    for player in me.level(host).and_then(|l| l.online_players(host)).unwrap_or_default() {
+    for player in me
+        .level(host)
+        .and_then(|l| l.online_players(host))
+        .unwrap_or_default()
+    {
         let pe = player.entity();
         if !c::is_alive(host, pe)
             || player.is_spectator(host).unwrap_or(false)
@@ -552,8 +607,10 @@ fn is_foe(host: &mut dyn ServerHost, me: EntityRef, e: EntityRef) -> bool {
         && e.id() != me.id()
         && c::as_player(host, e).is_none()
         && !is_dwarf(e.id())
-        && e.kind(host).is_none_or(|k| k.id(host) != "minecraft:creeper")
-        && c::dist_sq(c::pos(host, me), c::pos(host, e)) <= tiers::DWARF_ALLY_RANGE * tiers::DWARF_ALLY_RANGE
+        && e.kind(host)
+            .is_none_or(|k| k.id(host) != "minecraft:creeper")
+        && c::dist_sq(c::pos(host, me), c::pos(host, e))
+            <= tiers::DWARF_ALLY_RANGE * tiers::DWARF_ALLY_RANGE
 }
 
 fn foe_of(host: &mut dyn ServerHost, me: EntityRef, player: PlayerRef) -> Option<EntityRef> {
@@ -565,7 +622,9 @@ fn foe_of(host: &mut dyn ServerHost, me: EntityRef, player: PlayerRef) -> Option
     }
     let (min, max) = c::box_grown(host, me, tiers::DWARF_ALLY_RANGE);
     c::living_in(host, me, min, max).into_iter().find(|&m| {
-        host.mob(m).and_then(|mob| mob.target(host)).is_some_and(|t| t.entity().id() == player.entity().id())
+        host.mob(m)
+            .and_then(|mob| mob.target(host))
+            .is_some_and(|t| t.entity().id() == player.entity().id())
             && is_foe(host, me, m)
     })
 }
@@ -573,11 +632,19 @@ fn foe_of(host: &mut dyn ServerHost, me: EntityRef, player: PlayerRef) -> Option
 // ---- Interaction: barter (`interactMob`) ----
 
 /// Right-clicking a dwarf. The `wandering_trader` template's own trades never open: the click is always consumed.
-pub fn interact(host: &mut dyn ServerHost, me: EntityRef, player: PlayerRef, hand: Hand, stack: Option<&ItemStack>) {
+pub fn interact(
+    host: &mut dyn ServerHost,
+    me: EntityRef,
+    player: PlayerRef,
+    hand: Hand,
+    stack: Option<&ItemStack>,
+) {
     if hand != Hand::Main {
         return;
     }
-    let held = stack.map(|s| crate::items::stack::item_id(host, s)).unwrap_or_default();
+    let held = stack
+        .map(|s| crate::items::stack::item_id(host, s))
+        .unwrap_or_default();
     if stack.is_none() && BRAINS.read(me.id(), |d| d.king) {
         // TODO(merge): campaign — `HomeBonuses.kingAudience` for a dwarf player at the king.
         return;
@@ -598,7 +665,10 @@ pub fn interact(host: &mut dyn ServerHost, me: EntityRef, player: PlayerRef, han
     BRAINS.with(me.id(), |d| d.barter_cooldown = BARTER_COOLDOWN);
     if tiers::refuses_barter(tier, c::rand_int(2) == 0) {
         let name = me.name(host).unwrap_or_default();
-        let text = Text::translate("entity.dndclasses.mountain_dwarf.refuses", vec![Text::literal(name)]);
+        let text = Text::translate(
+            "entity.dndclasses.mountain_dwarf.refuses",
+            vec![Text::literal(name)],
+        );
         let _ = player.action_bar(host, crate::items::colored(text, "red"));
         c::sound(host, me, "minecraft:entity.villager.no", 1.0, pitch());
         return;
@@ -615,16 +685,33 @@ pub fn interact(host: &mut dyn ServerHost, me: EntityRef, player: PlayerRef, han
 
 fn is_kin(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
     let race = crate::systems::lifecycle::active_race_of(host, player);
-    crate::world::homes::HOMES.iter().any(|h| h.faction == FACTION && h.gives_kin_prices(race.id()))
+    crate::world::homes::HOMES
+        .iter()
+        .any(|h| h.faction == FACTION && h.gives_kin_prices(race.id()))
 }
 
-fn barter(host: &mut dyn ServerHost, me: EntityRef, player: PlayerRef, tier: crate::faction::model::ReputationTier) {
+fn barter(
+    host: &mut dyn ServerHost,
+    me: EntityRef,
+    player: PlayerRef,
+    tier: crate::faction::model::ReputationTier,
+) {
     let Some(level) = me.level(host) else {
         return;
     };
     let at = c::pos(host, me);
-    let table = if tiers::honored_barter(tier) { HONORED_BARTER_LOOT } else { BARTER_LOOT };
-    let roll = |host: &mut dyn ServerHost, table: &str| level.roll_loot(host, table, at, None, Some(me)).ok().flatten().unwrap_or_default();
+    let table = if tiers::honored_barter(tier) {
+        HONORED_BARTER_LOOT
+    } else {
+        BARTER_LOOT
+    };
+    let roll = |host: &mut dyn ServerHost, table: &str| {
+        level
+            .roll_loot(host, table, at, None, Some(me))
+            .ok()
+            .flatten()
+            .unwrap_or_default()
+    };
     // TODO(merge): campaign — `KinPrices.barter` rolls twice for kin and keeps the rarer result (by the table's
     // entry weights); one roll here.
     let mut loot = roll(host, table);
@@ -646,7 +733,15 @@ fn barter(host: &mut dyn ServerHost, me: EntityRef, player: PlayerRef, tier: cra
     }
     c::sound(host, me, "minecraft:entity.villager.yes", 1.0, pitch());
     let y = c::eye_y(host, me) + 0.3;
-    c::particles(host, me, "minecraft:happy_villager", [at[0], y, at[2]], 5, [0.3, 0.2, 0.3], 0.0);
+    c::particles(
+        host,
+        me,
+        "minecraft:happy_villager",
+        [at[0], y, at[2]],
+        5,
+        [0.3, 0.2, 0.3],
+        0.0,
+    );
 }
 
 // ---- The hoard (`SettlementGrudges.DwarfRules`) ----
@@ -666,8 +761,10 @@ pub enum Verdict {
 
 /// `DwarfRules.protects`: chests and barrels, and broken gold blocks and coin piles.
 pub fn protects(block: &str, offence: Offence) -> bool {
-    matches!(block, "minecraft:chest" | "minecraft:trapped_chest" | "minecraft:barrel")
-        || offence == Offence::Break && matches!(block, "minecraft:gold_block" | COIN_PILE)
+    matches!(
+        block,
+        "minecraft:chest" | "minecraft:trapped_chest" | "minecraft:barrel"
+    ) || offence == Offence::Break && matches!(block, "minecraft:gold_block" | COIN_PILE)
 }
 
 fn block_id(state: &str) -> &str {
@@ -675,7 +772,13 @@ fn block_id(state: &str) -> &str {
 }
 
 /// `SettlementGrudges.offence` for the dwarves: `player` opened or broke `block` at `pos`.
-pub fn offence(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 3], block: &str, offence: Offence) {
+pub fn offence(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    pos: [i32; 3],
+    block: &str,
+    offence: Offence,
+) {
     if c::is_untouchable_player(host, player.entity()) || !protects(block_id(block), offence) {
         return;
     }
@@ -699,19 +802,37 @@ fn witnesses(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 3]) -> Vec
     let Some(level) = player.entity().level(host) else {
         return Vec::new();
     };
-    let min = [pos[0] as f64 - range, pos[1] as f64 - range, pos[2] as f64 - range];
-    let max = [pos[0] as f64 + 1.0 + range, pos[1] as f64 + 1.0 + range, pos[2] as f64 + 1.0 + range];
+    let min = [
+        pos[0] as f64 - range,
+        pos[1] as f64 - range,
+        pos[2] as f64 - range,
+    ];
+    let max = [
+        pos[0] as f64 + 1.0 + range,
+        pos[1] as f64 + 1.0 + range,
+        pos[2] as f64 + 1.0 + range,
+    ];
     level
         .entities_in(host, min, max)
         .unwrap_or_default()
         .into_iter()
         .filter(|e| {
-            is_dwarf(e.id()) && c::is_alive(host, *e) && LivingRef::new(*e).has_line_of_sight(host, player.entity()).unwrap_or(false)
+            is_dwarf(e.id())
+                && c::is_alive(host, *e)
+                && LivingRef::new(*e)
+                    .has_line_of_sight(host, player.entity())
+                    .unwrap_or(false)
         })
         .collect()
 }
 
-fn witness_with(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 3], offence: Offence, barrel: bool) {
+fn witness_with(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    pos: [i32; 3],
+    offence: Offence,
+    barrel: bool,
+) {
     let seen = witnesses(host, player, pos);
     if seen.is_empty() {
         return;
@@ -722,12 +843,17 @@ fn witness_with(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 3], off
         return;
     }
     let verdict = judge(host, player, offence, barrel);
-    log::info!("[Grudges] {FACTION} {offence:?} at {pos:?} by {name}: {} witness(es), {verdict:?}", seen.len());
+    log::info!(
+        "[Grudges] {FACTION} {offence:?} at {pos:?} by {name}: {} witness(es), {verdict:?}",
+        seen.len()
+    );
     match verdict {
         Verdict::Trusted => {}
         Verdict::Warning => {
             for &dwarf in &seen {
-                if let (Some(mob), Some(eye)) = (host.mob(dwarf), player.entity().eye_position(host)) {
+                if let (Some(mob), Some(eye)) =
+                    (host.mob(dwarf), player.entity().eye_position(host))
+                {
                     mob.look_at(host, eye);
                 }
                 c::sound(host, dwarf, "minecraft:entity.vindicator.ambient", 1.0, 0.5);
@@ -739,7 +865,12 @@ fn witness_with(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 3], off
             for &dwarf in &seen {
                 provoke(host, dwarf, player);
             }
-            crate::faction::theft_witnessed(host, player.uuid(), seen[0], crate::classes::server_tick_count());
+            crate::faction::theft_witnessed(
+                host,
+                player.uuid(),
+                seen[0],
+                crate::classes::server_tick_count(),
+            );
         }
     }
 }
@@ -750,7 +881,11 @@ fn witness_with(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 3], off
 fn judge(host: &mut dyn ServerHost, player: PlayerRef, offence: Offence, barrel: bool) -> Verdict {
     if offence == Offence::Open
         && barrel
-        && tiers::trusted_with_barrels(crate::faction::effects::tier_with_id(host, player.uuid(), FACTION))
+        && tiers::trusted_with_barrels(crate::faction::effects::tier_with_id(
+            host,
+            player.uuid(),
+            FACTION,
+        ))
     {
         return Verdict::Trusted;
     }
@@ -775,14 +910,22 @@ pub fn daily_warning(player: u128, rules: &'static str, today: i64) -> Verdict {
 }
 
 /// `UseBlockCallback` for the hoard: a block opened (not a sneaking click with an item).
-pub fn on_use_block(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 3], sneaking_with_item: bool) {
+pub fn on_use_block(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    pos: [i32; 3],
+    sneaking_with_item: bool,
+) {
     if sneaking_with_item {
         return;
     }
     let Some(level) = player.entity().level(host) else {
         return;
     };
-    let block = level.block_state(host, pos).and_then(|s| host.block_state_string(s)).unwrap_or_default();
+    let block = level
+        .block_state(host, pos)
+        .and_then(|s| host.block_state_string(s))
+        .unwrap_or_default();
     offence(host, player, pos, &block, Offence::Open);
 }
 
@@ -814,7 +957,10 @@ mod tests {
         assert!(protects("minecraft:gold_block", Offence::Break));
         assert!(!protects("minecraft:gold_block", Offence::Open));
         assert!(!protects("minecraft:stone", Offence::Break));
-        assert_eq!(block_id("minecraft:barrel[facing=up,open=false]"), "minecraft:barrel");
+        assert_eq!(
+            block_id("minecraft:barrel[facing=up,open=false]"),
+            "minecraft:barrel"
+        );
     }
 
     #[test]

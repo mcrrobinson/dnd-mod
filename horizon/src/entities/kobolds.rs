@@ -18,9 +18,9 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use mod_api::{
-    AttachmentCodec, AttachmentType, Compound, EntityPart, EntityRef, GeneralEntityTickEvent, Goal, GoalContext,
-    GoalFlags, GoalRegistrar, Hand, Holder, LevelRandomHost, LivingIncomingDamageEvent, LivingRef, PlayerRef,
-    ServerHost, SpawnReason, Tag, Text,
+    AttachmentCodec, AttachmentType, Compound, EntityPart, EntityRef, GeneralEntityTickEvent, Goal,
+    GoalContext, GoalFlags, GoalRegistrar, Hand, Holder, LevelRandomHost,
+    LivingIncomingDamageEvent, LivingRef, PlayerRef, ServerHost, SpawnReason, Tag, Text,
 };
 
 use crate::core::{Ability, nbt};
@@ -248,9 +248,19 @@ fn targets() -> GoalList {
     ]
 }
 
-const KEEP: &[&str] = &["KoboldFlee", "KoboldMelee", "KoboldSling", "KoboldKeepDistance"];
+const KEEP: &[&str] = &[
+    "KoboldFlee",
+    "KoboldMelee",
+    "KoboldSling",
+    "KoboldKeepDistance",
+];
 
-const fn attributes_of(health: f64, armor: f64, speed: f64, damage: f64) -> [(&'static str, f64); 5] {
+const fn attributes_of(
+    health: f64,
+    armor: f64,
+    speed: f64,
+    damage: f64,
+) -> [(&'static str, f64); 5] {
     [
         ("minecraft:max_health", health),
         ("minecraft:armor", armor),
@@ -304,7 +314,9 @@ macro_rules! kobold_spec {
                 #[cfg(not(target_arch = "wasm32"))]
                 _r.entity_part($id, KoboldPart($kind));
             }),
-            renderer: Some(|e| crate::entities::geo::renderer::register(e, $id, std::sync::Arc::new($visual))),
+            renderer: Some(|e| {
+                crate::entities::geo::renderer::register(e, $id, std::sync::Arc::new($visual))
+            }),
             on_hit: Some(on_hit),
             on_incoming: Some(on_incoming),
             ..MobSpec::BASE
@@ -312,9 +324,30 @@ macro_rules! kobold_spec {
     };
 }
 
-kobold_spec!(KOBOLD_SPEC, KOBOLD, KOBOLD_ATTRIBUTES, 4, Kind::Kobold, KoboldVisual(Kind::Kobold));
-kobold_spec!(SLINGER_SPEC, SLINGER, SLINGER_ATTRIBUTES, 4, Kind::Slinger, KoboldVisual(Kind::Slinger));
-kobold_spec!(TRAPMAKER_SPEC, TRAPMAKER, TRAPMAKER_ATTRIBUTES, 4, Kind::Trapmaker, KoboldVisual(Kind::Trapmaker));
+kobold_spec!(
+    KOBOLD_SPEC,
+    KOBOLD,
+    KOBOLD_ATTRIBUTES,
+    4,
+    Kind::Kobold,
+    KoboldVisual(Kind::Kobold)
+);
+kobold_spec!(
+    SLINGER_SPEC,
+    SLINGER,
+    SLINGER_ATTRIBUTES,
+    4,
+    Kind::Slinger,
+    KoboldVisual(Kind::Slinger)
+);
+kobold_spec!(
+    TRAPMAKER_SPEC,
+    TRAPMAKER,
+    TRAPMAKER_ATTRIBUTES,
+    4,
+    Kind::Trapmaker,
+    KoboldVisual(Kind::Trapmaker)
+);
 kobold_spec!(
     DRAGONSHIELD_SPEC,
     DRAGONSHIELD,
@@ -342,12 +375,20 @@ pub fn is_kobold(id: u32) -> bool {
 }
 
 fn kind_of(id: u32) -> Option<Kind> {
-    if KOBOLDS.contains(id) { KOBOLDS.read(id, |k| *k) } else { None }
+    if KOBOLDS.contains(id) {
+        KOBOLDS.read(id, |k| *k)
+    } else {
+        None
+    }
 }
 
 /// Kobolds never hurt each other.
 fn on_incoming(_level: &mut dyn LevelRandomHost, e: &mut LivingIncomingDamageEvent<'_>) {
-    if e.entity > 0 && is_kobold(e.entity as u32) && e.source.causing > 0 && is_kobold(e.source.causing as u32) {
+    if e.entity > 0
+        && is_kobold(e.entity as u32)
+        && e.source.causing > 0
+        && is_kobold(e.source.causing as u32)
+    {
         e.cancelled = true;
     }
 }
@@ -408,7 +449,11 @@ struct KeepDistance {
 
 impl KeepDistance {
     fn range(&self, brave: bool) -> (f64, f64, f64) {
-        if self.slinger && brave { (BRAVE_MIN, SLING_RANGE, BACK_OFF + 4.0) } else { (KEEP_MIN, KEEP_MAX, 16.0) }
+        if self.slinger && brave {
+            (BRAVE_MIN, SLING_RANGE, BACK_OFF + 4.0)
+        } else {
+            (KEEP_MIN, KEEP_MAX, 16.0)
+        }
     }
 }
 
@@ -422,8 +467,11 @@ impl Goal for KeepDistance {
     fn can_use(&mut self, cx: &mut GoalContext<'_>) -> bool {
         let mob = cx.mob();
         let host = cx.host();
-        let alive = mob.target(host).is_some_and(|t| t.alive(host).unwrap_or(false));
-        let (wants_melee, scared) = BRAINS.read(mob.entity().id(), |b| (b.wants_melee, b.scared.is_some()));
+        let alive = mob
+            .target(host)
+            .is_some_and(|t| t.alive(host).unwrap_or(false));
+        let (wants_melee, scared) =
+            BRAINS.read(mob.entity().id(), |b| (b.wants_melee, b.scared.is_some()));
         alive && if self.slinger { !scared } else { !wants_melee }
     }
     fn start(&mut self, _cx: &mut GoalContext<'_>) {
@@ -490,18 +538,36 @@ impl EntityPart for KoboldPart {
     fn register_goals(&self, goals: &mut GoalRegistrar<'_>) {
         goals.add_goal(1, Flee { repath: 0 });
         if self.0 == Kind::Slinger {
-            goals.add_goal(2, KeepDistance { name: "KoboldSling", slinger: true, repath: 0 });
+            goals.add_goal(
+                2,
+                KeepDistance {
+                    name: "KoboldSling",
+                    slinger: true,
+                    repath: 0,
+                },
+            );
         } else {
             let mut jab = MeleeGoal::new("KoboldMelee", 1.2, true);
             jab.can_fight = |id| BRAINS.read(id, |b| b.wants_melee);
             goals.add_goal(2, jab);
         }
-        goals.add_goal(3, KeepDistance { name: "KoboldKeepDistance", slinger: false, repath: 0 });
+        goals.add_goal(
+            3,
+            KeepDistance {
+                name: "KoboldKeepDistance",
+                slinger: false,
+                repath: 0,
+            },
+        );
         // TODO(merge): items — the Trapmaker's `KoboldRearmGoal` (priority 4) needs the trap blocks'
         // `TrapTriggerBlockEntity` (spent/disarmed state, `rearm`).
     }
 
-    fn general_entity_tick(&self, host: &mut dyn ServerHost, event: &mut GeneralEntityTickEvent<'_>) {
+    fn general_entity_tick(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut GeneralEntityTickEvent<'_>,
+    ) {
         tick(host, event.entity, self.0);
     }
 }
@@ -513,7 +579,10 @@ fn age(host: &mut dyn ServerHost, e: EntityRef) -> i64 {
 }
 
 fn target_of(host: &mut dyn ServerHost, me: EntityRef) -> Option<EntityRef> {
-    host.mob(me).and_then(|m| m.target(host)).map(|t| t.entity()).filter(|t| c::is_alive(host, *t))
+    host.mob(me)
+        .and_then(|m| m.target(host))
+        .map(|t| t.entity())
+        .filter(|t| c::is_alive(host, *t))
 }
 
 fn low_health(host: &mut dyn ServerHost, me: EntityRef) -> bool {
@@ -590,9 +659,17 @@ fn tick(host: &mut dyn ServerHost, me: EntityRef, kind: Kind) {
 }
 
 fn load(host: &mut dyn ServerHost, me: EntityRef) {
-    let variant = VARIANT.get(host, Holder::Entity(me.id())).unwrap_or(0).rem_euclid(VARIANTS);
+    let variant = VARIANT
+        .get(host, Holder::Entity(me.id()))
+        .unwrap_or(0)
+        .rem_euclid(VARIANTS);
     for bit in 0..3 {
-        let _ = sync::set_flag(host, me, 1 << (VARIANT_SHIFT + bit), variant & (1 << bit) != 0);
+        let _ = sync::set_flag(
+            host,
+            me,
+            1 << (VARIANT_SHIFT + bit),
+            variant & (1 << bit) != 0,
+        );
     }
     // Java NBT `Home`/`HomeRange`: the world package's `home` attachment.
     let home = placed::home(host, me);
@@ -615,10 +692,15 @@ fn jab(host: &mut dyn ServerHost, me: EntityRef, victim: EntityRef) {
 fn on_struck_by(host: &mut dyn ServerHost, me: EntityRef, player: PlayerRef, age: i64) {
     let p = c::pos(host, me);
     let r = RALLY_RANGE + 1.0;
-    let pack: Vec<EntityRef> = c::living_in(host, me, [p[0] - r, p[1] - r, p[2] - r], [p[0] + r, p[1] + r, p[2] + r])
-        .into_iter()
-        .filter(|e| BRAINS.contains(e.id()))
-        .collect();
+    let pack: Vec<EntityRef> = c::living_in(
+        host,
+        me,
+        [p[0] - r, p[1] - r, p[2] - r],
+        [p[0] + r, p[1] + r, p[2] + r],
+    )
+    .into_iter()
+    .filter(|e| BRAINS.contains(e.id()))
+    .collect();
     for other in pack {
         let other_age = self::age(host, other);
         provoke(other.id(), player.uuid(), other_age);
@@ -633,7 +715,9 @@ fn on_struck_by(host: &mut dyn ServerHost, me: EntityRef, player: PlayerRef, age
                 player.name(host).unwrap_or_default()
             );
         }
-        BRAINS.with(me.id(), |b| b.scared = Some((player.entity().id(), age + SCARED_TICKS)));
+        BRAINS.with(me.id(), |b| {
+            b.scared = Some((player.entity().id(), age + SCARED_TICKS))
+        });
     }
 }
 
@@ -647,7 +731,10 @@ pub fn provoke(kobold: u32, player: u128, age: i64) {
 /// Java `Provokable.provokedBy`, for the faction package.
 pub fn provoked_by(host: &mut dyn ServerHost, kobold: EntityRef, player: u128) -> bool {
     let age = age(host, kobold);
-    BRAINS.read(kobold.id(), |b| b.grudge.is_some_and(|(u, until)| u == player && age < until))
+    BRAINS.read(kobold.id(), |b| {
+        b.grudge
+            .is_some_and(|(u, until)| u == player && age < until)
+    })
 }
 
 /// In place of the Java `setTarget` override: a new target it may not have is dropped at once,
@@ -668,7 +755,8 @@ fn check_target(host: &mut dyn ServerHost, me: EntityRef, age: i64) {
     let drop = if is_kobold(t.id()) {
         true
     } else if let Some(player) = c::as_player(host, t) {
-        (changed && !may_fight(host, me, player, false)) || (age % 20 == 0 && !may_fight(host, me, player, true))
+        (changed && !may_fight(host, me, player, false))
+            || (age % 20 == 0 && !may_fight(host, me, player, true))
     } else {
         false
     };
@@ -683,27 +771,46 @@ fn check_target(host: &mut dyn ServerHost, me: EntityRef, age: i64) {
 fn kobolds_near(host: &mut dyn ServerHost, me: EntityRef, range: f64) -> Vec<EntityRef> {
     let p = c::pos(host, me);
     let r = range + 1.0;
-    let found = c::living_in(host, me, [p[0] - r, p[1] - r, p[2] - r], [p[0] + r, p[1] + r, p[2] + r]);
+    let found = c::living_in(
+        host,
+        me,
+        [p[0] - r, p[1] - r, p[2] - r],
+        [p[0] + r, p[1] + r, p[2] + r],
+    );
     found
         .into_iter()
         .filter(|e| {
-            e.id() != me.id() && is_kobold(e.id()) && c::is_alive(host, *e) && c::dist_sq(c::pos(host, *e), p) <= range * range
+            e.id() != me.id()
+                && is_kobold(e.id())
+                && c::is_alive(host, *e)
+                && c::dist_sq(c::pos(host, *e), p) <= range * range
         })
         .collect()
 }
 
 /// Whether `kobold` is brave against `against` (a dragon-slayer needs a bigger pack) or anyone.
-pub fn is_brave(host: &mut dyn ServerHost, kobold: EntityRef, kind: Kind, against: Option<PlayerRef>) -> bool {
+pub fn is_brave(
+    host: &mut dyn ServerHost,
+    kobold: EntityRef,
+    kind: Kind,
+    against: Option<PlayerRef>,
+) -> bool {
     if kind == Kind::Dragonshield || leader_near(host, kobold) {
         return true;
     }
-    let needed = if against.is_some_and(|p| is_dreaded(host, p)) { DREAD_PACK } else { PACK };
+    let needed = if against.is_some_and(|p| is_dreaded(host, p)) {
+        DREAD_PACK
+    } else {
+        PACK
+    };
     kobolds_near(host, kobold, PACK_RANGE).len() >= needed || at_home(host, kobold)
 }
 
 /// A living Dragonshield within [`LEADER_RANGE`] blocks.
 pub fn leader_near(host: &mut dyn ServerHost, e: EntityRef) -> bool {
-    kobolds_near(host, e, LEADER_RANGE).iter().any(|k| kind_of(k.id()) == Some(Kind::Dragonshield))
+    kobolds_near(host, e, LEADER_RANGE)
+        .iter()
+        .any(|k| kind_of(k.id()) == Some(Kind::Dragonshield))
 }
 
 /// Java `KoboldCourage.atHome`: the warrens' and the lair's rules.
@@ -715,7 +822,10 @@ pub fn at_home(host: &mut dyn ServerHost, kobold: EntityRef) -> bool {
         return false;
     };
     let r = home.range.unwrap_or(16) as f64;
-    c::dist_sq(c::pos(host, kobold), [pos[0] as f64 + 0.5, pos[1] as f64, pos[2] as f64 + 0.5]) <= r * r
+    c::dist_sq(
+        c::pos(host, kobold),
+        [pos[0] as f64 + 0.5, pos[1] as f64, pos[2] as f64 + 0.5],
+    ) <= r * r
 }
 
 /// Pack Tactics: advantage when another living kobold is within [`PACK_TACTICS_RANGE`] blocks of
@@ -725,9 +835,12 @@ pub fn pack_tactics(host: &mut dyn ServerHost, attacker: EntityRef, target: Enti
         return false;
     }
     let (lo, hi) = c::box_grown(host, target, PACK_TACTICS_RANGE);
-    c::living_in(host, target, lo, hi)
-        .into_iter()
-        .any(|e| e.id() != attacker.id() && e.id() != target.id() && is_kobold(e.id()) && c::is_alive(host, e))
+    c::living_in(host, target, lo, hi).into_iter().any(|e| {
+        e.id() != attacker.id()
+            && e.id() != target.id()
+            && is_kobold(e.id())
+            && c::is_alive(host, e)
+    })
 }
 
 /// Sunlight Sensitivity: disadvantage in bright Overworld daylight. TODO(merge): d20 —
@@ -748,8 +861,15 @@ pub fn is_sunlit(host: &mut dyn ServerHost, e: EntityRef) -> bool {
         return false;
     }
     let p = c::pos(host, e);
-    let eyes = [p[0].floor() as i32, c::eye_y(host, e).floor() as i32, p[2].floor() as i32];
-    level.brightness(host, mod_api::LightLayer::Sky, eyes).unwrap_or(0) >= SUNLIGHT_LEVEL
+    let eyes = [
+        p[0].floor() as i32,
+        c::eye_y(host, e).floor() as i32,
+        p[2].floor() as i32,
+    ];
+    level
+        .brightness(host, mod_api::LightLayer::Sky, eyes)
+        .unwrap_or(0)
+        >= SUNLIGHT_LEVEL
 }
 
 /// `World.isDay` for a clear sky: the sun is up between ticks 23000 and 13000 of the day.
@@ -761,17 +881,25 @@ pub fn is_day(day_time: i64) -> bool {
 // ---- Hostility (`KoboldHostility`) ----
 
 pub fn is_lair_guard(host: &mut dyn ServerHost, kobold: EntityRef) -> bool {
-    kobold.tags(host).is_some_and(|t| t.iter().any(|t| t == LAIR_GUARD_TAG))
+    kobold
+        .tags(host)
+        .is_some_and(|t| t.iter().any(|t| t == LAIR_GUARD_TAG))
 }
 
 /// `player`'s standing as `kobold` sees it: a lair guard treats anyone below Exalted as Hostile.
 pub fn tier(host: &mut dyn ServerHost, kobold: EntityRef, player: PlayerRef) -> ReputationTier {
     let tier = crate::faction::effects::tier_with_id(host, player.uuid(), ids::KOBOLDS);
-    if tier != ReputationTier::Exalted && is_lair_guard(host, kobold) { ReputationTier::Hostile } else { tier }
+    if tier != ReputationTier::Exalted && is_lair_guard(host, kobold) {
+        ReputationTier::Hostile
+    } else {
+        tier
+    }
 }
 
 fn peaceful(host: &mut dyn ServerHost, e: EntityRef) -> bool {
-    e.level(host).and_then(|l| l.difficulty(host)).is_some_and(|d| d == "peaceful")
+    e.level(host)
+        .and_then(|l| l.difficulty(host))
+        .is_some_and(|d| d == "peaceful")
 }
 
 /// Whether `kobold` goes for `player` on sight.
@@ -787,7 +915,8 @@ pub fn attacks_on_sight(host: &mut dyn ServerHost, kobold: EntityRef, player: Pl
         ReputationTier::Hostile => true,
         ReputationTier::Unfriendly => {
             at_home(host, kobold)
-                || d <= crate::faction::effects::PARLEY_RANGE * crate::faction::effects::PARLEY_RANGE
+                || d <= crate::faction::effects::PARLEY_RANGE
+                    * crate::faction::effects::PARLEY_RANGE
         }
         _ => false,
     }
@@ -796,36 +925,59 @@ pub fn attacks_on_sight(host: &mut dyn ServerHost, kobold: EntityRef, player: Pl
 /// Whether `kobold` may fight `player` at all: provoked (a grudge, or the player struck it), or on
 /// sight. `engaged` skips the sight and parley ranges, for a kobold already fighting.
 /// The Java's "struck any kobold in the last 10 s" (`TierEffects.provoked`) is the pack grudge here.
-pub fn may_fight(host: &mut dyn ServerHost, kobold: EntityRef, player: PlayerRef, engaged: bool) -> bool {
+pub fn may_fight(
+    host: &mut dyn ServerHost,
+    kobold: EntityRef,
+    player: PlayerRef,
+    engaged: bool,
+) -> bool {
     if c::is_untouchable_player(host, player.entity()) || peaceful(host, kobold) {
         return false;
     }
-    let attacked = LivingRef::new(kobold).last_attacker(host).is_some_and(|a| a.id() == player.entity().id());
+    let attacked = LivingRef::new(kobold)
+        .last_attacker(host)
+        .is_some_and(|a| a.id() == player.entity().id());
     if attacked || provoked_by(host, kobold, player.uuid()) {
         return true;
     }
     if engaged {
-        return matches!(tier(host, kobold, player), ReputationTier::Hostile | ReputationTier::Unfriendly);
+        return matches!(
+            tier(host, kobold, player),
+            ReputationTier::Hostile | ReputationTier::Unfriendly
+        );
     }
     attacks_on_sight(host, kobold, player)
 }
 
 /// Honored and up: kobold traps don't go off under you (for the items package's trap blocks).
 pub fn spared_by_traps(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
-    crate::faction::effects::tier_with_id(host, player.uuid(), ids::KOBOLDS).at_least(ReputationTier::Honored)
+    crate::faction::effects::tier_with_id(host, player.uuid(), ids::KOBOLDS)
+        .at_least(ReputationTier::Honored)
 }
 
 /// Friendly and up: Trapmakers trade.
 pub fn trades(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
-    crate::faction::effects::tier_with_id(host, player.uuid(), ids::KOBOLDS).at_least(ReputationTier::Friendly)
+    crate::faction::effects::tier_with_id(host, player.uuid(), ids::KOBOLDS)
+        .at_least(ReputationTier::Friendly)
 }
 
 // ---- Flee ----
 
-fn tick_flee(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityRef>, low: bool, age: i64) {
-    let scared = BRAINS.read(me.id(), |b| b.scared).and_then(|(id, _)| host.entity(id)).filter(|e| c::is_alive(host, *e));
+fn tick_flee(
+    host: &mut dyn ServerHost,
+    me: EntityRef,
+    target: Option<EntityRef>,
+    low: bool,
+    age: i64,
+) {
+    let scared = BRAINS
+        .read(me.id(), |b| b.scared)
+        .and_then(|(id, _)| host.entity(id))
+        .filter(|e| c::is_alive(host, *e));
     let threat = scared.or_else(|| {
-        target.filter(|t| low && c::dist_sq(c::pos(host, me), c::pos(host, *t)) < SAFE_DISTANCE * SAFE_DISTANCE)
+        target.filter(|t| {
+            low && c::dist_sq(c::pos(host, me), c::pos(host, *t)) < SAFE_DISTANCE * SAFE_DISTANCE
+        })
     });
     let Some(threat) = threat else {
         if BRAINS.with(me.id(), |b| b.flee_to.take()).is_some() {
@@ -869,10 +1021,18 @@ fn tick_flee(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityRef>
 
 /// Killed a dread dragon in the last 3 in-game days.
 pub fn is_dreaded(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
-    let Some(at) = SLEW_AT.get(host, Holder::Player(player.uuid())).ok().flatten() else {
+    let Some(at) = SLEW_AT
+        .get(host, Holder::Player(player.uuid()))
+        .ok()
+        .flatten()
+    else {
         return false;
     };
-    let now = player.entity().level(host).and_then(|l| l.game_time(host)).unwrap_or(0);
+    let now = player
+        .entity()
+        .level(host)
+        .and_then(|l| l.game_time(host))
+        .unwrap_or(0);
     dreaded_at(now, at)
 }
 
@@ -884,9 +1044,16 @@ pub fn dreaded_at(now: i64, slew_at: i64) -> bool {
 /// `player` slew `dragon` (a [`DREAD`] kind): kobolds dread them for 3 days. The reputation loss
 /// itself comes from the faction file.
 pub fn mark_dragon_slayer(host: &mut dyn ServerHost, player: PlayerRef, dragon_kind: &str) {
-    let now = player.entity().level(host).and_then(|l| l.game_time(host)).unwrap_or(0);
+    let now = player
+        .entity()
+        .level(host)
+        .and_then(|l| l.game_time(host))
+        .unwrap_or(0);
     let _ = SLEW_AT.set(host, Holder::Player(player.uuid()), Some(now));
-    log::info!("[Kobold] {} slew {dragon_kind}: kobolds dread them for 3 days", player.name(host).unwrap_or_default());
+    log::info!(
+        "[Kobold] {} slew {dragon_kind}: kobolds dread them for 3 days",
+        player.name(host).unwrap_or_default()
+    );
 }
 
 /// Clears the dread (`/rep <player> dndclasses:kobolds reset`).
@@ -913,11 +1080,16 @@ pub fn on_any_death(host: &mut dyn ServerHost, kind: &str, killer: i32) {
 
 /// Kobolds that see a dragon-slayer chirp a warning, once per 30 s.
 fn warn_of_wyrm_killer(host: &mut dyn ServerHost, me: EntityRef, age: i64) {
-    if age - BRAINS.read(me.id(), |b| b.last_warn) < WARN_COOLDOWN && BRAINS.read(me.id(), |b| b.last_warn) != 0 {
+    if age - BRAINS.read(me.id(), |b| b.last_warn) < WARN_COOLDOWN
+        && BRAINS.read(me.id(), |b| b.last_warn) != 0
+    {
         return;
     }
     let p = c::pos(host, me);
-    let players = me.level(host).and_then(|l| l.online_players(host)).unwrap_or_default();
+    let players = me
+        .level(host)
+        .and_then(|l| l.online_players(host))
+        .unwrap_or_default();
     for player in players {
         let e = player.entity();
         if !c::is_alive(host, e) || player.is_spectator(host).unwrap_or(false) {
@@ -926,13 +1098,19 @@ fn warn_of_wyrm_killer(host: &mut dyn ServerHost, me: EntityRef, age: i64) {
         if c::dist_sq(c::pos(host, e), p) > 16.0 * 16.0 || !is_dreaded(host, player) {
             continue;
         }
-        if !LivingRef::new(me).has_line_of_sight(host, e).unwrap_or(false) {
+        if !LivingRef::new(me)
+            .has_line_of_sight(host, e)
+            .unwrap_or(false)
+        {
             continue;
         }
         BRAINS.with(me.id(), |b| b.last_warn = age.max(1));
         c::sound(host, me, "minecraft:entity.fox.screech", 1.0, 1.6);
         let name = Text::literal(me.name(host).unwrap_or_default());
-        let line = crate::items::colored(Text::translate("entity.dndclasses.kobold.wyrm_killer", vec![name]), "gold");
+        let line = crate::items::colored(
+            Text::translate("entity.dndclasses.kobold.wyrm_killer", vec![name]),
+            "gold",
+        );
         let _ = player.action_bar(host, line);
         log::info!(
             "[Kobold] {} spots the wyrm-killer {}",
@@ -959,7 +1137,13 @@ pub fn tribute_value(item: &str) -> i32 {
 
 /// `Hooks::mob_spawned`: a kobold the world spawned brings 2-4 more round it (50% Kobold, 35%
 /// Slinger, 15% Trapmaker), and a 10% chance of a Dragonshield leading them.
-pub fn mob_spawned(host: &mut dyn ServerHost, dimension: &str, kind: &str, pos: [f64; 3], natural: bool) {
+pub fn mob_spawned(
+    host: &mut dyn ServerHost,
+    dimension: &str,
+    kind: &str,
+    pos: [f64; 3],
+    natural: bool,
+) {
     if !natural || Kind::of(kind).is_none() {
         return;
     }
@@ -982,12 +1166,31 @@ pub fn mob_spawned(host: &mut dyn ServerHost, dimension: &str, kind: &str, pos: 
     if c::rand_f32() < LEADER_CHANCE && spawn_near(host, level, pos, DRAGONSHIELD) {
         spawned += 1;
     }
-    log::debug!("[Kobold] a pack of {} at {:.0} {:.0} {:.0}", spawned + 1, pos[0], pos[1], pos[2]);
+    log::debug!(
+        "[Kobold] a pack of {} at {:.0} {:.0} {:.0}",
+        spawned + 1,
+        pos[0],
+        pos[1],
+        pos[2]
+    );
 }
 
-fn spawn_near(host: &mut dyn ServerHost, level: mod_api::LevelRef, first: [f64; 3], kind: &str) -> bool {
-    let (w, h) = if kind == DRAGONSHIELD { (0.6, 1.1) } else { (0.5, 0.95) };
-    let base = [first[0].floor() as i32, first[1].floor() as i32, first[2].floor() as i32];
+fn spawn_near(
+    host: &mut dyn ServerHost,
+    level: mod_api::LevelRef,
+    first: [f64; 3],
+    kind: &str,
+) -> bool {
+    let (w, h) = if kind == DRAGONSHIELD {
+        (0.6, 1.1)
+    } else {
+        (0.5, 0.95)
+    };
+    let base = [
+        first[0].floor() as i32,
+        first[1].floor() as i32,
+        first[2].floor() as i32,
+    ];
     for _ in 0..4 {
         let x = base[0] + c::rand_int(7) - 3;
         let z = base[2] + c::rand_int(7) - 3;
@@ -995,11 +1198,29 @@ fn spawn_near(host: &mut dyn ServerHost, level: mod_api::LevelRef, first: [f64; 
         for dy in 0..=2 {
             for y in [base[1] + dy, base[1] - dy] {
                 let at = [x as f64 + 0.5, y as f64, z as f64 + 0.5];
-                let body = [at[0] - w / 2.0, at[1], at[2] - w / 2.0, at[0] + w / 2.0, at[1] + h, at[2] + w / 2.0];
-                let floor = [x as f64 + 0.25, y as f64 - 0.5, z as f64 + 0.25, x as f64 + 0.75, y as f64 - 0.01, z as f64 + 0.75];
-                if !level.has_collisions(host, body).unwrap_or(true) && level.has_collisions(host, floor).unwrap_or(false) {
+                let body = [
+                    at[0] - w / 2.0,
+                    at[1],
+                    at[2] - w / 2.0,
+                    at[0] + w / 2.0,
+                    at[1] + h,
+                    at[2] + w / 2.0,
+                ];
+                let floor = [
+                    x as f64 + 0.25,
+                    y as f64 - 0.5,
+                    z as f64 + 0.25,
+                    x as f64 + 0.75,
+                    y as f64 - 0.01,
+                    z as f64 + 0.75,
+                ];
+                if !level.has_collisions(host, body).unwrap_or(true)
+                    && level.has_collisions(host, floor).unwrap_or(false)
+                {
                     // `SpawnReason.EVENT`, so it doesn't bring a pack of its own.
-                    return level.spawn_mob(host, kind, at, SpawnReason::Event).is_some();
+                    return level
+                        .spawn_mob(host, kind, at, SpawnReason::Event)
+                        .is_some();
                 }
             }
         }
@@ -1025,7 +1246,10 @@ fn tick_slinger(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityR
             _ => None,
         }
     });
-    if let Some(t) = volley.and_then(|id| host.entity(id)).filter(|t| c::is_alive(host, *t)) {
+    if let Some(t) = volley
+        .and_then(|id| host.entity(id))
+        .filter(|t| c::is_alive(host, *t))
+    {
         sling(host, me, t);
     }
     let Some(t) = target else {
@@ -1035,7 +1259,9 @@ fn tick_slinger(host: &mut dyn ServerHost, me: EntityRef, target: Option<EntityR
         return;
     }
     let d = c::dist_sq(c::pos(host, me), c::pos(host, t)).sqrt();
-    let sees = LivingRef::new(me).has_line_of_sight(host, t).unwrap_or(false);
+    let sees = LivingRef::new(me)
+        .has_line_of_sight(host, t)
+        .unwrap_or(false);
     let (brave, stab_ready) = BRAINS.read(me.id(), |b| (b.wants_melee, b.stab_cooldown <= 0));
     // Cornered and brave, it stabs with its dagger.
     if stab_ready && brave && d < 2.0 {
@@ -1055,9 +1281,15 @@ fn call_volley(host: &mut dyn ServerHost, caller: EntityRef, target: EntityRef, 
         .into_iter()
         .filter(|o| kind_of(o.id()) == Some(Kind::Slinger) && BRAINS.contains(o.id()))
         .filter(|o| {
-            BRAINS.read(o.id(), |b| b.sling_cooldown <= VOLLEY_READY_WINDOW && b.volley.is_none() && b.scared.is_none())
+            BRAINS.read(o.id(), |b| {
+                b.sling_cooldown <= VOLLEY_READY_WINDOW && b.volley.is_none() && b.scared.is_none()
+            })
         })
-        .filter(|o| LivingRef::new(*o).has_line_of_sight(host, target).unwrap_or(false))
+        .filter(|o| {
+            LivingRef::new(*o)
+                .has_line_of_sight(host, target)
+                .unwrap_or(false)
+        })
         .collect();
     if !joining.is_empty() {
         c::sound(host, caller, "minecraft:entity.fox.screech", 1.2, 1.8);
@@ -1066,7 +1298,9 @@ fn call_volley(host: &mut dyn ServerHost, caller: EntityRef, target: EntityRef, 
     for other in &joining {
         let other_age = self::age(host, *other);
         let delay = c::rand_int(VOLLEY_MAX_DELAY + 1) as i64;
-        BRAINS.with(other.id(), |b| b.volley = Some((other_age + delay, target.id())));
+        BRAINS.with(other.id(), |b| {
+            b.volley = Some((other_age + delay, target.id()))
+        });
     }
     if !joining.is_empty() {
         let what = format!("volley ({} slingers)", joining.len() + 1);
@@ -1083,7 +1317,9 @@ fn call_volley(host: &mut dyn ServerHost, caller: EntityRef, target: EntityRef, 
 /// `ThrownEntity.setVelocity(x, y, z, speed, divergence)`: along the direction with a gaussian
 /// wobble of 0.0075 × divergence, times speed.
 pub fn throw_velocity(dir: [f64; 3], speed: f64, divergence: f64, gauss: [f64; 3]) -> [f64; 3] {
-    let len = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).sqrt().max(1.0e-9);
+    let len = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2])
+        .sqrt()
+        .max(1.0e-9);
     let mut v = [0.0; 3];
     for i in 0..3 {
         v[i] = (dir[i] / len + gauss[i] * 0.0075 * divergence) * speed;
@@ -1100,7 +1336,8 @@ fn gaussian() -> f64 {
 
 /// Slings one stone at `target` and restarts the cooldown.
 pub fn sling(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef) {
-    let cooldown = SLING_COOLDOWN - SLING_COOLDOWN_JITTER + c::rand_int(SLING_COOLDOWN_JITTER * 2 + 1);
+    let cooldown =
+        SLING_COOLDOWN - SLING_COOLDOWN_JITTER + c::rand_int(SLING_COOLDOWN_JITTER * 2 + 1);
     BRAINS.with(me.id(), |b| b.sling_cooldown = cooldown);
     let Some(level) = me.level(host) else {
         return;
@@ -1115,10 +1352,22 @@ pub fn sling(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef) {
     let dy = c::body_y(host, target, 0.5) - start[1];
     let flat = (dx * dx + dz * dz).sqrt();
     let wide = is_sunlit(host, me) && c::rand_f32() < SUN_MISS_CHANCE;
-    let spread = if wide { SLING_SPREAD * 4.0 } else { SLING_SPREAD };
-    let v = throw_velocity([dx, dy + flat * 0.13, dz], SLING_SPEED, spread, [gaussian(), gaussian(), gaussian()]);
+    let spread = if wide {
+        SLING_SPREAD * 4.0
+    } else {
+        SLING_SPREAD
+    };
+    let v = throw_velocity(
+        [dx, dy + flat * 0.13, dz],
+        SLING_SPEED,
+        spread,
+        [gaussian(), gaussian(), gaussian()],
+    );
     let mut nbt = Compound::new();
-    nbt.insert("Motion".into(), Tag::List(v.iter().map(|m| Tag::Double(m.to_bits())).collect()));
+    nbt.insert(
+        "Motion".into(),
+        Tag::List(v.iter().map(|m| Tag::Double(m.to_bits())).collect()),
+    );
     if let Some(id) = host.summon(&dimension, SLING_STONE, start, nbt) {
         let _ = crate::items::weapons::SLING_DAMAGE.set(host, Holder::Entity(id), SLING_DAMAGE);
         if let Some(stone) = host.entity(id).and_then(|e| host.projectile(e)) {
@@ -1126,8 +1375,19 @@ pub fn sling(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef) {
         }
     }
     let _ = sync::trigger(host, me, "sling");
-    c::sound(host, me, "minecraft:entity.snowball.throw", 0.8, 0.6 + c::rand_f32() * 0.2);
-    c::log_action(host, me, if wide { "sling (wide)" } else { "sling" }, Some(target));
+    c::sound(
+        host,
+        me,
+        "minecraft:entity.snowball.throw",
+        0.8,
+        0.6 + c::rand_f32() * 0.2,
+    );
+    c::log_action(
+        host,
+        me,
+        if wide { "sling (wide)" } else { "sling" },
+        Some(target),
+    );
     log::info!(
         "[Kobold] {} slings at {} (t={}{})",
         me.name(host).unwrap_or_default(),
@@ -1140,7 +1400,10 @@ pub fn sling(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef) {
 
 /// `Hooks::projectile_impact`: a sling stone (any sling's: this package owns
 /// `SlingStoneEntity`) and a Dragonshield's shield. Returns true to cancel the impact.
-pub fn projectile_impact(host: &mut dyn ServerHost, event: &mod_api::ProjectileImpactEvent<'_>) -> bool {
+pub fn projectile_impact(
+    host: &mut dyn ServerHost,
+    event: &mod_api::ProjectileImpactEvent<'_>,
+) -> bool {
     if let Some(hit) = event.entity
         && kind_of(hit) == Some(Kind::Dragonshield)
         && shield_blocks(host, event.projectile, hit)
@@ -1158,13 +1421,27 @@ pub fn projectile_impact(host: &mut dyn ServerHost, event: &mod_api::ProjectileI
         if is_kobold(event.owner) && is_kobold(hit) {
             return true;
         }
-        let damage = crate::items::weapons::SLING_DAMAGE.get(host, Holder::Entity(stone.id())).unwrap_or(4.0);
-        let owner = if event.owner != 0 { host.entity(event.owner) } else { None };
+        let damage = crate::items::weapons::SLING_DAMAGE
+            .get(host, Holder::Entity(stone.id()))
+            .unwrap_or(4.0);
+        let owner = if event.owner != 0 {
+            host.entity(event.owner)
+        } else {
+            None
+        };
         if let Some(victim) = host.entity(hit) {
             victim.hurt(host, "minecraft:thrown", damage, Some(stone), owner);
         }
     }
-    c::particles(host, stone, "minecraft:smoke", event.at, 8, [0.1, 0.1, 0.1], 0.05);
+    c::particles(
+        host,
+        stone,
+        "minecraft:smoke",
+        event.at,
+        8,
+        [0.1, 0.1, 0.1],
+        0.05,
+    );
     stone.discard(host);
     true
 }
@@ -1182,9 +1459,19 @@ fn shield_blocks(host: &mut dyn ServerHost, projectile: u32, shield: u32) -> boo
     }
     c::sound(host, me, "minecraft:item.shield.block", 1.0, 1.0);
     if let Some(proj) = host.projectile(p) {
-        proj.deflect(host, mod_api::Deflection::Reverse, Some(me), None, false, [0.2, 0.2, 0.2]);
+        proj.deflect(
+            host,
+            mod_api::Deflection::Reverse,
+            Some(me),
+            None,
+            false,
+            [0.2, 0.2, 0.2],
+        );
     }
-    log::info!("[Kobold] {} blocks a projectile with its shield", me.name(host).unwrap_or_default());
+    log::info!(
+        "[Kobold] {} blocks a projectile with its shield",
+        me.name(host).unwrap_or_default()
+    );
     true
 }
 
@@ -1217,7 +1504,11 @@ fn tick_trapmaker(host: &mut dyn ServerHost, me: EntityRef, target: Option<Entit
     if age < BRAINS.read(me.id(), |b| b.next_snare_at) {
         return;
     }
-    let next = if place_near(host, me, t) { SNARE_INTERVAL } else { 20 };
+    let next = if place_near(host, me, t) {
+        SNARE_INTERVAL
+    } else {
+        20
+    };
     BRAINS.with(me.id(), |b| b.next_snare_at = age + next);
 }
 
@@ -1232,7 +1523,9 @@ fn is_snare(host: &mut dyn ServerHost, level: mod_api::LevelRef, pos: [i32; 3]) 
 /// back towards the trapmaker.
 pub fn snare_distances(first: i32) -> Vec<i32> {
     let span = SNARE_MAX_DISTANCE - SNARE_MIN_DISTANCE + 1;
-    (0..span).map(|i| SNARE_MIN_DISTANCE + (first - SNARE_MIN_DISTANCE + i).rem_euclid(span)).collect()
+    (0..span)
+        .map(|i| SNARE_MIN_DISTANCE + (first - SNARE_MIN_DISTANCE + i).rem_euclid(span))
+        .collect()
 }
 
 /// `trapmaker` hides a snare in `target`'s path; false if there's nowhere to put one.
@@ -1276,7 +1569,9 @@ fn place_near(host: &mut dyn ServerHost, me: EntityRef, target: EntityRef) -> bo
 
 /// Air or still water above a full solid floor: Some(waterlogged).
 fn can_set_at(host: &mut dyn ServerHost, level: mod_api::LevelRef, pos: [i32; 3]) -> Option<bool> {
-    let state = level.block_state(host, pos).and_then(|s| host.block_state_string(s))?;
+    let state = level
+        .block_state(host, pos)
+        .and_then(|s| host.block_state_string(s))?;
     let water = state == "minecraft:water[level=0]";
     let air = matches!(state.as_str(), "minecraft:air" | "minecraft:cave_air");
     if !air && !water {
@@ -1291,15 +1586,27 @@ fn can_set_at(host: &mut dyn ServerHost, level: mod_api::LevelRef, pos: [i32; 3]
         pos[1] as f64 - 0.05,
         pos[2] as f64 + 0.95,
     ];
-    level.has_collisions(host, below).unwrap_or(false).then_some(water)
+    level
+        .has_collisions(host, below)
+        .unwrap_or(false)
+        .then_some(water)
 }
 
 /// Sets a kobold's snare at `pos` (also for the world's warrens and commands).
-pub fn place(host: &mut dyn ServerHost, level: mod_api::LevelRef, pos: [i32; 3], kobold: EntityRef, water: bool) {
+pub fn place(
+    host: &mut dyn ServerHost,
+    level: mod_api::LevelRef,
+    pos: [i32; 3],
+    kobold: EntityRef,
+    water: bool,
+) {
     let Some(state) = host.block_state_id(&format!("{SNARE_BLOCK}[waterlogged={water}]")) else {
         return;
     };
-    if !level.set_block(host, pos, state, crate::blocks::notify_all()).unwrap_or(false) {
+    if !level
+        .set_block(host, pos, state, crate::blocks::notify_all())
+        .unwrap_or(false)
+    {
         return;
     }
     // TODO(merge): items — `KoboldSnareBlockEntity.setKoboldOwner(uuid, expiresAt)`: the snare block
@@ -1307,13 +1614,41 @@ pub fn place(host: &mut dyn ServerHost, level: mod_api::LevelRef, pos: [i32; 3],
     // `server_tick` when it expires.
     let now = c::game_time(host, kobold);
     if let Some(dimension) = level.dimension().id(host) {
-        snares(|s| s.insert((dimension, pos), Snare { expires_at: now + SNARE_LIFETIME }));
+        snares(|s| {
+            s.insert(
+                (dimension, pos),
+                Snare {
+                    expires_at: now + SNARE_LIFETIME,
+                },
+            )
+        });
     }
     let at = [pos[0] as f64 + 0.5, pos[1] as f64, pos[2] as f64 + 0.5];
-    level.play_sound(host, "minecraft:block.azalea_leaves.place", at, mod_api::SoundSource::Hostile, 0.6, 1.2);
-    let target = host.mob(kobold).and_then(|m| m.target(host)).map(|t| t.entity());
-    c::log_action(host, kobold, &format!("snare at {} {} {}", pos[0], pos[1], pos[2]), target);
-    log::info!("[Kobold] {} sets a snare at {} {} {}", kobold.name(host).unwrap_or_default(), pos[0], pos[1], pos[2]);
+    level.play_sound(
+        host,
+        "minecraft:block.azalea_leaves.place",
+        at,
+        mod_api::SoundSource::Hostile,
+        0.6,
+        1.2,
+    );
+    let target = host
+        .mob(kobold)
+        .and_then(|m| m.target(host))
+        .map(|t| t.entity());
+    c::log_action(
+        host,
+        kobold,
+        &format!("snare at {} {} {}", pos[0], pos[1], pos[2]),
+        target,
+    );
+    log::info!(
+        "[Kobold] {} sets a snare at {} {} {}",
+        kobold.name(host).unwrap_or_default(),
+        pos[0],
+        pos[1],
+        pos[2]
+    );
 }
 
 /// Whether the kobold snare at `pos` spares `victim`: kobolds, and players Honored with the tribes.
@@ -1326,18 +1661,44 @@ pub fn snare_spares(host: &mut dyn ServerHost, victim: EntityRef) -> bool {
 
 /// `victim` stepped into the kobold snare at `pos` (for the items package's snare block,
 /// `KoboldSnareBlock.onEntityCollision`): trap damage and a DEX save, or Restrained.
-pub fn spring(host: &mut dyn ServerHost, level: mod_api::LevelRef, pos: [i32; 3], victim: EntityRef) {
+pub fn spring(
+    host: &mut dyn ServerHost,
+    level: mod_api::LevelRef,
+    pos: [i32; 3],
+    victim: EntityRef,
+) {
     if !is_snare(host, level, pos) || snare_spares(host, victim) {
         return;
     }
     clear_snare(host, level, pos);
-    let at = [pos[0] as f64 + 0.5, pos[1] as f64 + 0.1, pos[2] as f64 + 0.5];
-    level.play_sound(host, "minecraft:block.tripwire.click_on", at, mod_api::SoundSource::Blocks, 1.0, 0.8);
-    log::info!("[Kobold] {} steps in the snare at {} {} {}", victim.name(host).unwrap_or_default(), pos[0], pos[1], pos[2]);
+    let at = [
+        pos[0] as f64 + 0.5,
+        pos[1] as f64 + 0.1,
+        pos[2] as f64 + 0.5,
+    ];
+    level.play_sound(
+        host,
+        "minecraft:block.tripwire.click_on",
+        at,
+        mod_api::SoundSource::Blocks,
+        1.0,
+        0.8,
+    );
+    log::info!(
+        "[Kobold] {} steps in the snare at {} {} {}",
+        victim.name(host).unwrap_or_default(),
+        pos[0],
+        pos[1],
+        pos[2]
+    );
     victim.hurt(host, "dndclasses:trap", SNARE_DAMAGE, None, None);
     let save = d20::roll_save(host, victim, Ability::Dex, SNARE_DC, SNARE_SAVE);
     if let Some(player) = c::as_player(host, victim) {
-        let key = if save.succeeded { "save.dndclasses.kobold_snare.success" } else { "save.dndclasses.kobold_snare.failure" };
+        let key = if save.succeeded {
+            "save.dndclasses.kobold_snare.success"
+        } else {
+            "save.dndclasses.kobold_snare.failure"
+        };
         let _ = player.action_bar(host, Text::translate(key, vec![]));
     }
     if !save.succeeded && c::is_alive(host, victim) {
@@ -1359,7 +1720,11 @@ fn clear_snare(host: &mut dyn ServerHost, level: mod_api::LevelRef, pos: [i32; 3
         .block_state(host, pos)
         .and_then(|s| host.block_state_string(s))
         .is_some_and(|s| s.contains("waterlogged=true"));
-    let to = if water { "minecraft:water" } else { "minecraft:air" };
+    let to = if water {
+        "minecraft:water"
+    } else {
+        "minecraft:air"
+    };
     if let Some(state) = host.block_state_id(to) {
         let _ = level.set_block(host, pos, state, crate::blocks::notify_all());
     }
@@ -1384,7 +1749,10 @@ pub fn server_tick(host: &mut dyn ServerHost) {
         if now % 20 != 0 {
             continue;
         }
-        let expired = snares(|s| s.get(&(dimension.clone(), pos)).is_some_and(|sn| now >= sn.expires_at));
+        let expired = snares(|s| {
+            s.get(&(dimension.clone(), pos))
+                .is_some_and(|sn| now >= sn.expires_at)
+        });
         if expired && level.is_loaded(host, pos) {
             if is_snare(host, level, pos) {
                 clear_snare(host, level, pos);
@@ -1414,7 +1782,11 @@ impl GeoVisual for KoboldVisual {
         SKINS[((view.flags >> VARIANT_SHIFT) & 7) as usize % SKINS.len()]
     }
     fn scale(&self) -> f32 {
-        if self.0 == Kind::Dragonshield { 1.15 } else { 1.0 }
+        if self.0 == Kind::Dragonshield {
+            1.15
+        } else {
+            1.0
+        }
     }
     fn turns_head(&self) -> bool {
         true
@@ -1430,7 +1802,12 @@ impl GeoVisual for KoboldVisual {
     }
     /// Only the gear it carries: a Kobold's spear, a Slinger's sling, a Trapmaker's hook-knife, a
     /// Dragonshield's spear, shield and crest.
-    fn adjust(&self, asset: &crate::entities::geo::GeoAsset, _view: &AnimView<'_>, pose: &mut [crate::entities::geo::controller::BonePose]) {
+    fn adjust(
+        &self,
+        asset: &crate::entities::geo::GeoAsset,
+        _view: &AnimView<'_>,
+        pose: &mut [crate::entities::geo::controller::BonePose],
+    ) {
         let k = self.0;
         let hidden = [
             ("spear", matches!(k, Kind::Slinger | Kind::Trapmaker)),

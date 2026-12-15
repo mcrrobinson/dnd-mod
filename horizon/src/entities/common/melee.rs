@@ -35,7 +35,15 @@ pub struct MeleeGoal {
 
 impl MeleeGoal {
     pub const fn new(name: &'static str, speed: f64, follow_unseen: bool) -> Self {
-        Self { name, speed, follow_unseen, reach: vanilla_reach, interval: 20, can_fight: |_| true, repath: 0 }
+        Self {
+            name,
+            speed,
+            follow_unseen,
+            reach: vanilla_reach,
+            interval: 20,
+            can_fight: |_| true,
+            repath: 0,
+        }
     }
 }
 
@@ -62,7 +70,10 @@ impl Goal for MeleeGoal {
     fn can_use(&mut self, cx: &mut GoalContext<'_>) -> bool {
         let mob = cx.mob();
         let host = cx.host();
-        (self.can_fight)(mob.entity().id()) && mob.target(host).is_some_and(|t| t.alive(host).unwrap_or(false))
+        (self.can_fight)(mob.entity().id())
+            && mob
+                .target(host)
+                .is_some_and(|t| t.alive(host).unwrap_or(false))
     }
     fn can_continue(&mut self, cx: &mut GoalContext<'_>) -> bool {
         self.can_use(cx)

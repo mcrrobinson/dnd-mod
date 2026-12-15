@@ -2,8 +2,9 @@
 //! hall under it. One structure type, `dndclasses:ancient_lair`, whose `color` config picks the dragon (only the
 //! Red's lair exists: `ancient_red_lair` in the `ancient_lairs` set, spacing 32, separation 12).
 //!
-//! Not ported here (runtime, not worldgen): `AncientLairs` (slain state, tremor dust), `AncientLairGuards` (raising
-//! kobolds at the guard post markers) and `AncientHoardLaw`.
+//! Not ported here (runtime, not worldgen): `AncientLairs` (the slain state is `entities::dragons`'; the tremor
+//! dust isn't ported), `AncientLairGuards` (raising kobolds at the guard post markers) and `AncientHoardLaw` (it
+//! would call `entities::dragons::ancient::wake_for_hoard`).
 
 mod caldera;
 mod hall;

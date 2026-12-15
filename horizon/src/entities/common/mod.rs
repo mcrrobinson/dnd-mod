@@ -94,6 +94,12 @@ const PARTICLES: &[&str] = &[
     "minecraft:dust",
     "minecraft:reverse_portal",
     "minecraft:enchanted_hit",
+    "minecraft:heart",
+    "minecraft:small_flame",
+    "minecraft:dripping_lava",
+    "minecraft:explosion_emitter",
+    "dndclasses:dragon_flame",
+    "dndclasses:dragon_frost",
 ];
 
 fn particle_keys() -> &'static OnceLock<HashMap<&'static str, ParticleKey>> {
@@ -138,11 +144,27 @@ pub fn particles(
 }
 
 /// `DustParticleEffect(rgb, scale)` particles in `entity`'s level.
-pub fn dust(host: &mut dyn ServerHost, entity: EntityRef, rgb: [f32; 3], scale: f32, at: [f64; 3], count: i32, spread: [f64; 3]) {
+pub fn dust(
+    host: &mut dyn ServerHost,
+    entity: EntityRef,
+    rgb: [f32; 3],
+    scale: f32,
+    at: [f64; 3],
+    count: i32,
+    spread: [f64; 3],
+) {
     let (Some(key), Some(level)) = (particle("minecraft:dust"), entity.level(host)) else {
         return;
     };
-    level.send_particles(host, &ParticleOptions::dust(key, rgb, scale), None, at, spread, 0.0, count);
+    level.send_particles(
+        host,
+        &ParticleOptions::dust(key, rgb, scale),
+        None,
+        at,
+        spread,
+        0.0,
+        count,
+    );
 }
 
 /// Block crumbs of the block under `entity` (`BlockStateParticleEffect(BLOCK, state)`).
@@ -438,7 +460,14 @@ pub fn blink(
         for dy in 0..=MAX_DROP {
             let fy = (y - dy) as f64;
             let floor = [x - 0.25, fy - 0.05, z - 0.25, x + 0.25, fy - 0.01, z + 0.25];
-            let space = [x - half, fy + 0.01, z - half, x + half, fy + height, z + half];
+            let space = [
+                x - half,
+                fy + 0.01,
+                z - half,
+                x + half,
+                fy + height,
+                z + half,
+            ];
             if level.has_collisions(host, space) != Some(false) {
                 if dy == 0 {
                     break;
@@ -457,17 +486,48 @@ pub fn blink(
             continue;
         }
         if let Some(target) = must_see
-            && !LivingRef::new(mob).has_line_of_sight(host, target).unwrap_or(false)
+            && !LivingRef::new(mob)
+                .has_line_of_sight(host, target)
+                .unwrap_or(false)
         {
             mob.teleport_to(host, from, None);
             continue;
         }
-        particles(host, mob, particle, [from[0], from[1] + 1.2, from[2]], 25, [0.3, 0.8, 0.3], 0.02);
-        particles(host, mob, particle, [to[0], to[1] + 1.2, to[2]], 25, [0.3, 0.8, 0.3], 0.02);
+        particles(
+            host,
+            mob,
+            particle,
+            [from[0], from[1] + 1.2, from[2]],
+            25,
+            [0.3, 0.8, 0.3],
+            0.02,
+        );
+        particles(
+            host,
+            mob,
+            particle,
+            [to[0], to[1] + 1.2, to[2]],
+            25,
+            [0.3, 0.8, 0.3],
+            0.02,
+        );
         if let Some(level) = mob.level(host) {
-            level.play_sound(host, "minecraft:entity.illusioner.mirror_move", from, mod_api::SoundSource::Hostile, 1.5, 0.8);
+            level.play_sound(
+                host,
+                "minecraft:entity.illusioner.mirror_move",
+                from,
+                mod_api::SoundSource::Hostile,
+                1.5,
+                0.8,
+            );
         }
-        sound(host, mob, "minecraft:entity.illusioner.mirror_move", 1.5, 0.8);
+        sound(
+            host,
+            mob,
+            "minecraft:entity.illusioner.mirror_move",
+            1.5,
+            0.8,
+        );
         if let Some(m) = host.mob(mob) {
             m.stop(host);
         }
@@ -489,8 +549,13 @@ pub fn summon_hurting_projectile(
     extra: mod_api::Compound,
 ) -> Option<u32> {
     use mod_api::Tag;
-    let len = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).sqrt().max(1.0e-9);
-    let motion: Vec<Tag> = dir.iter().map(|d| Tag::Double((d / len * 0.1).to_bits())).collect();
+    let len = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2])
+        .sqrt()
+        .max(1.0e-9);
+    let motion: Vec<Tag> = dir
+        .iter()
+        .map(|d| Tag::Double((d / len * 0.1).to_bits()))
+        .collect();
     let mut nbt = extra;
     nbt.insert("Motion".into(), Tag::List(motion));
     nbt.insert("acceleration_power".into(), Tag::Double(0.1f64.to_bits()));

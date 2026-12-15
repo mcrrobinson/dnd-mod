@@ -490,7 +490,7 @@ impl CalderaPiece {
 
 /// The marker the Ancient dragon rises from (Java `StructureBosses.placeAncient`): always a marker, raised on the
 /// server thread once its chunk loads unless the lair is slain.
-// TODO(merge): entities/campaign — the pending-boss marker runtime (StructureBosses) raises the dragon.
+// `entities::boss::structures` raises the dragon from it; `entities::dragons` marks the lair slain.
 fn ancient_marker(c: &mut dyn Canvas, perch: Pos, yaw: f32, color: &str, lair: Pos) {
     if !c.contains(perch) {
         return;

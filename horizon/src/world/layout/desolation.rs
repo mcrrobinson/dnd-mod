@@ -4,6 +4,8 @@
 // TODO(port): `Withering` (emptying containers, looting gold, wearing the place down to its DesolationLevel)
 // is not ported yet; desolate settlements are currently intact but empty of mobs.
 
+use std::sync::atomic::{AtomicU8, Ordering};
+
 use super::block::BlockSpec;
 use super::canvas::{BBox, Canvas, Nbt, Pos, Probe};
 
@@ -47,17 +49,56 @@ pub enum Level {
 }
 
 impl Level {
-    pub const ALL: [Level; 4] = [Level::Raided, Level::Abandoned, Level::Forsaken, Level::Overgrown];
+    pub const ALL: [Level; 4] = [
+        Level::Raided,
+        Level::Abandoned,
+        Level::Forsaken,
+        Level::Overgrown,
+    ];
 
     /// `DesolationLevel.pick`.
     pub fn pick(roll: f32) -> Level {
         Self::ALL[((roll * 4.0) as usize).min(3)]
     }
 
-    /// `Desolation.levelOf(start)`: the level a start at chunk (cx, cz) rolls.
-    // TODO(port): the Java `/dndhome desolation` override (`Desolation.force`) has no counterpart yet.
+    /// `Desolation.levelOf(start)`: the level a start at chunk (cx, cz) rolls, or the one `/dndhome desolation`
+    /// forced.
     pub fn of_start(cx: i32, cz: i32) -> Level {
-        Level::pick(roll(chunk_key(cx, cz), cx, 0, cz, 0x5EED))
+        forced().unwrap_or_else(|| Level::pick(roll(chunk_key(cx, cz), cx, 0, cz, 0x5EED)))
+    }
+
+    /// The lower-case name `/dndhome desolation` takes.
+    pub fn id(self) -> &'static str {
+        match self {
+            Level::Raided => "raided",
+            Level::Abandoned => "abandoned",
+            Level::Forsaken => "forsaken",
+            Level::Overgrown => "overgrown",
+        }
+    }
+
+    pub fn by_id(id: &str) -> Option<Level> {
+        Self::ALL
+            .into_iter()
+            .find(|l| l.id().eq_ignore_ascii_case(id))
+    }
+}
+
+/// The level `/dndhome desolation <level>` forces on every desolate settlement generated from now on (0: none).
+static FORCED: AtomicU8 = AtomicU8::new(0);
+
+/// `Desolation.force`: `None` goes back to rolling.
+pub fn force(level: Option<Level>) {
+    let n = level.map_or(0, |l| {
+        Level::ALL.iter().position(|x| *x == l).unwrap() as u8 + 1
+    });
+    FORCED.store(n, Ordering::Relaxed);
+}
+
+pub fn forced() -> Option<Level> {
+    match FORCED.load(Ordering::Relaxed) {
+        0 => None,
+        n => Level::ALL.get(n as usize - 1).copied(),
     }
 }
 
@@ -73,8 +114,13 @@ pub fn chunk_of(key: i64) -> [i32; 2] {
 
 /// `MathHelper.hashCode(x, y, z)`.
 pub fn hash3(x: i32, y: i32, z: i32) -> i64 {
-    let mut l = i64::from(x.wrapping_mul(3_129_871)) ^ i64::from(z).wrapping_mul(116_129_781) ^ i64::from(y);
-    l = l.wrapping_mul(l).wrapping_mul(42_317_861).wrapping_add(l.wrapping_mul(11));
+    let mut l = i64::from(x.wrapping_mul(3_129_871))
+        ^ i64::from(z).wrapping_mul(116_129_781)
+        ^ i64::from(y);
+    l = l
+        .wrapping_mul(l)
+        .wrapping_mul(42_317_861)
+        .wrapping_add(l.wrapping_mul(11));
     l >> 16
 }
 

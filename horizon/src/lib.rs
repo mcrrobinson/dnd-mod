@@ -83,6 +83,7 @@ impl Hooks for DndMod {
     fn register_commands(&self, _host: &mut dyn ServerHost, event: &mut RegisterCommandsEvent<'_>) {
         quest::hooks::register_commands(event.commands);
         magic::commands::register_commands(event.commands);
+        world::commands::register_commands(event.commands);
     }
 
     fn run_mod_command(
@@ -100,6 +101,9 @@ impl Hooks for DndMod {
                 Flow::Continue
             }
         } {
+            return Flow::Cancel;
+        }
+        if let Flow::Cancel = { world::commands::run(host, event.source, event.command) } {
             return Flow::Cancel;
         }
         Flow::Continue
@@ -126,6 +130,7 @@ impl Hooks for DndMod {
             magic::attunement::server_tick_end(host);
             magic::wondrous::vorpal::server_tick_end(host);
             blocks::server_tick_end(host);
+            world::underdark::travel::server_tick(host);
         }
     }
 

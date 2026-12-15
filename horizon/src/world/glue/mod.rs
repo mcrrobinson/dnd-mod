@@ -15,6 +15,7 @@ use std::sync::Arc;
 pub fn register(registrar: &mut dyn Registrar, _cx: &RegistrationContext) {
     super::underdark::dimension::register(registrar);
     super::spawns::register(registrar);
+    super::underdark::travel::register(registrar);
     let mut defs = super::layout::structures();
     defs.extend(super::underdark::structures());
     let palette = Arc::new(palette::Palette::request(

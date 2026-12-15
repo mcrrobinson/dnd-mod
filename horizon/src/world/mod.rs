@@ -2,6 +2,7 @@
 //! `world/underdark`). `layout` holds the pure layout code; `glue` registers it with Horizon.
 
 pub mod layout;
+pub mod commands;
 pub mod glue;
 pub mod homes;
 pub mod spawns;

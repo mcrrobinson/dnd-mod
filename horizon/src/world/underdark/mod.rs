@@ -11,6 +11,7 @@ pub mod landing;
 pub mod piece;
 pub mod rift;
 pub mod site;
+pub mod travel;
 
 /// The Underdark level and dimension type id.
 pub const LEVEL: &str = "dndclasses:underdark";

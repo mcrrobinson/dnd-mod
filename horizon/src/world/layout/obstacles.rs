@@ -14,7 +14,7 @@ pub enum Tier {
     Easy,
     Medium,
     Hard,
-    Deadly,
+    VeryHard,
 }
 
 /// `StructureObstacles.guardianPost`: a Guardian Beast obstacle at `post` with `beasts` mobs of `entity`

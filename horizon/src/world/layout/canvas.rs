@@ -10,6 +10,11 @@ pub fn add(a: Pos, b: Pos) -> Pos {
     [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 }
 
+/// `BlockPos.asLong`: x in the top 26 bits, z in the next 26, y in the low 12.
+pub fn as_long(x: i32, y: i32, z: i32) -> i64 {
+    ((i64::from(x) & 0x3FF_FFFF) << 38) | (i64::from(y) & 0xFFF) | ((i64::from(z) & 0x3FF_FFFF) << 12)
+}
+
 pub fn up(p: Pos, n: i32) -> Pos {
     [p[0], p[1] + n, p[2]]
 }

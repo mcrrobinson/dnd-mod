@@ -8,6 +8,8 @@
 // The Java builders take box corners as six ints; the ports keep their shapes.
 #![allow(clippy::too_many_arguments)]
 
+pub mod ancient;
+pub mod beholder;
 pub mod block;
 pub mod builder;
 pub mod camp;
@@ -17,6 +19,7 @@ pub mod enclave;
 pub mod dir;
 pub mod families;
 pub mod fortress;
+pub mod lair;
 pub mod obstacles;
 pub mod place;
 pub mod random;
@@ -165,6 +168,10 @@ pub fn structures() -> Vec<&'static StructureDef> {
         &sanctum::BRIMSTONE_SANCTUM,
         &fortress::DWARVEN_FORTRESS,
         &stronghold::ORC_STRONGHOLD,
+        &lair::DRAGON_LAIR,
+        &lair::FROST_LAIR,
+        &beholder::BEHOLDER_LAIR,
+        &ancient::ANCIENT_LAIR,
     ]
 }
 

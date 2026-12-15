@@ -12,7 +12,9 @@ use std::sync::Arc;
 
 /// Registers every structure type (call from `Hooks::register`).
 pub fn register(registrar: &mut dyn Registrar, _cx: &RegistrationContext) {
-    let defs = super::layout::structures();
+    super::underdark::dimension::register(registrar);
+    let mut defs = super::layout::structures();
+    defs.extend(super::underdark::structures());
     let palette = Arc::new(palette::Palette::request(
         registrar,
         defs.iter().flat_map(|d| d.blocks.iter().copied()),

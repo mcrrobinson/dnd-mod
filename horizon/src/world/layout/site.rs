@@ -10,6 +10,21 @@ pub enum Heightmap {
     OceanFloorWg,
 }
 
+/// One block of a noise column (before carvers and features).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cell {
+    Air,
+    Water,
+    Lava,
+    Solid,
+}
+
+impl Cell {
+    pub fn is_fluid(self) -> bool {
+        matches!(self, Cell::Water | Cell::Lava)
+    }
+}
+
 pub trait Site {
     fn chunk(&self) -> [i32; 2];
     fn seed(&self) -> i64;
@@ -22,6 +37,13 @@ pub trait Site {
     fn biome_ok(&mut self, x: i32, y: i32, z: i32) -> bool;
     /// The column's solid blocks from `min_y()` up (Java `getColumnSample`), for underground sites.
     fn solid_column(&mut self, x: i32, z: i32) -> Vec<bool>;
+    /// The column's blocks from `min_y()` up (Java `getColumnSample`), telling air from liquids.
+    fn column(&mut self, x: i32, z: i32) -> Vec<Cell> {
+        self.solid_column(x, z)
+            .into_iter()
+            .map(|solid| if solid { Cell::Solid } else { Cell::Air })
+            .collect()
+    }
     /// A boolean key of the structure JSON (e.g. `desolate`), false when missing.
     fn flag(&self, key: &str) -> bool;
 
@@ -94,6 +116,8 @@ pub struct FlatSite {
     pub water: fn(i32, i32) -> bool,
     pub rise: fn(i32, i32) -> i32,
     pub random: super::random::JavaRandom,
+    pub min_y: i32,
+    pub max_y: i32,
 }
 
 impl FlatSite {
@@ -105,6 +129,8 @@ impl FlatSite {
             water: |_, _| false,
             rise: |_, _| 0,
             random: super::random::JavaRandom::new(seed ^ 0x1234),
+            min_y: -64,
+            max_y: 319,
         }
     }
 }
@@ -120,10 +146,10 @@ impl Site for FlatSite {
         63
     }
     fn min_y(&self) -> i32 {
-        -64
+        self.min_y
     }
     fn max_y(&self) -> i32 {
-        319
+        self.max_y
     }
     fn height(&mut self, x: i32, z: i32, kind: Heightmap) -> i32 {
         let top = self.ground + (self.rise)(x, z) + 1;

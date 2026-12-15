@@ -3,6 +3,7 @@
 
 pub mod layout;
 pub mod glue;
+pub mod homes;
 pub mod underdark;
 
 pub use glue::register;

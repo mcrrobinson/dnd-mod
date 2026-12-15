@@ -17,6 +17,7 @@ pub const BOSS_SHRUG_TICKS: i64 = 200;
 
 /// Whether a creature is a boss (Java `Boss` interface on the entity class).
 pub type BossCheck = fn(&mut dyn ServerHost, Creature) -> bool;
+// Set by the entities package (`entities::interop::register`).
 static BOSS_CHECK: RwLock<Option<BossCheck>> = RwLock::new(None);
 
 pub fn set_boss_check(f: BossCheck) {

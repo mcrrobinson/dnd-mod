@@ -3,6 +3,8 @@
 //! the `[MobAction]` debug log.
 
 pub mod brains;
+pub mod melee;
+pub mod placed;
 pub mod spec;
 
 use std::collections::HashMap;
@@ -86,6 +88,12 @@ const PARTICLES: &[&str] = &[
     "minecraft:falling_dust",
     "minecraft:sonic_boom",
     "minecraft:ash",
+    "minecraft:sculk_soul",
+    "minecraft:item_snowball",
+    "minecraft:campfire_cosy_smoke",
+    "minecraft:dust",
+    "minecraft:reverse_portal",
+    "minecraft:enchanted_hit",
 ];
 
 fn particle_keys() -> &'static OnceLock<HashMap<&'static str, ParticleKey>> {
@@ -127,6 +135,14 @@ pub fn particles(
         speed,
         count,
     );
+}
+
+/// `DustParticleEffect(rgb, scale)` particles in `entity`'s level.
+pub fn dust(host: &mut dyn ServerHost, entity: EntityRef, rgb: [f32; 3], scale: f32, at: [f64; 3], count: i32, spread: [f64; 3]) {
+    let (Some(key), Some(level)) = (particle("minecraft:dust"), entity.level(host)) else {
+        return;
+    };
+    level.send_particles(host, &ParticleOptions::dust(key, rgb, scale), None, at, spread, 0.0, count);
 }
 
 /// Block crumbs of the block under `entity` (`BlockStateParticleEffect(BLOCK, state)`).
@@ -383,6 +399,106 @@ pub fn standing_room(
         }
     }
     None
+}
+
+/// `instanceof Monster`: the entity's type is in the monster spawn category.
+pub fn is_monster(host: &mut dyn ServerHost, e: EntityRef) -> bool {
+    e.classification(host) == Some(mod_api::MobCategory::Monster)
+}
+
+/// Java `Blink.blink`: teleports `mob` to a random spot `min`..`max` blocks round `center` (within
+/// two blocks up or down, on a floor no more than 3 blocks below the try), with a puff of
+/// `particle` and a mirror-move sound at both ends. With `must_see`, only a spot with a line of
+/// sight to it counts. Returns whether it moved.
+pub fn blink(
+    host: &mut dyn ServerHost,
+    mob: EntityRef,
+    center: [i32; 3],
+    min: f64,
+    max: f64,
+    must_see: Option<EntityRef>,
+    particle: &str,
+) -> bool {
+    const ATTEMPTS: i32 = 16;
+    const MAX_DROP: i32 = 3;
+    let Some(level) = mob.level(host) else {
+        return false;
+    };
+    let from = pos(host, mob);
+    let half = width(host, mob) / 2.0;
+    let height = mob.dimensions(host).map_or(1.8, |d| d[1]);
+    for _ in 0..ATTEMPTS {
+        let angle = rand_f32() as f64 * std::f64::consts::TAU;
+        let distance = min + rand_f32() as f64 * (max - min);
+        let x = center[0] as f64 + 0.5 + angle.cos() * distance;
+        let z = center[2] as f64 + 0.5 + angle.sin() * distance;
+        let y = center[1] + rand_int(5) - 2;
+        // `teleport` drops to the first floor below the spot.
+        let mut spot = None;
+        for dy in 0..=MAX_DROP {
+            let fy = (y - dy) as f64;
+            let floor = [x - 0.25, fy - 0.05, z - 0.25, x + 0.25, fy - 0.01, z + 0.25];
+            let space = [x - half, fy + 0.01, z - half, x + half, fy + height, z + half];
+            if level.has_collisions(host, space) != Some(false) {
+                if dy == 0 {
+                    break;
+                }
+                continue;
+            }
+            if level.has_collisions(host, floor) == Some(true) {
+                spot = Some([x, fy, z]);
+                break;
+            }
+        }
+        let Some(to) = spot else {
+            continue;
+        };
+        if !mob.teleport_to(host, to, None) {
+            continue;
+        }
+        if let Some(target) = must_see
+            && !LivingRef::new(mob).has_line_of_sight(host, target).unwrap_or(false)
+        {
+            mob.teleport_to(host, from, None);
+            continue;
+        }
+        particles(host, mob, particle, [from[0], from[1] + 1.2, from[2]], 25, [0.3, 0.8, 0.3], 0.02);
+        particles(host, mob, particle, [to[0], to[1] + 1.2, to[2]], 25, [0.3, 0.8, 0.3], 0.02);
+        if let Some(level) = mob.level(host) {
+            level.play_sound(host, "minecraft:entity.illusioner.mirror_move", from, mod_api::SoundSource::Hostile, 1.5, 0.8);
+        }
+        sound(host, mob, "minecraft:entity.illusioner.mirror_move", 1.5, 0.8);
+        if let Some(m) = host.mob(mob) {
+            m.stop(host);
+        }
+        return true;
+    }
+    false
+}
+
+/// Vanilla's `AbstractHurtingProjectile(type, owner, dir, level)` constructor: summons `kind` at
+/// `at`, heading along `dir` at the vanilla acceleration power (0.1), owned by `owner`. `extra`
+/// is merged into the spawn NBT (e.g. a wither skull's `dangerous`).
+pub fn summon_hurting_projectile(
+    host: &mut dyn ServerHost,
+    dimension: &str,
+    kind: &str,
+    at: [f64; 3],
+    dir: [f64; 3],
+    owner: EntityRef,
+    extra: mod_api::Compound,
+) -> Option<u32> {
+    use mod_api::Tag;
+    let len = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).sqrt().max(1.0e-9);
+    let motion: Vec<Tag> = dir.iter().map(|d| Tag::Double((d / len * 0.1).to_bits())).collect();
+    let mut nbt = extra;
+    nbt.insert("Motion".into(), Tag::List(motion));
+    nbt.insert("acceleration_power".into(), Tag::Double(0.1f64.to_bits()));
+    let id = host.summon(dimension, kind, at, nbt)?;
+    if let Some(projectile) = host.entity(id).and_then(|e| host.projectile(e)) {
+        projectile.set_owner(host, Some(owner));
+    }
+    Some(id)
 }
 
 #[cfg(test)]

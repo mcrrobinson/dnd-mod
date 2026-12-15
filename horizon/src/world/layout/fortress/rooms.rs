@@ -589,8 +589,7 @@ pub fn throne_room(b: &mut Fb) {
 }
 
 /// `MountainDwarfEntity.crown()`: the king's tag and regalia. The name ("King <name>") and 64 max health are
-/// the entity's to apply on finalize when it sees the tag.
-// TODO(merge): entities — finish the crowning (name, health, head drop chance 1.0) for `KING_TAG` dwarves.
+/// applied by `entities::settlement::dwarves` on the dwarf's first join when it sees the tag.
 fn crown(nbt: &mut Nbt) {
     place::tag(nbt, "dndclasses.role.dwarf_king");
     nbt.put(

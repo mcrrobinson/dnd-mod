@@ -312,7 +312,7 @@ impl Sb<'_> {
     fn orc(&mut self, a: i32, y: i32, b: i32, id: &str, home: Pos, range: i32) {
         let hold = self.hold;
         self.npc(a, y, b, id, |nbt| {
-            // TODO(merge): entities — OrcEntity.setHome(home, range) and setHold(hold) read this attachment.
+            // Read by `entities::settlement::orcs` (Java OrcEntity.setHome(home, range) and setHold(hold)).
             place::attach(
                 nbt,
                 "orc_home",

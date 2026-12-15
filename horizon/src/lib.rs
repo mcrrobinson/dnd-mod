@@ -273,7 +273,7 @@ impl Hooks for DndMod {
         if answer.is_some() {
             return answer;
         }
-        None
+        entities::interact(host, event)
     }
 
     fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {
@@ -422,8 +422,8 @@ impl Hooks for DndMod {
                     if let Flow::Cancel = flow {
                         return flow;
                     }
-                    entities::living_death(host, event);
-                    Flow::Continue
+                    // A refused death (the troll falls instead) stops here.
+                    entities::living_death(host, event)
                 } {
                     return Flow::Cancel;
                 }
@@ -683,6 +683,10 @@ impl Hooks for DndMod {
             event.owner,
             event.at,
         );
+        if let Flow::Cancel = { entities::projectile_impact(host, event) } {
+            event.cancelled = true;
+            return Flow::Cancel;
+        }
         Flow::Continue
     }
 
@@ -796,6 +800,11 @@ impl Hooks for DndMod {
         event: &mut PlayerDestroyedBlockEvent,
     ) {
         enchantments::mining::player_destroyed_block(host, event);
+        entities::player_destroyed_block(host, event);
+    }
+
+    fn mob_spawned(&self, host: &mut dyn ServerHost, event: &mut mod_api::MobSpawnedEvent<'_>) {
+        entities::mob_spawned(host, event);
     }
 
     fn hears_projectile_impacts(
@@ -938,6 +947,16 @@ impl Hooks for DndMod {
             }
         } {
             return Flow::Cancel;
+        }
+        if let HostSide::Server(h) = host.reborrow() {
+            let c = event.click;
+            if matches!(c.hand, mod_api::Hand::Main) {
+                let sneaking = h
+                    .entity(c.player_entity_id.max(0) as u32)
+                    .and_then(|e| e.is_crouching(h))
+                    .unwrap_or(false);
+                entities::use_block(h, c.player, c.pos, sneaking && c.stack.is_some());
+            }
         }
         if let Flow::Cancel = {
             let host = host.reborrow();

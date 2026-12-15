@@ -6,23 +6,21 @@
 //! crowned warrior that guards the fortress's crossing, bellows for waves of warriors during a
 //! fight and enrages below half health ([`WARLORD_FIGHT`]).
 //!
-//! Who a goblin may go for is the faction package's call (`stubs::faction::goblin_may_target`);
+//! Who a goblin may go for is the faction package's call (`interop::faction::goblin_may_target`);
 //! orcs (the Bloodtusk Horde) are allies, never targeted and never able to hurt a goblin.
 
 use mod_api::{
-    AttachmentCodec, AttachmentType, AttributeModifier, AttributeOperation, BossBarColor,
-    BossBarOverlay, Compound, EntityPart, EntityRef, GeneralEntityTickEvent, Goal, GoalContext,
-    GoalFlags, GoalRegistrar, Hand, Holder, Identifier, LevelRandomHost, LivingIncomingDamageEvent,
-    LivingRef, ModifierLifetime, ServerHost, SpawnReason,
+    AttributeModifier, AttributeOperation, BossBarColor, BossBarOverlay,
+    EntityPart, EntityRef, GeneralEntityTickEvent, Goal, GoalContext, GoalFlags, GoalRegistrar, Hand, Holder,
+    Identifier, LevelRandomHost, LivingIncomingDamageEvent, LivingRef, ModifierLifetime, ServerHost, SpawnReason,
 };
 
-use crate::core::nbt;
 use crate::entities::boss::{self, BossFight, Phase, minions, structures};
 use crate::entities::common::spec::{self, GoalList, Hit, MobSpec};
-use crate::entities::common::{self as c, Brains};
+use crate::entities::common::{self as c, Brains, placed};
 use crate::entities::geo::renderer::{AnimView, GeoVisual};
 use crate::entities::geo::sync;
-use crate::entities::stubs::faction;
+use crate::entities::interop::faction;
 
 pub const WARRIOR: &str = "dndclasses:goblin_warrior";
 pub const WARLORD: &str = "dndclasses:goblin_warlord";
@@ -93,47 +91,6 @@ fn brain<R>(id: u32, f: impl FnOnce(&mut Goblin) -> R) -> R {
     }
     BRAINS.with(id, f)
 }
-
-/// Java NBT `CampCenter` (warriors) and `GuardPos` (the warlord).
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-struct Saved {
-    camp_center: Option<[i32; 3]>,
-    guard_pos: Option<[i32; 3]>,
-}
-
-fn put_pos(c: &mut Compound, key: &str, p: Option<[i32; 3]>) {
-    if let Some(p) = p {
-        nbt::put_string(c, key, &format!("{},{},{}", p[0], p[1], p[2]));
-    }
-}
-
-fn get_pos(c: &Compound, key: &str) -> Option<[i32; 3]> {
-    let s = nbt::string(c, key)?;
-    let v: Vec<i32> = s.split(',').filter_map(|p| p.parse().ok()).collect();
-    (v.len() == 3).then(|| [v[0], v[1], v[2]])
-}
-
-static SAVED: AttachmentType<Saved> = AttachmentType {
-    namespace: crate::core::MOD_ID,
-    name: "goblin",
-    default: Saved::default,
-    codec: Some(AttachmentCodec {
-        encode: |s| {
-            let mut c = Compound::new();
-            put_pos(&mut c, "CampCenter", s.camp_center);
-            put_pos(&mut c, "GuardPos", s.guard_pos);
-            Ok(c)
-        },
-        decode: |c| {
-            Ok(Saved {
-                camp_center: get_pos(c, "CampCenter"),
-                guard_pos: get_pos(c, "GuardPos"),
-            })
-        },
-    }),
-    copy_on_death: false,
-    sync: false,
-};
 
 // ---- Goals and specs ----
 
@@ -257,6 +214,7 @@ pub static WARLORD_SPEC: MobSpec = MobSpec {
     on_hit: Some(warlord_hit),
     on_incoming: Some(on_incoming),
     on_death: Some(|host, e| WARLORD_FIGHT.on_death(host, e)),
+    ..MobSpec::BASE
 };
 
 /// Boss bar for players near a warlord fighting a player; turns red when it enrages.
@@ -434,17 +392,13 @@ impl EntityPart for WarlordPart {
 // ---- Warrior ----
 
 fn load(host: &mut dyn ServerHost, me: EntityRef) {
-    let saved = SAVED.get(host, Holder::Entity(me.id())).unwrap_or_default();
+    // Java NBT `CampCenter` / `GuardPos`: the world package's `camp_center` / `guard_pos`
+    // attachments; a structure warlord's spot (`structures::spawn_at`) is its post too.
+    let camp = placed::camp_center(host, me);
     let warlord = me.kind(host).is_some_and(|k| k.id(host) == WARLORD);
-    // A structure warlord's guard spot (set by `structures::spawn_at`) is its post.
-    let guard = saved.guard_pos.or_else(|| {
-        if warlord {
-            structures::home(host, me)
-        } else {
-            None
-        }
-    });
-    let home = match (saved.camp_center, guard) {
+    let saved_guard = placed::guard_pos(host, me);
+    let guard = saved_guard.or_else(|| if warlord { structures::home(host, me) } else { None });
+    let home = match (camp, guard) {
         (Some(camp), _) => Some((camp, CAMP_ROAM)),
         (None, Some(g)) => Some((g, GUARD_RADIUS)),
         _ => None,
@@ -452,21 +406,14 @@ fn load(host: &mut dyn ServerHost, me: EntityRef) {
     if let (Some((at, radius)), Some(mob)) = (home, host.mob(me)) {
         mob.restrict_to(host, at, radius);
     }
-    if guard.is_some() && saved.guard_pos.is_none() {
-        let _ = SAVED.set(
-            host,
-            Holder::Entity(me.id()),
-            Saved {
-                guard_pos: guard,
-                ..saved
-            },
-        );
+    if guard.is_some() && saved_guard.is_none() {
+        let _ = placed::GUARD_POS.set(host, Holder::Entity(me.id()), guard);
     }
     // TODO(merge): world — `findOldCamp` (camps generated before `CampCenter` was saved) needs
     // `GoblinCampLaw.campCenterNear`.
     brain(me.id(), |b| {
         b.loaded = true;
-        b.camp_center = saved.camp_center;
+        b.camp_center = camp;
         b.home = home;
     });
 }
@@ -518,17 +465,7 @@ fn warrior_tick(host: &mut dyn ServerHost, me: EntityRef) {
 /// Garrisons a goblin at a camp: it stays within [`CAMP_ROAM`] blocks of `center` (the fire)
 /// unless it's chasing something (for the world package's goblin camps).
 pub fn set_camp_center(host: &mut dyn ServerHost, goblin: EntityRef, center: [i32; 3]) {
-    let saved = SAVED
-        .get(host, Holder::Entity(goblin.id()))
-        .unwrap_or_default();
-    let _ = SAVED.set(
-        host,
-        Holder::Entity(goblin.id()),
-        Saved {
-            camp_center: Some(center),
-            ..saved
-        },
-    );
+    let _ = placed::CAMP_CENTER.set(host, Holder::Entity(goblin.id()), Some(center));
     if let Some(mob) = host.mob(goblin) {
         mob.restrict_to(host, center, CAMP_ROAM);
     }
@@ -823,13 +760,5 @@ mod tests {
         assert!(is_orc("dndclasses:orc_war_chief"));
         assert!(!is_orc("minecraft:zombie"));
         assert!(is_goblin(WARLORD) && is_goblin(WARRIOR));
-    }
-
-    #[test]
-    fn saved_positions_round_trip() {
-        let mut c = Compound::new();
-        put_pos(&mut c, "GuardPos", Some([1, -64, 30]));
-        assert_eq!(get_pos(&c, "GuardPos"), Some([1, -64, 30]));
-        assert_eq!(get_pos(&c, "CampCenter"), None);
     }
 }

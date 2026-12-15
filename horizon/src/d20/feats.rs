@@ -211,9 +211,8 @@ pub type BoltFn = fn(&mut dyn ServerHost, PlayerRef, EntityRef, f32);
 /// Whether a boss fight is going on near the player (Alert).
 pub type BossFightNear = fn(&mut dyn ServerHost, PlayerRef) -> bool;
 
-// TODO(merge): systems — `set_feats_source(progression::feats_of)`, `set_choose_feat(progression::choose_feat)`;
-// rests call `refill_luck` after a long rest. `set_bolt` is set by
-// `classes::specials::register`.
+// `set_feats_source`, `set_choose_feat` and Lucky's long-rest refill are set by `systems::integration`;
+// `set_bolt` by `classes::specials::register`; `set_boss_fight_near` by `entities::interop::register`.
 static SOURCE: RwLock<Option<FeatsSource>> = RwLock::new(None);
 static CHOOSE: RwLock<Option<ChooseFeat>> = RwLock::new(None);
 static BOLT: RwLock<Option<BoltFn>> = RwLock::new(None);

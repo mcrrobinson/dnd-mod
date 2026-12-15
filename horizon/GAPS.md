@@ -479,6 +479,68 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 - **`MoveTowardsRestrictionGoal`** (Java `GoToWalkTargetGoal`) has no `GoalSpec`; goblins use a small mod goal.
 - **`Mob.setTarget` override** (goblins refuse orcs and players their faction standing protects): no target-change hook;
   the part's tick drops a refused target the next tick.
+- **Damage type tags** (troll: `dndclasses:troll_bane`, `bypasses_death_saves`): `HurtSource` has the type id only and
+  there is no tag read; the tags' members are listed in code.
+- **Troll burn credit** (`setAttacking`): no way to set the kill credit, so a troll burned by fire alone gives no
+  player-kill loot. Flint and steel / fire charge on a felled troll (`interactMob`) isn't ported: `entity_interact`
+  has no acting player or stack damage call; setting it alight by other means still finishes it.
+- **Translucent entity material** (gelatinous cube jelly, `getRenderType` translucent): `model_part` draws the cutout
+  entity material only, so the jelly is opaque and hides the absorbed items drawn inside it.
+- **Cube item pickup**: no `sendPickup` (the item-flies-in animation) and no `checkDespawn` hook, so a persistent cube
+  discarded on Peaceful loses what it absorbed instead of dropping it.
+- **Mimic as a chest** (`isCollidable`, `isPushable`, shadow off while dormant): no per-entity collision or shadow
+  control, so a dormant mimic can't be stood on and casts its declared shadow. Its chest-plus-mouth texture is drawn
+  as two passes (`minecraft:entity/chest/normal` then `dndclasses:entity/mimic/mouth`) instead of Java's composited
+  dynamic texture.
+- **Mind Flayer thralls** (`#dndclasses:mind_flayer_thralls`): no entity type tag reads, so the kinds are a list in
+  `underdark/mind_flayer.rs`, and only the vanilla zombie and skeleton are spawned until the drow and duergar exist.
+  Its revenge goal doesn't call other Mind Flayers (`RevengeGoal(this, MindFlayerEntity.class)` exclusion).
+- **Kobold Trapmaker trades**: no merchant offers on a mod mob, so `KoboldTrades` (Friendly and up) isn't offered.
+- **Kobold faction tag**: `Kobolds.isKobold` also counts anything in `#dndclasses:faction/kobolds`; only the four
+  kobold types are tracked (by id, since the damage and projectile hooks can't read an entity's type).
+- **Dragonshield shield**: the 50% front block is applied at projectile impact for every projectile (no damage
+  type tag read for `#minecraft:is_projectile`), and the projectile is reversed rather than dropped.
+- **Magmamuncher**: no `SitGoal`/`FollowOwnerGoal`/owner target goals in the goal spec (inert, as the Java never
+  tames one); the wolf template's bone taming is refused through `entity_interact`. The Alpha's tint
+  (`getRenderColor`) has no colour multiplier in the geo draw.
+- **Lich**: no custom-name read on a live entity, so a named Lich reforms unnamed. The phylactery can't be made
+  unpushable or immune to effects (no per-entity push/effect control); it only shrugs off environmental damage. The
+  Lich's Necromancer-first target selector runs in the tick (no target predicate in the goal spec). The consecrated
+  altar (`DESECRATED_ALTAR.consecratedNear`) waits on obstacles (`TODO(merge)` in `entities/lich.rs`).
+- **Orcs** (`entities/settlement/orcs.rs`): the `wandering_trader` template has no attack damage attribute, so blows
+  are dealt in code (base + weapon modifier); no crossbow charge pose or `LongDoorInteractGoal`; no equipment drop
+  chances; piglin-brute sounds and pitch are the declaration's; zombies still hunt them as traders. The racial humanoid
+  renderer (player model, race head features, armour, held items, the six skin variants) has no Horizon equivalent, so
+  they draw as the template. Not ported: the Trial of Strength and Blood-Sworn records (`OrcTrial`, `BloodSworn`: the
+  Fighting Pit's drum needs `RacialHomes.Visit.pieceAt`), OrcLaw (the Longhouse hoard: same), the hold key lookup for
+  orcs without an `orc_home` attachment, and the Quartermaster's trades (no merchant offers on a mod mob).
+- **Beholder** (`entities/beholder.rs`): no multipart hit shapes, so its eyestalks can't be struck shut
+  (`beholder::shut_eye` is ready for a part hook); ray origins are the eye bones' rest pivots. The `zombie` template
+  has no flying speed (a constant) and still burns in daylight (its lair is underground); body control isn't
+  disabled, so the body turns to the head over a few ticks. The rift on death checks for the lair floor's obsidian
+  pupil under its home instead of `getStructureContaining(home, beholder_lair)`; spawn-override Beholders don't look
+  up their cavern's home. `DragonSaves.isUnaffected` isn't exposed, so every enervation victim saves.
+- **Medusa** (`entities/medusa.rs`): her loot table (`dndclasses:entities/medusa`) is the declaration's
+  (`BossFight.lootTable`); `isTeammate` isn't checked before a mob saves against her gaze; the retreat spot is a
+  standing-room search away from the target, not `NoPenaltyTargeting`.
+- **Drow and the Matron Mother** (`entities/underdark/drow.rs`, `matron.rs`): no `drow_bolt` entity type, so the
+  hand crossbow fires a `minecraft:arrow` stand-in (tracked by id; 3 damage and Drow Poison in `projectile_impact`).
+  No charged crossbow, no stripped blade modifiers and no equipment drop chances (blows are dealt by the part at the
+  Java damage). Faerie Fire's +2 is tracked by server tick next to the effect (the damage hook can't read effects),
+  so milk doesn't end the bonus early. Hurt sleepers wake on the next server tick. Allies are drow and spiders by
+  entity id (`isTeammate` isn't read). `SaveRules.immune` (data-driven poison immunity) isn't checked. Captives are
+  read from the world package's `captive` attachment (campaign owns it). No racial humanoid renderer: the drow show
+  the `zombie` template's model.
+- **Mountain Dwarf** (`entities/settlement/dwarves.rs`): the `wandering_trader` template has no attack damage, so
+  blows are 1 plus the weapon's modifier, dealt by the part. No `Monster` target filter (the hostiles are listed;
+  dormant mimics aren't told apart, so mimics are left out). No last-hurt/last-attack times for players, so the
+  10 s "struck another dwarf" grudge isn't kept and the Exalted friend's foe is their last attacker while near.
+  Barter rolls the table once for kin (`KinPrices`' rarer-of-two isn't ported) and the dwarf identify and king's
+  audience wait for magic/campaign. The hoard rules cover chests, barrels, gold blocks and coin piles opened,
+  picked or broken in sight; kin rooms where a dwarf player may open chests freely aren't checked, and the day's
+  warning is kept in memory. No `LongDoorInteractGoal`/`GoToWalkTargetGoal` (doors open through the navigation).
+- **`sling_stone`**: the SDK has no code-registered entity types (only entity parts on declared types), so the
+  Halfling Sling's and kobold slingers' stone can't be registered from code yet; `TODO(horizon-api)`.
 ## classes
 
 | Gap | Java | Port meanwhile |

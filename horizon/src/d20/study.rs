@@ -69,8 +69,7 @@ static INSIGHT_READERS: RwLock<Vec<InsightReader>> = RwLock::new(Vec::new());
 static FAILED: Mutex<Option<HashMap<u128, HashMap<String, u64>>>> = Mutex::new(None);
 
 /// A weakness line shown on a critical study of this entity type.
-// TODO(merge): entities — register the Frost Drake, Lich, Basilisk, Owlbear, Troll and Mind Flayer weaknesses
-// (`study.dndclasses.weakness.*` with their numbers) from the entity modules.
+// The entities package registers the mobs' weaknesses (`entities::interop::register`).
 pub fn register_weakness(entity_type: &str, line: Label) {
     if let Ok(mut v) = WEAKNESSES.write() {
         v.push((entity_type.to_string(), line));

@@ -59,6 +59,16 @@ pub trait GeoVisual: Send + Sync + 'static {
     }
     /// Last word on the bone offsets (`setCustomAnimations`).
     fn adjust(&self, _asset: &GeoAsset, _view: &AnimView<'_>, _pose: &mut [BonePose]) {}
+    /// A second texture drawn over the model at its own light (the mimic's mouth over the chest).
+    fn overlay(&self, _view: &AnimView<'_>) -> Option<&'static str> {
+        None
+    }
+    /// `getDeathMaxRotation`: how far it tips over dying, in degrees.
+    fn death_rotation(&self) -> f32 {
+        90.0
+    }
+    /// Draws extras before the model, from the mob's feet, unturned (the cube's absorbed items).
+    fn draw_extra(&self, _view: &AnimView<'_>, _draw: &mut dyn BlockEntityDrawContext) {}
 }
 
 struct EntityAnim {
@@ -166,13 +176,14 @@ impl EntityRenderer for GeoRenderer {
         let mut index = 0;
         pose_tree(tree, &asset, &state.pose, &mut index);
 
+        visual.draw_extra(&view, draw);
         draw.push();
         if let Some(l) = living {
             draw.rotate_about([0.0, 1.0, 0.0], 180.0 - l.body_rot, [0.0; 3]);
             if l.death_time > 0.0 {
                 // `LivingEntityRenderer.setupRotations`' tip-over, 90 degrees.
                 let f = ((l.death_time - 1.0) / 20.0 * 1.6).max(0.0).sqrt().min(1.0);
-                draw.rotate_about([0.0, 0.0, 1.0], f * 90.0, [0.0; 3]);
+                draw.rotate_about([0.0, 0.0, 1.0], f * visual.death_rotation(), [0.0; 3]);
             }
             let s = l.scale * l.age_scale;
             draw.scale([s, s, s]);
@@ -190,6 +201,9 @@ impl EntityRenderer for GeoRenderer {
         };
         let texture = visual.texture(&view);
         let drawn = draw.model_part(tree, texture, tint);
+        if let Some(overlay) = visual.overlay(&view) {
+            draw.model_part(tree, overlay, tint);
+        }
         if let Some(glow) = visual.glowmask() {
             let light = draw.light();
             draw.set_light(FULL_BRIGHT);

@@ -11,6 +11,12 @@ use mod_api::{
 
 pub type GoalList = Vec<(i32, GoalSpec)>;
 
+/// See [`MobSpec::extra_drops`].
+pub type ExtraDrops = fn(&mut dyn ServerHost, EntityRef, &mut Vec<mod_api::ItemDrop>);
+
+/// See [`MobSpec::prevent_death`].
+pub type PreventDeath = fn(&mut dyn ServerHost, EntityRef, &str) -> bool;
+
 /// A hit that landed (`living_damage_post`), as every mob module hears it.
 #[derive(Clone, Copy, Debug)]
 pub struct Hit<'a> {
@@ -60,6 +66,13 @@ pub struct MobSpec {
     pub on_incoming: Option<fn(&mut dyn LevelRandomHost, &mut LivingIncomingDamageEvent<'_>)>,
     /// `onDeath` of a mob of this type.
     pub on_death: Option<fn(&mut dyn ServerHost, EntityRef)>,
+    /// A death to refuse (the troll falls instead): given the damage type, returns true to keep it
+    /// alive (it must set its own health above 0).
+    pub prevent_death: Option<PreventDeath>,
+    /// This death drops no loot or experience (a troll not burned).
+    pub no_drops: Option<fn(u32) -> bool>,
+    /// Changes the drops on death (the cube's absorbed items, the mimic's chest loot).
+    pub extra_drops: Option<ExtraDrops>,
 }
 
 impl MobSpec {
@@ -79,6 +92,9 @@ impl MobSpec {
         on_hit: None,
         on_incoming: None,
         on_death: None,
+        prevent_death: None,
+        no_drops: None,
+        extra_drops: None,
     };
 }
 

@@ -448,7 +448,10 @@ pub fn blocks_target(
     if summoner_of(host, mob).is_some() {
         return common::is_player(host, target) || summoner_of(host, target).is_some();
     }
-    target_class_necromancer && common::is_undead(host, mob) && common::is_monster(host, mob)
+    target_class_necromancer
+        && common::is_undead(host, mob)
+        && common::is_monster(host, mob)
+        && !crate::entities::lich::defies_necromancers(mob.id())
 }
 
 /// `living_drops`: summons drop nothing.

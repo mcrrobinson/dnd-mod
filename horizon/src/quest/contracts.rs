@@ -80,20 +80,14 @@ pub fn magic_item(
 }
 
 /// Whether a mob is a boss's summoned minion (Java `BossMinions.isMinion`); minions never count.
-// TODO(merge): entities — `entities::boss::is_minion`.
 pub fn is_boss_minion(host: &dyn ServerHost, entity: EntityRef) -> bool {
-    entity
-        .tags(host)
-        .unwrap_or_default()
-        .iter()
-        .any(|t| t == "dndclasses.boss_minion")
+    crate::entities::boss::minions::is_minion(host, entity)
 }
 
 /// Whether a Lich death is its soul fleeing to the phylactery, not its final death
 /// (Java `LichEntity.soulFled()`).
-// TODO(merge): entities — the Lich's soul-fled state.
-pub fn lich_soul_fled(_host: &dyn ServerHost, _entity: EntityRef) -> bool {
-    false
+pub fn lich_soul_fled(_host: &dyn ServerHost, entity: EntityRef) -> bool {
+    crate::entities::lich::soul_fled(entity.id())
 }
 
 /// The owner of a tamed pet, so its kills credit the player.

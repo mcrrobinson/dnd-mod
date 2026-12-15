@@ -9,11 +9,17 @@
 //! `lib.rs` calls the functions at the bottom of this file from its hooks.
 
 pub mod beasts;
+pub mod beholder;
 pub mod boss;
 pub mod common;
 pub mod geo;
 pub mod goblins;
-pub mod stubs;
+pub mod kobolds;
+pub mod lich;
+pub mod medusa;
+pub mod settlement;
+pub mod interop;
+pub mod underdark;
 
 use mod_api::{
     ClientHost, EntityJoinLevelEvent, EntityLeaveLevelEvent, Flow, LevelRandomHost,
@@ -28,8 +34,34 @@ use common::spec::MobSpec;
 const SPECS: &[&MobSpec] = &[
     &owlbear::SPEC,
     &beasts::rust_monster::SPEC,
+    &beasts::troll::SPEC,
+    &beasts::basilisk::SPEC,
+    &beasts::gelatinous_cube::SPEC,
+    &beasts::mimic::SPEC,
+    &beasts::magmamuncher::MUNCHER_SPEC,
+    &beasts::magmamuncher::ALPHA_SPEC,
     &goblins::WARRIOR_SPEC,
     &goblins::WARLORD_SPEC,
+    &underdark::mind_flayer::SPEC,
+    &kobolds::KOBOLD_SPEC,
+    &kobolds::SLINGER_SPEC,
+    &kobolds::TRAPMAKER_SPEC,
+    &kobolds::DRAGONSHIELD_SPEC,
+    &lich::LICH_SPEC,
+    &lich::PHYLACTERY_SPEC,
+    &settlement::orcs::WARRIOR_SPEC,
+    &settlement::orcs::ARCHER_SPEC,
+    &settlement::orcs::CHAMPION_SPEC,
+    &settlement::orcs::QUARTERMASTER_SPEC,
+    &settlement::orcs::WAR_CHIEF_SPEC,
+    &beholder::SPEC,
+    &medusa::SPEC,
+    &underdark::drow::WARRIOR_SPEC,
+    &underdark::drow::MAGE_SPEC,
+    &underdark::drow::PRIESTESS_SPEC,
+    &underdark::drow::ELITE_SPEC,
+    &underdark::drow::MATRON_SPEC,
+    &settlement::dwarves::SPEC,
 ];
 
 fn spec(kind: &str) -> Option<&'static MobSpec> {
@@ -39,6 +71,7 @@ fn spec(kind: &str) -> Option<&'static MobSpec> {
 /// `Hooks::register`: entity parts and particle keys.
 pub fn register(r: &mut dyn Registrar) {
     common::register_particles(r);
+    interop::register();
     for f in SPECS.iter().filter_map(|s| s.register) {
         f(r);
     }
@@ -54,11 +87,20 @@ pub fn register_entity_renderers(event: &mut RegisterEntityRenderersEvent<'_>) {
 /// `Hooks::client_tick_post`.
 pub fn client_tick(host: &mut dyn ClientHost) {
     geo::sync::client_tick(host);
+    beasts::gelatinous_cube::client_tick(host);
 }
 
 /// `Hooks::entity_join_level`.
 pub fn entity_join(host: &mut dyn ServerHost, event: &mut EntityJoinLevelEvent<'_>) {
     goblins::note_entity(event.entity, event.kind, true);
+    kobolds::note_entity(event.entity, event.kind, true);
+    lich::note_entity(host, event.entity, event.kind, true);
+    settlement::orcs::note_entity(event.entity, event.kind, true);
+    underdark::drow::note_entity(event.entity, event.kind, true);
+    settlement::dwarves::note_entity(event.entity, event.kind, true);
+    if event.kind == "minecraft:marker" {
+        boss::structures::note_marker(host, event.entity, true);
+    }
     let Some(spec) = spec(event.kind) else {
         return;
     };
@@ -70,7 +112,17 @@ pub fn entity_join(host: &mut dyn ServerHost, event: &mut EntityJoinLevelEvent<'
 /// `Hooks::entity_leave_level`.
 pub fn entity_leave(host: &mut dyn ServerHost, event: &mut EntityLeaveLevelEvent<'_>) {
     boss::on_leave(host, event.entity);
+    common::melee::forget(event.entity);
+    interop::d20::forget_holder(event.entity);
     goblins::note_entity(event.entity, event.kind, false);
+    kobolds::note_entity(event.entity, event.kind, false);
+    lich::note_entity(host, event.entity, event.kind, false);
+    settlement::orcs::note_entity(event.entity, event.kind, false);
+    underdark::drow::note_entity(event.entity, event.kind, false);
+    settlement::dwarves::note_entity(event.entity, event.kind, false);
+    if event.kind == "minecraft:marker" {
+        boss::structures::note_marker(host, event.entity, false);
+    }
     if let Some(forget) = spec(event.kind).and_then(|s| s.forget) {
         forget(event.entity);
     }
@@ -108,12 +160,25 @@ pub fn damage_post(_level: &mut dyn LevelRandomHost, event: &mut LivingDamagePos
 }
 
 /// `Hooks::living_death`.
-pub fn living_death(host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>) {
+pub fn living_death(host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>) -> Flow {
+    kobolds::on_any_death(host, event.kind, event.source.causing);
+    if let Some(f) = spec(event.kind).and_then(|s| s.prevent_death)
+        && let Some(e) = host.entity(event.entity)
+        && f(host, e, event.source.damage_type)
+    {
+        event.cancelled = true;
+        return Flow::Cancel;
+    }
     if let Some(f) = spec(event.kind).and_then(|s| s.on_death)
         && let Some(e) = host.entity(event.entity)
     {
         f(host, e);
     }
+    Flow::Continue
+}
+
+fn no_drops(kind: &str, id: u32) -> bool {
+    spec(kind).and_then(|s| s.no_drops).is_some_and(|f| f(id))
 }
 
 /// `Hooks::living_experience_drop`: the Java's `experiencePoints` in place of the template's.
@@ -122,12 +187,9 @@ pub fn experience_drop(host: &mut dyn ServerHost, event: &mut LivingExperienceDr
     if let Some(spec) = spec(event.kind)
         && event.original > 0
     {
-        event.amount = spec.xp;
+        event.amount = lich::experience(event.kind, event.entity).unwrap_or(spec.xp);
     }
-    if host
-        .entity(event.entity)
-        .is_some_and(|e| boss::minions::gives_nothing(host, e))
-    {
+    if no_drops(event.kind, event.entity) || host.entity(event.entity).is_some_and(|e| boss::minions::gives_nothing(host, e)) {
         event.amount = 0;
     }
 }
@@ -135,13 +197,15 @@ pub fn experience_drop(host: &mut dyn ServerHost, event: &mut LivingExperienceDr
 /// `Hooks::living_drops`: boss minions and no-loot encounter mobs drop nothing (Java
 /// `BossMinionDropMixin`).
 pub fn drops(host: &mut dyn ServerHost, event: &mut mod_api::LivingDropsEvent<'_>) -> Flow {
-    if host
-        .entity(event.entity)
-        .is_some_and(|e| boss::minions::gives_nothing(host, e))
-    {
+    if no_drops(event.kind, event.entity) || host.entity(event.entity).is_some_and(|e| boss::minions::gives_nothing(host, e)) {
         event.drops.clear();
         event.cancelled = true;
         return Flow::Cancel;
+    }
+    if let Some(f) = spec(event.kind).and_then(|s| s.extra_drops)
+        && let Some(e) = host.entity(event.entity)
+    {
+        f(host, e, event.drops);
     }
     Flow::Continue
 }
@@ -149,6 +213,8 @@ pub fn drops(host: &mut dyn ServerHost, event: &mut mod_api::LivingDropsEvent<'_
 /// `Hooks::server_tick`: pending structure bosses.
 pub fn server_tick(host: &mut dyn ServerHost) {
     boss::structures::tick(host);
+    kobolds::server_tick(host);
+    underdark::drow::server_tick(host);
 }
 
 /// `Hooks::music`: boss fight tracks.
@@ -159,6 +225,10 @@ pub fn music(host: &dyn ClientHost, event: &mut mod_api::MusicEvent<'_>) {
 /// `Hooks::server_stopped`: the per-mob tables hold ids of a world that is gone.
 pub fn server_stopped() {
     boss::clear();
+    common::melee::clear();
+    interop::d20::clear_holders();
+    settlement::orcs::clear();
+    underdark::drow::clear();
     for clear in SPECS.iter().filter_map(|s| s.clear) {
         clear();
     }
@@ -168,9 +238,89 @@ pub fn server_stopped() {
 /// `Grapple.Holder.breakFree`).
 pub fn grapple_broken(holder: u32, victim: u32) {
     owlbear::break_free(holder, victim);
+    beasts::gelatinous_cube::break_free(holder, victim);
+    beasts::mimic::break_free(holder, victim);
+    underdark::mind_flayer::break_free(holder, victim);
+}
+
+/// `Hooks::entity_interact`: right-clicking a mob (a dormant mimic wakes and bites).
+pub fn interact(host: mod_api::HostSide<'_>, event: &mut mod_api::EntityInteractEvent<'_>) -> Option<mod_api::InteractionResult> {
+    if event.kind == beasts::magmamuncher::MUNCHER {
+        let refused = match &host {
+            mod_api::HostSide::Server(h) => beasts::magmamuncher::refuses_item(&**h, event.stack),
+            mod_api::HostSide::Client(h) => beasts::magmamuncher::refuses_item(&**h, event.stack),
+        };
+        return refused.then_some(mod_api::InteractionResult::Consume);
+    }
+    if event.kind == settlement::dwarves::ID {
+        // The `wandering_trader` template would open its own trades: a dwarf's click is always consumed.
+        if let mod_api::HostSide::Server(host) = host
+            && let (Some(dwarf), Some(player)) = (host.entity(event.entity as u32), host.players().acting_player())
+        {
+            settlement::dwarves::interact(host, dwarf, player, event.hand, event.stack);
+        }
+        return Some(mod_api::InteractionResult::Consume);
+    }
+    if settlement::orcs::Kind::of(event.kind).is_some() {
+        // The `wandering_trader` template would open its own trades: an orc's click is always consumed.
+        if let mod_api::HostSide::Server(host) = host
+            && let (Some(orc), Some(player)) = (host.entity(event.entity as u32), host.players().acting_player())
+        {
+            settlement::orcs::interact(host, orc, player);
+        }
+        return Some(mod_api::InteractionResult::Consume);
+    }
+    if event.kind != beasts::mimic::ID {
+        return None;
+    }
+    match host {
+        mod_api::HostSide::Server(host) => {
+            let e = host.entity(event.entity as u32)?;
+            beasts::mimic::interact(host, e).then_some(mod_api::InteractionResult::SuccessServer)
+        }
+        // The client can't see dormancy here; the server answers.
+        mod_api::HostSide::Client(_) => None,
+    }
 }
 
 /// Java `Grapple.Holder.isHolding`, for the d20 package's grapple.
 pub fn grapple_holding(holder: u32, victim: u32) -> bool {
     owlbear::is_holding(holder, victim)
+        || beasts::gelatinous_cube::is_holding(holder, victim)
+        || beasts::mimic::is_holding(holder, victim)
+        || underdark::mind_flayer::is_holding(holder, victim)
+}
+
+/// `Hooks::projectile_impact`: sling stones, the Kobold Dragonshield's shield, Lich bolts and drow bolts.
+pub fn projectile_impact(host: &mut dyn ServerHost, event: &mod_api::ProjectileImpactEvent<'_>) -> Flow {
+    if kobolds::projectile_impact(host, event)
+        || lich::projectile_impact(host, event)
+        || underdark::drow::projectile_impact(host, event)
+    {
+        Flow::Cancel
+    } else {
+        Flow::Continue
+    }
+}
+
+/// `Hooks::player_destroyed_block`: the Mountain Dwarves' hoard (gold blocks and coin piles broken in sight of
+/// a dwarf).
+pub fn player_destroyed_block(host: &mut dyn ServerHost, event: &mod_api::PlayerDestroyedBlockEvent) {
+    let Some(player) = host.players().acting_player() else {
+        return;
+    };
+    let block = host.block_state_string(event.state).unwrap_or_default();
+    settlement::dwarves::offence(host, player, event.pos, &block, settlement::dwarves::Offence::Break);
+}
+
+/// `Hooks::right_click_block` (server): a chest or barrel opened in sight of a dwarf.
+pub fn use_block(host: &mut dyn ServerHost, player: u128, pos: [i32; 3], sneaking_with_item: bool) {
+    if let Some(player) = host.player(player) {
+        settlement::dwarves::on_use_block(host, player, pos, sneaking_with_item);
+    }
+}
+
+/// `Hooks::mob_spawned`: natural kobold packs.
+pub fn mob_spawned(host: &mut dyn ServerHost, event: &mod_api::MobSpawnedEvent<'_>) {
+    kobolds::mob_spawned(host, event.dimension, event.kind, event.pos, event.natural);
 }

@@ -22,6 +22,7 @@ use mod_api::{
 };
 
 use crate::core::nbt;
+use crate::entities::common::placed;
 
 /// Raise pending bosses once a second (Java `CHECK_INTERVAL`).
 const CHECK_INTERVAL: u64 = 20;
@@ -144,32 +145,24 @@ static PENDING: AttachmentType<Vec<Pending>> = AttachmentType {
     sync: false,
 };
 
-/// A structure boss's spot and its structure's extra spot.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-struct Spots {
-    home: Option<[i32; 3]>,
-    extra: Option<[i32; 3]>,
-}
-
-static SPOTS: AttachmentType<Spots> = AttachmentType {
+/// The structure's extra spot (the Lich's phylactery spot, an Ancient's lair centre); the boss's
+/// own spot is the shared `dndclasses:home` attachment ([`placed::HOME`]).
+static EXTRA: AttachmentType<Option<[i32; 3]>> = AttachmentType {
     namespace: crate::core::MOD_ID,
-    name: "boss_spots",
-    default: Spots::default,
+    name: "boss_extra",
+    default: || None,
     codec: Some(AttachmentCodec {
-        encode: |s| {
+        encode: |p| {
             let mut c = Compound::new();
-            let pos = |p: Option<[i32; 3]>| {
-                p.map(|p| format!("{},{},{}", p[0], p[1], p[2]))
-                    .unwrap_or_default()
-            };
-            nbt::put_string(&mut c, "Home", &pos(s.home));
-            nbt::put_string(&mut c, "Extra", &pos(s.extra));
+            if let Some(p) = p {
+                c.insert("pos".into(), mod_api::Tag::IntArray(p.to_vec()));
+            }
             Ok(c)
         },
         decode: |c| {
-            Ok(Spots {
-                home: nbt::string(c, "Home").as_deref().and_then(parse_pos),
-                extra: nbt::string(c, "Extra").as_deref().and_then(parse_pos),
+            Ok(match c.get(&"pos".into()) {
+                Some(mod_api::Tag::IntArray(v)) if v.len() == 3 => Some([v[0], v[1], v[2]]),
+                _ => None,
             })
         },
     }),
@@ -179,18 +172,12 @@ static SPOTS: AttachmentType<Spots> = AttachmentType {
 
 /// Where a structure boss was placed (guard post, perch, sanctum, dungeon room).
 pub fn home(host: &mut dyn ServerHost, boss: EntityRef) -> Option<[i32; 3]> {
-    SPOTS
-        .get(host, Holder::Entity(boss.id()))
-        .ok()
-        .and_then(|s| s.home)
+    placed::home(host, boss).pos
 }
 
 /// The structure's extra spot: the Lich's phylactery spot, an Ancient's lair centre.
 pub fn extra_spot(host: &mut dyn ServerHost, boss: EntityRef) -> Option<[i32; 3]> {
-    SPOTS
-        .get(host, Holder::Entity(boss.id()))
-        .ok()
-        .and_then(|s| s.extra)
+    EXTRA.get(host, Holder::Entity(boss.id())).ok().flatten()
 }
 
 /// Says whether a pending Ancient's lair dragon is already dead (Java `AncientLairs.isSlain`).
@@ -300,20 +287,9 @@ pub fn spawn_at(
     if let Some(mob) = host.mob(boss) {
         mob.set_persistence_required(host);
     }
-    let _ = SPOTS.set(
-        host,
-        Holder::Entity(boss.id()),
-        Spots {
-            home: Some(pos),
-            extra,
-        },
-    );
-    log::info!(
-        "[StructureBosses] {kind} takes its place at {} {} {}",
-        pos[0],
-        pos[1],
-        pos[2]
-    );
+    placed::set_home(host, boss, pos, None);
+    let _ = EXTRA.set(host, Holder::Entity(boss.id()), extra);
+    log::info!("[StructureBosses] {kind} takes its place at {} {} {}", pos[0], pos[1], pos[2]);
     Some(boss)
 }
 
@@ -342,6 +318,92 @@ pub fn scale_health(host: &mut dyn ServerHost, mob: EntityRef, mult: f64) {
     }
 }
 
+// ---- Vanilla marker entities (the world package's pending bosses) ----
+
+/// Tags of a pending-boss marker (Java `StructureBosses`).
+pub const PENDING_TAG: &str = "dndclasses.pending_boss";
+const ANCIENT_TAG: &str = "dndclasses.pending_boss.ancient.";
+const LAIR_TAG: &str = "dndclasses.lair=";
+const PHYLACTERY_TAG: &str = "dndclasses.phylactery=";
+
+/// Loaded pending-boss markers (entity ids).
+static MARKERS: std::sync::Mutex<Vec<u32>> = std::sync::Mutex::new(Vec::new());
+
+/// Forgets the loaded markers (server stopped).
+pub fn clear() {
+    if let Ok(mut m) = MARKERS.lock() {
+        m.clear();
+    }
+}
+
+/// `entity_join_level` / `entity_leave_level` of a `minecraft:marker`.
+pub fn note_marker(host: &mut dyn ServerHost, id: u32, joined: bool) {
+    let Ok(mut markers) = MARKERS.lock() else {
+        return;
+    };
+    markers.retain(|m| *m != id);
+    if joined
+        && host
+            .entity(id)
+            .and_then(|e| e.tags(host))
+            .is_some_and(|t| t.iter().any(|t| t == PENDING_TAG))
+    {
+        markers.push(id);
+    }
+}
+
+/// What a marker's tags ask for: the boss kind and its extra spot (lair, phylactery).
+pub fn marker_boss(tags: &[String]) -> Option<(String, Option<[i32; 3]>)> {
+    let spot = |prefix: &str| tags.iter().find_map(|t| t.strip_prefix(prefix).and_then(parse_pos));
+    if let Some(color) = tags.iter().find_map(|t| t.strip_prefix(ANCIENT_TAG)) {
+        return Some((format!("dndclasses:ancient_{color}_dragon"), spot(LAIR_TAG)));
+    }
+    let kind = tags.iter().find_map(|t| match t.as_str() {
+        "dndclasses.pending_boss.lich" => Some(LICH),
+        "dndclasses.pending_boss.warlord" => Some(GOBLIN_WARLORD),
+        "dndclasses.pending_boss.medusa" => Some(MEDUSA),
+        "dndclasses.pending_boss.matron" => Some(MATRON),
+        _ => None,
+    })?;
+    Some((kind.to_owned(), spot(PHYLACTERY_TAG)))
+}
+
+fn tick_markers(host: &mut dyn ServerHost) {
+    let ids = MARKERS.lock().map(|m| m.clone()).unwrap_or_default();
+    let slain = SLAIN.lock().ok().and_then(|s| *s);
+    for id in ids {
+        let Some(marker) = host.entity(id) else {
+            continue;
+        };
+        let (Some(level), Some(tags), Some(pos)) = (marker.level(host), marker.tags(host), marker.block_position(host))
+        else {
+            continue;
+        };
+        let Some((kind, extra)) = marker_boss(&tags) else {
+            continue;
+        };
+        let yaw = marker.rotation(host).map_or(0.0, |r| r[0]);
+        let pending = Pending { kind: kind.clone(), dimension: String::new(), pos, yaw, extra };
+        if kind.contains("ancient_") && slain.is_some_and(|f| f(host, &pending)) {
+            // Its lair's dragon is dead: it never comes back.
+            log::info!("[StructureBosses] dropped the Ancient marker of a slain lair");
+            marker.discard(host);
+            continue;
+        }
+        if is_peaceful(host, level) {
+            continue;
+        }
+        let mut extra = extra;
+        if kind == LICH && extra.is_none() {
+            extra = Some(pos);
+        }
+        if spawn_at(host, level, &kind, pos, yaw, extra).is_some() {
+            log::info!("[StructureBosses] raised a boss from its marker at {} {} {}", pos[0], pos[1], pos[2]);
+            marker.discard(host);
+        }
+    }
+}
+
 static TICKS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// `server_tick`: raises the pending bosses whose block is loaded, off Peaceful.
@@ -350,6 +412,7 @@ pub fn tick(host: &mut dyn ServerHost) {
     if !t.is_multiple_of(CHECK_INTERVAL) {
         return;
     }
+    tick_markers(host);
     let list = PENDING.get(host, Holder::Level).unwrap_or_default();
     if list.is_empty() {
         return;
@@ -426,6 +489,20 @@ mod tests {
         ];
         assert_eq!(decode_all(&encode_all(&list)), list);
         assert!(decode_all("").is_empty());
+    }
+
+    #[test]
+    fn marker_tags_name_the_boss() {
+        let tags = |t: &[&str]| t.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            marker_boss(&tags(&[PENDING_TAG, "dndclasses.pending_boss.ancient.red", "dndclasses.lair=1,2,3"])),
+            Some(("dndclasses:ancient_red_dragon".into(), Some([1, 2, 3])))
+        );
+        assert_eq!(
+            marker_boss(&tags(&[PENDING_TAG, "dndclasses.pending_boss.lich", "dndclasses.phylactery=4,5,6"])),
+            Some((LICH.into(), Some([4, 5, 6])))
+        );
+        assert_eq!(marker_boss(&tags(&[PENDING_TAG])), None);
     }
 
     #[test]

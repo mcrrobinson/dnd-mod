@@ -581,7 +581,7 @@ impl Fb<'_> {
     fn dwarf_with(&mut self, x: i32, y: i32, z: i32, setup: impl FnOnce(&mut Nbt)) {
         let home = self.pos(x, y, z);
         self.npc(x, y, z, "dndclasses:mountain_dwarf", |nbt| {
-            // TODO(merge): entities — MountainDwarfEntity.setHome reads this attachment.
+            // Read by `entities::settlement::dwarves` (Java MountainDwarfEntity.setHome).
             place::attach(
                 nbt,
                 "dwarf_home",

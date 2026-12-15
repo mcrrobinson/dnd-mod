@@ -9,8 +9,10 @@ pub mod dice;
 pub mod hud;
 pub mod label;
 pub mod nbt;
+pub mod perception;
 pub mod saves;
 pub mod scores;
+pub mod stealth;
 pub mod sheet;
 
 use std::collections::VecDeque;
@@ -83,6 +85,13 @@ impl Creature {
     }
 }
 
+/// Whether an item stack's item is in an item tag ("minecraft:pickaxes").
+pub fn item_in_tag(host: &dyn Host, stack: &mod_api::ItemStack, tag: &str) -> bool {
+    let id = stack.item().id(host);
+    let (Ok(id), Ok(reg)) = (mod_api::Identifier::parse(&id), mod_api::Identifier::parse("minecraft:item")) else { return false };
+    host.registry_entry_in_tag(&mod_api::RegistryEntry::new(reg, id), tag).unwrap_or(false)
+}
+
 // ---------------------------------------------------------------- logs
 
 /// The last `[D20]` / `[Conditions]` lines, newest last.
@@ -113,6 +122,8 @@ pub fn register(r: &mut dyn Registrar) {
     conditions::effects::register_keys(r);
     conditions::command::register_arguments(r);
     hud::register(r);
+    perception::register(r);
+    stealth::register();
 }
 
 pub fn register_commands(out: &mut Vec<mod_api::Command>) {
@@ -132,12 +143,14 @@ pub fn server_tick(host: &mut dyn ServerHost) {
     sheet::tick();
     saves::tick(host);
     conditions::ticker::tick(host);
+    perception::tick(host);
 }
 
 pub fn server_stopped() {
     class_features::server_stopped();
     conditions::class_features::server_stopped();
     conditions::reset();
+    perception::server_stopped();
 }
 
 pub fn player_logged_in(host: &mut dyn ServerHost, player: u128) {
@@ -151,6 +164,7 @@ pub fn player_logged_out(player: u128) {
     sheet::forget(player);
     saves::forget(player);
     conditions::unload_player(player);
+    perception::forget(player);
 }
 
 pub fn player_respawned(host: &mut dyn ServerHost, player: u128) {
@@ -198,11 +212,7 @@ pub fn attack_entity(host: &mut dyn ServerHost, target: u32) -> bool {
     let pickaxe = host
         .living(p.entity())
         .and_then(|l| l.hand_item(host, mod_api::Hand::Main))
-        .is_some_and(|s| {
-            let id = s.item().id(host);
-            let entry = mod_api::Identifier::parse(&id).ok().zip(mod_api::Identifier::parse("minecraft:item").ok());
-            entry.and_then(|(id, reg)| host.registry_entry_in_tag(&mod_api::RegistryEntry::new(reg, id), "minecraft:pickaxes")).unwrap_or(false)
-        });
+        .is_some_and(|s| item_in_tag(host, &s, "minecraft:pickaxes"));
     if conditions::effects::statue_refuses(t, pickaxe) {
         return true;
     }
@@ -234,16 +244,26 @@ pub fn living_incoming_damage(target: i32, source: &mod_api::HurtSource<'_>, vic
 
 /// A mob picking a target; clears it when conditions forbid it.
 pub fn living_change_target(host: &dyn Host, mob: EntityRef, new_target: &mut Option<mod_api::LivingRef>) {
-    if let Some(t) = *new_target
-        && conditions::effects::blocks_target(host, conditions::creature_cached(mob), conditions::creature_cached(t.entity()))
-    {
+    let Some(t) = *new_target else { return };
+    let target = conditions::creature_cached(t.entity());
+    let attacker = conditions::creature_cached(mob);
+    let hidden = target.player.is_some_and(|u| stealth::concealed(host, mob, u, t.entity()));
+    if hidden || conditions::effects::blocks_target(host, attacker, target) {
         *new_target = None;
+    }
+}
+
+/// Scales how far a mob notices a sneaking player (vanilla's attack-distance scaling).
+pub fn living_visibility(host: &dyn Host, entity: EntityRef, visibility: &mut f64) {
+    if let Some(u) = conditions::creature_cached(entity).player {
+        *visibility *= stealth::player_factor(host, u, entity);
     }
 }
 
 pub fn client_tick(host: &mut dyn ClientHost) {
     sheet::client_tick(host);
     hud::client_tick(host);
+    perception::client_tick(host);
 }
 
 pub fn gui_layer_draw(host: &dyn ClientHost, layer: &str, draw: &mut dyn mod_api::DrawContext) {

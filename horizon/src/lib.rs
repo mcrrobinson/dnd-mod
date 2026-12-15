@@ -10,7 +10,7 @@ pub mod d20;
 use mod_api::{
     self, AttackEntityEvent, BreakBlockEvent, ClientHost, ClientTickPostEvent, EntityInteractEvent, EntityJoinLevelEvent,
     EntityLeaveLevelEvent, Flow, GuiLayerDrawEvent, Host, HostSide, Hooks, InteractionResult, LevelRandomHost,
-    LivingChangeTargetEvent, LivingDeathEvent, LivingIncomingDamageEvent, PlayerLoggedInEvent, PlayerLoggedOutEvent,
+    LivingChangeTargetEvent, LivingDeathEvent, LivingVisibilityEvent, LivingIncomingDamageEvent, PlayerLoggedInEvent, PlayerLoggedOutEvent,
     PlayerRespawnedEvent, RegisterCommandsEvent, RegisterGuiLayersEvent, Registrar, RegistrationContext,
     RightClickBlockEvent, RightClickItemEvent, RunModCommandEvent, ServerHost, ServerStoppedEvent, ServerTickEvent,
 };
@@ -121,5 +121,9 @@ impl Hooks for DndMod {
     fn living_change_target(&self, host: &dyn Host, event: &mut LivingChangeTargetEvent<'_>) -> Flow {
         d20::living_change_target(host, event.mob.entity(), event.new_target);
         Flow::Continue
+    }
+
+    fn living_visibility(&self, host: &dyn Host, event: &mut LivingVisibilityEvent) {
+        d20::living_visibility(host, event.entity.entity(), &mut event.visibility);
     }
 }

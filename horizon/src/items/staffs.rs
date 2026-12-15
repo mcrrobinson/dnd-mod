@@ -31,7 +31,7 @@ pub const FREEZE_TICKS: i32 = 200;
 pub const FREEZE_EFFECT: &str = "dndclasses:freeze";
 
 /// Tell clients, don't update neighbours, no drops (Java `ScheduledBlockRestore.FLAGS`).
-fn flags() -> BlockUpdateFlags {
+pub fn flags() -> BlockUpdateFlags {
     BlockUpdateFlags::CLIENTS | BlockUpdateFlags::KNOWN_SHAPE | BlockUpdateFlags::SUPPRESS_DROPS
 }
 
@@ -239,6 +239,20 @@ pub fn per_tick(count: usize, window: i32) -> usize {
 }
 
 fn schedule(host: &mut dyn ServerHost, level: LevelRef, blocks: Vec<([i32; 3], BlockState)>, placeholder: BlockState) {
+    schedule_restore(host, level, blocks, placeholder, RESTORE_DELAY_TICKS, RESTORE_TICKS);
+}
+
+/// Java `ScheduledBlockRestore.schedule`: puts `blocks` back after `delay` ticks, spread over
+/// `window` ticks, wherever the spot still holds `placeholder` or something replaceable. Also used
+/// by the Immovable Rod.
+pub fn schedule_restore(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    blocks: Vec<([i32; 3], BlockState)>,
+    placeholder: BlockState,
+    delay: i32,
+    window: i32,
+) {
     if blocks.is_empty() {
         return;
     }
@@ -249,10 +263,10 @@ fn schedule(host: &mut dyn ServerHost, level: LevelRef, blocks: Vec<([i32; 3], B
     shuffle(host, &mut blocks);
     let task = Task {
         dimension: level.dimension().id(host).unwrap_or_default(),
-        per_tick: per_tick(blocks.len(), RESTORE_TICKS),
+        per_tick: per_tick(blocks.len(), window),
         blocks,
         placeholder: host.block_state_string(placeholder).unwrap_or_default(),
-        ticks: RESTORE_DELAY_TICKS,
+        ticks: delay,
     };
     let Ok(mut tasks) = TASKS.lock() else { return };
     let list = tasks.get_or_insert_with(|| load(host));

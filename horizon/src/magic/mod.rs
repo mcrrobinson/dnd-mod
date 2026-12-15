@@ -15,6 +15,7 @@ pub mod registry;
 pub mod remove_curse;
 pub mod scrolls;
 pub mod tier;
+pub mod wondrous;
 
 use std::collections::hash_map::RandomState;
 use std::hash::{BuildHasher, Hasher};
@@ -49,6 +50,7 @@ pub fn register(r: &mut dyn mod_api::Registrar) {
     let _ = data::FIXED_PLUS.set(vec![(vorpal, 3)]);
     scrolls::register(r);
     loot::register(r);
+    wondrous::register(r);
 }
 
 /// Once a second per player (Java `MagicEffects.secondTick`): stale bonds, lore identification,
@@ -58,6 +60,7 @@ pub fn second_tick(host: &mut dyn ServerHost, player: PlayerRef) {
     identify::second_tick(host, player);
     curse::second_tick(host, player);
     effects::second_tick(host, player);
+    wondrous::second_tick(host, player);
 }
 
 /// From `player_tick_post` on the server.

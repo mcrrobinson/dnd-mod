@@ -831,7 +831,15 @@ fn adopt(host: &mut dyn ServerHost, level: LevelRef, ward: &mut Ward, dungeon: &
         }
         if champion::is_champion(host, entity) {
             champion::tick(host, level, entity);
-            // TODO(port): the Ossuary Cube champion splits at half health (`DungeonChampion.splitIfHurt`).
+            let tags = encounters::tags(dungeon.start_key, ward.room_id);
+            let party = ward.party_size.max(1) as usize;
+            for split in champion::split_if_hurt(host, level, entity, &tags, party) {
+                if let Some(u) = split.uuid(host)
+                    && !ward.mobs.contains(&u)
+                {
+                    ward.mobs.push(u);
+                }
+            }
         }
     }
 }

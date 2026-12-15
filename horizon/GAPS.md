@@ -594,7 +594,10 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
   `updatePostDeath`, so the Ancient's 60-tick death throes play as particles over vanilla's death. No custom-name
   read on a live entity (the Ancient's rolled name is set once and kept in its attachment). The Bone Wyvern isn't
   in the undead group (smite/healing). Ember Wyvern spawn rules (nether roof) and storm-chaser/frostbrand gear
-  immunity aren't checked. Hoard law, the tremor's hoard dust and lair guards wait for world/campaign.
+  immunity aren't checked. Hoard law waits for world/campaign. The tremor's hoard dust finds the hoard hall in the
+  world (no piece lookup: the one of the four spots by the lair whose dome top is air, `lair_actions::hall_center`).
+  Lair guards (`dragons/lair_guards.rs`) list the guard tag's types by asking every entity type whether it is in the
+  tag (no tag enumeration).
 - **Clockwork Sentinel** (`entities/sentinel.rs`): the `wandering_trader` template has no attack damage (the blow is
   rolled as the iron golem's, 4-11, plus a toss). The renderer can't bake the vanilla iron golem layer
   (`bake_layer` needs a `ClientHost`, which renderer registration doesn't get), so it shows the trader's model.

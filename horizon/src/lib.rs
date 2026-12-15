@@ -181,6 +181,7 @@ impl Hooks for DndMod {
             world::underdark::maps::server_tick(host, event.context.tick.get());
             world::traps::server_tick(host, event.context.tick.get());
             entities::settlement::orc_trial::server_tick(host, event.context.tick.get());
+            entities::dragons::lair_guards::server_tick(host, event.context.tick.get());
         }
         d20::server_tick(host);
         obstacles::server_tick(host);

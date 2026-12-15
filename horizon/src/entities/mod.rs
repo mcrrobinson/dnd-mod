@@ -134,6 +134,7 @@ pub fn entity_join(host: &mut dyn ServerHost, event: &mut EntityJoinLevelEvent<'
     dragons::note_entity(event.entity, event.kind, true);
     if event.kind == "minecraft:marker" {
         boss::structures::note_marker(host, event.entity, true);
+        dragons::lair_guards::note_marker(host, event.entity, true);
     }
     let Some(spec) = spec(event.kind) else {
         return;
@@ -158,6 +159,7 @@ pub fn entity_leave(host: &mut dyn ServerHost, event: &mut EntityLeaveLevelEvent
     dragons::note_entity(event.entity, event.kind, false);
     if event.kind == "minecraft:marker" {
         boss::structures::note_marker(host, event.entity, false);
+        dragons::lair_guards::note_marker(host, event.entity, false);
     }
     if let Some(forget) = spec(event.kind).and_then(|s| s.forget) {
         forget(event.entity);

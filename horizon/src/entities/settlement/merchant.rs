@@ -1,7 +1,8 @@
 //! The settlement merchants' trades (Java `NpcMerchant`, `NpcTrades`, `KinStock`, `KinStockOffers`, `KinPrices`,
 //! `RacialBannerOffers` and the trade tables `ElfTrades`, `TinkerTrades`, `TieflingTrades`, `DragonbornTrades`,
 //! `DuergarTrades`, `UnderdarkBuildingStock`): the elf Fletcher and Speaker, the Tiefling Pactbroker, the Gnome
-//! Tinker, the Dragonborn Elder and the Duergar Factor.
+//! Tinker, the Dragonborn Elder, the Duergar Factor, the Orc Quartermaster and the innkeeper (Java
+//! `InnkeeperEntity`, `InnkeeperTrades`, `OrcTrades`).
 //!
 //! Every merchant is a `wandering_trader` template, so its offers are the trader's own (saved with it). The first
 //! time anyone is served, the template's random offers are swapped for the merchant's base table (and its racial
@@ -17,13 +18,14 @@ use mod_api::{
     Text,
 };
 
-use super::folk::{self, BRAINS, Kind, SAVED};
-use super::{dragonborn, duergar, elves, tieflings};
+use super::folk::{self, BRAINS, SAVED};
+use super::{dragonborn, duergar, elves, orcs, tieflings};
 use crate::core::DndClass;
 use crate::entities::common as c;
 use crate::faction::ReputationTier;
 use crate::faction::effects as tiers;
 use crate::quest::util::{Color, TextExt};
+use crate::tavern::{self, innkeeper as inn, rooms};
 
 /// `NpcTrades.MAX_USES`, `MERCHANT_XP` and `PRICE_MULTIPLIER`.
 pub const MAX_USES: i32 = 12;
@@ -53,13 +55,15 @@ const STOCK_USES: &str = "StockUses";
 const WARLOCK_PIECE: &str = "WarlockPiece";
 
 /// The merchants.
-pub const MERCHANTS: [&str; 6] = [
+pub const MERCHANTS: [&str; 8] = [
     elves::FLETCHER,
     elves::SPEAKER,
     tieflings::PACTBROKER,
     folk::GNOME_TINKER,
     dragonborn::ELDER,
     duergar::FACTOR,
+    orcs::QUARTERMASTER,
+    tavern::INNKEEPER,
 ];
 
 pub fn is_merchant(kind: &str) -> bool {
@@ -73,6 +77,8 @@ fn refusal_key(kind: &str) -> &'static str {
         folk::GNOME_TINKER => "entity.dndclasses.gnome_tinker.refuses",
         dragonborn::ELDER => "entity.dndclasses.dragonborn_elder.refuses",
         duergar::FACTOR => "entity.dndclasses.duergar_factor.refuses",
+        orcs::QUARTERMASTER => "entity.dndclasses.orc_quartermaster.refuses",
+        tavern::INNKEEPER => "entity.dndclasses.innkeeper.refuses",
         _ => "entity.dndclasses.elf_merchant.refuses",
     }
 }
@@ -84,20 +90,38 @@ fn banner(kind: &str) -> Option<&'static str> {
         dragonborn::ELDER => Some("dndclasses:three_breaths_banner_pattern"),
         tieflings::PACTBROKER => Some("dndclasses:infernal_pact_banner_pattern"),
         folk::GNOME_TINKER => Some("dndclasses:gnome_cog_banner_pattern"),
+        orcs::QUARTERMASTER => Some("dndclasses:bloodtusk_banner_pattern"),
+        tavern::INNKEEPER => Some("dndclasses:green_dragon_banner_pattern"),
         _ => None,
     }
 }
 
-/// `NpcMerchant.sounds`: the busy sound (the Factor's is a vindicator's hurt).
+/// `NpcMerchant.sounds`: the busy and refusal sounds (the Factor's busy one is a vindicator's hurt, the
+/// Quartermaster's both a piglin brute's anger).
 fn busy_sound(kind: &str) -> &'static str {
-    if kind == duergar::FACTOR {
-        "minecraft:entity.vindicator.hurt"
-    } else {
-        "minecraft:entity.villager.no"
+    match kind {
+        duergar::FACTOR => "minecraft:entity.vindicator.hurt",
+        orcs::QUARTERMASTER => "minecraft:entity.piglin_brute.angry",
+        _ => "minecraft:entity.villager.no",
     }
 }
 
-const REFUSE_SOUND: &str = "minecraft:entity.villager.no";
+fn refuse_sound(kind: &str) -> &'static str {
+    match kind {
+        orcs::QUARTERMASTER => "minecraft:entity.piglin_brute.angry",
+        _ => "minecraft:entity.villager.no",
+    }
+}
+
+/// `getSoundPitch`: the race's voice for the settlement folk, an orc's low one, else a villager's.
+fn pitch(kind: &str) -> f32 {
+    let base = 1.0 + (c::rand_f32() - c::rand_f32()) * 0.2;
+    match folk::kind_of(kind) {
+        Some(k) => base * k.race.pitch(),
+        None if kind == orcs::QUARTERMASTER => base * 0.8,
+        None => base,
+    }
+}
 
 // ---- Who sees what ----
 
@@ -146,17 +170,31 @@ fn stocks(kind: &str) -> &'static [Stock] {
         folk::GNOME_TINKER => &[KIN, FRIENDLY],
         tieflings::PACTBROKER => &[KIN, WARLOCK, ALCHEMIST],
         duergar::FACTOR => &[FRIENDLY, HONORED],
+        orcs::QUARTERMASTER => &[KIN],
+        // `TierEffects.innkeeperFavours`: the Honored round.
+        tavern::INNKEEPER => &[KIN, HONORED],
         _ => &[],
     }
 }
 
 /// The settlement home of the merchant's race (Java `RacialHomes.homeOfMember`).
-fn home(kind: &Kind) -> Option<&'static crate::world::homes::Home> {
-    crate::world::homes::home_of_faction(kind.race.faction())
+fn home(kind: &str) -> Option<&'static crate::world::homes::Home> {
+    use crate::faction::model::ids;
+    let faction = match kind {
+        orcs::QUARTERMASTER => ids::BLOODTUSK_HORDE,
+        tavern::INNKEEPER => ids::HOBBITS,
+        _ => folk::kind_of(kind)?.race.faction(),
+    };
+    crate::world::homes::home_of_faction(faction)
+}
+
+/// `NpcMerchant.serves`: the Quartermaster serves only Half-Orcs (`OrcQuartermasterEntity.servesPlayer`).
+fn serves(host: &mut dyn ServerHost, me: EntityRef, player: PlayerRef, kind: &str) -> bool {
+    kind != orcs::QUARTERMASTER || orcs::serves(host, me, player)
 }
 
 /// `KinStock.isKin`: the customer is of the home race (kin prices are the same set, `KinPrices.isKin`).
-fn is_kin(host: &mut dyn ServerHost, player: PlayerRef, kind: &Kind) -> bool {
+fn is_kin(host: &mut dyn ServerHost, player: PlayerRef, kind: &str) -> bool {
     let race = crate::systems::lifecycle::active_race_of(host, player);
     home(kind).is_some_and(|h| h.gives_kin_prices(race.id()))
 }
@@ -164,7 +202,7 @@ fn is_kin(host: &mut dyn ServerHost, player: PlayerRef, kind: &Kind) -> bool {
 fn shown_to(
     host: &mut dyn ServerHost,
     player: PlayerRef,
-    kind: &Kind,
+    kind: &str,
     tier: ReputationTier,
     a: Audience,
 ) -> bool {
@@ -368,6 +406,30 @@ fn explorer_map(
     Some(named(host, s, Text::translate(name, vec![]).not_italic()))
 }
 
+/// A `tavern::innkeeper` offer.
+fn inn_offer(host: &dyn mod_api::Host, offer: inn::Offer) -> Option<MerchantOffer> {
+    match offer {
+        inn::Offer::Sell {
+            emeralds,
+            item,
+            count,
+        } => sell_id(host, emeralds, item, count as u32),
+        inn::Offer::Buy { item, count } => buy(host, item, count as u32, 1),
+    }
+}
+
+/// `EnchantmentHelper.enchant(random, iron axe, 15, false)`.
+fn enchanted_axe(host: &mut dyn ServerHost, me: EntityRef) -> Option<ItemStack> {
+    let axe = stack(host, "minecraft:iron_axe", 1)?;
+    let level = me.level(host)?;
+    let pool = mod_api::Identifier::parse("minecraft:in_enchanting_table").ok()?;
+    let rolled = mod_api::ItemResource::of(&axe).enchant_randomly(host, level, 15, &pool);
+    match rolled {
+        Ok(Some(enchanted)) => enchanted.to_stack(1).or(Some(axe)),
+        _ => Some(axe),
+    }
+}
+
 /// The base table of `kind` (Java `ElfTrades.fletcher`/`speaker`, `TinkerTrades.tinker`,
 /// `TieflingTrades.pactbroker`, `DragonbornTrades.elder`, `DuergarTrades.factor`), then the banner pattern.
 fn base_offers(host: &mut dyn ServerHost, me: EntityRef, kind: &str) -> Vec<MerchantOffer> {
@@ -507,6 +569,32 @@ fn base_offers(host: &mut dyn ServerHost, me: EntityRef, kind: &str) -> Vec<Merc
             o.push(buy(host, "dndclasses:darklake_pearl", 1, 8));
             o.push(buy(host, "dndclasses:spidersilk", 8, 2));
         }
+        orcs::QUARTERMASTER => {
+            o.push(sell_id(host, 2, "dndclasses:grog", 1));
+            o.push(sell_id(host, 14, "dndclasses:orcish_greataxe", 1));
+            o.push(sell_id(host, 6, "minecraft:saddle", 1));
+            let axe = enchanted_axe(host, me);
+            o.push(sell(host, 8, axe));
+            o.push(sell_id(host, 3, "dndclasses:tanned_hide", 8));
+            for (id, count, emeralds) in [
+                ("minecraft:rotten_flesh", 32, 1),
+                ("minecraft:bone", 16, 1),
+                ("minecraft:leather", 8, 1),
+                ("minecraft:iron_ingot", 4, 1),
+                ("dndclasses:goblin_war_token", 3, 2),
+            ] {
+                o.push(buy(host, id, count, emeralds));
+            }
+        }
+        tavern::INNKEEPER => {
+            // `InnkeeperTrades.create` and `addMissing`: the standing stock, a room, thatch.
+            for offer in inn::TRADES
+                .iter()
+                .chain([&inn::ROOM_OFFER, &inn::THATCH_OFFER])
+            {
+                o.push(inn_offer(host, *offer));
+            }
+        }
         _ => {}
     }
     if let Some(id) = banner(kind) {
@@ -587,6 +675,25 @@ fn stock_offers(
             o.push(sell(host, 18, invisibility));
             o.push(sell_id(host, 12, "dndclasses:greysteel_plate", 2));
         }
+        (orcs::QUARTERMASTER, "KinOffers") => {
+            for (piece, price) in [
+                ("helmet", 10),
+                ("chestplate", 16),
+                ("leggings", 14),
+                ("boots", 8),
+            ] {
+                o.push(sell_id(
+                    host,
+                    price,
+                    &format!("dndclasses:orcish_warplate_{piece}"),
+                    1,
+                ));
+            }
+        }
+        (tavern::INNKEEPER, "KinOffers") => {
+            o.push(sell_id(host, 6, "dndclasses:halfling_sling", 1))
+        }
+        (tavern::INNKEEPER, "HonoredOffers") => o.push(inn_offer(host, inn::HONORED_ROUND)),
         (duergar::FACTOR, "HonoredOffers") => {
             let pick = war_pick(host);
             o.push(sell(host, 20, pick));
@@ -791,41 +898,58 @@ fn add_missing_maps(host: &mut dyn ServerHost, me: EntityRef, m: MerchantRef, ba
 
 // ---- Serving ----
 
+/// Whether `held` is a name tag or a spawn egg, which do what they always do.
+fn passes_through(host: &dyn mod_api::Host, held: Option<&ItemStack>) -> bool {
+    held.filter(|s| s.count() > 0).is_some_and(|h| {
+        let id = crate::quest::host::item_id(host, h);
+        id == "minecraft:name_tag" || id.ends_with("_spawn_egg")
+    })
+}
+
 /// `NpcMerchant.interact` on the server: None lets the template open its trade screen on the offers set here.
 pub fn interact(
     host: &mut dyn ServerHost,
     me: EntityRef,
     player: PlayerRef,
-    kind: &'static Kind,
+    kind: &'static str,
     hand: Hand,
     held: Option<&ItemStack>,
 ) -> Option<InteractionResult> {
-    // A name tag or spawn egg does what it always does.
-    if let Some(h) = held.filter(|s| s.count() > 0) {
-        let id = crate::quest::host::item_id(host, h);
-        if id == "minecraft:name_tag" || id.ends_with("_spawn_egg") {
-            return None;
-        }
+    if passes_through(host, held) {
+        return None;
     }
     let m = host.merchant(me)?;
     let alive = host.living(me).and_then(|l| l.alive(host)) == Some(true);
     if hand != Hand::Main || !alive || m.trading_player(host).is_some() {
         return Some(InteractionResult::Consume);
     }
-    let pitch = folk::pitch(kind.race);
     if folk::target_of(host, me).is_some() {
-        c::sound(host, me, busy_sound(kind.id), 1.0, pitch);
+        c::sound(host, me, busy_sound(kind), 1.0, pitch(kind));
         return Some(InteractionResult::Consume);
     }
-    let tier = tiers::tier_with_entity(host, player.uuid(), me);
-    if tiers::refuses_service(tier) {
-        let name = Text::literal(me.name(host).unwrap_or_default());
-        let line = Text::translate(refusal_key(kind.id), vec![name]).color(Color::Red);
-        let _ = player.action_bar(host, line);
-        c::sound(host, me, REFUSE_SOUND, 1.0, pitch);
+    let Some(tier) = served(host, me, player, kind) else {
         return Some(InteractionResult::Consume);
-    }
+    };
     open(host, me, m, player, kind, tier);
+    None
+}
+
+/// `NpcMerchant.refuses`: Hostile customers, and those the merchant won't serve, get the red refusal and the
+/// refusal sound. Otherwise the customer's tier.
+pub fn served(
+    host: &mut dyn ServerHost,
+    me: EntityRef,
+    player: PlayerRef,
+    kind: &'static str,
+) -> Option<ReputationTier> {
+    let tier = tiers::tier_with_entity(host, player.uuid(), me);
+    if !tiers::refuses_service(tier) && serves(host, me, player, kind) {
+        return Some(tier);
+    }
+    let name = Text::literal(me.name(host).unwrap_or_default());
+    let line = Text::translate(refusal_key(kind), vec![name]).color(Color::Red);
+    let _ = player.action_bar(host, line);
+    c::sound(host, me, refuse_sound(kind), 1.0, pitch(kind));
     None
 }
 
@@ -835,13 +959,16 @@ fn open(
     me: EntityRef,
     m: MerchantRef,
     player: PlayerRef,
-    kind: &'static Kind,
+    kind: &'static str,
     tier: ReputationTier,
 ) {
     let mut saved = SAVED.get(host, Holder::Entity(me.id())).unwrap_or_default();
-    let mut base = set_up(host, me, m, kind.id, &mut saved);
+    let mut base = set_up(host, me, m, kind, &mut saved);
     let offers = m.offers(host).unwrap_or_default();
     base = base.min(offers.len() as u32);
+    if kind == tavern::INNKEEPER {
+        release_room_key(host, m, &mut saved);
+    }
 
     // Keep the uses of the stock the last customer saw, then drop everything after the base.
     let mut uses = stock_uses(&saved);
@@ -856,18 +983,18 @@ fn open(
     for i in (base..offers.len() as u32).rev() {
         m.remove_offer(host, i);
     }
-    if kind.id == duergar::FACTOR {
+    if kind == duergar::FACTOR {
         add_missing_maps(host, me, m, &mut base);
         saved.insert(BASE.into(), Tag::Int(base as i32));
     }
 
     // This customer's stocks and bargains.
     let mut shown = Vec::new();
-    for stock in stocks(kind.id) {
+    for stock in stocks(kind) {
         if !shown_to(host, player, kind, tier, stock.audience) {
             continue;
         }
-        for (i, mut o) in stock_offers(host, kind.id, stock.key, &mut saved)
+        for (i, mut o) in stock_offers(host, kind, stock.key, &mut saved)
             .into_iter()
             .enumerate()
         {
@@ -880,7 +1007,7 @@ fn open(
             }
         }
     }
-    if kind.id == tieflings::PACTBROKER {
+    if kind == tieflings::PACTBROKER {
         for (i, o) in bargains(host, player, tier).into_iter().enumerate() {
             if m.add_offer(host, o) == Ok(true) {
                 shown.push(format!("Bargain/{i}"));
@@ -889,7 +1016,6 @@ fn open(
     }
     saved.insert(SHOWN.into(), Tag::String(shown.join(",").as_str().into()));
     saved.insert(STOCK_USES.into(), Tag::Compound(uses));
-    let _ = SAVED.set(host, Holder::Entity(me.id()), saved);
 
     // `preparePrices`: the reputation delta, then the kin discount.
     let kin = is_kin(host, player, kind);
@@ -904,10 +1030,169 @@ fn open(
             let _ = m.set_offer(host, i as u32, o);
         }
     }
+    if kind == tavern::INNKEEPER {
+        prepare_room(host, me, m, player, tier, &mut saved);
+    }
+    let _ = SAVED.set(host, Holder::Entity(me.id()), saved);
 }
 
+// ---- The innkeeper's rooms ----
+
+/// The Room Key's real uses while it's shown sold out to a customer who has a room today.
+const ROOM_KEY_HELD: &str = "RoomKeyUsesHeld";
+
+fn room_key_index(host: &dyn mod_api::Host, m: MerchantRef) -> Option<(u32, MerchantOffer)> {
+    m.offers(host)?
+        .into_iter()
+        .enumerate()
+        .find(|(_, o)| crate::quest::host::item_id(host, &o.result) == tavern::ROOM_KEY)
+        .map(|(i, o)| (i as u32, o))
+}
+
+/// `holdRoomKeyOffer`: one room a day per player, so the Room Key shows sold out to this customer.
+fn hold_room_key(host: &mut dyn ServerHost, m: MerchantRef, saved: &mut Compound) {
+    if let Some((i, mut o)) = room_key_index(host, m)
+        && !saved.contains_key(&ROOM_KEY_HELD.into())
+    {
+        saved.insert(ROOM_KEY_HELD.into(), Tag::Int(o.uses));
+        o.uses = o.max_uses;
+        let _ = m.set_offer(host, i, o);
+    }
+}
+
+/// `releaseRoomKeyOffer`: the Room Key back as it was, for the next customer.
+fn release_room_key(host: &mut dyn ServerHost, m: MerchantRef, saved: &mut Compound) {
+    let Some(Tag::Int(uses)) = saved.remove(&ROOM_KEY_HELD.into()) else {
+        return;
+    };
+    if let Some((i, mut o)) = room_key_index(host, m) {
+        o.uses = uses;
+        let _ = m.set_offer(host, i, o);
+    }
+}
+
+fn stamped_key(host: &mut dyn ServerHost, me: EntityRef, mut key: ItemStack) -> ItemStack {
+    let name = crate::hireling::roster::inn_name(host, me);
+    if let Some(b) = crate::hireling::roster::inn_box(host, me) {
+        let inn_box = rooms::InnBox {
+            min: b.min,
+            max: b.max,
+        };
+        let today = crate::quest::host::day(host);
+        rooms::stamp(host, &mut key, &name, inn_box, today);
+    }
+    key
+}
+
+/// `prepareRoomFor` and `onSellingItem`: the Room Key on offer is stamped for this inn and today; Honored with
+/// the hobbits, a free room; already rented today, the key is shown sold out.
+fn prepare_room(
+    host: &mut dyn ServerHost,
+    me: EntityRef,
+    m: MerchantRef,
+    player: PlayerRef,
+    tier: ReputationTier,
+    saved: &mut Compound,
+) {
+    if let Some((i, mut o)) = room_key_index(host, m) {
+        o.result = stamped_key(host, me, o.result);
+        let _ = m.set_offer(host, i, o);
+    }
+    let uuid = player.uuid();
+    if rooms::rented_today(host, uuid) {
+        hold_room_key(host, m, saved);
+        let line = Text::translate("tavern.dndclasses.room.paid", vec![]).color(Color::Yellow);
+        crate::quest::host::tell(host, uuid, line);
+    } else if tiers::innkeeper_favours(tier)
+        && let Some(key) = stack(host, tavern::ROOM_KEY, 1)
+    {
+        // `giveFreeRoom`: a key stamped for today, on the house.
+        let key = stamped_key(host, me, key);
+        rooms::mark_rented(host, uuid);
+        hold_room_key(host, m, saved);
+        crate::quest::host::give_stack(host, uuid, key);
+        let name = Text::literal(me.name(host).unwrap_or_default());
+        let line = Text::translate("tavern.dndclasses.room.free", vec![name]).color(Color::Gold);
+        crate::quest::host::tell(host, uuid, line);
+        log::info!(
+            "[Reputation] {} gave {} a free room (Honored with the hobbits)",
+            me.name(host).unwrap_or_default(),
+            crate::quest::host::name(host, uuid)
+        );
+    }
+}
+
+/// The innkeeper's click on the server (Java `InnkeeperEntity.interactMob`), for what the dialogue doesn't take:
+/// a bounty notice is handed in, sneaking with emeralds pays for identification, and an empty hand (sneaking, or
+/// after the dialogue's "trade") opens the trades. Anything else is consumed so the template's own trades never
+/// open.
+pub fn innkeeper_interact(
+    host: &mut dyn ServerHost,
+    me: EntityRef,
+    player: PlayerRef,
+    hand: Hand,
+    held: Option<&ItemStack>,
+) -> Option<InteractionResult> {
+    if passes_through(host, held) {
+        return None;
+    }
+    let held = held.filter(|s| s.count() > 0);
+    if let Some(notice) = held
+        && crate::tavern::notice::bounty_of(host, notice).is_some()
+    {
+        look_at(host, me, player);
+        if served(host, me, player, tavern::INNKEEPER).is_some()
+            && let (Some(slot), Some(level), Some(at)) = (
+                tavern::hand_slot(host, player, hand),
+                me.level(host),
+                me.position(host),
+            )
+        {
+            let paid =
+                crate::tavern::notice::claim(host, player.uuid(), slot, notice.clone(), level, at);
+            let sound = if paid {
+                "minecraft:entity.villager.yes"
+            } else {
+                "minecraft:entity.villager.no"
+            };
+            c::sound(host, me, sound, 1.0, pitch(tavern::INNKEEPER));
+        }
+        return Some(InteractionResult::Consume);
+    }
+    let sneaking = player.entity().is_crouching(host).unwrap_or(false);
+    let emeralds =
+        held.is_some_and(|h| crate::quest::host::item_id(host, h) == "minecraft:emerald");
+    if hand == Hand::Main && sneaking && emeralds {
+        look_at(host, me, player);
+        if served(host, me, player, tavern::INNKEEPER).is_some()
+            && crate::magic::identify::innkeeper_service(host, player)
+        {
+            c::sound(
+                host,
+                me,
+                "minecraft:entity.villager.yes",
+                1.0,
+                pitch(tavern::INNKEEPER),
+            );
+        }
+        return Some(InteractionResult::Consume);
+    }
+    if held.is_none() {
+        return interact(host, me, player, tavern::INNKEEPER, hand, None);
+    }
+    Some(InteractionResult::Consume)
+}
+
+fn look_at(host: &mut dyn ServerHost, me: EntityRef, player: PlayerRef) {
+    if let (Some(at), Some(mob)) = (player.entity().eye_position(host), host.mob(me)) {
+        mob.look_at(host, at);
+    }
+}
+
+// ---- Ticking and trading ----
+
 /// `NpcMerchant.tick`: the merchant stands and watches its customer, and restocks each morning.
-pub fn tick(host: &mut dyn ServerHost, me: EntityRef, kind: &'static Kind, age: i64) {
+pub fn tick(host: &mut dyn ServerHost, me: EntityRef, kind: &'static str, age: i64) {
     let Some(m) = host.merchant(me) else {
         return;
     };
@@ -928,7 +1213,7 @@ fn restock_if_new_day(
     host: &mut dyn ServerHost,
     me: EntityRef,
     m: MerchantRef,
-    kind: &'static Kind,
+    kind: &'static str,
 ) {
     let today = day(host, me);
     let mut saved = SAVED.get(host, Holder::Entity(me.id())).unwrap_or_default();
@@ -944,8 +1229,11 @@ fn restock_if_new_day(
             }
         }
         saved.remove(&STOCK_USES.into());
+        if saved.contains_key(&ROOM_KEY_HELD.into()) {
+            saved.insert(ROOM_KEY_HELD.into(), Tag::Int(0));
+        }
         // `ElfMerchantEntity.newDailyBook`.
-        if kind.id == elves::SPEAKER
+        if kind == elves::SPEAKER
             && base_count(&saved).is_some_and(|n| n > BOOK_OFFER)
             && let Some(o) = daily_book(host)
         {
@@ -955,23 +1243,49 @@ fn restock_if_new_day(
     let _ = SAVED.set(host, Holder::Entity(me.id()), saved);
 }
 
-/// `Hooks::trade_with_villager` (`NpcMerchant.trade`): standing for the trade, the Pactbroker's bargains, the
-/// Factor's voice. The template plays its own yes sound and drops the experience orb.
-pub fn traded(host: &mut dyn ServerHost, merchant: u32, offer: &MerchantOffer) {
-    let Some(kind) = folk::kind_id(merchant).filter(|k| is_merchant(k)) else {
+/// `Hooks::trade_with_villager` (`NpcMerchant.trade` and the merchants' `onTraded`): standing for the trade, the
+/// Pactbroker's bargains, the innkeeper's Honored round and rooms, the Factor's and Quartermaster's voices. The
+/// template plays its own yes sound and drops the experience orb.
+pub fn traded(host: &mut dyn ServerHost, merchant: u32, kind: &str, offer: &mut MerchantOffer) {
+    let Some(&kind) = MERCHANTS.iter().find(|k| **k == kind) else {
         return;
     };
     let (Some(me), Some(player)) = (host.entity(merchant), host.players().acting_player()) else {
         return;
     };
     crate::faction::traded(host, player.uuid(), me);
-    if kind == tieflings::PACTBROKER {
-        let sold = crate::quest::host::item_id(host, &offer.result);
-        bargain_struck(host, player, &sold);
-    }
-    if kind == duergar::FACTOR {
-        let pitch = folk::pitch(folk::Race::Duergar) * 1.1;
-        c::sound(host, me, "minecraft:entity.vindicator.ambient", 1.0, pitch);
+    let sold = crate::quest::host::item_id(host, &offer.result);
+    match kind {
+        tieflings::PACTBROKER => bargain_struck(host, player, &sold),
+        duergar::FACTOR => {
+            let p = pitch(kind) * 1.1;
+            c::sound(host, me, "minecraft:entity.vindicator.ambient", 1.0, p);
+        }
+        orcs::QUARTERMASTER => {
+            let p = pitch(kind) * 1.2;
+            c::sound(host, me, "minecraft:entity.piglin_brute.ambient", 1.0, p);
+        }
+        tavern::INNKEEPER if sold == tavern::ROOM_KEY => {
+            // One room a day: the key is sold out to this customer until they leave.
+            rooms::mark_rented(host, player.uuid());
+            let mut saved = SAVED.get(host, Holder::Entity(me.id())).unwrap_or_default();
+            // Only the first hold counts (the local copy isn't saved otherwise).
+            if saved
+                .insert(ROOM_KEY_HELD.into(), Tag::Int(offer.uses))
+                .is_none()
+            {
+                offer.uses = offer.max_uses;
+                let _ = SAVED.set(host, Holder::Entity(me.id()), saved);
+            }
+        }
+        tavern::INNKEEPER if sold == tavern::ALE && offer.result.count() == 3 => {
+            // The Honored round comes with a cake, on the house.
+            crate::quest::host::give(host, player.uuid(), "minecraft:cake", 1);
+            let line = Text::translate("entity.dndclasses.innkeeper.honored_round", vec![])
+                .color(Color::Gold);
+            let _ = player.action_bar(host, line);
+        }
+        _ => {}
     }
 }
 
@@ -997,7 +1311,7 @@ mod tests {
     fn every_merchant_has_a_refusal() {
         for kind in MERCHANTS {
             assert!(refusal_key(kind).ends_with(".refuses"));
-            assert!(folk::kind_of(kind).is_some(), "{kind}");
+            assert!(home(kind).is_some() || kind == duergar::FACTOR, "{kind}");
         }
         assert!(banner(duergar::FACTOR).is_none());
         assert_eq!(stocks(duergar::FACTOR).len(), 2);

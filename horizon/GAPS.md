@@ -495,7 +495,8 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 - **Mind Flayer thralls** (`#dndclasses:mind_flayer_thralls`): no entity type tag reads, so the kinds are a list in
   `underdark/mind_flayer.rs`, and only the vanilla zombie and skeleton are spawned until the drow and duergar exist.
   Its revenge goal doesn't call other Mind Flayers (`RevengeGoal(this, MindFlayerEntity.class)` exclusion).
-- **Kobold Trapmaker trades**: no merchant offers on a mod mob, so `KoboldTrades` (Friendly and up) isn't offered.
+- **Kobold Trapmaker trades**: the Trapmaker is a `zombie` template, which `host.merchant` doesn't narrow, and no
+  API opens a trade screen without a trader, so `KoboldTrades` (Friendly and up) isn't offered.
 - **Kobold faction tag**: `Kobolds.isKobold` also counts anything in `#dndclasses:faction/kobolds`; only the four
   kobold types are tracked (by id, since the damage and projectile hooks can't read an entity's type).
 - **Dragonshield shield**: the 50% front block is applied at projectile impact for every projectile (no damage
@@ -513,7 +514,8 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
   renderer (player model, race head features, armour, held items, the six skin variants) has no Horizon equivalent, so
   they draw as the template. Not ported: the Trial of Strength and Blood-Sworn records (`OrcTrial`, `BloodSworn`: the
   Fighting Pit's drum needs `RacialHomes.Visit.pieceAt`), OrcLaw (the Longhouse hoard: same), the hold key lookup for
-  orcs without an `orc_home` attachment, and the Quartermaster's trades (no merchant offers on a mod mob).
+  orcs without an `orc_home` attachment. The Quartermaster's trades are in `settlement::merchant` (Blood-Sworn players
+  aren't served yet, see the campaign TODO in `orcs::serves`).
 - **Beholder** (`entities/beholder.rs`): no multipart hit shapes, so its eyestalks can't be struck shut
   (`beholder::shut_eye` is ready for a part hook); ray origins are the eye bones' rest pivots. The `zombie` template
   has no flying speed (a constant) and still burns in daylight (its lair is underground); body control isn't
@@ -556,8 +558,11 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 - **Dragonborn Templar**: `DragonSaves.isUnaffected` (immunity by damage type tag) isn't readable, so every victim
   saves and is hit; the breath's cone visuals are a line of the colour's particles (the player Breath Weapon's
   visuals take a player).
-- **Settlement merchants** (`entities/settlement/merchant.rs`): the trades, stocks, gating and restock are ported
-  onto the `wandering_trader` template's offers. Left out: the explorer maps (Speaker, Elder, Factor) are plain
+- **Settlement merchants** (`entities/settlement/merchant.rs`; also the Orc Quartermaster and the innkeeper):
+  the trades, stocks, gating and restock are ported onto the `wandering_trader` template's offers. The innkeeper's
+  Room Key is stamped when a customer opens the trades (the hook can't reach the stack in the output slot), so a
+  screen left open past midnight sells yesterday's key; the Quartermaster's random axe uses
+  `#minecraft:in_enchanting_table` at power 15. Left out: the explorer maps (Speaker, Elder, Factor) are plain
   filled maps with no target marker (see "Explorer maps"); the Speaker's daily book draws from the vanilla
   non-treasure enchantments (the enchantment registry is client-only); the merchants keep the template's yes sound
   (the Factor adds his vindicator voice) and don't stop to watch the customer through a template goal (the tick
@@ -692,8 +697,6 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 
 ### tavern and hirelings
 
-- **Merchant offers on a mod mob** (innkeeper trades): no API to set a live mob's merchant offers; prices and
-  reputation deltas are computed (`tavern::innkeeper`) but not applied.
 - **Dynamic item tooltips** (bounty notice progress, room key "opens today"): no server-side dynamic tooltip;
   the lore is rewritten when the state changes.
 - **Structure starts** (exploration bounties): `structures_at` doesn't identify a structure start, so a visit is

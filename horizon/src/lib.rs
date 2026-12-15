@@ -779,7 +779,7 @@ impl Hooks for DndMod {
             HostSide::Server(host) => {
                 let c = event.click;
                 let main = matches!(c.hand, mod_api::Hand::Main);
-                cancel_if(d20::use_block(host, c.player, c.pos, main, c.stack.is_some()) || obstacles::on_use(host, c.player, c.pos, c.hit.face, main, c.stack))
+                cancel_if(d20::use_block(host, c.player, c.pos, main, c.stack.is_some()) || obstacles::on_use(host, c.player, c.pos, c.hit.face, main, c.stack) || dungeon::traps::on_use(host, c.player, c.pos, main, c.stack.is_some()))
             }
             HostSide::Client(_) => Flow::Continue,
         }

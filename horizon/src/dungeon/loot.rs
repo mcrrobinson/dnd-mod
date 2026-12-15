@@ -182,6 +182,7 @@ impl mod_api::BlockPart for CofferEntity {}
 impl mod_api::BlockEntityPart for CofferEntity {}
 
 pub fn register(r: &mut dyn mod_api::Registrar) {
+    crate::d20::lockpicking::set_dungeon_dc(lock_dc);
     let coffer = r.block_key(HOARD_COFFER);
     r.block_part(coffer, CofferPart);
     // The coffer keeps its dungeon's start key (worldgen's `StartKey`) in its own data.

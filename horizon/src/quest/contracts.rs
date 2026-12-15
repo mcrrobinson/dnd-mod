@@ -1,5 +1,5 @@
-//! The other packages' APIs the campaign systems call, as the smallest stubs that compile until
-//! the branches merge. Each stub names its owner; replace the body with the real call at merge.
+//! The other packages' APIs the campaign systems call, in one place. What is still a stub names its
+//! owner with `TODO(merge)`.
 
 use mod_api::{EntityRef, ItemStack, ServerHost};
 
@@ -9,15 +9,14 @@ use super::util::PlayerId;
 pub const SHARE_RADIUS: f64 = 48.0;
 
 /// The members of `player`'s party (the player included, leader first), or None without one.
-// TODO(merge): systems — `systems::party` owns parties; route to its lookup.
-pub fn party_members(_host: &mut dyn ServerHost, _player: PlayerId) -> Option<Vec<PlayerId>> {
-    None
+pub fn party_members(host: &mut dyn ServerHost, player: PlayerId) -> Option<Vec<PlayerId>> {
+    let members = crate::systems::party::members(host, player);
+    (!members.is_empty()).then_some(members)
 }
 
 /// The party leader of `player`'s party.
-// TODO(merge): systems — `systems::party`.
 pub fn party_leader(host: &mut dyn ServerHost, player: PlayerId) -> Option<PlayerId> {
-    party_members(host, player).and_then(|m| m.first().copied())
+    crate::systems::party::leader(host, player)
 }
 
 /// Party members online, in the same dimension and within `radius` blocks, the player excluded
@@ -47,14 +46,25 @@ pub fn nearby_party_members(host: &mut dyn ServerHost, player: PlayerId, radius:
 }
 
 /// Class XP (Java `Progression.addXp`).
-// TODO(merge): systems — `systems::progression::add_xp`.
-pub fn add_class_xp(_host: &mut dyn ServerHost, player: PlayerId, amount: i32) {
-    super::util::log_info("Quests", format!("class XP {amount} for {} (progression not merged yet)", super::util::uuid_string(player)));
+pub fn add_class_xp(host: &mut dyn ServerHost, player: PlayerId, amount: i32) {
+    if let Some(p) = host.player(player) {
+        crate::systems::progression::add_xp(host, p, amount);
+    }
+}
+
+/// Class XP shared with the party nearby (Java `PartyEvents.shareXp(player, xp, channel, Progression::addXp)`).
+pub fn share_class_xp(host: &mut dyn ServerHost, player: PlayerId, amount: i32, channel: &str) {
+    let Some(p) = host.player(player) else { return };
+    crate::systems::party::events::share_xp(host, p, amount, channel, &mut |host, member, xp| {
+        crate::systems::progression::add_xp(host, member, xp)
+    });
 }
 
 /// A magic item of a rarity for the player, or None to use the fallback loot table
 /// `dndclasses:gameplay/quest_reward_<rarity>` (Java `QuestHooks.magicItem`).
-// TODO(merge): items — the magic items roller.
+///
+/// Java never set `QuestHooks.magicItem`, so quest rewards always use the fallback table; kept as the
+/// hook point.
 pub fn magic_item(_host: &mut dyn ServerHost, _player: PlayerId, _rarity: &str) -> Option<ItemStack> {
     None
 }

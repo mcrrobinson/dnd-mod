@@ -160,11 +160,43 @@ pub fn block_of(p: [f64; 3]) -> [i32; 3] {
     [p[0].floor() as i32, p[1].floor() as i32, p[2].floor() as i32]
 }
 
-/// A saving throw against a trap or puzzle; true on a success.
-// TODO(merge): d20 — the shared stand-in (`entities::stubs::d20::roll_save`) until the d20 saves merge.
-pub fn save(host: &mut dyn ServerHost, target: EntityRef, ability: crate::core::Ability, dc: i32, key: &str) -> bool {
-    let cx = crate::entities::stubs::d20::SaveContext { key, effect_key: key, source: None, tags: &["trap"] };
-    crate::entities::stubs::d20::roll_save(host, target, ability, dc, cx).succeeded
+/// A trap or puzzle saving throw (Java `SavingThrow.of(victim, ability, dc).label("save.dndclasses.trap.<kind>")
+/// .exposure(exposure, kind, 40).tags("trap")`).
+pub struct TrapSave<'a> {
+    pub ability: crate::core::Ability,
+    pub dc: i32,
+    /// `dart`, `flame`, `pit`, `rockfall`, `spikes`, `needle`.
+    pub kind: &'a str,
+    /// `trap@<pos long>` or `puzzle:<ward pos long>`.
+    pub exposure: &'a str,
+    pub halves_damage: bool,
+    /// Shows `save.dndclasses.trap.<kind>.success|failure` with the roll.
+    pub messages: bool,
+    /// Also tagged `poison` (the needle).
+    pub poison: bool,
+}
+
+/// Rolls a [`TrapSave`] with the d20 saves.
+pub fn save(host: &mut dyn ServerHost, target: EntityRef, s: TrapSave<'_>) -> crate::d20::SaveResult {
+    let creature = crate::d20::Creature::of(host, target);
+    let mut b = crate::d20::saves::of(creature, s.ability, s.dc)
+        .label(format!("save.dndclasses.trap.{}", s.kind).as_str())
+        .exposure(s.exposure, s.kind, 40)
+        .tags(if s.poison { &["trap", "poison"] } else { &["trap"] });
+    if s.halves_damage {
+        b = b.halves_damage();
+    }
+    if s.messages {
+        b = b
+            .on_success(format!("save.dndclasses.trap.{}.success", s.kind).as_str())
+            .on_failure(format!("save.dndclasses.trap.{}.failure", s.kind).as_str());
+    }
+    b.roll(host)
+}
+
+/// Java `TrapTriggerBlockEntity.exposureKey`.
+pub fn trap_exposure(pos: [i32; 3]) -> String {
+    format!("trap@{}", super::ward::pos_as_long(pos))
 }
 
 /// Trap damage (`dndclasses:trap`).

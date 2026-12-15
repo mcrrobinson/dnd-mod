@@ -70,7 +70,8 @@ pub fn is_registered(host: &mut dyn ServerHost, theme: DungeonTheme) -> bool {
     crate::quest::host::in_tag(host, "minecraft:worldgen/structure", &format!("dndclasses:{}", theme.id()), "dndclasses:dungeons")
 }
 
-/// A map to the dungeon (Java `DungeonMaps.create`). TODO(merge): dungeons; an explorer-style map until then.
+/// A map to the dungeon (Java `DungeonMaps.create`). TODO(horizon-api): no map decorations or exploration
+/// fill, so a plain filled map centred on the entrance (see GAPS.md "Explorer maps").
 fn map_to(host: &mut dyn ServerHost, player: PlayerId, level: LevelRef, dungeon: &DungeonInfo) {
     let title = tr("item.dndclasses.dungeon_map.named", vec![dungeon.name.clone()]);
     let snbt = match level.new_map(host, [dungeon.entrance[0], dungeon.entrance[2]], 2, &[]) {

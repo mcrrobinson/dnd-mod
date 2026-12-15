@@ -308,13 +308,15 @@ pub fn on_entered(host: &mut dyn ServerHost, state: &DungeonState, player: Playe
     access::title(host, player, &state.name(), &state.tier_text(), (10, 60, 20));
 }
 
-/// Class XP for a cleared room, for each player there.
-// TODO(merge): systems — Java `PartyEvents.shareXp(player, xp, "dungeon", Progression::addXp)` shares it
-// with the party; until then each player in the room gets it.
+/// Java `DungeonWardBlockEntity.XP_CHANNEL`.
+pub const XP_CHANNEL: &str = "dungeon";
+
+/// Class XP for a cleared room, shared from each player there with their party nearby
+/// (Java `PartyEvents.shareXp(player, xp, "dungeon", Progression::addXp)`).
 pub fn room_xp(host: &mut dyn ServerHost, players: &[PlayerId], tier: i32) {
     let xp = ward::ROOM_XP_PER_TIER * tier;
     for p in players {
-        crate::quest::contracts::add_class_xp(host, *p, xp);
+        crate::quest::contracts::share_class_xp(host, *p, xp, XP_CHANNEL);
     }
 }
 

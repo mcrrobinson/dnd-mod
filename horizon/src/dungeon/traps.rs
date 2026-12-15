@@ -3,13 +3,15 @@
 //! are linked to it. A trap goes off when something steps on its tiles, stays spent until the dungeon
 //! resets, then re-arms itself (a spike strip outside a dungeon resets on its own after 10 s).
 //!
-//! Not ported here (TODO(merge)): spotting a trap (Perception outlines and the Search key, d20), a Rogue's
-//! disarm and its XP (d20/systems), kobold and drow traps' faction rules (entities), and the needle trap's
-//! trigger from a failed lockpick (d20 Lockpicking calls `trigger_at`).
+//! A Rogue (or Artificer) disarms one by sneak-using its tiles with an empty hand (`d20::traps`, Java
+//! `TrapDisarm`); a failed lockpick or smashed lock sets off a needle trap under the chest.
+//!
+//! Not ported here (TODO(merge)): Perception outlines and the Search key's spotted/searched lists (d20; a
+//! trap counts as spotted by passive trap sense only), and kobold and drow traps' faction rules (entities).
 
 use mod_api::{BlockEntityTickEvent, BlockEntityTickReply, BlockEntityTicksEvent, Compound, EntityRef, Host, LevelRef, ServerHost, SoundSource, Tag};
 
-use super::access;
+use super::access::{self, TrapSave};
 use super::ward::tag_pos;
 use crate::core::{Ability, nbt};
 use crate::quest::util::{self, TextExt, tr};
@@ -82,6 +84,8 @@ pub struct Trap {
     pub armed: bool,
     pub disarmed: bool,
     pub spent_at: i32,
+    /// One past the dungeon reset its disarm reward was last claimed in.
+    pub rewarded_at: i32,
     pub linked: Vec<[i32; 3]>,
     pub crumbles: Vec<[i32; 3]>,
     pub ladder: Option<[i32; 3]>,
@@ -124,6 +128,7 @@ impl Trap {
             armed: nbt::int(c, "Armed").is_none_or(|a| a != 0),
             disarmed: nbt::int_or(c, "Disarmed", 0) != 0,
             spent_at: nbt::int_or(c, "SpentAt", 0),
+            rewarded_at: nbt::int_or(c, "RewardedAt", 0),
             linked: int_positions(c, "Linked"),
             crumbles: int_positions(c, "Crumbles"),
             ladder: match c.get(&"Ladder".into()) {
@@ -155,6 +160,7 @@ impl Trap {
         c.insert("Armed".into(), Tag::Byte(i8::from(self.armed)));
         c.insert("Disarmed".into(), Tag::Byte(i8::from(self.disarmed)));
         nbt::put_int(c, "SpentAt", self.spent_at);
+        nbt::put_int(c, "RewardedAt", self.rewarded_at);
         put_int_positions(c, "Linked", &self.linked);
         put_int_positions(c, "Crumbles", &self.crumbles);
         nbt::put_int(c, "DartsLeft", self.darts_left);
@@ -228,6 +234,21 @@ pub fn register(r: &mut dyn mod_api::Registrar) {
     let kind = r.block_entity_type("trap_trigger").blocks(&["trap_trigger"]).build();
     if let Err(e) = r.block_entity_part(&kind, TrapPart) {
         log::warn!("[Trap] trap part refused: {e:?}");
+    }
+    crate::d20::lockpicking::on_spring(lock_sprung);
+}
+
+/// Java `TrapDisarm.lockFailed/lockForced`: a slipped pick or a smashed lock sets off an armed needle trap
+/// under either half of the chest.
+fn lock_sprung(host: &mut dyn ServerHost, player: mod_api::PlayerRef, level: LevelRef, chest: [i32; 3], other: Option<[i32; 3]>) {
+    for half in std::iter::once(chest).chain(other) {
+        let below = [half[0], half[1] - 1, half[2]];
+        let Some(data) = host.block_entity(level, below).and_then(|be| be.data(host)) else { continue };
+        let trap = Trap::from_nbt(&data);
+        if data.contains_key(&"Kind".into()) && trap.kind == TrapKind::Needle && trap.armed {
+            trigger_at(host, level, below, Some(player.entity()));
+            return;
+        }
     }
 }
 
@@ -469,8 +490,9 @@ fn start_darts(host: &mut dyn ServerHost, level: LevelRef, dim: &str, pos: [i32;
     trap.poison_darts = true;
     // TODO(merge): entities — a drow dart trap's Drow Poison (CON DC 13) instead of the DEX save.
     if let Some(t) = target {
-        let saved = access::save(host, t, Ability::Dex, access::trap_dc(tier(dim, trap)), "save.dndclasses.trap.dart");
-        trap.poison_darts = !saved;
+        let exposure = access::trap_exposure(pos);
+        let save = TrapSave { ability: Ability::Dex, dc: access::trap_dc(tier(dim, trap)), kind: "dart", exposure: &exposure, halves_damage: false, messages: true, poison: false };
+        trap.poison_darts = access::save(host, t, save).failed();
     }
     trap.darts_left = DARTS;
     trap.next_dart = now;
@@ -532,11 +554,13 @@ fn flames(host: &mut dyn ServerHost, level: LevelRef, dim: &str, pos: [i32; 3], 
     let tier = tier(dim, trap);
     let base = 4.0 + 2.0 * (tier - 1) as f32;
     for victim in victims(host, level, &row, 2.5, 0.3) {
-        let saved = access::save(host, victim, Ability::Dex, access::trap_dc(tier), "save.dndclasses.trap.flame");
-        let damage = if saved { base / 2.0 } else { base };
+        let exposure = access::trap_exposure(pos);
+        let save = TrapSave { ability: Ability::Dex, dc: access::trap_dc(tier), kind: "flame", exposure: &exposure, halves_damage: true, messages: false, poison: false };
+        let result = access::save(host, victim, save);
+        let damage = result.damage(base);
         log::info!("[Trap] flame hits {} for {damage}", victim.name(host).unwrap_or_default());
         access::trap_damage(host, victim, damage);
-        if !saved {
+        if result.failed() {
             victim.set_remaining_fire_ticks(host, FIRE_SECONDS * 20);
         }
     }
@@ -546,12 +570,9 @@ fn open_pit(host: &mut dyn ServerHost, level: LevelRef, dim: &str, pos: [i32; 3]
     let safe = [f64::from(pos[0]) + 0.5, f64::from(pos[1] + 1), f64::from(pos[2]) + 0.5];
     let dc = access::trap_dc(tier(dim, trap));
     for victim in victims(host, level, &trap.crumbles, 1.0, 0.0) {
-        let saved = access::save(host, victim, Ability::Dex, dc, "save.dndclasses.trap.pit");
-        let key = if saved { "save.dndclasses.trap.pit.success" } else { "save.dndclasses.trap.pit.failure" };
-        if let Some(u) = victim.uuid(host).filter(|u| host.player(*u).is_some()) {
-            crate::quest::host::action_bar(host, u, tr(key, vec![]));
-        }
-        if saved {
+        let exposure = access::trap_exposure(pos);
+        let save = TrapSave { ability: Ability::Dex, dc, kind: "pit", exposure: &exposure, halves_damage: false, messages: true, poison: false };
+        if access::save(host, victim, save).succeeded() {
             victim.teleport_to(host, safe, None);
             victim.set_fall_distance(host, 0.0);
         }
@@ -589,13 +610,19 @@ fn rockfall(host: &mut dyn ServerHost, level: LevelRef, dim: &str, pos: [i32; 3]
     let base = 4.0 + 2.0 * tier as f32;
     let tiles: Vec<[i32; 3]> = trap.rubble.iter().map(|t| [t[0], t[1] - 1, t[2]]).collect();
     for victim in victims(host, level, &tiles, 3.0, 0.0) {
-        let saved = access::save(host, victim, Ability::Dex, access::trap_dc(tier), "save.dndclasses.trap.rockfall");
-        let damage = if saved { base / 2.0 } else { base };
+        let exposure = access::trap_exposure(pos);
+        let save = TrapSave { ability: Ability::Dex, dc: access::trap_dc(tier), kind: "rockfall", exposure: &exposure, halves_damage: true, messages: true, poison: false };
+        let result = access::save(host, victim, save);
+        let damage = result.damage(base);
         log::info!("[Trap] rockfall hits {} for {damage}", victim.name(host).unwrap_or_default());
         access::trap_damage(host, victim, damage);
-        if !saved && alive(host, victim) {
-            use crate::entities::stubs::d20;
-            d20::apply_condition(host, victim, d20::Condition::Prone, None, "rockfall", ROCKFALL_PRONE_TICKS);
+        if result.failed() && alive(host, victim) {
+            let creature = crate::d20::Creature::of(host, victim);
+            crate::d20::conditions::of(creature, crate::d20::conditions::Condition::Prone)
+                .key("rockfall")
+                .source_name_key("trap.dndclasses.rockfall")
+                .ticks(ROCKFALL_PRONE_TICKS)
+                .apply(host);
         }
     }
     for &t in &trap.rubble {
@@ -620,10 +647,12 @@ fn spikes(host: &mut dyn ServerHost, level: LevelRef, dim: &str, pos: [i32; 3], 
     let tier = tier(dim, trap);
     let base = 3.0 + tier as f32;
     for victim in victims(host, level, &tiles, 1.5, 0.2) {
-        let saved = access::save(host, victim, Ability::Dex, access::trap_dc(tier), "save.dndclasses.trap.spikes");
-        let damage = if saved { base / 2.0 } else { base };
+        let exposure = access::trap_exposure(pos);
+        let save = TrapSave { ability: Ability::Dex, dc: access::trap_dc(tier), kind: "spikes", exposure: &exposure, halves_damage: true, messages: true, poison: false };
+        let result = access::save(host, victim, save);
+        let damage = result.damage(base);
         access::trap_damage(host, victim, damage);
-        if !saved
+        if result.failed()
             && let (Some(living), Some(slow)) = (host.living(victim), host.effect_key("minecraft:slowness"))
         {
             living.add_effect(host, &mod_api::ActiveEffect::new(slow, SPIKE_SLOW_TICKS, 1, false, true, true));
@@ -632,7 +661,9 @@ fn spikes(host: &mut dyn ServerHost, level: LevelRef, dim: &str, pos: [i32; 3], 
 }
 
 fn needle(host: &mut dyn ServerHost, level: LevelRef, dim: &str, pos: [i32; 3], trap: &Trap, victim: EntityRef) {
-    let saved = access::save(host, victim, Ability::Con, access::trap_dc(tier(dim, trap)), "save.dndclasses.trap.needle");
+    let exposure = access::trap_exposure(pos);
+    let save = TrapSave { ability: Ability::Con, dc: access::trap_dc(tier(dim, trap)), kind: "needle", exposure: &exposure, halves_damage: false, messages: true, poison: true };
+    let saved = access::save(host, victim, save).succeeded();
     let ticks = if saved { NEEDLE_POISON_TICKS / 2 } else { NEEDLE_POISON_TICKS };
     access::trap_damage(host, victim, NEEDLE_DAMAGE);
     if let (Some(living), Some(poison)) = (host.living(victim), host.effect_key("minecraft:poison")) {
@@ -659,6 +690,161 @@ pub fn trigger_at(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], cau
     let mut out = Compound::new();
     trap.write(&mut out);
     be.merge_data(host, out).unwrap_or(false)
+}
+
+/// Java `TrapTriggerBlockEntity.ownerOf`: the trap whose trigger or linked/crumbling tile is at `pos`.
+fn owner_of(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> Option<([i32; 3], Trap)> {
+    let read = |host: &mut dyn ServerHost, p: [i32; 3]| {
+        host.block_entity(level, p).and_then(|be| be.data(host)).filter(|d| d.contains_key(&"Kind".into())).map(|d| Trap::from_nbt(&d))
+    };
+    if let Some(t) = read(host, pos) {
+        return Some((pos, t));
+    }
+    for dx in -5..=5 {
+        for dy in -3..=1 {
+            for dz in -5..=5 {
+                let p = [pos[0] + dx, pos[1] + dy, pos[2] + dz];
+                if !access::is_block(host, level, p, TRAP_TRIGGER) {
+                    continue;
+                }
+                if let Some(t) = read(host, p).filter(|t| t.linked.contains(&pos) || t.crumbles.contains(&pos)) {
+                    return Some((p, t));
+                }
+            }
+        }
+    }
+    None
+}
+
+/// A trap's trigger block entity, for the d20 package's disarm rules (Java `TrapTriggerBlockEntity`).
+struct TrapHandle {
+    level: LevelRef,
+    pos: [i32; 3],
+    dim: String,
+    trap: Trap,
+}
+
+impl TrapHandle {
+    fn edit(&self, host: &mut dyn ServerHost, f: impl FnOnce(&mut dyn ServerHost, &mut Trap)) {
+        let Some(be) = host.block_entity(self.level, self.pos) else { return };
+        let Some(data) = be.data(host) else { return };
+        let mut trap = Trap::from_nbt(&data);
+        f(host, &mut trap);
+        let mut out = Compound::new();
+        trap.write(&mut out);
+        let _ = be.merge_data(host, out);
+    }
+
+    fn current(&self, host: &mut dyn ServerHost) -> Trap {
+        host.block_entity(self.level, self.pos).and_then(|be| be.data(host)).map_or_else(|| self.trap.clone(), |d| Trap::from_nbt(&d))
+    }
+}
+
+impl crate::d20::traps::Trap for TrapHandle {
+    fn dc(&self) -> i32 {
+        access::trap_dc(tier(&self.dim, &self.trap))
+    }
+
+    fn tier(&self) -> i32 {
+        tier(&self.dim, &self.trap)
+    }
+
+    fn name_key(&self) -> String {
+        format!("trap.dndclasses.{}", self.trap.kind.id())
+    }
+
+    fn is_dart(&self) -> bool {
+        self.trap.kind == TrapKind::Dart
+    }
+
+    fn is_armed(&self, host: &mut dyn ServerHost) -> bool {
+        self.current(host).armed
+    }
+
+    fn is_disarmed(&self, host: &mut dyn ServerHost) -> bool {
+        self.current(host).disarmed
+    }
+
+    fn spotted_by(&self, host: &mut dyn ServerHost, player: mod_api::PlayerRef) -> bool {
+        crate::d20::perception::spots_trap(host, player, self.dc())
+    }
+
+    fn disarm(&self, host: &mut dyn ServerHost) {
+        let (level, pos, dim) = (self.level, self.pos, self.dim.clone());
+        let now = level.game_time(host).unwrap_or(0);
+        self.edit(host, |host, trap| {
+            if trap.armed {
+                spend(host, level, &dim, pos, trap, true, now);
+                log::info!("[Trap] {} trap at {pos:?} disarmed", trap.kind.id());
+            }
+        });
+    }
+
+    fn trigger(&self, host: &mut dyn ServerHost, victim: Option<EntityRef>) {
+        trigger_at(host, self.level, self.pos, victim);
+    }
+
+    fn claim_disarm_reward(&self, host: &mut dyn ServerHost) -> bool {
+        let dim = self.dim.clone();
+        let mut claimed = false;
+        self.edit(host, |_, trap| {
+            let resets = resets(&dim, trap);
+            if trap.rewarded_at != resets + 1 {
+                trap.rewarded_at = resets + 1;
+                claimed = true;
+            }
+        });
+        claimed
+    }
+
+    fn rearm_nearest_spent(&self, host: &mut dyn ServerHost, reason: &str) -> bool {
+        // Java `neighbours(16)`: other floor traps of the same dungeon, nearest first.
+        let (p, range) = (self.pos, 16);
+        let mut found: Vec<([i32; 3], Trap)> = Vec::new();
+        for dx in -range..=range {
+            for dy in -1..=1 {
+                for dz in -range..=range {
+                    let q = [p[0] + dx, p[1] + dy, p[2] + dz];
+                    if q == p || !access::is_block(host, self.level, q, TRAP_TRIGGER) {
+                        continue;
+                    }
+                    let Some(d) = host.block_entity(self.level, q).and_then(|be| be.data(host)) else { continue };
+                    let t = Trap::from_nbt(&d);
+                    if t.kind != TrapKind::Needle && t.start_key == self.trap.start_key {
+                        found.push((q, t));
+                    }
+                }
+            }
+        }
+        found.sort_by_key(|(q, _)| access::dist_sq(*q, p));
+        let Some((q, mut t)) = found.into_iter().find(|(_, t)| !t.armed) else { return false };
+        rearm(host, self.level, q, &mut t, reason);
+        let mut out = Compound::new();
+        t.write(&mut out);
+        host.block_entity(self.level, q).is_some_and(|be| be.merge_data(host, out).unwrap_or(false))
+    }
+
+    fn pos(&self) -> [i32; 3] {
+        self.pos
+    }
+}
+
+/// Java `TrapDisarm.onUse`: sneak-use with an empty main hand on a trap's tile. True when it handled the use.
+pub fn on_use(host: &mut dyn ServerHost, player: u128, pos: [i32; 3], main_hand: bool, holding: bool) -> bool {
+    if !main_hand || holding {
+        return false;
+    }
+    let Some(p) = host.player(player) else { return false };
+    if p.is_spectator(host).unwrap_or(false) || p.entity().is_crouching(host) != Some(true) {
+        return false;
+    }
+    let Some(level) = p.entity().level(host) else { return false };
+    let Some((at, trap)) = owner_of(host, level, pos) else { return false };
+    if trap.kind == TrapKind::Needle {
+        return false;
+    }
+    let dim = super::dim_of(host, level);
+    crate::d20::traps::on_use(host, p, &TrapHandle { level, pos: at, dim, trap })
 }
 
 #[cfg(test)]

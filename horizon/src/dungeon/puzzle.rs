@@ -281,8 +281,11 @@ fn wrong(host: &mut dyn ServerHost, level: LevelRef, dim: &str, ward_pos: [i32; 
             if !access::affected(host, victim) {
                 continue;
             }
-            let saved = access::save(host, victim, Ability::Dex, dc, "save.dndclasses.trap.flame");
-            let damage = if saved { base / 2.0 } else { base };
+            let exposure = format!("puzzle:{}", super::ward::pos_as_long(ward_pos));
+            let save = access::TrapSave { ability: Ability::Dex, dc, kind: "flame", exposure: &exposure, halves_damage: true, messages: false, poison: false };
+            let result = access::save(host, victim, save);
+            let saved = result.succeeded();
+            let damage = result.damage(base);
             access::trap_damage(host, victim, damage);
             if !saved {
                 victim.set_remaining_fire_ticks(host, FIRE_SECONDS * 20);
@@ -421,9 +424,7 @@ fn on_rune_turned(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], war
     }
 }
 
-/// Sneak-use: study the murals for the defaced glyph.
-// TODO(merge): d20 — Java rolls the better of Arcana and Investigation (`SkillCheck`) and shows the roll in
-// the d20 lane; a plain d20 against the DC stands in.
+/// Sneak-use: study the murals for the defaced glyph, with the better of Arcana and Investigation.
 fn study(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], player: PlayerRef) {
     let Some((ward_pos, mut ward, dungeon)) = ward_for(host, level, pos) else { return };
     let Some(mut puzzle) = ward.puzzle.take() else { return };
@@ -436,16 +437,30 @@ fn study(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], player: Play
         crate::quest::host::action_bar(host, uuid, tr("puzzle.dndclasses.study.again", vec![]).color(Color::Gray));
         return;
     }
+    use crate::d20::{Label, Skill, checks, sheet};
     let dc = access::trap_dc(dungeon.tier());
-    let roll = util::random_int(20) + 1;
-    let success = roll >= dc;
+    let skill = if sheet::check_bonus(host, player, Skill::Arcana) > sheet::check_bonus(host, player, Skill::Investigation) {
+        Skill::Arcana
+    } else {
+        Skill::Investigation
+    };
+    let roll = checks::skill(host, player, skill, dc, &["puzzle"]).roll(host);
+    let success = roll.succeeded();
+    let glyph_key = format!("puzzle.dndclasses.glyph.{}", glyph_id(puzzle.defaced_glyph()));
+    let label = if success {
+        Label::tr_args("puzzle.dndclasses.study.success", vec![Label::tr(glyph_key)])
+    } else {
+        Label::tr("puzzle.dndclasses.study.failure")
+    };
+    crate::d20::log(roll.log_line(&crate::quest::host::name(host, uuid)));
+    crate::d20::hud::show(host, player, &roll, label);
     let detail = if success {
         tr("puzzle.dndclasses.study.success", vec![glyph_text(puzzle.defaced_glyph())])
     } else {
         tr("puzzle.dndclasses.study.failure", vec![])
     };
     crate::quest::host::action_bar(host, uuid, detail.color(if success { Color::Aqua } else { Color::Gray }));
-    log::info!("[Puzzle] {} studies the murals (d20 {roll} vs DC {dc}): {}", crate::quest::host::name(host, uuid), if success { glyph_id(puzzle.defaced_glyph()) } else { "fails" });
+    log::info!("[Puzzle] {} studies the murals with {skill:?}: {}", crate::quest::host::name(host, uuid), if success { glyph_id(puzzle.defaced_glyph()) } else { "fails" });
     ward.puzzle = Some(puzzle);
     ward::store(host, level, ward_pos, &ward);
 }

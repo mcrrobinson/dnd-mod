@@ -181,22 +181,21 @@ pub fn tick(host: &mut dyn ServerHost, level: LevelRef, room_id: i32, gate: &mut
 /// Puts the gate back as generated.
 pub fn rebuild(host: &mut dyn ServerHost, level: LevelRef, gate: &GateState, tier: i32) {
     if let Some(obstacle) = gate.kind.obstacle() {
-        let dim = super::dim_of(host, level);
+        use crate::obstacles::{At, Tier, groups};
+        let obstacle_tier = Tier::by_name(&gate.tier, Tier::Medium);
+        let mut origin = None;
         for &p in &gate.blocks {
-            if access::is_air(host, level, p) && !access::occupied(host, level, p) {
-                // TODO(merge): d20 — `ObstaclePlacer.place` and `ObstacleGroups.reset`; until then the obstacle
-                // block goes back with its saved data, as worldgen placed it.
+            if crate::obstacles::type_at(host, At { level, pos: p }).is_some() {
+                origin = origin.or(Some(p));
+            } else if access::is_air(host, level, p) && !access::occupied(host, level, p) {
+                // Java `ObstaclePlacer.place(world, null, pos, type, tier, mainPathSafe, groupSeed)`.
                 access::set(host, level, p, obstacle);
-                host.commands().run_command(&format!(
-                    "execute in {dim} run data merge block {} {} {} {{Tier:\"{}\",Critical:{}b,GroupSeed:{}L}}",
-                    p[0],
-                    p[1],
-                    p[2],
-                    gate.tier,
-                    i32::from(gate.kind.main_path_safe()),
-                    gate.group_seed
-                ));
+                groups::configure(host, At { level, pos: p }, obstacle_tier, gate.kind.main_path_safe(), gate.group_seed);
+                origin = origin.or(Some(p));
             }
+        }
+        if let Some(pos) = origin {
+            groups::reset(host, At { level, pos });
         }
         return;
     }

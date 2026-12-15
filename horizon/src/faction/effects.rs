@@ -175,6 +175,12 @@ pub fn raid_chance(marked: bool, base: i32) -> i32 {
 
 // ------------------------------------------------------------------ checks
 
+/// The persuasion DC shift for `player` with `npc`'s faction (Java `TierEffects.dcShift(player, npc)`),
+/// handed to `d20::persuasion::set_dc_shift`.
+pub fn dc_shift_with(host: &mut dyn ServerHost, player: mod_api::PlayerRef, npc: EntityRef) -> i32 {
+    dc_shift(tier_with_entity(host, player.uuid(), npc))
+}
+
 /// DC shift for a Charisma check (Persuasion, dialogue) against a member of a faction: Hostile +5,
 /// Unfriendly +3, Neutral 0, Friendly -2, Honored -4, Exalted -6.
 pub fn dc_shift(tier: ReputationTier) -> i32 {

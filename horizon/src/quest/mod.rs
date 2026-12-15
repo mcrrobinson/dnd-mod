@@ -352,8 +352,8 @@ pub fn on_raid_won(host: &mut dyn ServerHost, defenders: &[PlayerId], settlement
     with_manager(host, |m, w| m.on_raid_won(w, defenders, settlement));
 }
 
-/// Called by the party commands when a player leaves or is removed from their party.
-// TODO(merge): systems — `/party leave` and `/party kick` call this.
+/// Called by the party commands when a player leaves or is removed from their party
+/// (registered with `systems::party::command::add_leave_listener`).
 pub fn on_party_left(host: &mut dyn ServerHost, player: PlayerId) {
     with_manager(host, |m, w| m.on_party_left(w, player));
 }

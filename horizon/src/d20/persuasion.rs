@@ -23,7 +23,7 @@ const ANGRY_EVENT: u8 = 13;
 
 /// The faction standing DC shift (Hostile +5 ... Exalted -6), from the campaign package's reputation.
 pub type DcShift = fn(&mut dyn ServerHost, PlayerRef, EntityRef) -> i32;
-// TODO(merge): campaign — `d20::persuasion::set_dc_shift(reputation::dc_shift)`.
+// Set by the campaign package (`faction::effects::dc_shift_with`).
 static DC_SHIFT: RwLock<Option<DcShift>> = RwLock::new(None);
 
 pub fn set_dc_shift(f: DcShift) {

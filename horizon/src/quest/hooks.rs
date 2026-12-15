@@ -19,6 +19,8 @@ pub fn register_parts(r: &mut dyn mod_api::Registrar) {
     crate::tavern::register(r);
     crate::dialogue::net::register(r);
     crate::dungeon::register(r);
+    crate::systems::party::command::add_leave_listener(super::on_party_left);
+    crate::d20::persuasion::set_dc_shift(crate::faction::effects::dc_shift_with);
 }
 
 pub fn register_commands(commands: &mut Vec<Command>) {

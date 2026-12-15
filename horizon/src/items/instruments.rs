@@ -97,6 +97,10 @@ struct Particles {
 
 static PARTICLES: OnceLock<Particles> = OnceLock::new();
 
+/// Java `InstrumentSongs.HEARING_RANGE` and `SONG_TICKS`: who hears a song duck their music, and for how long.
+pub const SONG_HEARING_RANGE: f64 = 32.0;
+pub const SONG_DUCK_TICKS: i32 = 80;
+
 pub fn is_bard(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
     crate::systems::lifecycle::class_of(host, player.uuid()) == DndClass::Bard
 }
@@ -122,7 +126,16 @@ pub fn play_song(
         return;
     };
     level.play_sound(host, instrument.song, pos, SoundSource::Records, 2.0, 1.0);
-    // TODO(merge): music — Java `InstrumentSongs.sendDuck(world, pos)` ducks campaign music nearby.
+    // Java `InstrumentSongs.sendDuck`: campaign music ducks for everyone within earshot.
+    for listener in level.online_players(host).unwrap_or_default() {
+        if listener
+            .entity()
+            .position(host)
+            .is_some_and(|at| dist_sq(at, pos) <= SONG_HEARING_RANGE * SONG_HEARING_RANGE)
+        {
+            crate::music::duck(host, listener.uuid(), SONG_DUCK_TICKS);
+        }
+    }
     if let Some(p) = PARTICLES.get() {
         let count = if bard { 8 } else { 3 };
         level.send_particles(
@@ -204,9 +217,12 @@ pub fn play_as_bard(
     );
     let _ = player.action_bar(host, line);
     set_cooldown(host, player, BARD_COOLDOWN_TICKS);
-    // TODO(merge): classes — `BardSkills.combatInspiration(player, listeners, BUFF_TICKS)`,
-    // `BardSkills.charmAnimals(player)`, and for the lute `ClassConditionFeatures.countercharm(player)`.
-    let _ = instrument.is_lute();
+    let heard: Vec<u128> = listeners.iter().map(|l| l.uuid()).collect();
+    crate::classes::skills::bard::combat_inspiration(host, player.uuid(), &heard, BUFF_TICKS);
+    crate::classes::bard::charm_animals(host, player.uuid());
+    if instrument.is_lute() {
+        crate::d20::conditions::class_features::countercharm(host, player);
+    }
 }
 
 /// Right click with an instrument (Java `InstrumentItem.use`).

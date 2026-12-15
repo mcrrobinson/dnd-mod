@@ -361,7 +361,7 @@ impl ItemPart for GogglesPart {
         if let Some(line) = crate::items::armor::made_for_line(&[DndRace::Gnome]) {
             event.lines.push((line, u32::MAX));
         }
-        // TODO(merge): systems — Java shows the description only with `FAConfig.showDescriptions()`.
+        // TODO(port): Java shows the description only with `FAConfig.showDescriptions()` (the mod config).
         let desc = crate::items::colored(
             Text::translate("item.dndclasses.tinkers_goggles.tooltip", vec![]),
             "gray",

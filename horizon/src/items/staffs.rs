@@ -66,13 +66,9 @@ pub fn can_wield(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
 }
 
 /// An Evocation Wizard's Sculpt Spells spares `entity` (party members, pets).
-// TODO(merge): classes — Java `WizardSkills.isEvoker` / `spares`.
-fn sculpt_spares(
-    _host: &mut dyn ServerHost,
-    _player: PlayerRef,
-    _entity: mod_api::EntityRef,
-) -> bool {
-    false
+fn sculpt_spares(host: &mut dyn ServerHost, player: PlayerRef, entity: mod_api::EntityRef) -> bool {
+    use crate::classes::skills::wizard;
+    wizard::is_evoker(host, player.uuid()) && wizard::spares(host, player.uuid(), entity)
 }
 
 struct Staff(Element);
@@ -240,6 +236,32 @@ fn cast(host: &mut dyn ServerHost, player: PlayerRef, element: Element) -> Optio
                         .is_some_and(|s| host.block_states().replaceable(s) == Some(true))
                 })
                 .collect();
+            // Sculpt Spells: no bolts within 3 blocks of an Evocation Wizard's party members or pets.
+            if crate::classes::skills::wizard::is_evoker(host, player.uuid()) {
+                let (min, max) = (
+                    [centre[0] - 8.0, centre[1] - 8.0, centre[2] - 8.0],
+                    [centre[0] + 8.0, centre[1] + 8.0, centre[2] + 8.0],
+                );
+                let mut spared: Vec<[f64; 3]> = Vec::new();
+                for e in level.entities_in(host, min, max).unwrap_or_default() {
+                    if host.living(e).is_some()
+                        && sculpt_spares(host, player, e)
+                        && let Some(at) = e.position(host)
+                    {
+                        spared.push(at);
+                    }
+                }
+                targets.retain(|t| {
+                    let at = [
+                        f64::from(t[0]) + 0.5,
+                        f64::from(t[1]),
+                        f64::from(t[2]) + 0.5,
+                    ];
+                    !spared
+                        .iter()
+                        .any(|s| (0..3).map(|i| (s[i] - at[i]).powi(2)).sum::<f64>() < 9.0)
+                });
+            }
             shuffle(host, &mut targets);
             let dimension = player
                 .dimension(host)

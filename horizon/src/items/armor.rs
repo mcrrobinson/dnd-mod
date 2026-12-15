@@ -257,7 +257,7 @@ pub fn needs_refresh(existing: Option<(i32, i32)>, e: &Eff) -> bool {
 }
 
 /// Java `FAConfig.applyArmorEffects`.
-// TODO(merge): systems — read the mod config once it exists.
+// TODO(port): the mod config (Java `FAConfig`, a `register_configs` file); its default until then.
 const APPLY_ARMOR_EFFECTS: bool = true;
 
 /// The wearer's race for racial gear (Java `RaceLifecycle.activeRaceOf`, which honours the

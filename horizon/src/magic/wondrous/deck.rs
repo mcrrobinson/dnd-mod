@@ -415,10 +415,32 @@ fn lose_level(host: &mut dyn ServerHost, player: PlayerRef) {
     crate::d20::sheet::invalidate(host, player);
 }
 
-/// The Knight: a sworn tank hireling. TODO(merge): campaign (`Hirelings.spawnHired`); false until
-/// then, which gives the Rare roll as when the party's hirelings are full.
-fn spawn_knight(_host: &mut dyn ServerHost, _player: PlayerRef) -> bool {
-    false
+/// The Knight: a sworn tank hireling of a random race (Java `DeckCards.knight`). False when the
+/// player's or party's hirelings are full, which gives the Rare roll instead.
+fn spawn_knight(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
+    use crate::hireling::{self, model};
+    let uuid = player.uuid();
+    if hireling::count(uuid) >= hireling::MAX_PER_PLAYER
+        || hireling::party_count(host, uuid) >= hireling::MAX_PER_PARTY
+    {
+        return false;
+    }
+    let races = model::Race::ALL;
+    let race = races[crate::quest::util::random_int(races.len() as i32) as usize];
+    let Some(knight) = hireling::spawn_hired(host, player, model::Role::Tank, race, None) else {
+        return false;
+    };
+    hireling::entity::edit(knight.id(), |s| s.sworn = true);
+    hireling::entity::save_now(host, knight);
+    if let Some(s) = hireling::entity::get(knight.id()) {
+        tell(
+            host,
+            player,
+            tr("deck.dndclasses.knight.done", vec![s.display_name()]),
+            "gold",
+        );
+    }
+    true
 }
 
 /// The Skull: the Avatar of Death rises (`DeckAvatarEntity.rise`).

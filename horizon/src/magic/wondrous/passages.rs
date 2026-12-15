@@ -72,8 +72,7 @@ fn is_solid(
 }
 
 /// A solid block the passage can't take: unbreakable, a block entity, a passage, out of the world,
-/// or not the player's to change. TODO(merge): campaign — Java also spares
-/// `ObstacleInteractions.isProtected` blocks.
+/// not the player's to change, or guarded by an obstacle (`ObstacleInteractions.isProtected`).
 fn is_blocked(
     host: &mut dyn ServerHost,
     player: PlayerRef,
@@ -88,7 +87,12 @@ fn is_blocked(
         .block_state_string(state)
         .is_some_and(|s| s.starts_with(PASSAGE));
     let inside = level.in_world_bounds(host, pos).unwrap_or(false);
-    unbreakable || entity || passage || !inside || !player.may_interact(host, pos).unwrap_or(false)
+    unbreakable
+        || entity
+        || passage
+        || !inside
+        || !player.may_interact(host, pos).unwrap_or(false)
+        || crate::obstacles::interactions::is_protected(host, crate::obstacles::At { level, pos })
 }
 
 fn add(a: [i32; 3], b: [i32; 3], k: i32) -> [i32; 3] {

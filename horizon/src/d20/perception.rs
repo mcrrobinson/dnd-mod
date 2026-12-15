@@ -328,7 +328,7 @@ static PERCEIVED_TOKEN: OnceLock<ToClient<PerceivedPacket>> = OnceLock::new();
 static LAST_SEARCH: Mutex<Option<HashMap<u128, u64>>> = Mutex::new(None);
 
 pub(crate) fn register(r: &mut dyn Registrar) {
-    r.register_key_mapping(KeyRegistration::new(KEY_ID, "key.keyboard.v").label(KEY_LABEL).category("key.categories.dnd-classes"));
+    r.register_key_mapping(KeyRegistration::new(KEY_ID, "key.keyboard.v").label(KEY_LABEL).category("category.dnd-classes.dnd-classes"));
     let mut payloads = r.payload_handlers();
     let view = payloads.registrar("1");
     let study = view.optional().play_to_server_typed::<StudyPacket>(PayloadId(STUDY_PAYLOAD.into()), |value, cx| {

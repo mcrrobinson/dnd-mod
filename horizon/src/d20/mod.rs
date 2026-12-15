@@ -7,6 +7,7 @@ pub mod checks;
 pub mod class_features;
 pub mod conditions;
 pub mod dice;
+pub mod feats;
 pub mod hud;
 pub mod label;
 pub mod lockpicking;
@@ -129,6 +130,7 @@ pub fn register(r: &mut dyn Registrar) {
     perception::register(r);
     stealth::register();
     attacks::register();
+    feats::register(r);
 }
 
 pub fn register_commands(out: &mut Vec<mod_api::Command>) {
@@ -151,6 +153,7 @@ pub fn server_tick(host: &mut dyn ServerHost) {
     perception::tick(host);
     lockpicking::tick(host);
     attacks::tick(host);
+    feats::tick(host);
 }
 
 pub fn server_stopped() {
@@ -159,6 +162,7 @@ pub fn server_stopped() {
     conditions::reset();
     perception::server_stopped();
     lockpicking::server_stopped();
+    feats::server_stopped();
 }
 
 pub fn player_logged_in(host: &mut dyn ServerHost, player: u128) {
@@ -173,6 +177,7 @@ pub fn player_logged_out(player: u128) {
     saves::forget(player);
     conditions::unload_player(player);
     perception::forget(player);
+    feats::forget(player);
 }
 
 pub fn player_respawned(host: &mut dyn ServerHost, player: u128) {
@@ -271,6 +276,10 @@ pub fn break_block(host: &mut dyn ServerHost, pos: [i32; 3]) -> bool {
     false
 }
 
+fn is_player_id(id: u32) -> bool {
+    conditions::is_player_entity(id)
+}
+
 /// Condition damage multipliers in the host-less damage hook.
 pub fn living_incoming_damage(target: i32, source: &mod_api::HurtSource<'_>, victim: [f64; 3], container: &mut mod_api::DamageContainer) {
     let (Ok(target), amount) = (u32::try_from(target), container.new_damage()) else { return };
@@ -279,8 +288,13 @@ pub fn living_incoming_damage(target: i32, source: &mod_api::HurtSource<'_>, vic
     let projectile = source.direct >= 0 && source.direct != source.causing;
     let distance = source.position.map(|p| (0..3).map(|i| (p[i] - victim[i]).powi(2)).sum::<f64>().sqrt());
     let mut changed = conditions::effects::modify_damage(target, attacker, melee, projectile, distance, amount);
-    if melee && let Some(a) = attacker {
-        changed = attacks::critical_damage(a, target, changed);
+    if let Some(a) = attacker {
+        if melee {
+            changed = attacks::critical_damage(a, target, changed);
+        }
+        if !is_player_id(a) {
+            feats::hurt_by(a, target);
+        }
     }
     if (changed - amount).abs() > f32::EPSILON {
         container.set_new_damage(changed);
@@ -309,6 +323,7 @@ pub fn client_tick(host: &mut dyn ClientHost) {
     sheet::client_tick(host);
     hud::client_tick(host);
     perception::client_tick(host);
+    feats::client_tick(host);
 }
 
 pub fn gui_layer_draw(host: &dyn ClientHost, layer: &str, draw: &mut dyn mod_api::DrawContext) {

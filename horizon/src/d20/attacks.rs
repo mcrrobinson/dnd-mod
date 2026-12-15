@@ -36,6 +36,15 @@ static MODES: RwLock<Vec<Mode>> = RwLock::new(Vec::new());
 // TODO(merge): items — `d20::attacks::set_weapon_bonus(magic::gear::attack_bonus)`.
 static WEAPON_BONUS: RwLock<Option<WeaponBonus>> = RwLock::new(None);
 static AFTER: RwLock<Vec<AfterAttack>> = RwLock::new(Vec::new());
+/// Flat damage added to a full-strength swing, decided when it rolls (Power Attack's +5).
+pub type DamageBonus = fn(&mut dyn ServerHost, PlayerRef, EntityRef) -> f32;
+static DAMAGE_BONUS: RwLock<Vec<DamageBonus>> = RwLock::new(Vec::new());
+
+pub fn register_damage_bonus(f: DamageBonus) {
+    if let Ok(mut v) = DAMAGE_BONUS.write() {
+        v.push(f);
+    }
+}
 
 pub fn register_auto_crit(f: AutoCrit) {
     if let Ok(mut v) = AUTO_CRITS.write() {
@@ -68,6 +77,7 @@ struct Swing {
     natural: i32,
     critical: bool,
     multiplier: f32,
+    bonus: f32,
     roll: Roll,
     player: u128,
 }
@@ -126,12 +136,15 @@ pub fn on_attack(host: &mut dyn ServerHost, player: PlayerRef, target: EntityRef
     }
     let roll = b.roll(host);
     let multiplier = crit_multiplier(host, player.uuid());
+    let bonuses = DAMAGE_BONUS.read().map(|v| v.clone()).unwrap_or_default();
+    let bonus: f32 = bonuses.iter().map(|f| f(host, player, target)).sum();
     let swing = |critical: bool| Swing {
         target: target.id(),
         tick: sheet::now_ticks(),
         natural: roll.natural,
         critical,
         multiplier,
+        bonus,
         roll: roll.clone(),
         player: player.uuid(),
     };
@@ -198,6 +211,7 @@ pub fn critical_damage(attacker: u32, target: u32, amount: f32) -> f32 {
     if let Ok(mut q) = ENDED.lock() {
         q.push((s.player, target, s.critical));
     }
+    let amount = amount + s.bonus;
     if s.critical { amount * s.multiplier } else { amount }
 }
 

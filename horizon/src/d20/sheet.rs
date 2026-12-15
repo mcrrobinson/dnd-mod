@@ -223,11 +223,11 @@ fn build(host: &mut dyn ServerHost, player: PlayerRef) -> CharacterSheet {
 
 // ---------------------------------------------------------------- sync
 
-fn encode_raw(c: &Compound) -> Result<Compound, AttachmentError> {
+pub(crate) fn encode_raw(c: &Compound) -> Result<Compound, AttachmentError> {
     Ok(c.clone())
 }
 
-fn decode_raw(c: &Compound) -> Result<Compound, AttachmentError> {
+pub(crate) fn decode_raw(c: &Compound) -> Result<Compound, AttachmentError> {
     Ok(c.clone())
 }
 

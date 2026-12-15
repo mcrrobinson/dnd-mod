@@ -16,6 +16,7 @@ pub mod divine;
 pub mod fx;
 pub mod groups;
 pub mod hidden;
+pub mod hint;
 pub mod index;
 pub mod interactions;
 pub mod nature;
@@ -805,6 +806,41 @@ pub fn on_break(host: &mut dyn ServerHost, pos: [i32; 3]) -> bool {
         return true;
     }
     interactions::on_break(host, p, at)
+}
+
+/// `player_break_speed` (both sides): sealed obstacle blocks break at their type's speed.
+pub fn player_break_speed(host: mod_api::HostSide, event: &mut mod_api::PlayerBreakSpeedEvent) {
+    let host: &dyn mod_api::Host = match host {
+        mod_api::HostSide::Server(h) => h,
+        mod_api::HostSide::Client(h) => h,
+    };
+    let player = host.entity(event.player);
+    let level = player.and_then(|e| e.level(host));
+    break_speed(host, player, level, event.pos, &mut event.new_speed);
+}
+
+/// `entity_place`: a player placing a block in a sealed obstacle's protected shell. True cancels it.
+pub fn entity_place(host: &mut dyn ServerHost, event: &mod_api::EntityPlaceEvent) -> bool {
+    on_place(host, event.placer, [event.pos.x, event.pos.y, event.pos.z])
+}
+
+/// `finalize_spawn`: a spawner kept quiet by a consecrated altar. True cancels the spawn.
+pub fn finalize_spawn_event(
+    host: &dyn mod_api::Host,
+    event: &mod_api::FinalizeSpawnEvent<'_>,
+) -> bool {
+    let spawner = match event.spawner {
+        Some(mod_api::SpawnSource::Block(p)) => Some([p.x, p.y, p.z]),
+        _ => None,
+    };
+    finalize_spawn(host, event.dimension, spawner)
+}
+
+/// `chunk_load`: a newly generated chunk may hold a vanilla temple's traps.
+pub fn chunk_load(event: &mod_api::ChunkLoadEvent<'_>) {
+    if event.new {
+        traps::chunk_generated(event.dimension, event.chunk);
+    }
 }
 
 /// A mob about to spawn: a consecrated Desecrated Altar keeps nearby spawners quiet. True cancels the spawn.

@@ -165,6 +165,7 @@ pub fn run_command(host: &mut dyn ServerHost, cmd: &mod_api::CommandInvocation) 
 
 pub fn register_gui_layers(layers: &mut Vec<mod_api::GuiLayer>) {
     hud::register_layers(layers);
+    crate::obstacles::hint::register_gui_layers(layers);
 }
 
 /// Data-driven saving throws reload with the server's data packs.
@@ -367,8 +368,10 @@ pub fn client_tick(host: &mut dyn ClientHost) {
     perception::client_tick(host);
     feats::client_tick(host);
     grapple::client_tick(host);
+    crate::obstacles::hint::client_tick(host);
 }
 
 pub fn gui_layer_draw(host: &dyn ClientHost, layer: &str, draw: &mut dyn mod_api::DrawContext) {
     hud::draw(host, layer, draw);
+    crate::obstacles::hint::draw(host, layer, draw);
 }

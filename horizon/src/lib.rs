@@ -207,7 +207,7 @@ impl Hooks for DndMod {
         let host = host.reborrow();
         match host {
             HostSide::Server(host) if matches!(event.hand, mod_api::Hand::Main) => {
-                d20::interact_entity(host, event.entity).then_some(InteractionResult::Fail)
+                (d20::interact_entity(host, event.entity) || obstacles::nature::use_beast(host, event.entity)).then_some(InteractionResult::Fail)
             }
             HostSide::Server(host) => d20::player_action_blocked(host, None, "use entity").then_some(InteractionResult::Fail),
             HostSide::Client(_) => None,
@@ -362,6 +362,7 @@ impl Hooks for DndMod {
         }
         if let Flow::Cancel = {
         d20::living_death(host, event.entity);
+        obstacles::nature::beast_died(host, event.entity);
         Flow::Continue
         } {
             return Flow::Cancel;
@@ -463,6 +464,11 @@ impl Hooks for DndMod {
         }
         if let Flow::Cancel = {
         d20::living_change_target(host, event.mob.entity(), event.new_target);
+        if let Some(target) = *event.new_target
+            && obstacles::nature::blocks_target(host, event.mob, target)
+        {
+            *event.new_target = None;
+        }
         Flow::Continue
         } {
             return Flow::Cancel;
@@ -580,6 +586,7 @@ impl Hooks for DndMod {
     ) -> Flow {
         if let Flow::Cancel = {
             classes::alchemist::on_projectile_impact(host, event.projectile, event.at);
+            obstacles::divine::on_projectile_impact(host, event.dimension, event.kind, event.owner, event.at);
             Flow::Continue
         } {
             return Flow::Cancel;
@@ -621,7 +628,13 @@ impl Hooks for DndMod {
         if let Flow::Cancel = {
         let host = host.reborrow();
         match host {
-            HostSide::Server(host) => cancel_if(d20::player_action_blocked(host, Some(event.click.player), "use item")),
+            HostSide::Server(host) => {
+                let blocked = d20::player_action_blocked(host, Some(event.click.player), "use item");
+                if !blocked {
+                    obstacles::divine::on_use_item(host, event.click.player, event.click.stack);
+                }
+                cancel_if(blocked)
+            }
             HostSide::Client(_) => Flow::Continue,
         }
         } {
@@ -763,7 +776,11 @@ impl Hooks for DndMod {
             HostSide::Server(host) => {
                 let c = event.click;
                 let main = matches!(c.hand, mod_api::Hand::Main);
-                cancel_if(d20::use_block(host, c.player, c.pos, main, c.stack.is_some()) || obstacles::on_use(host, c.player, c.pos, c.hit.face, main, c.stack))
+                cancel_if(
+                    obstacles::before_use(host, c.player, c.pos, main)
+                        || d20::use_block(host, c.player, c.pos, main, c.stack.is_some())
+                        || obstacles::on_use(host, c.player, c.pos, c.hit.face, main, c.stack),
+                )
             }
             HostSide::Client(_) => Flow::Continue,
         }
@@ -792,7 +809,30 @@ impl Hooks for DndMod {
     }
 
     fn left_click_block(&self, host: &mut dyn ServerHost, event: &mut LeftClickBlockEvent) -> Flow {
+        if obstacles::left_click(host, event.pos) {
+            return Flow::Cancel;
+        }
         systems::left_click_block(host, event)
+    }
+
+    fn player_break_speed(&self, host: HostSide, event: &mut mod_api::PlayerBreakSpeedEvent) -> Flow {
+        obstacles::player_break_speed(host, event);
+        Flow::Continue
+    }
+
+    fn entity_place(&self, host: &mut dyn ServerHost, event: &mut mod_api::EntityPlaceEvent) -> Flow {
+        cancel_if(obstacles::entity_place(host, event))
+    }
+
+    fn finalize_spawn(&self, host: &dyn Host, event: &mut mod_api::FinalizeSpawnEvent<'_>) -> Flow {
+        if obstacles::finalize_spawn_event(host, event) {
+            event.spawn_cancelled = true;
+        }
+        Flow::Continue
+    }
+
+    fn chunk_load(&self, _host: &mut dyn ServerHost, event: &mut mod_api::ChunkLoadEvent<'_>) {
+        obstacles::chunk_load(event);
     }
 
     fn player_died(&self, host: &mut dyn ServerHost, event: &mut PlayerDiedEvent<'_>) {

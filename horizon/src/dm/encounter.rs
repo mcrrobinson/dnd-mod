@@ -13,7 +13,7 @@ use crate::quest::util::{self, ParseResult};
 pub const FOLDER: &str = "encounters";
 pub const DEFAULT_SPREAD: i32 = 3;
 /// Mobs from `"loot": false` encounters: no drops or XP, and no class XP or bounty credit.
-pub const NO_LOOT_TAG: &str = "dndclasses.no_loot";
+pub const NO_LOOT_TAG: &str = crate::entities::boss::minions::NO_LOOT_TAG;
 
 const ATTEMPTS: usize = 16;
 const VERTICAL: i32 = 4;

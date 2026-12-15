@@ -59,10 +59,10 @@ pub fn magic_item(_host: &mut dyn ServerHost, _player: PlayerId, _rarity: &str) 
     None
 }
 
-/// Whether a mob is a boss's summoned minion (Java `BossMinions.isMinion`); minions never count.
-// TODO(merge): entities — `entities::boss::is_minion`.
+/// Whether a kill earns nothing: a boss's summoned minion (Java `BossMinions.isMinion`) or a mob of a
+/// `"loot": false` DM encounter.
 pub fn is_boss_minion(host: &dyn ServerHost, entity: EntityRef) -> bool {
-    entity.tags(host).unwrap_or_default().iter().any(|t| t == "dndclasses.boss_minion")
+    crate::entities::boss::minions::gives_nothing(host, entity)
 }
 
 /// Whether a Lich death is its soul fleeing to the phylactery, not its final death

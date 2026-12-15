@@ -103,10 +103,10 @@ pub mod systems {
         false
     }
 
-    /// TODO(merge): dm — `dm::is_dm(host, player)`: a Dungeon Master, who neither starts nor
-    /// keeps up boss fights. Until then nobody is.
-    pub fn is_dm(_host: &dyn Host, _player: PlayerRef) -> bool {
-        false
+    /// A Dungeon Master, who neither starts nor keeps up boss fights (`dm::guard`'s cache, since this
+    /// gets a read-only host).
+    pub fn is_dm(_host: &dyn Host, player: PlayerRef) -> bool {
+        crate::dm::guard::is_dm(player.uuid())
     }
 }
 

@@ -144,6 +144,7 @@ impl Hooks for DndMod {
         event: &mut mod_api::EntityJoinLevelEvent<'_>,
     ) -> mod_api::Flow {
         entities::entity_join(host, event);
+        quest::hooks::entity_joined(host, event.entity);
         mod_api::Flow::Continue
     }
 
@@ -153,6 +154,7 @@ impl Hooks for DndMod {
         event: &mut mod_api::EntityLeaveLevelEvent<'_>,
     ) {
         entities::entity_leave(host, event);
+        quest::hooks::entity_left(event.entity);
     }
 
     fn living_damage_post(
@@ -177,6 +179,11 @@ impl Hooks for DndMod {
         level: &mut dyn LevelRandomHost,
         event: &mut LivingIncomingDamageEvent<'_>,
     ) -> Flow {
+        // Frozen creatures and veiled DMs take no damage.
+        if dm::guard::is_protected(event.entity) {
+            event.cancelled = true;
+            return Flow::Cancel;
+        }
         if let Flow::Cancel = entities::incoming_damage(level, event) {
             return Flow::Cancel;
         }
@@ -207,6 +214,10 @@ impl Hooks for DndMod {
     }
 
     fn attack_entity(&self, host: &mut dyn ServerHost, event: &mut AttackEntityEvent<'_>) -> Flow {
+        // A player the DM froze can't swing.
+        if host.players().acting_player().is_some_and(|p| dm::guard::is_frozen_entity(p.entity().id())) {
+            return Flow::Cancel;
+        }
         classes::attack_entity(host, event.entity)
     }
 
@@ -224,7 +235,7 @@ impl Hooks for DndMod {
         event: &mut LivingChangeTargetEvent<'_>,
     ) -> Flow {
         if let Some(target) = *event.new_target
-            && classes::blocks_target(host, event.mob, target)
+            && (classes::blocks_target(host, event.mob, target) || dm::untargetable_entity(host, target.entity()))
         {
             *event.new_target = None;
         }

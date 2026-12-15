@@ -115,6 +115,7 @@ pub fn freeze(host: &mut dyn ServerHost, entity: EntityRef) -> bool {
     }
     entity.set_velocity(host, [0.0; 3]);
     entity.add_tag(host, TAG);
+    super::guard::set_frozen(entity, true);
     true
 }
 
@@ -124,6 +125,7 @@ pub fn unfreeze(host: &mut dyn ServerHost, entity: EntityRef) -> bool {
         return false;
     }
     entity.remove_tag(host, TAG);
+    super::guard::set_frozen(entity, false);
     if let Some(player) = player_of(host, entity) {
         let _ = HELD_AT.set(host, Holder::Player(player), None);
         if let (Some(living), Some(id)) = (host.living(entity), speed_modifier_id()) {

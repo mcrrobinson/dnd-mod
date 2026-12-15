@@ -536,9 +536,9 @@ What the converted resources and JSON declarations can't express yet. The per-id
 - **DM state for offline players**: DM / veil / grant flags are player attachments, so `/dm status` lists online
   players only, and `/dm grant` can't target offline players. Resending the command tree after a grant
   (Java `sendCommandTree`) has no API.
-- **DM damage / interaction gates**: freeze and veil need `living_incoming_damage`, attack, use and break hooks
-  that other packages also implement; exposed as `dm::blocks_damage`, `dm::blocks_interaction` and
-  `dm::untargetable` for the hook owners to call.
+- **DM gates on level hosts**: `living_incoming_damage` gets a level host with no entity or attachment access, so
+  frozen entities and veiled DMs are tracked by entity id in `dm::guard` (refreshed each server tick). Block use,
+  item use and block breaking by frozen players aren't cancelled yet (only attacks).
 
 ### dialogue and journal
 

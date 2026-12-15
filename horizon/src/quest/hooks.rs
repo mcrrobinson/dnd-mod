@@ -99,3 +99,12 @@ pub fn entity_interact(
 pub fn client_tick(host: &mut dyn mod_api::ClientHost) {
     crate::music::client::tick(host);
 }
+
+/// An entity joined a level: DM freeze state.
+pub fn entity_joined(host: &mut dyn ServerHost, entity: u32) {
+    crate::dm::guard::entity_joined(host, entity);
+}
+
+pub fn entity_left(entity: u32) {
+    crate::dm::guard::entity_left(entity);
+}

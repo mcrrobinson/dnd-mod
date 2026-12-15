@@ -13,6 +13,7 @@
 pub mod command;
 pub mod encounter;
 pub mod freeze;
+pub mod guard;
 pub mod loot;
 pub mod narration;
 pub mod snbt;
@@ -124,6 +125,11 @@ pub fn blocks_damage(host: &mut dyn ServerHost, entity: mod_api::EntityRef) -> b
 /// Contract for whoever owns attack / use / break hooks: a frozen player's swings and clicks are cancelled.
 pub fn blocks_interaction(host: &mut dyn ServerHost, player: PlayerId) -> bool {
     host.player(player).is_some_and(|p| freeze::is_frozen(host, p.entity()))
+}
+
+/// `living_change_target` (Java `ActiveTargetGoalMixin`): mobs never target a DM.
+pub fn untargetable_entity(host: &dyn mod_api::Host, entity: mod_api::EntityRef) -> bool {
+    crate::classes::common::player_uuid_of(host, entity).is_some_and(guard::is_dm)
 }
 
 /// Contract for mob targeting (Java `ActiveTargetGoalMixin`): mobs never target a DM.
@@ -328,11 +334,13 @@ pub fn overworld_tick(host: &mut dyn ServerHost) {
 }
 
 pub fn server_stopped() {
+    guard::clear();
     LOADED.store(false, Ordering::Relaxed);
     *STATE.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
 pub fn server_tick(host: &mut dyn ServerHost, tick: u64) {
+    guard::refresh(host);
     freeze::tick(host, tick);
     if tick.is_multiple_of(20) {
         // Game mode changes reset abilities and silence; put the veil's back.

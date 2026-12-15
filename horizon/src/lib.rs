@@ -5,8 +5,15 @@
 #![allow(dead_code)]
 
 pub mod core;
+pub mod dm;
+pub mod faction;
+pub mod quest;
 
-use mod_api::{self, Hooks, PlayerLoggedInEvent, ServerHost};
+use mod_api::{
+    self, AddServerReloadListenersEvent, Flow, Host, HostSide, Hooks, LevelTickPostEvent, MobDiedEvent,
+    PlayerLoggedInEvent, PlayerLoggedOutEvent, RegisterCommandsEvent, RunModCommandEvent, ServerHost,
+    ServerStoppedEvent, ServerTickEvent,
+};
 
 #[derive(Default)]
 struct DndMod;
@@ -16,5 +23,42 @@ impl Hooks for DndMod {
     fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
         // Touch the character so a first-time player gets the synced default.
         let _ = core::CHARACTER.get(host, mod_api::Holder::Player(event.player));
+        quest::hooks::player_logged_in(host, event.player);
+    }
+
+    fn player_logged_out(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedOutEvent<'_>) {
+        quest::hooks::player_logged_out(host, event.player);
+    }
+
+    fn add_server_reload_listeners(&self, _host: &dyn Host, event: &mut AddServerReloadListenersEvent<'_>) {
+        quest::hooks::add_server_reload_listeners(event.listeners);
+    }
+
+    fn register_commands(&self, _host: &mut dyn ServerHost, event: &mut RegisterCommandsEvent<'_>) {
+        quest::hooks::register_commands(event.commands);
+    }
+
+    fn run_mod_command(&self, host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>) -> Flow {
+        quest::hooks::run_command(host, event.source, event.command)
+    }
+
+    fn server_tick(&self, host: &mut dyn ServerHost, event: &mut ServerTickEvent<'_>) {
+        if matches!(event.phase, mod_api::ServerTickPhase::ServerTickEnd { world_running: true, .. }) {
+            quest::hooks::server_tick(host, event.context.tick.get());
+        }
+    }
+
+    fn level_tick_post(&self, host: HostSide, event: &mut LevelTickPostEvent) {
+        if let HostSide::Server(host) = host {
+            quest::hooks::level_tick_post(host, event.level);
+        }
+    }
+
+    fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
+        quest::hooks::server_stopped();
+    }
+
+    fn mob_died(&self, host: &mut dyn ServerHost, event: &mut MobDiedEvent<'_>) {
+        quest::hooks::mob_died(host, event.entity, event.kind, event.killer);
     }
 }

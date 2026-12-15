@@ -498,6 +498,9 @@ What the converted resources and JSON declarations can't express yet. The per-id
   control, so a dormant mimic can't be stood on and casts its declared shadow. Its chest-plus-mouth texture is drawn
   as two passes (`minecraft:entity/chest/normal` then `dndclasses:entity/mimic/mouth`) instead of Java's composited
   dynamic texture.
+- **Mind Flayer thralls** (`#dndclasses:mind_flayer_thralls`): no entity type tag reads, so the kinds are a list in
+  `underdark/mind_flayer.rs`, and only the vanilla zombie and skeleton are spawned until the drow and duergar exist.
+  Its revenge goal doesn't call other Mind Flayers (`RevengeGoal(this, MindFlayerEntity.class)` exclusion).
 ## classes
 
 | Gap | Java | Port meanwhile |

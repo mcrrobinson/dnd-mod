@@ -86,6 +86,33 @@ pub mod d20 {
         false
     }
 
+    /// TODO(merge): d20 — `ConditionEffects.hasFrom(target, condition, source)`.
+    pub fn has_condition_from(_host: &dyn mod_api::Host, _target: EntityRef, _condition: Condition, _source: EntityRef) -> bool {
+        false
+    }
+
+    /// TODO(merge): d20 — `Conditions.of(..).source(source).endsWithSource().ticks(INDEFINITE)`:
+    /// a condition that lasts until its source is gone. Returns whether it took.
+    pub fn apply_until_source_gone(host: &mut dyn ServerHost, target: EntityRef, condition: Condition, source: EntityRef) -> bool {
+        apply_condition(host, target, condition, Some(source), "", INDEFINITE);
+        true
+    }
+
+    /// TODO(merge): d20 — the repeat save of a condition (`repeatSave(entry, every)`) that ends it.
+    #[allow(clippy::too_many_arguments)]
+    pub fn apply_with_repeat_save(
+        host: &mut dyn ServerHost,
+        target: EntityRef,
+        condition: Condition,
+        source: Option<EntityRef>,
+        ticks: i32,
+        _ability: Ability,
+        _dc: i32,
+        _every: i32,
+    ) {
+        apply_condition(host, target, condition, source, "", ticks);
+    }
+
     /// TODO(merge): d20 — a condition instance of `condition` with key `key` is on `target`.
     pub fn has_condition_key(_host: &dyn mod_api::Host, _target: EntityRef, _condition: Condition, _key: &str) -> bool {
         false

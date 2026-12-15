@@ -323,6 +323,81 @@ pub fn standing_room(
     None
 }
 
+/// `instanceof Monster`: the entity's type is in the monster spawn category.
+pub fn is_monster(host: &mut dyn ServerHost, e: EntityRef) -> bool {
+    e.classification(host) == Some(mod_api::MobCategory::Monster)
+}
+
+/// Java `Blink.blink`: teleports `mob` to a random spot `min`..`max` blocks round `center` (within
+/// two blocks up or down, on a floor no more than 3 blocks below the try), with a puff of
+/// `particle` and a mirror-move sound at both ends. With `must_see`, only a spot with a line of
+/// sight to it counts. Returns whether it moved.
+pub fn blink(
+    host: &mut dyn ServerHost,
+    mob: EntityRef,
+    center: [i32; 3],
+    min: f64,
+    max: f64,
+    must_see: Option<EntityRef>,
+    particle: &str,
+) -> bool {
+    const ATTEMPTS: i32 = 16;
+    const MAX_DROP: i32 = 3;
+    let Some(level) = mob.level(host) else {
+        return false;
+    };
+    let from = pos(host, mob);
+    let half = width(host, mob) / 2.0;
+    let height = mob.dimensions(host).map_or(1.8, |d| d[1]);
+    for _ in 0..ATTEMPTS {
+        let angle = rand_f32() as f64 * std::f64::consts::TAU;
+        let distance = min + rand_f32() as f64 * (max - min);
+        let x = center[0] as f64 + 0.5 + angle.cos() * distance;
+        let z = center[2] as f64 + 0.5 + angle.sin() * distance;
+        let y = center[1] + rand_int(5) - 2;
+        // `teleport` drops to the first floor below the spot.
+        let mut spot = None;
+        for dy in 0..=MAX_DROP {
+            let fy = (y - dy) as f64;
+            let floor = [x - 0.25, fy - 0.05, z - 0.25, x + 0.25, fy - 0.01, z + 0.25];
+            let space = [x - half, fy + 0.01, z - half, x + half, fy + height, z + half];
+            if level.has_collisions(host, space) != Some(false) {
+                if dy == 0 {
+                    break;
+                }
+                continue;
+            }
+            if level.has_collisions(host, floor) == Some(true) {
+                spot = Some([x, fy, z]);
+                break;
+            }
+        }
+        let Some(to) = spot else {
+            continue;
+        };
+        if !mob.teleport_to(host, to, None) {
+            continue;
+        }
+        if let Some(target) = must_see
+            && !LivingRef::new(mob).has_line_of_sight(host, target).unwrap_or(false)
+        {
+            mob.teleport_to(host, from, None);
+            continue;
+        }
+        particles(host, mob, particle, [from[0], from[1] + 1.2, from[2]], 25, [0.3, 0.8, 0.3], 0.02);
+        particles(host, mob, particle, [to[0], to[1] + 1.2, to[2]], 25, [0.3, 0.8, 0.3], 0.02);
+        if let Some(level) = mob.level(host) {
+            level.play_sound(host, "minecraft:entity.illusioner.mirror_move", from, mod_api::SoundSource::Hostile, 1.5, 0.8);
+        }
+        sound(host, mob, "minecraft:entity.illusioner.mirror_move", 1.5, 0.8);
+        if let Some(m) = host.mob(mob) {
+            m.stop(host);
+        }
+        return true;
+    }
+    false
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

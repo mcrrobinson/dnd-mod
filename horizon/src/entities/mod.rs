@@ -14,6 +14,7 @@ pub mod common;
 pub mod geo;
 pub mod goblins;
 pub mod stubs;
+pub mod underdark;
 
 use mod_api::{
     ClientHost, EntityJoinLevelEvent, EntityLeaveLevelEvent, Flow, LevelRandomHost, LivingDamagePostEvent,
@@ -25,9 +26,16 @@ use beasts::owlbear;
 use common::spec::MobSpec;
 
 /// Every mob type this package gives behaviour to.
-const SPECS: &[&MobSpec] = &[&owlbear::SPEC, &beasts::rust_monster::SPEC,
+const SPECS: &[&MobSpec] = &[
+    &owlbear::SPEC,
+    &beasts::rust_monster::SPEC,
+    &beasts::troll::SPEC,
+    &beasts::basilisk::SPEC,
+    &beasts::gelatinous_cube::SPEC,
+    &beasts::mimic::SPEC,
     &goblins::WARRIOR_SPEC,
     &goblins::WARLORD_SPEC,
+    &underdark::mind_flayer::SPEC,
 ];
 
 fn spec(kind: &str) -> Option<&'static MobSpec> {
@@ -185,6 +193,7 @@ pub fn grapple_broken(holder: u32, victim: u32) {
     owlbear::break_free(holder, victim);
     beasts::gelatinous_cube::break_free(holder, victim);
     beasts::mimic::break_free(holder, victim);
+    underdark::mind_flayer::break_free(holder, victim);
 }
 
 /// `Hooks::entity_interact`: right-clicking a mob (a dormant mimic wakes and bites).
@@ -207,4 +216,5 @@ pub fn grapple_holding(holder: u32, victim: u32) -> bool {
     owlbear::is_holding(holder, victim)
         || beasts::gelatinous_cube::is_holding(holder, victim)
         || beasts::mimic::is_holding(holder, victim)
+        || underdark::mind_flayer::is_holding(holder, victim)
 }

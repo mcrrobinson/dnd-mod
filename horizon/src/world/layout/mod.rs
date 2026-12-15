@@ -21,6 +21,7 @@ pub mod random;
 pub mod site;
 pub mod spread;
 pub mod temple;
+pub mod village;
 
 use canvas::{BBox, Canvas, Pos};
 use std::fmt::Debug;
@@ -33,6 +34,7 @@ pub enum Field {
     Long(i64),
     Pos(Pos),
     Str(String),
+    Ints(Vec<i32>),
 }
 
 /// A piece's saved fields (beside the engine's own box), read back by its structure's loader.
@@ -50,6 +52,10 @@ impl PieceData {
     }
     pub fn pos(&mut self, key: &str, v: Pos) -> &mut Self {
         self.0.push((key.into(), Field::Pos(v)));
+        self
+    }
+    pub fn ints(&mut self, key: &str, v: &[i32]) -> &mut Self {
+        self.0.push((key.into(), Field::Ints(v.to_vec())));
         self
     }
     pub fn str(&mut self, key: &str, v: &str) -> &mut Self {
@@ -80,6 +86,14 @@ impl PieceData {
         match self.find(key)? {
             Field::Pos(v) => Ok(*v),
             _ => Err(format!("saved {key} is not a position")),
+        }
+    }
+    /// An int array (a saved array of three reads back as a position, so both are accepted).
+    pub fn get_ints(&self, key: &str) -> Result<Vec<i32>, String> {
+        match self.find(key)? {
+            Field::Ints(v) => Ok(v.clone()),
+            Field::Pos(p) => Ok(p.to_vec()),
+            _ => Err(format!("saved {key} is not an int array")),
         }
     }
     pub fn get_str(&self, key: &str) -> Result<&str, String> {
@@ -139,7 +153,11 @@ pub struct StructureDef {
 
 /// Every structure type, in registration order.
 pub fn structures() -> Vec<&'static StructureDef> {
-    vec![&camp::GOBLIN_CAMP, &temple::DRAGON_TEMPLE]
+    vec![
+        &camp::GOBLIN_CAMP,
+        &temple::DRAGON_TEMPLE,
+        &village::HOBBIT_VILLAGE,
+    ]
 }
 
 #[cfg(test)]

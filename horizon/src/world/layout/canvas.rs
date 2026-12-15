@@ -136,6 +136,11 @@ pub trait Canvas {
     fn contains(&self, pos: Pos) -> bool {
         self.chunk_box().contains(pos)
     }
+
+    /// The first free y above the `MOTION_BLOCKING_NO_LEAVES` surface at x/z (Java `getTopY`).
+    fn surface_no_leaves(&mut self, x: i32, z: i32) -> Option<i32> {
+        self.surface(x, z, false)
+    }
 }
 
 /// A canvas that records everything (tests, and site previews): one big "chunk".

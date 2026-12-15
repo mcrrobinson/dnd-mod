@@ -769,8 +769,6 @@ pub fn puzzle(p: &DungeonPiece, b: &mut DungeonBuilder) {
                 .int("glyph", start[i]),
         );
     }
-    // TODO(port): the lectern's riddle book (`PuzzleRooms.riddleBook`) at generation; `dungeon::puzzle` only
-    // writes it when the puzzle resets.
     b.set(
         mx,
         1,
@@ -779,6 +777,10 @@ pub fn puzzle(p: &DungeonPiece, b: &mut DungeonBuilder) {
             .facing(entry)
             .flag("has_book", true),
     );
+    if b.contains(lectern) {
+        let book = campaign::riddle_book(p.theme().id(), solution[defaced]);
+        b.canvas().block_entity(lectern, book);
+    }
     b.light(mx, p.height, mz, true);
     b.puzzle = Some(campaign::puzzle_state(
         &solution, defaced, &pillars, &seal, &vents, lectern,

@@ -678,7 +678,7 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 - **World SavedData** (Java `DungeonManager`): dungeon states are a `dndclasses:dungeons` Level attachment per
   dimension, loaded on first `level_tick_post`.
 - **Titles and lectern books**: no title call on a player and no way to write a lectern's book, so entry/clear
-  titles use `/title` and the rune riddle book goes in through `/data merge block`. Obstacles and spikes also
+  titles use `/title` and the rune riddle book goes back in through `/data merge block` when a dungeon resets (worldgen writes it with the lectern's block entity). Obstacles and spikes also
   go through `/setblock` with NBT.
 - **Heightmap** (`/dungeon cutaway`): no heightmap read, so the cut goes to the top of the dungeon's bounds.
 - **Game rules** (Java `doMobLoot` check before elite loot): not readable; elite loot always drops.

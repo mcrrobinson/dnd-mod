@@ -502,9 +502,8 @@ impl<'a> DungeonBuilder<'a> {
         if !self.contains(ward) {
             return;
         }
-        self.b
-            .set_world(ward, BlockSpec::new("dndclasses:dungeon_ward"));
-        let nbt = campaign::ward(
+        self.b.set_world(ward, BlockSpec::new("dndclasses:dungeon_ward"));
+        let mut nbt = campaign::ward(
             self.info.start_key,
             self.room_id,
             self.role,
@@ -513,6 +512,11 @@ impl<'a> DungeonBuilder<'a> {
             self.gate.as_ref(),
             self.puzzle.as_ref(),
         );
+        // campaign: the dungeon's theme, tier and floor, so the ward can register its dungeon without the whole
+        // plan (`dungeon::registry` builds the dungeon up from its wards' rooms).
+        nbt.put("Theme", Nbt::str(self.info.theme.id()));
+        nbt.put("Tier", Nbt::Int(self.info.tier));
+        nbt.put("FloorY", Nbt::Int(self.info.floor_y));
         self.b.canvas.block_entity(ward, nbt);
     }
 

@@ -235,9 +235,8 @@ fn near_fortress(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> bool 
     false
 }
 
-/// The theme of the mod dungeon whose pieces hold `pos`, or [`model::GENERIC`].
-/// TODO(merge): dungeons — `/place`d dungeons with no structure start are found through the dungeon
-/// registry's bounds in the Java (`DungeonRegistry.containing`).
+/// The theme of the mod dungeon whose pieces hold `pos`, or [`model::GENERIC`]. `/place`d dungeons with no
+/// structure start are found through the dungeon registry's bounds (Java `DungeonRegistry.containing`).
 fn theme_at(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> u8 {
     level
         .structures_at(host, pos)
@@ -246,6 +245,10 @@ fn theme_at(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> u8 {
         .filter(|s| s.in_piece && structure_matches(host, &s.structure, MOD_DUNGEONS))
         .map(|s| model::theme_of_structure(&s.structure))
         .find(|t| *t != model::GENERIC)
+        .or_else(|| {
+            let dim = crate::dungeon::dim_of(host, level);
+            crate::dungeon::containing(&dim, pos).map(|d| model::theme_of_structure(&format!("dndclasses:{}", d.theme.id())))
+        })
         .unwrap_or(model::GENERIC)
 }
 

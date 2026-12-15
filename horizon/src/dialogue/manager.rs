@@ -212,10 +212,9 @@ fn talks_while_holding(host: &dyn ServerHost, npc: EntityRef, held: Option<&Item
         return !roles.is_empty();
     };
     let id = qh::item_id(host, held);
-    // TODO(merge): systems — Java asks `BountyNoticeItem.bounty(held) != null` (a filled notice);
-    // any bounty notice is excluded here.
+    // Java `BountyNoticeItem.bounty(held) != null`: a filled notice goes to the board, not the innkeeper.
     roles.iter().any(|r| r == "innkeeper")
-        && id != "dndclasses:bounty_notice"
+        && crate::tavern::notice::bounty_of(host, held).is_none()
         && id != "minecraft:name_tag"
         && !id.ends_with("_spawn_egg")
 }
@@ -610,15 +609,12 @@ fn topic(host: &mut dyn ServerHost, player: PlayerId, npc: EntityRef, option: &D
         let disadvantage = check.disadvantage_races.contains(&qh::race(host, player));
         let roll = d20::skill_check(host, player, &check.skill, dc, disadvantage);
         let passed = roll.passed;
-        let label = tr(
-            if passed {
-                "dialogue.dndclasses.check.success"
-            } else {
-                "dialogue.dndclasses.check.failure"
-            },
-            vec![npc_name(host, npc)],
+        let npc_label = crate::d20::Label::literal(npc.name(host).unwrap_or_default());
+        let label = crate::d20::Label::tr_args(
+            if passed { "dialogue.dndclasses.check.success" } else { "dialogue.dndclasses.check.failure" },
+            vec![npc_label],
         );
-        d20::show(host, player, roll, dc, label);
+        d20::show(host, player, &roll, label);
         prefix.push(
             tr(
                 if passed {

@@ -3,9 +3,8 @@
 //! Well Rested for 10 minutes with Absorption I and one temporary charge, and uses the key up. One
 //! rental a day.
 //!
-//! The rest itself belongs to the rests package (Java `BedRest`, `Rests`, `RestEvents`): it asks
-//! [`rest_rule`] whether a bed is a rented room and calls [`after_rest`] when a tavern rest finishes
-//! (TODO(merge): rests).
+//! The rest itself belongs to the systems package (Java `BedRest`, `Rests`, `RestEvents`): its bed rules ask
+//! [`rest_rule`] whether a bed is a rented room, and [`after_rest`] runs when a tavern long rest finishes.
 
 use mod_api::{Compound, ItemStack, ServerHost, Tag};
 
@@ -143,8 +142,29 @@ pub fn after_rest(host: &mut dyn ServerHost, player: PlayerId, bed: [i32; 3]) {
     );
 }
 
-/// At least one temporary charge (Java `RestState.tempCharges`). TODO(merge): rests.
-fn grant_temp_charge(_host: &mut dyn ServerHost, _player: PlayerId) {}
+/// At least one temporary charge (Java `state.tempCharges = Math.max(state.tempCharges, 1)`).
+fn grant_temp_charge(host: &mut dyn ServerHost, player: PlayerId) {
+    let Some(p) = host.player(player) else { return };
+    let temp = crate::systems::rest::state(host, p).temp_charges;
+    if temp < 1 {
+        crate::systems::rest::charges::add_temp(host, p, 1 - temp);
+    }
+}
+
+/// Java `TavernRooms.register`: the rented-room bed rule and the tavern rest's end.
+pub fn register_rests() {
+    use crate::systems::rest::{self, RestKind, RestSource, bed};
+    bed::add_rule(|host, player, pos| {
+        rest_rule(host, player.uuid(), pos).map(|asleep_ticks| bed::Rule { source: RestSource::Tavern, asleep_ticks })
+    });
+    rest::add_after_rest(|host, player, kind, source| {
+        if kind == RestKind::Long && source == RestSource::Tavern {
+            // TODO(horizon-api): no sleeping-position read; the player's block stands in for the bed.
+            let at = player.entity().position(host).map_or([0; 3], |p| [p[0].floor() as i32, p[1].floor() as i32, p[2].floor() as i32]);
+            after_rest(host, player.uuid(), at);
+        }
+    });
+}
 
 pub fn rented_today(host: &mut dyn ServerHost, player: PlayerId) -> bool {
     let today = qh::day(host);

@@ -34,6 +34,7 @@ pub fn register(r: &mut dyn Registrar) {
     r.item_part(notice, notice::NoticePart);
     let lead = r.item_key(QUEST_LEAD);
     r.item_part(lead, quest_lead::LeadPart);
+    rooms::register_rests();
 }
 
 /// The server tick: expedition checks for exploration notices.

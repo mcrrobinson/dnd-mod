@@ -11,9 +11,12 @@ pub mod core;
 pub mod d20;
 pub mod dialogue;
 pub mod dm;
+pub mod dungeon;
 pub mod enchantments;
 pub mod entities;
 pub mod faction;
+pub mod hireling;
+pub mod raid;
 pub mod items;
 pub mod magic;
 pub mod music;
@@ -319,8 +322,9 @@ impl Hooks for DndMod {
         event: &mut mod_api::EntityJoinLevelEvent<'_>,
     ) -> mod_api::Flow {
         if let Flow::Cancel = {
-            entities::entity_join(host, event);
-            mod_api::Flow::Continue
+        entities::entity_join(host, event);
+        quest::hooks::entity_joined(host, event.entity);
+        mod_api::Flow::Continue
         } {
             return Flow::Cancel;
         }
@@ -340,6 +344,7 @@ impl Hooks for DndMod {
         event: &mut mod_api::EntityLeaveLevelEvent<'_>,
     ) {
         entities::entity_leave(host, event);
+        quest::hooks::entity_left(host, event.entity);
         d20::entity_leave_level(event.entity, event.kind);
     }
 
@@ -367,6 +372,14 @@ impl Hooks for DndMod {
         level: &mut dyn LevelRandomHost,
         event: &mut LivingIncomingDamageEvent<'_>,
     ) -> Flow {
+        // Frozen creatures and veiled DMs take no damage.
+        if dm::guard::is_protected(event.entity) {
+            event.cancelled = true;
+            return Flow::Cancel;
+        }
+        if let Flow::Cancel = hireling::incoming_damage(event) {
+            return Flow::Cancel;
+        }
         if let Flow::Cancel = {
             if let Flow::Cancel = {
                 if let Flow::Cancel = {
@@ -406,6 +419,10 @@ impl Hooks for DndMod {
     }
 
     fn living_death(&self, host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>) -> Flow {
+        // A hired hireling is knocked out instead.
+        if let Flow::Cancel = quest::hooks::living_death(host, event.entity, event.source.damage_type) {
+            return Flow::Cancel;
+        }
         // The Deck's Fates comes before the Downed rules and the locket.
         if let Some(p) = host
             .entity(event.entity)
@@ -467,6 +484,11 @@ impl Hooks for DndMod {
     }
 
     fn attack_entity(&self, host: &mut dyn ServerHost, event: &mut AttackEntityEvent<'_>) -> Flow {
+        // A player the DM froze can't swing.
+        if host.players().acting_player().is_some_and(|p| dm::guard::is_frozen_entity(p.entity().id())) {
+            return Flow::Cancel;
+        }
+        quest::hooks::attack_entity(host, event.entity);
         if let Flow::Cancel = {
             if let Flow::Cancel = {
                 if let Flow::Cancel = { classes::attack_entity(host, event.entity) } {
@@ -526,7 +548,8 @@ impl Hooks for DndMod {
         if let Flow::Cancel = {
             if let Flow::Cancel = {
                 if let Some(target) = *event.new_target
-                    && classes::blocks_target(host, event.mob, target)
+                    && (classes::blocks_target(host, event.mob, target)
+                        || dm::untargetable_entity(host, target.entity()))
                 {
                     *event.new_target = None;
                 }
@@ -875,6 +898,10 @@ impl Hooks for DndMod {
         magic::loot::loot_function(event.kind, event.data, event.stack);
     }
 
+    fn loot_condition(&self, event: &mut mod_api::LootConditionEvent<'_>) {
+        dungeon::loot_condition(event.kind, event.data, event.ctx, &mut event.holds);
+    }
+
     fn loot_table_load(
         &self,
         _context: &dyn mod_api::DataLoadContext,
@@ -927,6 +954,7 @@ impl Hooks for DndMod {
             return Flow::Cancel;
         }
         classes::skills::block_broken(host, event.pos, event.state);
+        raid::break_block(event.pos);
         Flow::Continue
     }
 

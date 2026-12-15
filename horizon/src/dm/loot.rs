@@ -223,24 +223,21 @@ fn plant(host: &mut dyn ServerHost, source: &CommandSource, command: &CommandInv
     let facing = facing(host, source);
     let seed = util::random_u64() as i64;
     // TODO(horizon-api): no block placement with block-entity data; placed with /setblock.
+    let lock_dc = if dc > 0 { format!(",{}:{dc}", crate::d20::lockpicking::NBT_KEY) } else { String::new() };
     host.commands().run_command(&format!(
-        "execute in {dim} run setblock {} {} {} minecraft:chest[facing={facing}]{{LootTable:\"{table}\",LootTableSeed:{seed}L}}",
+        "execute in {dim} run setblock {} {} {} minecraft:chest[facing={facing}]{{LootTable:\"{table}\",LootTableSeed:{seed}L{lock_dc}}}",
         pos[0], pos[1], pos[2]
     ));
-    // TODO(merge): systems — Java `LockDcHolder.setLockDc(dc)` and `Lockpicking.isLocked/dcAt` for the lock
-    // line; the chest is locked by its un-rolled loot table, at the lockpicking package's default DC.
-    let lock = if dc > 0 {
-        format!("locked, DC {dc}")
+    // Java `Lockpicking.isLocked` and `dcAt` for the lock line.
+    let level = host.level(&dim);
+    let locked = level.is_some_and(|l| crate::d20::lockpicking::is_locked(host, l, pos));
+    let lock = if locked {
+        let set = level.map_or(0, |l| crate::d20::lockpicking::dc_override_at(host, l, pos));
+        format!("locked, DC {}", if set > 0 { set } else { crate::d20::lockpicking::dc_for(&table) })
     } else {
-        "locked".to_owned()
+        "not locked".to_owned()
     };
-    util::log_info(
-        "DM",
-        format!(
-            "loot plant {table} at {}, {}, {} ({lock})",
-            pos[0], pos[1], pos[2]
-        ),
-    );
+    util::log_info("DM", format!("loot plant {table} at {}, {}, {} ({lock})", pos[0], pos[1], pos[2]));
     qh::feedback(
         host,
         lit(format!(

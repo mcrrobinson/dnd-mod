@@ -263,7 +263,9 @@ impl TrapData {
         TrapData {
             kind: TrapKind::by_id(&text(c, "Kind").unwrap_or_default()),
             start_key: long(c, "StartKey").unwrap_or(0),
-            tier: int(c, "Tier").unwrap_or(1),
+            // The dungeon's current tier (an admin may have changed it), else the one the trap was built with.
+            tier: crate::dungeon::resets_and_tier(long(c, "StartKey").unwrap_or(0))
+                .map_or_else(|| int(c, "Tier").unwrap_or(1), |(_, tier)| tier),
             armed: flag(c, "Armed").unwrap_or(true),
             disarmed: flag(c, "Disarmed").unwrap_or(false),
             spent_at: int(c, "SpentAt").unwrap_or(0),
@@ -370,11 +372,9 @@ impl TrapData {
         self.linked.contains(&pos) || self.crumbles.contains(&pos)
     }
 
-    /// The dungeon's reset count.
-    // TODO(merge): campaign — `DungeonState.resets()` and its current tier, once dungeons have a registry; until then a
-    // dungeon trap keeps its own count, so it doesn't re-arm on a dungeon reset.
+    /// The dungeon's reset count (its own spend count outside a known dungeon, so it doesn't re-arm).
     pub fn resets(&self) -> i32 {
-        self.spent_at
+        crate::dungeon::resets_and_tier(self.start_key).map_or(self.spent_at, |(resets, _)| resets)
     }
 
     pub fn dc(&self) -> i32 {

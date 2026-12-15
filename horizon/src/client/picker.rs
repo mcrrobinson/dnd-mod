@@ -664,11 +664,7 @@ pub fn summary(choice: &Choice, full: bool) -> Vec<Text> {
                     .map(|(_, b)| *b)
             })
             .unwrap_or(0);
-        // TODO(merge): d20 — the Java reads `ClassAbilities.of(class).score`, which defaults the
-        // array for a classless pick; this uses class_info.json's array, 10 when absent.
-        let base = class
-            .and_then(|c| c.abilities.get(ability.short_key()).copied())
-            .unwrap_or(10);
+        let base = crate::d20::scores::ClassAbilities::of(choice.class).scores[n];
         let score = base + bonus;
         let m = modifier(score);
         row = row.append(styled(

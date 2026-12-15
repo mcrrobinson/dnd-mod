@@ -4,6 +4,8 @@
 
 use std::sync::Arc;
 
+use mod_api::{ClientHost, Text};
+
 use crate::core::DndClass;
 use crate::d20::checks::Eligibility;
 
@@ -107,6 +109,101 @@ pub fn variant_of(t: &dyn ObstacleType, other: &dyn ObstacleType) -> bool {
             .all(|c| t.eligibility(*c) == other.eligibility(*c))
         && t.skill() == other.skill()
         && t.breakable() == other.breakable()
+}
+
+/// The guidebook's Obstacle Codex chapter (Java `ClassGuidebookScreen.codexPages`): one block per entry, who can
+/// roll for it and the fallback for everyone else, with `yours` picked out in green. Set into
+/// `client::guidebook::set_codex` by `obstacles::register`.
+pub fn guidebook_blocks(host: &dyn ClientHost, yours: Option<DndClass>) -> Vec<Vec<Text>> {
+    let mut blocks = Vec::new();
+    for t in entries() {
+        let key = super::translation_key(&*t);
+        let mut lines = vec![style(tr(&key, vec![]), |s| {
+            s.bold = Some(true);
+            s.color = Some("dark_purple".into());
+        })];
+        let variants = variants(&*t);
+        if !variants.is_empty() {
+            let mut also = Text::literal("");
+            for (i, v) in variants.iter().enumerate() {
+                if i > 0 {
+                    also = also.append(Text::literal(", "));
+                }
+                also = also.append(tr(&super::translation_key(&**v), vec![]));
+            }
+            lines.push(style(
+                tr("book.dndclasses.class_guidebook.codex.variants", vec![also]),
+                |s| {
+                    s.color = Some("gray".into());
+                    s.italic = Some(true);
+                },
+            ));
+        }
+        let only = exclusive_solver(&*t);
+        let primary = classes(&*t, Eligibility::Primary);
+        let secondary = classes(&*t, Eligibility::Secondary);
+        if only.is_some() {
+            lines.push(tr(
+                "book.dndclasses.class_guidebook.codex.only",
+                vec![class_names(&primary, yours)],
+            ));
+        } else if !primary.is_empty() {
+            lines.push(tr(
+                "book.dndclasses.class_guidebook.codex.primary",
+                vec![class_names(&primary, yours)],
+            ));
+        }
+        if !secondary.is_empty() {
+            lines.push(tr(
+                "book.dndclasses.class_guidebook.codex.secondary",
+                vec![class_names(&secondary, yours)],
+            ));
+        }
+        if primary.is_empty() && secondary.is_empty() && t.own_who_text() {
+            lines.push(tr(&format!("{key}.who"), vec![]));
+        }
+        if anyone_may_try(&*t) {
+            lines.push(tr("book.dndclasses.class_guidebook.codex.anyone", vec![]));
+        }
+        let fallback = host
+            .text_string(&tr(&format!("{key}.fallback"), vec![]))
+            .unwrap_or_default();
+        lines.push(style(
+            tr(
+                "book.dndclasses.class_guidebook.codex.fallback",
+                vec![Text::literal(fallback_sentence(&fallback))],
+            ),
+            |s| s.color = Some("dark_gray".into()),
+        ));
+        blocks.push(lines);
+    }
+    blocks
+}
+
+fn tr(key: &str, args: Vec<Text>) -> Text {
+    Text::translate(key, args)
+}
+
+fn style(text: Text, f: impl FnOnce(&mut mod_api::text::TextStyle)) -> Text {
+    crate::systems::util::style(text, f)
+}
+
+/// "Wizard, Warlock", with `yours` bold and green.
+fn class_names(classes: &[DndClass], yours: Option<DndClass>) -> Text {
+    let mut out = Text::literal("");
+    for (i, c) in classes.iter().enumerate() {
+        if i > 0 {
+            out = out.append(Text::literal(", "));
+        }
+        let mine = Some(*c) == yours;
+        out = out.append(style(Text::literal(super::text::class_name(*c)), |s| {
+            s.bold = Some(true);
+            if mine {
+                s.color = Some("dark_green".into());
+            }
+        }));
+    }
+    out
 }
 
 #[cfg(test)]

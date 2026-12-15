@@ -76,6 +76,7 @@ pub fn player_tick(host: &mut dyn ServerHost, player: PlayerRef) {
         second_tick(host, player);
     }
     effects::tick(host, player, tick);
+    wondrous::holding::player_tick(host, player);
 }
 
 pub fn player_logged_in(host: &mut dyn ServerHost, player: PlayerRef) {

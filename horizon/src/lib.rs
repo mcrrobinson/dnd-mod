@@ -125,6 +125,8 @@ impl Hooks for DndMod {
             enchantments::returning::server_tick_end(host);
             magic::attunement::server_tick_end(host);
             magic::wondrous::vorpal::server_tick_end(host);
+            magic::wondrous::holding::server_tick_end(host);
+            magic::wondrous::passages::server_tick_end(host);
             blocks::server_tick_end(host);
         }
     }

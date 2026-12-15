@@ -5,7 +5,9 @@ pub mod boss;
 pub mod burglar;
 pub mod decanter;
 pub mod gaze;
+pub mod holding;
 pub mod lute;
+pub mod passages;
 pub mod rod;
 pub mod scale_mail;
 pub mod sending;
@@ -103,6 +105,7 @@ pub fn register(r: &mut dyn mod_api::Registrar) {
     boss::register(r);
     burglar::register(r);
     gaze::register(r);
+    holding::register(r);
     lute::register(r);
     sending::register(r);
     tome::register(r);

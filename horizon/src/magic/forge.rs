@@ -47,9 +47,9 @@ fn decode(c: &Compound) -> Result<ForgeState, mod_api::AttachmentError> {
     Ok(ForgeState { rests: get_int(c, "dndForgeLongRests").unwrap_or(0), used: get_string(c, "dndForgeBlessingUsed") })
 }
 
-/// Java `DndRules.rests`: whether the rest system is on. TODO(merge): systems (the `dndRests` rule).
-pub fn rests_enabled(_host: &mut dyn ServerHost) -> bool {
-    true
+/// Java `DndRules.rests`: whether the rest system is on for this player.
+pub fn rests_enabled(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
+    crate::systems::rest::rules::rests(host, player)
 }
 
 pub fn is_forge_cleric(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
@@ -71,7 +71,7 @@ pub fn rest_key(rests: i32, day: Option<i64>) -> String {
 
 fn current_key(host: &mut dyn ServerHost, player: PlayerRef) -> String {
     let rests = state(host, player).rests;
-    let day = (!rests_enabled(host))
+    let day = (!rests_enabled(host, player))
         .then(|| host.level("minecraft:overworld").and_then(|l| l.day_time(host)).map_or(0, data::day));
     rest_key(rests, day)
 }
@@ -115,7 +115,7 @@ pub fn bless(host: &mut dyn ServerHost, player: PlayerRef, slot: u32) -> bool {
     if !is_forge_cleric(host, player) {
         return false;
     }
-    let rests = rests_enabled(host);
+    let rests = rests_enabled(host, player);
     if !attunement::at_attunement_table(host, player) {
         red(host, player, "The Blessing of the Forge is given at an Attunement Table.");
         return false;
@@ -202,7 +202,7 @@ pub fn second_tick(host: &mut dyn ServerHost, holder: PlayerRef) {
 }
 
 /// After a long rest: one more rest counted, then this Cleric's blessings on what they carry end.
-/// Called by the rest system. TODO(merge): systems (RestEvents).
+/// Called by `magic::after_rest`.
 pub fn long_rest(host: &mut dyn ServerHost, player: PlayerRef) {
     let mut s = state(host, player);
     s.rests += 1;

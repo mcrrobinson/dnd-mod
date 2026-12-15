@@ -37,9 +37,9 @@ pub fn ready(host: &mut dyn ServerHost, player: PlayerRef, stack: &ItemStack) ->
     false
 }
 
-/// A roll in `1..=sides`. TODO(merge): d20 — Java rolls through `D20.d20(player)` / the world random.
+/// A roll in `1..=sides`, from the d20 package's dice.
 pub fn die(sides: u32) -> i32 {
-    (super::fresh_uuid() % u128::from(sides)) as i32 + 1
+    crate::d20::dice::dice(1, sides)
 }
 
 /// Dawn and long rest recharges of one stack (Java each item's `recharge`). True when it changed.
@@ -89,11 +89,17 @@ pub fn second_tick(host: &mut dyn ServerHost, player: PlayerRef) {
 }
 
 /// After a long rest (Java `RestEvents.AFTER_REST` LONG): the wand regains 1d6+1, the Gaze its
-/// charge, the Eye one charge and Sending Stones all theirs. Called by the rest system.
-/// TODO(merge): systems (RestEvents).
+/// charge, the Eye one charge, Sending Stones all theirs and the Phylactery Locket is ready again.
 pub fn long_rest(host: &mut dyn ServerHost, player: PlayerRef) {
     for (slot, mut stack) in inv::slots(host, player) {
-        if recharge(host, &mut stack) {
+        let changed = if crate::items::stack::is(host, &stack, boss::LOCKET) {
+            let before = stack.clone();
+            boss::recharge(&mut stack);
+            stack != before
+        } else {
+            recharge(host, &mut stack)
+        };
+        if changed {
             inv::write(host, player, slot, stack);
         }
     }

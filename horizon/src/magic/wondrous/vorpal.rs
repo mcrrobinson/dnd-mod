@@ -2,9 +2,8 @@
 //! attack roll it beheads anything with a head that isn't a player or a boss (dropping zombie,
 //! skeleton, creeper and piglin heads); bosses take 6d8 extra instead.
 //!
-//! The natural 20 comes from the d20 package's attack rolls: it calls [`natural_twenty`] when the
-//! wielder's Vorpal Sword is active. TODO(merge): d20 — Java `AttackRolls.naturalOf(player, target)
-//! == 20` (and not a Moon wish), with the roll HUD (`D20.show`).
+//! The natural 20 comes from the d20 package's attack rolls: `items::combat::after_attack_roll` calls
+//! [`natural_twenty`] when the swing's natural (`d20::attacks::natural_of`) is a 20 and not a Moon wish.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};

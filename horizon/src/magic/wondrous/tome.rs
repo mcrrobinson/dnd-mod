@@ -13,15 +13,40 @@ pub const TOME: &str = "dndclasses:tome_of_clear_thought";
 pub const TABLE_RANGE: i32 = 4;
 
 /// Java `Progression.clearSubclass`: the points refunded, or -1 with no subclass to clear.
-/// TODO(merge): systems (progression).
-pub fn clear_subclass(_host: &mut dyn ServerHost, _player: PlayerRef) -> i32 {
-    -1
+pub fn clear_subclass(host: &mut dyn ServerHost, player: PlayerRef) -> i32 {
+    crate::systems::progression::actions::clear_subclass(host, player).unwrap_or(-1)
 }
 
 /// Java `Progression.removeFeats(player, null, null)`: how many feats of the class were refunded.
-/// TODO(merge): systems (progression).
-pub fn remove_feats(_host: &mut dyn ServerHost, _player: PlayerRef) -> i32 {
-    0
+pub fn remove_feats(host: &mut dyn ServerHost, player: PlayerRef) -> i32 {
+    let mut progress = crate::systems::progression::current(host, player.uuid());
+    let removed = progress.feats.len() as i32;
+    if removed > 0 {
+        progress.feats.clear();
+        crate::systems::progression::save(host, player.uuid(), progress);
+        crate::d20::sheet::invalidate(host, player);
+        log::info!("[Feats] {} lost {removed} feat(s) (all)", player.name(host).unwrap_or_default());
+    }
+    removed
+}
+
+/// At the table they last opened, or any Attunement Table within 4 blocks (Java `nearTable`).
+fn near_table(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
+    if attunement::at_attunement_table(host, player) {
+        return true;
+    }
+    let entity = player.entity();
+    let (Some(level), Some(pos)) = (entity.level(host), entity.position(host)) else { return false };
+    let base = pos.map(|c| c.floor() as i32);
+    let r = TABLE_RANGE;
+    (-r..=r).any(|dx| {
+        (-r..=r).any(|dy| {
+            (-r..=r).any(|dz| {
+                let p = [base[0] + dx, base[1] + dy, base[2] + dz];
+                level.block(host, p).is_some_and(|b| b.id(host) == crate::blocks::adventuring::ATTUNEMENT_TABLE)
+            })
+        })
+    })
 }
 
 pub struct Tome;
@@ -34,8 +59,7 @@ impl ItemPart for Tome {
         if !ready(host, player, event.stack) {
             return Some(InteractionResult::Fail);
         }
-        // `at_attunement_table` scans the 4 blocks around the player (Java `nearTable`).
-        if !attunement::at_attunement_table(host, player) {
+        if !near_table(host, player) {
             say(host, player, "item.dndclasses.tome_of_clear_thought.table", vec![], "red");
             return Some(InteractionResult::Fail);
         }

@@ -26,12 +26,52 @@ pub const BEDROLL_FALL_MULTIPLIER: f32 = 1.0;
 pub fn register(r: &mut dyn mod_api::Registrar) {
     for id in BEDROLLS {
         super::on_block(r, id, Bedroll);
+        super::on_item(r, id, BedrollItem);
+        if id != "dndclasses:bedroll" {
+            crate::systems::rest::camp::add_bedroll(id);
+        }
     }
+    super::on_block(r, ATTUNEMENT_TABLE, AttunementTable);
     super::on_block(r, SIGNPOST, Signpost);
     super::on_item(r, SIGNPOST, SignpostItem);
 }
 
 // ---- bedroll -----------------------------------------------------------------------------
+
+/// Java `BedrollItem.useOnBlock`: a Bedroll used on a lit campfire makes or joins a party camp
+/// instead of being laid down.
+struct BedrollItem;
+
+#[mod_api::horizon_part]
+impl ItemPart for BedrollItem {
+    fn use_on(&self, host: mod_api::HostSide, event: &mut mod_api::UseOnEvent<'_>) -> Option<InteractionResult> {
+        let mod_api::HostSide::Server(host) = host else { return None };
+        let player = host.player(event.player)?;
+        if !crate::systems::rest::session::is_lit_campfire(host, player, event.pos) {
+            return None;
+        }
+        if player.entity().spectator(host) != Some(true) {
+            crate::systems::rest::camp::use_campfire(host, player, event.pos);
+        }
+        Some(InteractionResult::Success)
+    }
+}
+
+// ---- attunement table ---------------------------------------------------------------------
+
+pub const ATTUNEMENT_TABLE: &str = "dndclasses:attunement_table";
+
+/// Java `AttunementTableBlock.onUse`: opens the skill tree in attunement mode.
+struct AttunementTable;
+
+#[mod_api::horizon_part]
+impl mod_api::BlockPart for AttunementTable {
+    fn use_without_item(&self, host: &mut dyn ServerHost, event: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
+        let player = host.player(event.click.player)?;
+        crate::systems::progression::actions::open_attunement(host, player, event.click.pos);
+        Some(InteractionResult::Success)
+    }
+}
 
 /// Whether a bed works in `dimension` (`BedBlock.isBedWorking`: the dimension type's `bed_works`).
 /// Vanilla's: only the Overworld. Mod dimensions are taken to allow it.

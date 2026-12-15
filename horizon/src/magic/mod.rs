@@ -54,6 +54,31 @@ pub fn register(r: &mut dyn mod_api::Registrar) {
     loot::register(r);
     wondrous::register(r);
     forge::register(r);
+    crate::systems::rest::add_after_rest(after_rest);
+    crate::d20::attacks::set_weapon_bonus(|host, stack| gear::attack_bonus(host, stack));
+    effects::register_hooks();
+    curse::register_hooks();
+}
+
+/// Java's `RestEvents.AFTER_REST` listeners in Identify, Attunement, BossItems, SendingStones and
+/// WondrousItems.
+fn after_rest(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    kind: crate::systems::rest::RestKind,
+    _source: crate::systems::rest::RestSource,
+) {
+    use crate::systems::rest::RestKind;
+    match kind {
+        RestKind::Short => {
+            identify::short_rest(host, player);
+            attunement::short_rest_attune(host, player);
+        }
+        RestKind::Long => {
+            forge::long_rest(host, player);
+            wondrous::long_rest(host, player);
+        }
+    }
 }
 
 /// Once a second per player (Java `MagicEffects.secondTick`): stale bonds, lore identification,

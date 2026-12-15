@@ -88,7 +88,7 @@ pub fn second_tick(host: &mut dyn ServerHost, player: PlayerRef) {
 }
 
 /// After a short rest, the first unidentified item is identified. Called by the rest system.
-/// TODO(merge): systems (RestEvents).
+/// From `magic::after_rest`.
 pub fn short_rest(host: &mut dyn ServerHost, player: PlayerRef) {
     let found = inv::rest_order(host, player).into_iter().find(|(_, s)| is_unidentified(host, s));
     if let Some((slot, stack)) = found {

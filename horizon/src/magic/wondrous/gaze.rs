@@ -16,7 +16,8 @@ use mod_api::{
 use super::{charge_bar, charge_tooltip, charges, creative, die, ready, say};
 use crate::classes::common::looked_at;
 use crate::core::Ability;
-use crate::entities::stubs::d20::{self, Condition, SaveContext};
+use crate::d20::conditions::{self, Condition, INDEFINITE};
+use crate::d20::{Creature, saves};
 use crate::magic::data;
 
 pub const GORGONS_GAZE: &str = "dndclasses:gorgons_gaze";
@@ -30,8 +31,6 @@ pub const EYE_RANGE: f64 = 32.0;
 pub const PARALYSIS_SECONDS: i32 = 3;
 pub const TELEKINESIS_SECONDS: i32 = 3;
 pub const DISINTEGRATION_DAMAGE: f32 = 12.0;
-/// Java `ConditionS.INDEFINITE`.
-const INDEFINITE: i32 = -1;
 
 struct Particles {
     enchanted_hit: ParticleKey,
@@ -143,16 +142,19 @@ impl ItemPart for Gaze {
             }
         }
         spend(host, player, event, GAZE_CHARGES);
-        let cx = SaveContext {
-            key: "item.dndclasses.gorgons_gaze",
-            effect_key: "item.dndclasses.gorgons_gaze",
-            source: Some(player.entity()),
-            tags: &["magic", "petrify"],
-        };
-        let save = d20::roll_save(host, e, Ability::Con, GAZE_DC, cx);
-        let stone = !save.succeeded;
+        let target = Creature::of(host, e);
+        let save = saves::of(target, Ability::Con, GAZE_DC)
+            .label("item.dndclasses.gorgons_gaze")
+            .source(Some(player.entity()))
+            .tags(&["magic", "petrify"])
+            .roll(host);
+        let stone = save.failed();
         if stone {
-            d20::apply_condition(host, e, Condition::Petrified, Some(player.entity()), "gorgons_gaze", INDEFINITE);
+            conditions::of(target, Condition::Petrified)
+                .source(host, Some(player.entity()))
+                .key("gorgons_gaze")
+                .ticks(INDEFINITE)
+                .apply(host);
         }
         let (key, color) =
             if stone { ("item.dndclasses.gorgons_gaze.petrified", "dark_green") } else { ("item.dndclasses.gorgons_gaze.resisted", "gray") };
@@ -199,7 +201,8 @@ pub fn fire(host: &mut dyn ServerHost, player: PlayerRef, target: LivingRef, ray
     }
     match ray {
         Ray::Paralysis => {
-            d20::apply_condition(host, target.entity(), Condition::Paralyzed, Some(me), "eye_ray", PARALYSIS_SECONDS * 20);
+            let creature = Creature::of(host, target.entity());
+            conditions::of(creature, Condition::Paralyzed).source(host, Some(me)).key("eye_ray").ticks(PARALYSIS_SECONDS * 20).apply(host);
         }
         Ray::Telekinesis => {
             if let Some(key) = host.effect_key("minecraft:levitation") {

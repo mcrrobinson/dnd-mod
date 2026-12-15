@@ -435,6 +435,8 @@ impl Hooks for DndMod {
         } {
             return Flow::Cancel;
         }
+        // After the d20 attack roll: the Vorpal Sword reads its natural.
+        items::combat::after_attack_roll(host, event);
         Flow::Continue
     }
 

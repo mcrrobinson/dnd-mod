@@ -21,8 +21,6 @@ pub const ARTIFICER_ADEPT_LEVEL: i32 = 5;
 pub const ARTIFICER_MASTER_LEVEL: i32 = 10;
 pub const THIEF_SUBCLASS: &str = "rogue.thief";
 pub const CHANNEL_TICKS: i64 = 60;
-/// Java `Progression.ATTUNEMENT_REACH_SQ`, for the stand-in table check.
-const TABLE_REACH: i32 = 4;
 
 /// One bond (Java `AttunementSnapshot.Bond`). `name` is the item's custom name, or its translation
 /// key when it has none (see [`bond_name`]).
@@ -125,41 +123,26 @@ fn class_of(host: &mut dyn ServerHost, player: u128) -> DndClass {
     CHARACTER.get(host, Holder::Player(player)).map(|c| c.class).unwrap_or_default()
 }
 
-/// The player's class level. TODO(merge): systems — Java `Progression.current(player).level()`.
-fn class_level(_host: &mut dyn ServerHost, _player: u128) -> i32 {
-    1
+/// The player's class level (Java `Progression.current(player).level()`).
+fn class_level(host: &mut dyn ServerHost, player: u128) -> i32 {
+    crate::systems::progression::current(host, player).level()
 }
 
-/// Whether the player took `subclass` (`rogue.thief`, `bard.lore`). TODO(merge): systems — Java
-/// `ClassProgress.hasSubclass`.
-pub fn has_subclass(_host: &mut dyn ServerHost, _player: u128, _subclass: &str) -> bool {
-    false
+/// Whether the player took `subclass` (`rogue.thief`, `bard.lore`).
+pub fn has_subclass(host: &mut dyn ServerHost, player: u128, subclass: &str) -> bool {
+    crate::systems::progression::current(host, player).has_subclass(subclass)
 }
 
-/// Whether Anti-Magic suppresses the player's items. TODO(merge): d20 — Java
-/// `AntiMagicEffect.isSuppressed`.
-fn suppressed(_host: &mut dyn ServerHost, _player: u128) -> bool {
-    false
+/// Whether Anti-Magic suppresses the player's items (Java `AntiMagicEffect.isSuppressed`: the
+/// `dndclasses:anti_magic` effect, which the Beholder's cone gives).
+pub fn suppressed(host: &mut dyn ServerHost, player: u128) -> bool {
+    let Some(key) = host.effect_key("dndclasses:anti_magic") else { return false };
+    host.player(player).and_then(|p| host.living(p.entity())).and_then(|l| l.effect(host, key)).is_some()
 }
 
 /// Java `Progression.atAttunementTable`: the player has the table open and is in reach.
-/// TODO(merge): systems — owns the table screen; this stand-in accepts any Attunement Table
-/// within 4 blocks.
 pub fn at_attunement_table(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
-    let entity = player.entity();
-    let (Some(level), Some(pos)) = (entity.level(host), entity.position(host)) else { return false };
-    let base = pos.map(|c| c.floor() as i32);
-    for dx in -TABLE_REACH..=TABLE_REACH {
-        for dy in -TABLE_REACH..=TABLE_REACH {
-            for dz in -TABLE_REACH..=TABLE_REACH {
-                let p = [base[0] + dx, base[1] + dy, base[2] + dz];
-                if level.block(host, p).is_some_and(|b| b.id(host) == "dndclasses:attunement_table") {
-                    return true;
-                }
-            }
-        }
-    }
-    false
+    crate::systems::progression::actions::at_attunement_table(host, player)
 }
 
 /// Java `Attunement.slots`: three, an Artificer one more at level 5 and two at level 10.
@@ -509,7 +492,7 @@ pub fn channel_of(host: &mut dyn ServerHost, player: u128) -> Option<(u32, i64)>
 }
 
 /// Java `Attunement.shortRestAttune`: after a short rest, attunes to the first carried item that
-/// needs it and can be bonded. Called by the rest system. TODO(merge): systems (RestEvents).
+/// needs it and can be bonded. Called by `magic::after_rest`.
 pub fn short_rest_attune(host: &mut dyn ServerHost, player: PlayerRef) {
     for (slot, stack) in inv::rest_order(host, player) {
         let needs = registry::info(host, &stack).is_some_and(|i| i.attunement);

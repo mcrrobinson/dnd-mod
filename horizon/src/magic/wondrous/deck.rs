@@ -18,7 +18,8 @@ use mod_api::{
 
 use super::{creative, die, ready, say};
 use crate::core::Ability;
-use crate::entities::stubs::d20::{self, Condition};
+use crate::d20::Creature;
+use crate::d20::conditions::{self, Condition};
 use crate::items::colored;
 use crate::magic::{attunement, data, inv, registry, tier::MagicTier};
 
@@ -223,8 +224,12 @@ fn load(host: &mut dyn ServerHost, player: u128) -> Compound {
     DECK_DATA.get(host, Holder::Player(player)).unwrap_or_default()
 }
 
+/// Saves the deck data and rebuilds the sheet, which reads it (Java `changed`).
 fn store(host: &mut dyn ServerHost, player: u128, d: Compound) {
     let _ = DECK_DATA.set(host, Holder::Player(player), d);
+    if let Some(p) = host.player(player) {
+        crate::d20::sheet::invalidate(host, p);
+    }
 }
 
 fn d_int(d: &Compound, key: &str) -> i32 {
@@ -239,8 +244,8 @@ fn d_long(d: &Compound, key: &str) -> i64 {
     crate::items::stack::get_long(d, key).unwrap_or(0)
 }
 
-/// What the deck adds to the character sheet (Java `DeckCurses.contribute`), for the d20 package's
-/// sheet. TODO(merge): d20 (`AbilityScores` contributor).
+/// What the deck adds to the character sheet (Java `DeckCurses.contribute`); [`contribute`] hands it
+/// to the d20 sheet.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Sheet {
     /// (ability, shift, floor, ceiling, source).
@@ -282,25 +287,68 @@ pub fn sheet(host: &mut dyn ServerHost, player: PlayerRef) -> Sheet {
     s
 }
 
-/// The player's ability scores. TODO(merge): d20 (`AbilityScores.sheet`); 10s until then.
-fn scores(_host: &mut dyn ServerHost, _player: PlayerRef) -> [i32; 6] {
-    [10; 6]
+/// The d20 sheet contributor (Java `DeckCurses.contribute`).
+fn contribute(host: &mut dyn ServerHost, player: PlayerRef, c: &mut crate::d20::Contribution) {
+    use crate::d20::scores::{Proficiency, RollFilter, Skill};
+    let s = sheet(host, player);
+    for (a, amount, floor, ceiling, source) in s.shifts {
+        c.shift(a, amount, floor, ceiling, source);
+    }
+    if s.save_bonus != 0 {
+        c.save_bonus(None, s.save_bonus, "Euryale (Deck of Many Things)");
+    }
+    if s.persuasion_expertise {
+        c.proficiency(Skill::Persuasion, Proficiency::Expertise, "The Throne (Deck of Many Things)");
+    }
+    if s.check_advantage {
+        c.advantage(RollFilter::Kind(crate::d20::RollKind::Check), "all ability checks", "The Vizier (Deck of Many Things)");
+    }
 }
 
-/// One level's worth of class XP. TODO(merge): systems (`Progression`, `ClassProgress.LEVEL_XP`).
-pub fn level_xp(_host: &mut dyn ServerHost, _player: PlayerRef) -> i32 {
-    0
+/// Moon: a d20 reroll source that spends a wish on a failed roll (Java's `D20.registerReroll`).
+fn moon_reroll(host: &mut dyn ServerHost, player: u128, _kind: crate::d20::RollKind, _outcome: crate::d20::Outcome) -> Option<String> {
+    let p = host.player(player)?;
+    if !spend_wish(host, p) {
+        return None;
+    }
+    crate::d20::dice::wish_next(player);
+    Some("spends a Moon wish".into())
 }
 
-/// TODO(merge): systems — `Progression.addXp(player, levelXp(player))`.
+/// The player's ability scores, from the d20 sheet.
+fn scores(host: &mut dyn ServerHost, player: PlayerRef) -> [i32; 6] {
+    Ability::ALL.map(|a| crate::d20::sheet::score(host, player, a))
+}
+
+/// One level's worth of class XP (Java `DeckCards.levelXp`).
+pub fn level_xp(host: &mut dyn ServerHost, player: PlayerRef) -> i32 {
+    use crate::systems::progression::progress::{LEVEL_XP, MAX_LEVEL};
+    let level = crate::systems::progression::current(host, player.uuid()).level().clamp(0, MAX_LEVEL);
+    let l = level as usize;
+    if level < MAX_LEVEL { LEVEL_XP[l + 1] - LEVEL_XP[l] } else { LEVEL_XP[l] - LEVEL_XP[l - 1] }
+}
+
+fn classed(host: &mut dyn ServerHost, player: PlayerRef) -> Option<crate::core::DndClass> {
+    let class = crate::systems::progression::class_of(host, player.uuid());
+    (class != crate::core::DndClass::None).then_some(class)
+}
+
 fn gain_level(host: &mut dyn ServerHost, player: PlayerRef) {
+    if classed(host, player).is_none() {
+        return;
+    }
     let xp = level_xp(host, player);
-    log::info!("[Deck] {} would gain a level ({xp} XP): progression not merged", player.name(host).unwrap_or_default());
+    crate::systems::progression::add_xp(host, player, xp);
 }
 
-/// TODO(merge): systems — `Progression.setXp` one level lower.
 fn lose_level(host: &mut dyn ServerHost, player: PlayerRef) {
-    log::info!("[Deck] {} would lose a level: progression not merged", player.name(host).unwrap_or_default());
+    use crate::systems::progression::progress::LEVEL_XP;
+    let Some(class) = classed(host, player) else { return };
+    let progress = crate::systems::progression::current(host, player.uuid());
+    let l = progress.level().clamp(0, LEVEL_XP.len() as i32 - 1) as usize;
+    let loss = if l > 0 { LEVEL_XP[l] - LEVEL_XP[l - 1] } else { LEVEL_XP[1] };
+    crate::systems::progression::set_xp(host, player.uuid(), class, (progress.xp - loss).max(0));
+    crate::d20::sheet::invalidate(host, player);
 }
 
 /// The Knight: a sworn tank hireling. TODO(merge): campaign (`Hirelings.spawnHired`); false until
@@ -493,7 +541,11 @@ pub fn apply(host: &mut dyn ServerHost, player: PlayerRef, card: Card) -> Outcom
             }
         }
         Card::Void => {
-            d20::apply_condition(host, player.entity(), Condition::Paralyzed, None, VOID_KEY, VOID_TICKS);
+            conditions::of(Creature::player(player), Condition::Paralyzed)
+                .source_name_key("item.dndclasses.deck_of_many_things")
+                .key(VOID_KEY)
+                .ticks(VOID_TICKS)
+                .apply(host);
         }
         Card::Flames => {
             if let Some(covenant) = crate::faction::get(BRIMSTONE_COVENANT)
@@ -534,7 +586,8 @@ pub fn apply(host: &mut dyn ServerHost, player: PlayerRef, card: Card) -> Outcom
             let loss = die(4);
             let v = d_int(&d, "IntLoss") + loss;
             put(&mut d, "IntLoss", v);
-            let int_score = (scores(host, player)[4] - d_int(&d, "IntLoss")).max(IDIOT_FLOOR);
+            // The sheet still holds the earlier loss; take off this one.
+            let int_score = (crate::d20::sheet::score(host, player, Ability::Int) - loss).max(IDIOT_FLOOR);
             tell(host, player, tr("deck.dndclasses.idiot.done", vec![lit(loss), lit(int_score)]), "red");
         }
         Card::Donjon => {
@@ -691,12 +744,13 @@ fn donjon(host: &mut dyn ServerHost, player: PlayerRef) {
 // ---- What lasts ----
 
 /// Spends wishes on deck curses, one wish each, while there are both (Java `wishAwayCurses`).
-/// TODO(merge): d20 — the Void's paralysis is lifted by key once conditions are merged.
 pub fn wish_away_curses(host: &mut dyn ServerHost, player: PlayerRef) {
     let mut d = load(host, player.uuid());
     let before = d.clone();
     while d_int(&d, "Wishes") > 0 {
-        let curse = if d_bool(&d, "Euryale") {
+        let curse = if has_void(player) {
+            "void"
+        } else if d_bool(&d, "Euryale") {
             "euryale"
         } else if d.contains_key(&"BalanceHigh".into()) {
             "balance"
@@ -708,6 +762,9 @@ pub fn wish_away_curses(host: &mut dyn ServerHost, player: PlayerRef) {
             break;
         };
         match curse {
+            "void" => {
+                conditions::remove_key(host, Creature::player(player), Condition::Paralyzed, VOID_KEY);
+            }
             "euryale" => {
                 d.remove(&"Euryale".into());
             }
@@ -735,7 +792,7 @@ pub fn wish_away_curses(host: &mut dyn ServerHost, player: PlayerRef) {
 }
 
 /// Moon: each wish turns the next failed d20 roll into a natural 20. True when one was spent.
-/// Called by the d20 rolls. TODO(merge): d20 (`D20.registerReroll`).
+/// Called by [`moon_reroll`].
 pub fn spend_wish(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
     let mut d = load(host, player.uuid());
     let wishes = d_int(&d, "Wishes");
@@ -760,17 +817,23 @@ pub fn remove_curse(host: &mut dyn ServerHost, caster: PlayerRef, target: Player
         log::info!("[Deck] Remove Curse ({}) lifts Euryale from {}", caster.name(host).unwrap_or_default(), target.name(host).unwrap_or_default());
         lifted = true;
     }
-    if caster.uuid() != target.uuid() {
-        // TODO(merge): d20 — `Conditions.removeKey(target, PARALYZED, VOID_KEY)` frees the soul.
-        d20::remove_condition(host, target.entity(), Condition::Paralyzed, None);
+    if caster.uuid() != target.uuid() && conditions::remove_key(host, Creature::player(target), Condition::Paralyzed, VOID_KEY) {
+        tell(host, target, tr("deck.dndclasses.void.lifted", vec![]), "aqua");
+        log::info!("[Deck] Remove Curse ({}) frees {}'s soul", caster.name(host).unwrap_or_default(), target.name(host).unwrap_or_default());
+        lifted = true;
     }
     lifted
+}
+
+/// Whether the Void holds the player's soul (Java `hasVoid`).
+fn has_void(player: PlayerRef) -> bool {
+    conditions::all(Creature::player(player)).iter().any(|i| i.condition == Condition::Paralyzed && i.key == VOID_KEY)
 }
 
 /// Lifts every deck curse (`/dndmagic deck <player> clear`).
 pub fn clear(host: &mut dyn ServerHost, player: PlayerRef) {
     store(host, player.uuid(), Compound::new());
-    d20::remove_condition(host, player.entity(), Condition::Paralyzed, None);
+    conditions::remove_key(host, Creature::player(player), Condition::Paralyzed, VOID_KEY);
 }
 
 /// `living_death`: Fates leaves the player on 1 HP once (before the Downed rules and the locket).
@@ -810,7 +873,7 @@ fn comet(host: &mut dyn ServerHost, boss: mod_api::EntityRef, players: &[PlayerR
         d.remove(&"Comet".into());
         store(host, player.uuid(), d);
         let xp = level_xp(host, *player);
-        // TODO(merge): systems — `Progression.addXp(player, xp)`.
+        crate::systems::progression::add_xp(host, *player, xp);
         tell(host, *player, tr("deck.dndclasses.comet.done", vec![lit(xp)]), "gold");
         log::info!("[Deck] Comet: {} gets {xp} class XP for {}", player.name(host).unwrap_or_default(), boss.name(host).unwrap_or_default());
     }
@@ -963,6 +1026,9 @@ pub fn register(r: &mut dyn mod_api::Registrar) {
     let key = r.item_key(DECK);
     r.item_part(key, Deck);
     crate::entities::boss::register_death_listener(comet);
+    crate::d20::sheet::register("dndclasses:magic/deck_of_many_things", true, contribute);
+    crate::d20::dice::register_reroll(moon_reroll);
+    crate::magic::remove_curse::register_lifter(remove_curse);
 }
 
 #[cfg(test)]

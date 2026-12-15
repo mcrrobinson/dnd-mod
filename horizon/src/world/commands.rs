@@ -33,6 +33,7 @@ pub fn register_commands(commands: &mut Vec<Command>) {
         "underdark biome <biome:word>",
         "underdark lake [radius:integer]",
         "underdark flora [radius:integer]",
+        "underdark map <kind:word>",
         "dndhome [player:player]",
         "dndhome visit <structure:id>",
         "dndhome desolation <level:word>",
@@ -143,6 +144,7 @@ fn underdark(
         },
         "biome" => biome(host, player, &word(cmd, "biome").unwrap_or_default()),
         "lake" => lake(host, player, int(cmd, "radius").unwrap_or(96).clamp(8, 256)),
+        "map" => map(host, player, &word(cmd, "kind").unwrap_or_default()),
         "flora" => flora(host, player, int(cmd, "radius").unwrap_or(48).clamp(4, 96)),
         _ => {}
     }
@@ -297,6 +299,25 @@ impl landing::LandingWorld for LevelReader<'_> {
         self.level.block(self.host, pos).map(|b| b.id(self.host))
     }
     fn set(&mut self, _pos: [i32; 3], _state: super::layout::block::BlockSpec) {}
+}
+
+/// `/underdark map <kind>`: an Underdark explorer map to the nearest such place.
+fn map(host: &mut dyn ServerHost, player: PlayerRef, id: &str) {
+    let Some(kind) = underdark::maps::Kind::by_id(id) else {
+        return fail(host, format!("Not an Underdark map: {id}"));
+    };
+    let e = player.entity();
+    let (Some(level), Some(at)) = (e.level(host), e.position(host)) else {
+        return;
+    };
+    let Some(stack) = underdark::maps::create(host, level, block_of(at), kind) else {
+        return fail(host, format!("No {id} to map near here"));
+    };
+    if player.give_stack(host, stack.clone()).is_err() {
+        let _ = player.drop_stack(host, stack, false);
+    }
+    let who = player.name(host).unwrap_or_default();
+    say(host, format!("Gave {who} a map to the {id}"));
 }
 
 /// The flora `/underdark flora` counts, by block id and its name in the line.
@@ -583,6 +604,6 @@ mod tests {
     fn every_usage_is_ours() {
         let mut commands = Vec::new();
         register_commands(&mut commands);
-        assert_eq!(commands.len(), 10);
+        assert_eq!(commands.len(), 11);
     }
 }

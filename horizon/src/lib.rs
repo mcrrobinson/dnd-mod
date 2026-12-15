@@ -131,6 +131,7 @@ impl Hooks for DndMod {
             magic::wondrous::vorpal::server_tick_end(host);
             blocks::server_tick_end(host);
             world::underdark::travel::server_tick(host);
+            world::underdark::maps::server_tick(host, event.context.tick.get());
         }
     }
 

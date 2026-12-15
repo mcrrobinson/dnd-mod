@@ -706,9 +706,8 @@ pub fn reliquary_spot(dungeon: &DungeonState) -> Option<[i32; 3]> {
     ])
 }
 
-/// The champion and anything that comes with it; empty if the theme has none.
-// TODO(port): the Ruin's gallery (the Mimic Matriarch and her mimics disguised among the chests,
-// `spawnGallery`, via `entities::beasts::mimic::place_disguised`); until then the champion comes the usual way.
+/// The champion (first) and anything that comes with it (the Matriarch's mimics); empty if the theme has
+/// none.
 fn spawn_champion(
     host: &mut dyn ServerHost,
     level: LevelRef,
@@ -722,6 +721,12 @@ fn spawn_champion(
     let Some(c) = pool.champion.clone() else {
         return Vec::new();
     };
+    if c.gallery {
+        let gallery = spawn_gallery(host, level, ward, dungeon, room, &c);
+        if !gallery.is_empty() {
+            return gallery;
+        }
+    }
     let spawn = crate::dm::encounter::Spawn {
         entity: c.entity.clone(),
         min: 1,
@@ -747,6 +752,65 @@ fn spawn_champion(
     }
     champion::make(host, level, mob, &c, ward.party_size.max(1) as usize);
     vec![mob]
+}
+
+/// The Ruin's gallery (Java `spawnGallery`): the Matriarch and `GALLERY_MIMICS - 1` ordinary mimics, all
+/// disguised as chests, in the gallery spots generation left empty, with the gallery's loot. Empty if the
+/// room has no free spots (not a gallery), so the champion comes the usual way.
+fn spawn_gallery(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    ward: &Ward,
+    dungeon: &DungeonState,
+    room: &Room,
+    c: &encounters::Champion,
+) -> Vec<EntityRef> {
+    use crate::world::layout::dungeon::rooms::{GALLERY_MIMICS, gallery_spots};
+    let b = room.bbox;
+    let (w, d) = (b.max[0] - b.min[0] + 1, b.max[2] - b.min[2] + 1);
+    let mut free: Vec<([i32; 3], f32)> = gallery_spots(w, d)
+        .into_iter()
+        .map(|(x, z, facing)| {
+            (
+                [b.min[0] + x, dungeon.floor_y + 1, b.min[2] + z],
+                facing.yaw(),
+            )
+        })
+        .filter(|(pos, _)| access::is_air(host, level, *pos))
+        .collect();
+    if free.is_empty() {
+        return Vec::new();
+    }
+    for i in (1..free.len()).rev() {
+        free.swap(i, util::random_int(i as i32 + 1) as usize);
+    }
+    let count = free.len().min(GALLERY_MIMICS);
+    let loot = super::loot::chest_table(dungeon.theme, "gallery", dungeon.tier());
+    let tags = encounters::tags(dungeon.start_key, room.id);
+    let mut spawned = Vec::new();
+    for (i, &(pos, yaw)) in free.iter().take(count).enumerate() {
+        let Some(mimic) =
+            crate::entities::beasts::mimic::place_disguised(host, level, pos, yaw, &loot)
+        else {
+            continue;
+        };
+        for tag in &tags {
+            mimic.add_tag(host, tag);
+        }
+        if i == 0 {
+            champion::make(host, level, mimic, c, ward.party_size.max(1) as usize);
+            mimic.add_tag(host, champion::MATRIARCH_TAG);
+        }
+        spawned.push(mimic);
+    }
+    log::info!(
+        "[Dungeon] room #{} gallery: the {} and {} mimic(s) hide among the chests at {:?}",
+        ward.room_id,
+        c.entity,
+        spawned.len().saturating_sub(1),
+        free.iter().take(count).map(|(p, _)| *p).collect::<Vec<_>>()
+    );
+    spawned
 }
 
 /// T3+: bosses hit 20% harder.

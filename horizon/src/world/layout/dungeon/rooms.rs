@@ -924,8 +924,8 @@ fn gallery(p: &DungeonPiece, b: &mut DungeonBuilder, w: i32, d: i32) {
         order.swap(i, j);
     }
     let spots = gallery_spots(w, d);
-    // The first GALLERY_MIMICS spots are left for the champion's mimics. TODO(port): the Ruin's gallery
-    // (`spawnGallery`, see `dungeon::ward::spawn_champion`).
+    // The first GALLERY_MIMICS spots are left for the champion's mimics, which the room's ward puts there
+    // when the fight starts (`dungeon::ward::spawn_gallery`).
     for (i, &o) in order.iter().enumerate() {
         if i >= GALLERY_MIMICS {
             let (x, z, facing) = spots[o];

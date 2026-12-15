@@ -23,7 +23,12 @@ pub const KNOCKBACK_RESISTANCE: f64 = 0.3;
 pub const BAR_RANGE: f64 = 32.0;
 pub const CHAIN_TICKS: i64 = 60;
 pub const CHAINED_TAG: &str = "dndclasses.dungeon_champion_chained";
+/// Tag for the Ruin's Mimic Matriarch, hiding among the gallery's chests (`tick_matriarch`).
 pub const MATRIARCH_TAG: &str = "dndclasses.dungeon_champion_matriarch";
+/// A player this close to the sleeping Matriarch wakes it.
+pub const MATRIARCH_WAKE_RANGE: f64 = 2.5;
+/// Mimics of the Matriarch's room this close to it wake with it.
+const MATRIARCH_KIN_RANGE: f64 = 24.0;
 /// The Ossuary Cube splits once, at this share of its health, shedding `SPLIT_COUNT` plain cubes
 /// (`SPLIT_COUNT_SOLO` for a party of one).
 pub const SPLIT_AT: f32 = 0.5;
@@ -219,21 +224,10 @@ fn tick_chained(host: &mut dyn ServerHost, level: LevelRef, champion: EntityRef)
     if mob_kind(host, champion) == "dndclasses:owlbear" {
         let _ = crate::entities::geo::sync::trigger(host, champion, "roar");
     }
-    let mut best: Option<(f64, mod_api::PlayerRef)> = None;
-    for p in level.online_players(host).unwrap_or_default() {
-        if !access::counts(host, p) {
-            continue;
-        }
-        let Some(pos) = p.entity().position(host) else {
-            continue;
-        };
-        let d = (pos[0] - at[0]).powi(2) + (pos[1] - at[1]).powi(2) + (pos[2] - at[2]).powi(2);
-        if d <= BAR_RANGE * BAR_RANGE && best.is_none_or(|(b, _)| d < b) {
-            best = Some((d, p));
-        }
-    }
-    if let (Some((_, p)), Some(m)) = (best, host.mob(champion))
-        && let Some(target) = host.living(p.entity())
+    if let (Some(p), Some(m)) = (
+        closest_player(host, level, at, BAR_RANGE),
+        host.mob(champion),
+    ) && let Some(target) = host.living(p.entity())
     {
         m.set_target(host, Some(target));
     }
@@ -244,14 +238,122 @@ fn tick_chained(host: &mut dyn ServerHost, level: LevelRef, champion: EntityRef)
     );
 }
 
+/// The closest survival or adventure player within `range` of `at` (Java `getClosestPlayer` with
+/// `EXCEPT_CREATIVE_OR_SPECTATOR`).
+fn closest_player(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    at: [f64; 3],
+    range: f64,
+) -> Option<mod_api::PlayerRef> {
+    let mut best: Option<(f64, mod_api::PlayerRef)> = None;
+    for p in level.online_players(host).unwrap_or_default() {
+        if !access::counts(host, p) {
+            continue;
+        }
+        let Some(pos) = p.entity().position(host) else {
+            continue;
+        };
+        let d = (pos[0] - at[0]).powi(2) + (pos[1] - at[1]).powi(2) + (pos[2] - at[2]).powi(2);
+        if d <= range * range && best.is_none_or(|(b, _)| d < b) {
+            best = Some((d, p));
+        }
+    }
+    best.map(|(_, p)| p)
+}
+
+/// The Mimic Matriarch (Java `DungeonChampion.tickMatriarch`): while it sleeps (a chest among chests) it
+/// wakes when a player comes within `MATRIARCH_WAKE_RANGE` blocks, or when nothing else of its room is still
+/// fighting (only sleeping mimics are left). Once it's awake it wakes every mimic of its room. True while
+/// it's still asleep (its bar stays hidden).
+fn tick_matriarch(host: &mut dyn ServerHost, level: LevelRef, champion: EntityRef) -> bool {
+    use crate::entities::beasts::mimic;
+    if !access::has_tag(host, champion, MATRIARCH_TAG) || mob_kind(host, champion) != mimic::ID {
+        return false;
+    }
+    let room = champion.tags(host).and_then(|tags| {
+        tags.into_iter()
+            .rev()
+            .find(|t| t.starts_with(encounters::ROOM_TAG_PREFIX))
+    });
+    let mut room_mobs = Vec::new();
+    if let (Some(room), Some(bb)) = (room.as_deref(), champion.bounding_box(host)) {
+        let r = MATRIARCH_KIN_RANGE;
+        let min = [bb[0][0] - r, bb[0][1] - r, bb[0][2] - r];
+        let max = [bb[1][0] + r, bb[1][1] + r, bb[1][2] + r];
+        for e in level.entities_in(host, min, max).unwrap_or_default() {
+            if e != champion
+                && host.mob(e).is_some()
+                && host.living(e).and_then(|l| l.alive(host)).unwrap_or(false)
+                && access::has_tag(host, e, room)
+            {
+                room_mobs.push(e);
+            }
+        }
+    }
+    let at = champion.position(host).unwrap_or_default();
+    if mimic::hidden(champion.id()) {
+        let close = closest_player(host, level, at, MATRIARCH_WAKE_RANGE);
+        let alone = room_mobs
+            .iter()
+            .all(|&e| mob_kind(host, e) == mimic::ID && mimic::hidden(e.id()));
+        if close.is_none() && !alone {
+            return true;
+        }
+        let target = close.or_else(|| closest_player(host, level, at, BAR_RANGE));
+        mimic::rouse(host, champion, target.map(|p| p.entity()));
+        log::info!(
+            "[Dungeon] the Mimic Matriarch woke ({})",
+            if close.is_some() {
+                "a player came close"
+            } else {
+                "its room was otherwise clear"
+            }
+        );
+    }
+    let target = host
+        .mob(champion)
+        .and_then(|m| m.target(host))
+        .map(|t| t.entity());
+    let mut woken = 0;
+    for e in room_mobs {
+        if mob_kind(host, e) == mimic::ID && mimic::hidden(e.id()) {
+            mimic::rouse(host, e, target);
+            woken += 1;
+        }
+    }
+    if woken > 0 {
+        access::sound(
+            host,
+            level,
+            at,
+            "minecraft:block.chest.open",
+            SoundSource::Hostile,
+            2.0,
+            0.5,
+        );
+        log::info!("[Dungeon] the Mimic Matriarch woke {woken} mimic(s)");
+    }
+    false
+}
+
 fn mob_kind(host: &dyn ServerHost, e: EntityRef) -> String {
     e.kind(host).map(|k| k.id(host)).unwrap_or_default()
 }
 
-/// The ward's check on its champion: the chains, then the boss bar for players within 32 blocks.
-// TODO(port): the Mimic Matriarch's wake-up (`DungeonChampion.tickMatriarch`), with the gallery.
+/// The ward's check on its champion: the chains, the Matriarch's sleep, then the boss bar for players
+/// within 32 blocks.
 pub fn tick(host: &mut dyn ServerHost, level: LevelRef, champion: EntityRef) {
     tick_chained(host, level, champion);
+    if tick_matriarch(host, level, champion) {
+        // Still pretending to be a chest: no bar to give it away.
+        if let Some(bar) = live(|l| l.bars.get(&champion.id()).copied()) {
+            for p in bar.players(host).unwrap_or_default() {
+                bar.remove_player(host, p);
+            }
+        }
+        return;
+    }
     let Some(living) = host.living(champion) else {
         return;
     };

@@ -13,8 +13,6 @@ pub mod common;
 pub mod geo;
 pub mod stubs;
 
-use std::sync::Arc;
-
 use mod_api::{
     ClientHost, EntityJoinLevelEvent, EntityLeaveLevelEvent, Flow, LevelRandomHost, LivingDamagePostEvent,
     LivingDeathEvent, LivingExperienceDropEvent, LivingIncomingDamageEvent, Registrar, RegisterEntityRenderersEvent,
@@ -34,14 +32,16 @@ fn spec(kind: &str) -> Option<&'static MobSpec> {
 /// `Hooks::register`: entity parts and particle keys.
 pub fn register(r: &mut dyn Registrar) {
     common::register_particles(r);
-    // Entity parts are native-only; the wasm check build has none.
-    #[cfg(not(target_arch = "wasm32"))]
-    r.entity_part(owlbear::ID, owlbear::OwlbearPart);
+    for f in SPECS.iter().filter_map(|s| s.register) {
+        f(r);
+    }
 }
 
 /// `Hooks::register_entity_renderers`.
 pub fn register_entity_renderers(event: &mut RegisterEntityRenderersEvent<'_>) {
-    geo::renderer::register(event, owlbear::ID, Arc::new(owlbear::OwlbearVisual));
+    for f in SPECS.iter().filter_map(|s| s.renderer) {
+        f(event);
+    }
 }
 
 /// `Hooks::client_tick_post`.
@@ -66,35 +66,41 @@ pub fn entity_leave(_host: &mut dyn ServerHost, event: &mut EntityLeaveLevelEven
     }
 }
 
-/// `Hooks::living_incoming_damage`: a mob that can't attack now (a stunned owlbear) lands no blow.
-pub fn incoming_damage(_level: &mut dyn LevelRandomHost, event: &mut LivingIncomingDamageEvent<'_>) -> Flow {
-    let attacker = event.source.causing;
-    if attacker > 0 && event.source.damage_type == "minecraft:mob_attack" && owlbear::refuses_attack(attacker as u32) {
-        event.cancelled = true;
-        return Flow::Cancel;
+/// `Hooks::living_incoming_damage`.
+pub fn incoming_damage(level: &mut dyn LevelRandomHost, event: &mut LivingIncomingDamageEvent<'_>) -> Flow {
+    for f in SPECS.iter().filter_map(|s| s.on_incoming) {
+        f(level, event);
+        if event.cancelled {
+            return Flow::Cancel;
+        }
     }
     Flow::Continue
 }
 
 /// `Hooks::living_damage_post`.
 pub fn damage_post(_level: &mut dyn LevelRandomHost, event: &mut LivingDamagePostEvent<'_>) {
-    if event.entity <= 0 || event.source.causing <= 0 {
+    if event.entity <= 0 {
         return;
     }
-    owlbear::on_damage(
-        event.entity as u32,
-        event.source.causing as u32,
-        event.source.damage_type,
-        event.container.original(),
-    );
+    let hit = common::spec::Hit {
+        victim: event.entity as u32,
+        attacker: event.source.causing.max(0) as u32,
+        direct: event.source.direct.max(0) as u32,
+        damage_type: event.source.damage_type,
+        amount: event.container.original(),
+    };
+    for f in SPECS.iter().filter_map(|s| s.on_hit) {
+        f(hit);
+    }
 }
 
 /// `Hooks::living_death`.
 pub fn living_death(host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>) {
-    if event.kind == owlbear::ID
-        && let Some(e) = host.entity(event.entity) {
-            owlbear::on_death(host, e);
-        }
+    if let Some(f) = spec(event.kind).and_then(|s| s.on_death)
+        && let Some(e) = host.entity(event.entity)
+    {
+        f(host, e);
+    }
 }
 
 /// `Hooks::living_experience_drop`: the Java's `experiencePoints` in place of the template's.

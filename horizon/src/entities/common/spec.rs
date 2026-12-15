@@ -4,9 +4,29 @@
 //! `EntityPart::register_goals`, stay), its attributes are set on a fresh spawn, and it drops the
 //! Java's experience.
 
-use mod_api::{EntityRef, GoalSpec, LivingRef, MobFilter, ServerHost};
+use mod_api::{
+    EntityRef, GoalSpec, LevelRandomHost, LivingIncomingDamageEvent, LivingRef, MobFilter, Registrar,
+    RegisterEntityRenderersEvent, ServerHost,
+};
 
 pub type GoalList = Vec<(i32, GoalSpec)>;
+
+/// A hit that landed (`living_damage_post`), as every mob module hears it.
+#[derive(Clone, Copy, Debug)]
+pub struct Hit<'a> {
+    pub victim: u32,
+    /// `getAttacker` (0 for none).
+    pub attacker: u32,
+    /// `getSource` (the projectile, or the attacker for melee; 0 for none).
+    pub direct: u32,
+    pub damage_type: &'a str,
+    /// The incoming amount (the Java `damage(source, amount)` argument).
+    pub amount: f32,
+}
+
+fn no_goals() -> GoalList {
+    Vec::new()
+}
 
 pub struct MobSpec {
     /// `dndclasses:owlbear`.
@@ -28,6 +48,38 @@ pub struct MobSpec {
     pub forget: Option<fn(u32)>,
     /// Drops every mob's runtime state when the server stops.
     pub clear: Option<fn()>,
+    /// `Hooks::register`: attach the type's entity part(s) (behind
+    /// `#[cfg(not(target_arch = "wasm32"))]`: parts are native-only).
+    pub register: Option<fn(&mut dyn Registrar)>,
+    /// `Hooks::register_entity_renderers`: the type's renderer.
+    pub renderer: Option<fn(&mut RegisterEntityRenderersEvent<'_>)>,
+    /// Every hit of every living entity (filter on your own brains/ids).
+    pub on_hit: Option<fn(Hit<'_>)>,
+    /// Every incoming hit before it lands (`living_incoming_damage`; set `event.cancelled` to
+    /// refuse it, or change `event.container`): a stunned mob's blow, damage resistances.
+    pub on_incoming: Option<fn(&mut dyn LevelRandomHost, &mut LivingIncomingDamageEvent<'_>)>,
+    /// `onDeath` of a mob of this type.
+    pub on_death: Option<fn(&mut dyn ServerHost, EntityRef)>,
+}
+
+impl MobSpec {
+    /// The empty spec to fill with struct update syntax (`..MobSpec::BASE`).
+    pub const BASE: MobSpec = MobSpec {
+        id: "",
+        attributes: &[],
+        xp: 0,
+        goals: no_goals,
+        targets: no_goals,
+        keep: &[],
+        on_join: None,
+        forget: None,
+        clear: None,
+        register: None,
+        renderer: None,
+        on_hit: None,
+        on_incoming: None,
+        on_death: None,
+    };
 }
 
 impl MobSpec {

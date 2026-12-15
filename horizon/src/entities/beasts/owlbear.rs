@@ -202,9 +202,22 @@ pub static SPEC: MobSpec = MobSpec {
     goals,
     targets,
     keep: &["OwlbearHoldStill", "OwlbearCharge"],
-    on_join: None,
     forget: Some(|id| BRAINS.forget(id)),
     clear: Some(|| BRAINS.clear()),
+    register: Some(|_r| {
+        #[cfg(not(target_arch = "wasm32"))]
+        _r.entity_part(ID, OwlbearPart);
+    }),
+    renderer: Some(|e| crate::entities::geo::renderer::register(e, ID, std::sync::Arc::new(OwlbearVisual))),
+    on_hit: Some(|h| on_damage(h.victim, h.attacker, h.damage_type, h.amount)),
+    on_incoming: Some(|_, e| {
+        let attacker = e.source.causing;
+        if attacker > 0 && e.source.damage_type == "minecraft:mob_attack" && refuses_attack(attacker as u32) {
+            e.cancelled = true;
+        }
+    }),
+    on_death: Some(on_death),
+    ..MobSpec::BASE
 };
 
 // ---- Goals ----

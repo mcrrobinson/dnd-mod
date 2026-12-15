@@ -398,7 +398,7 @@ fn candle(b: &mut Builder, name: &'static str) -> BlockSpec {
 fn dragonborn(b: &mut Builder, x: i32, y: i32, z: i32, id: &str) {
     let home = b.pos(x, y, z);
     b.npc(x, y, z, id, |nbt| {
-        // TODO(merge): entities — DragonbornEntity.setHome reads this attachment.
+        // `DragonbornEntity.setHome`: read by `entities::settlement::folk`.
         super::place::attach(nbt, "home", Nbt::compound().with("pos", Nbt::pos(home)));
     });
 }

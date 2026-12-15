@@ -549,20 +549,16 @@ pub fn hobbit_with(
 ) {
     let home = b.pos(x, y, z);
     b.npc(x, y, z, id, |nbt| {
-        // TODO(merge): entities — SettlementNpcEntity.setHome reads this attachment.
-        place::attach(
-            nbt,
-            "settlement_home",
-            Nbt::compound().with("pos", Nbt::pos(home)),
-        );
+        // `SettlementNpcEntity.setHome`: read by `entities::settlement::folk`.
+        place::attach(nbt, "home", Nbt::compound().with("pos", Nbt::pos(home)));
         setup(nbt);
     });
 }
 
 /// The village elder's setup (Java `HobbitEntity.makeElder`): tagged so the entity names itself the elder.
 pub fn make_elder(nbt: &mut Nbt) {
-    // TODO(merge): entities — the elder's "entity.dndclasses.hobbit.elder" name comes from its surname, which the
-    // entity rolls on finalize; it applies the name when it sees this tag.
+    // The elder's "entity.dndclasses.hobbit.elder" name comes from its surname, which the entity rolls on its first
+    // join; it applies the name when it sees this tag (`entities::settlement::hobbits::initialize`).
     place::tag(nbt, ELDER_TAG);
 }
 

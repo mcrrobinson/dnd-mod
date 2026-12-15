@@ -322,7 +322,7 @@ pub fn duergar(b: &mut Builder<'_>, a: i32, y: i32, c: i32, id: &str, range: i32
     let home = b.pos(a, y, c);
     b.npc(a, y, c, id, |nbt: &mut Nbt| {
         nbt.put("PersistenceRequired", Nbt::Byte(1));
-        // TODO(merge): entities — SettlementNpcEntity.setHome(home, range) reads this attachment.
+        // `SettlementNpcEntity.setHome(home, range)`: read by `entities::settlement::folk`.
         place::home(nbt, home, range);
     });
 }

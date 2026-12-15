@@ -796,6 +796,7 @@ impl Hooks for DndMod {
                                 event.click.player,
                                 event.click.stack,
                             );
+                            entities::use_item(host, event.click.player, Some(event.click.stack));
                         }
                         cancel_if(blocked)
                     }
@@ -983,7 +984,7 @@ impl Hooks for DndMod {
                     .entity(c.player_entity_id.max(0) as u32)
                     .and_then(|e| e.is_crouching(h))
                     .unwrap_or(false);
-                entities::use_block(h, c.player, c.pos, sneaking && c.stack.is_some());
+                entities::use_block(h, c.player, c.pos, sneaking && c.stack.is_some(), c.stack);
             }
         }
         if let Flow::Cancel = {

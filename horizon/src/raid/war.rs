@@ -1136,8 +1136,11 @@ impl Raid {
                 .max(1.0) as u32;
             level.award_experience(host, at[0], at[1], at[2], xp);
             crate::faction::raid_won(host, uuid, &settlement, goblins::WARRIOR, scale);
-            // TODO(merge): entities — `SettlementGrudges.forgive(player, rally, RADIUS)` at a fortress, enclave
-            // or temple (dwarf grudges aren't ported).
+            if matches!(self.kind, Kind::Fortress | Kind::Enclave | Kind::Temple) {
+                crate::entities::settlement::grudges::raid_won(
+                    host, player, level, self.rally, RADIUS,
+                );
+            }
             crate::entities::boss::grant_advancement(host, player, ADVANCEMENT);
         }
         crate::quest::on_raid_won(host, &defenders, self.kind.id());

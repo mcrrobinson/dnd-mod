@@ -129,6 +129,8 @@ pub fn register(r: &mut dyn Registrar) {
     add("dndclass down <player:player>", 2, down_cmd);
     add("dndclass stabilise <player:player>", 2, stabilise_cmd);
 
+    progression::feat_command::register(r);
+
     add("dndrace get <player:player>", 2, race_get);
     add("dndrace set <player:player> <race:dndclasses:race> [ancestry:dndclasses:ancestry]", 2, race_set);
     add("dndrace list", 2, race_list);

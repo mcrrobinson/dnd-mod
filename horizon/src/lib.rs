@@ -255,6 +255,14 @@ impl Hooks for DndMod {
         entities::register_entity_renderers(event);
     }
 
+    fn register_particle_providers(
+        &self,
+        _context: &mod_api::RegistrationContext,
+        event: &mut mod_api::RegisterParticleProvidersEvent<'_>,
+    ) {
+        classes::particles::register_providers(event);
+    }
+
     fn entity_join_level(
         &self,
         host: &mut dyn ServerHost,

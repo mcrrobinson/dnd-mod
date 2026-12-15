@@ -17,6 +17,7 @@ pub mod fx;
 pub mod monk;
 pub mod necromancer;
 pub mod paladin;
+pub mod particles;
 pub mod potions;
 pub mod ranger;
 pub mod rogue;

@@ -223,6 +223,7 @@ pub fn player_tick(
         breath::sync_view(host, p, race);
         passives::trance(host, p, race);
     }
+    breath::puff_tick(host, p);
     let ancestry = ancestry_of(host, uuid);
     for effect in shortened_effects(race, ancestry) {
         shorten(host, uuid, living, effect);

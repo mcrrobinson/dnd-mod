@@ -171,10 +171,7 @@ fn connect_packages() {
             crate::faction::effects::dc_shift(crate::faction::tier(host, player.uuid(), &f))
         })
     });
-    conditions::immunities::set_boss_check(|_, c| crate::entities::boss::is_boss(c.entity.id()));
-    feats::set_boss_fight_near(|host, player| {
-        crate::entities::boss::fight_near(host, player).is_some()
-    });
+    // The boss check and boss-fight read are set by `entities::interop::register`.
 }
 
 pub fn register_commands(out: &mut Vec<mod_api::Command>) {

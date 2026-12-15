@@ -3,6 +3,7 @@
 //! `world::layout`); the dimension registration is Horizon glue in `dimension`.
 
 pub mod dimension;
+pub mod fungi;
 pub mod piece;
 pub mod site;
 

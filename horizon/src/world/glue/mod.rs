@@ -2,6 +2,7 @@
 //! `StructureType`, and adapts `GenerationContext`/`PieceContext` to the pure `Site`/`Canvas` traits.
 
 mod canvas;
+mod features;
 mod nbt;
 mod palette;
 mod site;
@@ -17,8 +18,11 @@ pub fn register(registrar: &mut dyn Registrar, _cx: &RegistrationContext) {
     defs.extend(super::underdark::structures());
     let palette = Arc::new(palette::Palette::request(
         registrar,
-        defs.iter().flat_map(|d| d.blocks.iter().copied()),
+        defs.iter()
+            .flat_map(|d| d.blocks.iter().copied())
+            .chain(super::underdark::fungi::BLOCKS.iter().copied()),
     ));
+    features::register(registrar, palette.clone());
     for def in defs {
         registrar.register_structure_type(def.name, structure::ModStructure::new(def, palette.clone()));
     }

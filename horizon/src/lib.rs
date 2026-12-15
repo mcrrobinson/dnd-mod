@@ -12,7 +12,7 @@ pub mod magic;
 
 use mod_api::{
     self, AttackEntityEvent, BrewingStartEvent, ClientHost, EntityInteractEvent, EntityShootBowEvent, GuiLayerDrawEvent,
-    EffectApplicable, InteractionResult, ItemAttributeModifierEvent, LootFunctionEvent, LootTableLoadEvent, MobEffectApplicableEvent, ItemTooltipEvent, LivingDeathPostEvent, ModifyDefaultComponentsEvent,
+    EffectApplicable, InteractionResult, ItemAttributeModifierEvent, LootFunctionEvent, LootTableLoadEvent, MobEffectApplicableEvent, ItemTooltipEvent, LivingDeathEvent, LivingDeathPostEvent, ModifyDefaultComponentsEvent,
     PotionBrewPostEvent, PotionBrewPreEvent, RegisterCommandsEvent, RegisterGuiLayersEvent, RunModCommandEvent, Flow, GetEnchantmentLevelEvent, HearsProjectileImpactsEvent, Hooks,
     HostSide, LevelRandomHost, LivingDamagePostEvent, LivingIncomingDamageEvent, PlayerDestroyedBlockEvent,
     PlayerLoggedInEvent, PlayerLoggedOutEvent, PlayerTickPostEvent, ProjectileImpactEvent, Registrar,
@@ -107,6 +107,10 @@ impl Hooks for DndMod {
 
     fn modify_default_components(&self, _context: &dyn mod_api::DataLoadContext, event: &mut ModifyDefaultComponentsEvent<'_>) {
         magic::names::modify_default_components(event.item, event.components);
+    }
+
+    fn living_death(&self, host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>) -> Flow {
+        magic::wondrous::boss::living_death(host, event)
     }
 
     fn living_death_post(&self, host: &mut dyn ServerHost, event: &mut LivingDeathPostEvent<'_>) {

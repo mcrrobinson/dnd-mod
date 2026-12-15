@@ -1,6 +1,7 @@
 //! Wondrous items with their own use (Java `magic/items/`). Shared: the "is its magic awake for
 //! me" check every use goes through (Java `MagicItemUse`), and the dawn and long-rest recharges.
 
+pub mod boss;
 pub mod decanter;
 pub mod rod;
 pub mod scale_mail;
@@ -60,4 +61,5 @@ pub fn register(r: &mut dyn mod_api::Registrar) {
     rod::register(r);
     decanter::register(r);
     vorpal::register(r);
+    boss::register(r);
 }

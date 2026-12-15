@@ -76,12 +76,25 @@ pub mod d20 {
     }
 
     /// TODO(merge): d20 — `d20::conditions::remove(host, target, condition, source)`.
-    pub fn remove_condition(_host: &mut dyn ServerHost, _target: EntityRef, _condition: Condition, _source: Option<EntityRef>) {}
+    pub fn remove_condition(
+        _host: &mut dyn ServerHost,
+        _target: EntityRef,
+        _condition: Condition,
+        _source: Option<EntityRef>,
+    ) {
+    }
 
     /// TODO(merge): d20 — `d20::grapple::hold(host, victim, holder, dc, lang_key)` (Java
     /// `Grapple.hold`): the victim may struggle free with jump against `dc`; when it does the d20
     /// package calls back [`crate::entities::grapple_broken`].
-    pub fn grapple_hold(_host: &mut dyn ServerHost, _victim: EntityRef, _holder: EntityRef, _dc: i32, _key: &str) {}
+    pub fn grapple_hold(
+        _host: &mut dyn ServerHost,
+        _victim: EntityRef,
+        _holder: EntityRef,
+        _dc: i32,
+        _key: &str,
+    ) {
+    }
 
     /// TODO(merge): d20 — `d20::grapple::release(host, victim, holder)`.
     pub fn grapple_release(_host: &mut dyn ServerHost, _victim: EntityRef, _holder: EntityRef) {}
@@ -116,7 +129,12 @@ pub mod faction {
     /// TODO(merge): faction — `faction::tier_effects::goblin_may_target(host, goblin, player,
     /// engaged)` (Java `TierEffects.goblinMayTarget`): Hostile standing, provoked, or Unfriendly and
     /// engaged or within parley range. Until then every player is fair game.
-    pub fn goblin_may_target(_host: &dyn Host, _goblin: EntityRef, _player: PlayerRef, _engaged: bool) -> bool {
+    pub fn goblin_may_target(
+        _host: &dyn Host,
+        _goblin: EntityRef,
+        _player: PlayerRef,
+        _engaged: bool,
+    ) -> bool {
         true
     }
 }

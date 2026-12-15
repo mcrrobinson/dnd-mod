@@ -76,14 +76,22 @@ pub fn overrule(
 fn announce(host: &mut dyn ServerHost, creature: EntityRef, left: i32) {
     let name = creature.name(host).unwrap_or_default();
     log::info!("[LegendaryResistance] {name} turns a failed save into a success ({left} left)");
-    c::log_action(host, creature, &format!("legendary_resistance ({left} left)"), None);
+    c::log_action(
+        host,
+        creature,
+        &format!("legendary_resistance ({left} left)"),
+        None,
+    );
     // TODO(horizon-api): `TextStyle` isn't exported, so the line can't be gold (Java `Formatting.GOLD`).
     let line = Text::translate(
         "boss.dndclasses.legendary_resistance",
         vec![Text::literal(name), Text::literal(left.to_string())],
     );
     let at = c::pos(host, creature);
-    let players = creature.level(host).and_then(|l| l.online_players(host)).unwrap_or_default();
+    let players = creature
+        .level(host)
+        .and_then(|l| l.online_players(host))
+        .unwrap_or_default();
     for player in players {
         if c::dist_sq(c::pos(host, player.entity()), at) < NOTICE_RANGE * NOTICE_RANGE {
             let _ = player.action_bar(host, line.clone());

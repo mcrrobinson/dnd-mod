@@ -13,7 +13,9 @@ pub struct Brains<T> {
 
 impl<T: Default + Clone> Brains<T> {
     pub const fn new() -> Self {
-        Brains { table: OnceLock::new() }
+        Brains {
+            table: OnceLock::new(),
+        }
     }
 
     fn table(&self) -> std::sync::MutexGuard<'_, HashMap<u32, T>> {

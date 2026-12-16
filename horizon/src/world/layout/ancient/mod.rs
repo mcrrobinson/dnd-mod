@@ -8,7 +8,7 @@
 
 mod caldera;
 mod hall;
-mod layout;
+pub mod layout;
 
 use super::canvas::{Canvas, Nbt, Pos, Probe};
 use super::lair::{self, DRAGON_LAIRS, FROST_LAIRS};
@@ -230,9 +230,8 @@ pub(super) fn is_terrain(p: &Probe) -> bool {
         && !n.ends_with("_hyphae")
 }
 
-/// A kobold guard post (Java `AncientLairGuards.placePost`): a marker the lair's guards are raised at.
-// TODO(port): `AncientLairGuards`' runtime, which raises kobolds at markers tagged
-// `dndclasses.lair_guard_post`, reading `data: {Role, Lair: {X, Y, Z}}`.
+/// A kobold guard post (Java `AncientLairGuards.placePost`): a marker the lair's guards are raised at
+/// (`entities::dragons::lair_guards`).
 pub(super) fn guard_post(c: &mut dyn Canvas, at: Pos, role: &str, lair: Pos) {
     if !c.contains(at) {
         return;

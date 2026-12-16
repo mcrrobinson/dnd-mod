@@ -78,6 +78,7 @@ const PARTICLES: &[&str] = &[
     "minecraft:angry_villager",
     "minecraft:happy_villager",
     "minecraft:electric_spark",
+    "minecraft:wax_on",
     "minecraft:sweep_attack",
     "minecraft:explosion",
     "minecraft:dragon_breath",

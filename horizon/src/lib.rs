@@ -92,6 +92,7 @@ impl Hooks for DndMod {
         d20::player_logged_out(event.player);
         obstacles::player_logged_out(event.player);
         systems::lifecycle::on_logout(host, event.player);
+        entities::settlement::orc_trial::player_logged_out(host, event.player);
     }
 
     fn add_server_reload_listeners(
@@ -180,6 +181,8 @@ impl Hooks for DndMod {
             world::underdark::maps::server_tick(host, event.context.tick.get());
             world::traps::server_tick(host, event.context.tick.get());
             world::underdark::captives::server_tick(host);
+            entities::settlement::orc_trial::server_tick(host, event.context.tick.get());
+            entities::dragons::lair_guards::server_tick(host, event.context.tick.get());
         }
         d20::server_tick(host);
         obstacles::server_tick(host);
@@ -415,6 +418,8 @@ impl Hooks for DndMod {
         } {
             return Flow::Cancel;
         }
+        // The Trial of Strength's non-lethal clamp, before the Downed check.
+        entities::settlement::orc_trial::incoming_damage(event);
         if let Flow::Cancel = { systems::living_incoming_damage(event) } {
             return Flow::Cancel;
         }
@@ -996,6 +1001,10 @@ impl Hooks for DndMod {
                         dm::wand::on_block_click(host, c.player, c.hand, c.stack)
                             || obstacles::before_use(host, c.player, c.pos, main)
                             || d20::use_block(host, c.player, c.pos, main, c.stack.is_some())
+                            || (main
+                                && entities::settlement::orc_trial::use_block(
+                                    host, c.player, c.pos,
+                                ))
                             || obstacles::on_use(host, c.player, c.pos, c.hit.face, main, c.stack)
                             || world::layout::temple::shrine::on_use(host, c),
                     )
@@ -1161,7 +1170,11 @@ impl Hooks for DndMod {
         host: &mut dyn ServerHost,
         event: &mut mod_api::EntityPlaceEvent,
     ) -> Flow {
-        cancel_if(obstacles::entity_place(host, event))
+        let cancel = obstacles::entity_place(host, event);
+        if !cancel {
+            entities::kobold_snare::entity_place(host, event);
+        }
+        cancel_if(cancel)
     }
 
     fn finalize_spawn(&self, host: &dyn Host, event: &mut mod_api::FinalizeSpawnEvent<'_>) -> Flow {

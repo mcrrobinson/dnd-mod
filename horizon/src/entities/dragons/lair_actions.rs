@@ -15,6 +15,7 @@ use crate::core::Ability;
 use crate::d20::Creature;
 use crate::d20::conditions::{self, Condition};
 use crate::entities::common as c;
+use crate::world::layout::ancient::layout::{HALL_DEPTH, HALL_HEIGHT, HALL_OUT, HALL_RADIUS};
 
 pub const VENT_TARGETS: usize = 4;
 pub const VENT_WARNING: i32 = 30;
@@ -124,12 +125,104 @@ fn magma_vents(host: &mut dyn ServerHost, dragon: EntityRef, in_lair: &[PlayerRe
         .collect()
 }
 
-fn tremor(_host: &mut dyn ServerHost, _dragon: EntityRef, in_lair: &[PlayerRef]) -> Vec<Effect> {
-    // TODO(port): `AncientLairs.tremor` — cosmetic dust from the hoard hall's dome (needs the hall's layout lookup).
+fn tremor(host: &mut dyn ServerHost, dragon: EntityRef, in_lair: &[PlayerRef]) -> Vec<Effect> {
+    hoard_dust(host, dragon);
     vec![Effect::Tremor {
         players: in_lair.iter().map(|p| p.uuid()).collect(),
         age: 0,
     }]
+}
+
+/// `AncientLairs.tremor`: the tremor shakes dust down from the hoard hall's dome onto anyone inside. Cosmetic.
+fn hoard_dust(host: &mut dyn ServerHost, dragon: EntityRef) {
+    let (Some(lair), Some(level)) = (super::lair(dragon.id()), dragon.level(host)) else {
+        return;
+    };
+    let Some(c) = hall_center(host, level, lair) else {
+        return;
+    };
+    let mut heard = false;
+    for player in level.online_players(host).unwrap_or_default() {
+        let Some(feet) = player.entity().block_position(host) else {
+            continue;
+        };
+        if !in_hall(c, feet) {
+            continue;
+        }
+        heard = true;
+        let at = c::pos(host, player.entity());
+        level.play_sound(
+            host,
+            "minecraft:block.gravel.break",
+            at,
+            mod_api::SoundSource::Blocks,
+            1.5,
+            0.5,
+        );
+    }
+    if !heard {
+        return;
+    }
+    let (Some(dust), Some(blackstone)) = (
+        c::particle("minecraft:falling_dust"),
+        host.block_state_id("minecraft:blackstone"),
+    ) else {
+        return;
+    };
+    let options = mod_api::ParticleOptions::simple(dust);
+    let (radius, height) = (f64::from(HALL_RADIUS), f64::from(HALL_HEIGHT));
+    for _ in 0..80 {
+        let angle = c::rand_f32() as f64 * std::f64::consts::TAU;
+        let r = (c::rand_f32() as f64).sqrt() * (radius - 1.0);
+        let t = r / radius;
+        let y = f64::from(c[1]) + height * (1.0 - t * t).sqrt() - 0.5;
+        let at = [
+            f64::from(c[0]) + 0.5 + angle.cos() * r,
+            y,
+            f64::from(c[2]) + 0.5 + angle.sin() * r,
+        ];
+        level.send_particles(
+            host,
+            &options,
+            Some(blackstone),
+            at,
+            [0.1, 0.0, 0.1],
+            0.0,
+            1,
+        );
+    }
+    log::info!("[Lair] the tremor shakes dust from the hoard hall at {c:?}");
+}
+
+/// The hoard hall's floor middle for the lair centred on `lair` (`AncientLairs.hall(..).layout().hallCenter()`).
+/// TODO(horizon-api): no structure piece lookup, so the hall is found in the world: it lies [`HALL_OUT`] blocks
+/// towards the crater's mouth, [`HALL_DEPTH`] under the crater floor, and only the true middle has air two and
+/// one blocks under the dome's top (the other three ways land in the dome's shell or the rock round it).
+pub fn hall_center(host: &mut dyn ServerHost, level: LevelRef, lair: [i32; 3]) -> Option<[i32; 3]> {
+    let air = |host: &mut dyn ServerHost, p: [i32; 3]| {
+        level
+            .block(host, p)
+            .is_some_and(|b| matches!(b.id(host).as_str(), "minecraft:air" | "minecraft:cave_air"))
+    };
+    hall_candidates(lair).into_iter().find(|c| {
+        air(host, [c[0], c[1] + HALL_HEIGHT - 1, c[2]])
+            && air(host, [c[0], c[1] + HALL_HEIGHT - 2, c[2]])
+    })
+}
+
+/// The four places the hall's middle could be, one per way the mouth could face.
+pub fn hall_candidates(lair: [i32; 3]) -> [[i32; 3]; 4] {
+    let y = lair[1] - 1 - HALL_DEPTH;
+    [[0, 1], [0, -1], [1, 0], [-1, 0]]
+        .map(|[dx, dz]| [lair[0] + dx * HALL_OUT, y, lair[2] + dz * HALL_OUT])
+}
+
+/// `HoardHallPiece.inHall`.
+pub fn in_hall(c: [i32; 3], pos: [i32; 3]) -> bool {
+    let (dx, dz) = (f64::from(pos[0] - c[0]), f64::from(pos[2] - c[2]));
+    let dy = pos[1] - c[1];
+    let r = f64::from(HALL_RADIUS + 1);
+    (-1..=HALL_HEIGHT + 1).contains(&dy) && dx * dx + dz * dz <= r * r
 }
 
 fn volcanic_gas(
@@ -582,4 +675,22 @@ pub fn register_saves(id: &str) {
         false,
         "save.dndclasses.effect.volcanic_gas",
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hoard_hall_spots() {
+        let lair = [100, 81, -40];
+        let c = hall_candidates(lair);
+        assert!(c.contains(&[100, 60, -31]));
+        assert!(c.contains(&[91, 60, -40]));
+        let mid = [100, 60, -31];
+        assert!(in_hall(mid, [100, 61, -31]));
+        assert!(in_hall(mid, [119, 74, -31]));
+        assert!(!in_hall(mid, [120, 61, -31]));
+        assert!(!in_hall(mid, [100, 76, -31]));
+    }
 }

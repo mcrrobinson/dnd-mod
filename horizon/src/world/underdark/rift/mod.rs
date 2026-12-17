@@ -9,14 +9,21 @@ pub mod chasm;
 pub mod landing;
 pub mod sinkhole;
 
+use crate::world::layout::beholder::BEHOLDER_LAIR;
+use crate::world::layout::burrow::COGSDEEP;
 use crate::world::layout::canvas::Pos;
 use crate::world::layout::dir::Dir;
-use crate::world::layout::site::{Cell, Heightmap, Site};
+use crate::world::layout::enclave::ELVEN_ENCLAVE;
+use crate::world::layout::fortress::DWARVEN_FORTRESS;
+use crate::world::layout::site::{Cell, Heightmap, Site, near_generating};
 pub use crate::world::layout::spread::RIFTS;
 use crate::world::layout::spread::{self, RandomSpread};
 use crate::world::layout::spread::{
     BEHOLDER_LAIRS, COGSDEEPS, DRAGON_TEMPLES, DWARVEN_FORTRESSES, ORC_STRONGHOLDS,
 };
+use crate::world::layout::stronghold::ORC_STRONGHOLD;
+use crate::world::layout::temple::DRAGON_TEMPLE;
+use crate::world::layout::village::HOBBIT_VILLAGE;
 use crate::world::layout::{Piece, PieceData, Start, StructureDef};
 use std::sync::Arc;
 
@@ -34,15 +41,19 @@ pub const CLEARANCE: i32 = 6;
 /// The sinkhole has to come up at least this high, so there's rock between it and the chasm's roof.
 const MIN_SURFACE: i32 = CEILING + 12;
 
-const AVOID: [&RandomSpread; 7] = [
-    &BEHOLDER_LAIRS,
-    &spread::HOBBIT_VILLAGES,
-    &DWARVEN_FORTRESSES,
-    &spread::ELVEN_ENCLAVES,
-    &DRAGON_TEMPLES,
-    &ORC_STRONGHOLDS,
-    &COGSDEEPS,
+/// The structure sets a rift keeps [`CLEARANCE`] chunks from, each with its structure's site check (a set's
+/// desolate variant shares it).
+const AVOID: [(&RandomSpread, Locate); 7] = [
+    (&BEHOLDER_LAIRS, BEHOLDER_LAIR.locate),
+    (&spread::HOBBIT_VILLAGES, HOBBIT_VILLAGE.locate),
+    (&DWARVEN_FORTRESSES, DWARVEN_FORTRESS.locate),
+    (&spread::ELVEN_ENCLAVES, ELVEN_ENCLAVE.locate),
+    (&DRAGON_TEMPLES, DRAGON_TEMPLE.locate),
+    (&ORC_STRONGHOLDS, ORC_STRONGHOLD.locate),
+    (&COGSDEEPS, COGSDEEP.locate),
 ];
+
+type Locate = fn(&mut dyn Site) -> Option<Start>;
 
 /// `Direction.fromVector(x, 0, z)` for a unit horizontal vector.
 pub fn dir_from(x: i32, z: i32) -> Option<Dir> {
@@ -120,12 +131,11 @@ fn locate_rift(site: &mut dyn Site) -> Option<Start> {
     if !site.biome_ok(shaft_x, surface, shaft_z) {
         return None;
     }
-    let [cx, cz] = site.chunk();
-    let seed = site.seed();
-    // TODO(port): the Java asks whether each set's structure really generates nearby
-    // (`StructureProximity.nearGenerating`, with each structure's site check); this counts every grid start, so
-    // it is stricter.
-    if AVOID.iter().any(|set| set.near(seed, cx, cz, CLEARANCE)) {
+    // Each set's own site check (`StructureProximity.nearGenerating`); none of them checks the rifts back.
+    if AVOID
+        .iter()
+        .any(|&(set, locate)| near_generating(site, set, CLEARANCE, locate).is_some())
+    {
         return None;
     }
     let center = [x, FLOOR, z];

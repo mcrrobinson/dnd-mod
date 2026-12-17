@@ -10,9 +10,11 @@ use crate::world::layout::builder::Frame;
 use crate::world::layout::canvas::Pos;
 use crate::world::layout::dir::Dir;
 use crate::world::layout::site::Site;
-use crate::world::layout::spread::{self, RandomSpread};
 use crate::world::layout::{Piece, PieceData, Start, StructureDef};
 use crate::world::underdark::BOTTOM_Y;
+use crate::world::underdark::drow::{common, outpost, spire};
+use crate::world::underdark::duergar;
+use std::cell::Cell;
 use std::sync::Arc;
 
 /// Chunks kept clear of the sets in [`KEEP_CLEAR_OF`].
@@ -21,14 +23,6 @@ pub const CLEARANCE: i32 = 5;
 pub const DEN_LOOT: &str = "dndclasses:chests/basilisk_den";
 pub const TOLL_LOOT: &str = "dndclasses:chests/troll_toll";
 pub const COLONY_LOOT: &str = "dndclasses:chests/illithid_colony";
-
-/// `rift_landings`, `drow_outposts`, `duergar_holds`, `drow_spires`.
-const KEEP_CLEAR_OF: [RandomSpread; 4] = [
-    spread::RIFTS,
-    spread::DROW_OUTPOSTS,
-    spread::DUERGAR_HOLDS,
-    spread::DROW_SPIRES,
-];
 
 /// `Direction.Type.HORIZONTAL` order, for `Direction.Type.HORIZONTAL.random(random)`.
 pub const HORIZONTAL: [Dir; 4] = [Dir::North, Dir::East, Dir::South, Dir::West];
@@ -39,18 +33,34 @@ fn lair(site: &mut dyn Site, find: fn(&mut dyn Site) -> Option<Start>) -> Option
         return None; // not the Underdark's generator
     }
     let start = find(site)?;
-    let [cx, cz] = site.chunk();
-    let seed = site.seed();
-    // TODO(port): the Java asks whether a drow outpost, duergar hold or drow spire really generates nearby
-    // (`StructureProximity.nearGenerating`); these lairs check each other, so running their site checks here
-    // needs a recursion guard. Counts every grid start meanwhile. Rift landings always generate, so that's exact.
-    if KEEP_CLEAR_OF
-        .iter()
-        .any(|set| set.near(seed, cx, cz, CLEARANCE))
-    {
+    if near_settlement(site) {
         return None;
     }
     Some(start)
+}
+
+thread_local! {
+    /// Set while a lair runs the settlements' site checks (`near_settlement`).
+    static CHECKING: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Whether a rift landing, drow outpost, duergar hold or drow spire really generates within [`CLEARANCE`]
+/// chunks (Java `StructureProximity.nearGenerating` over `KEEP_CLEAR_OF`), each asked with its own site check.
+/// Keeping apart is one-sided (the settlements never check the lairs), so this shouldn't recurse; the guard
+/// makes sure a lair's check never re-enters itself through them (a nested ask counts as clear).
+fn near_settlement(site: &mut dyn Site) -> bool {
+    if common::near_rift_landing(site, CLEARANCE) {
+        return true;
+    }
+    if CHECKING.with(Cell::get) {
+        return false;
+    }
+    CHECKING.with(|c| c.set(true));
+    let near = common::near_generating(site, &common::DROW_OUTPOSTS, CLEARANCE, outpost::generates)
+        || common::near_generating(site, &common::DUERGAR_HOLDS, CLEARANCE, duergar::generates)
+        || common::near_generating(site, &common::DROW_SPIRES, CLEARANCE, spire::generates);
+    CHECKING.with(|c| c.set(false));
+    near
 }
 
 /// Saved `Center`, `Front`, `Seed` of an Underdark piece.

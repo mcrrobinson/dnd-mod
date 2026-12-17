@@ -43,8 +43,8 @@ pub const MAX_TIP: i32 = 28;
 /// The towers round the Spire, in its local terms.
 pub const TOWERS: [[i32; 2]; 3] = [[16, 9], [-16, 9], [0, -TOWER_RING]];
 
-/// The site check (Java `DrowSpireStructure.getStructurePosition`).
-fn locate(s: &mut dyn Site) -> Option<Start> {
+/// The Spire's own site check, without drawing randoms or asking its biomes.
+fn site(s: &mut dyn Site) -> Option<Found> {
     if !common::underdark_generator(s) {
         return None; // not the Underdark's generator
     }
@@ -54,6 +54,17 @@ fn locate(s: &mut dyn Site) -> Option<Start> {
     {
         return None;
     }
+    Some(found)
+}
+
+/// Whether a Spire generates at this site's chunk (for the lairs' `StructureProximity.nearGenerating`).
+pub fn generates(s: &mut dyn Site) -> bool {
+    site(s).is_some()
+}
+
+/// The site check (Java `DrowSpireStructure.getStructurePosition`).
+fn locate(s: &mut dyn Site) -> Option<Start> {
+    let found = site(s)?;
     let [x, y, z] = found.center;
     if !s.biome_ok(x, y, z) {
         return None;

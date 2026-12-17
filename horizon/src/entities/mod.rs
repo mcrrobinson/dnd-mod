@@ -17,6 +17,7 @@ pub mod dragons;
 pub mod geo;
 pub mod goblins;
 pub mod interop;
+pub mod kobold_snare;
 pub mod kobolds;
 pub mod lich;
 pub mod medusa;
@@ -101,6 +102,8 @@ pub fn register(r: &mut dyn Registrar) {
     interop::register();
     rest_seat::register();
     dragons::register();
+    kobolds::register_blocks(r);
+    settlement::orc_trial::register(r);
     for f in SPECS.iter().filter_map(|s| s.register) {
         f(r);
     }
@@ -131,6 +134,7 @@ pub fn entity_join(host: &mut dyn ServerHost, event: &mut EntityJoinLevelEvent<'
     dragons::note_entity(event.entity, event.kind, true);
     if event.kind == "minecraft:marker" {
         boss::structures::note_marker(host, event.entity, true);
+        dragons::lair_guards::note_marker(host, event.entity, true);
     }
     let Some(spec) = spec(event.kind) else {
         return;
@@ -155,6 +159,7 @@ pub fn entity_leave(host: &mut dyn ServerHost, event: &mut EntityLeaveLevelEvent
     dragons::note_entity(event.entity, event.kind, false);
     if event.kind == "minecraft:marker" {
         boss::structures::note_marker(host, event.entity, false);
+        dragons::lair_guards::note_marker(host, event.entity, false);
     }
     if let Some(forget) = spec(event.kind).and_then(|s| s.forget) {
         forget(event.entity);
@@ -259,7 +264,7 @@ pub fn drops(host: &mut dyn ServerHost, event: &mut mod_api::LivingDropsEvent<'_
 /// `Hooks::server_tick`: pending structure bosses.
 pub fn server_tick(host: &mut dyn ServerHost) {
     boss::structures::tick(host);
-    kobolds::server_tick(host);
+    kobold_snare::server_tick(host);
     underdark::drow::server_tick(host);
     rest_seat::server_tick(host);
     dragons::server_tick(host);

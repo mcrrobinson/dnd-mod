@@ -7,10 +7,11 @@
 //!             chief's room (straight back, behind a covered pit), guard hall (great warrens, front east)
 //!   bolt-holes: den - shrine, larder - chief, tunnel - the hillside
 //! ```
-//! The warren law (theft from the hoard, broken egg clutches: Java `KoboldWarrenLaw`) and the kobolds' "at home"
-//! and bolt-hole lookups (`KoboldWarren`) are runtime behaviour.
-// TODO(port): `KoboldWarrenLaw` (hoard theft and egg clutches as `SettlementGrudges` rules); the hoard-chest test
-// needs `pieceAt` (below).
+//! The warren law (theft from the hoard, broken egg clutches: Java `KoboldWarrenLaw`, in `entities::kobolds`) and
+//! the kobolds' "at home" and bolt-hole lookups (`KoboldWarren`) are runtime behaviour.
+// TODO(horizon-api): `KoboldWarrenLaw.protects` (the chief's hoard chest opened or smashed) needs the piece kind at a
+// position (`KoboldWarren.pieceAt(.., WarrenChiefPiece.class)`), which `structures_at` can't answer; the egg clutch
+// half is enforced (`entities::kobolds::egg_clutch_broken`), the hoard theft isn't.
 // TODO(horizon-api): `KoboldWarren.contains`/`refuge` look up loaded structure starts and their pieces at runtime
 // (`StructureAccessor.getStructureStarts`); no Horizon host call reads structure starts yet.
 

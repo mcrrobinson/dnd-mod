@@ -3,7 +3,8 @@
 //! - Shed Scales Piles (`ScalePileBlock`): the snow template, but they lie on ice too and only stack on a
 //!   full pile.
 //! - Fulgurite Spike: stands on anything with a solid top and breaks when that goes.
-//! - Kobold Egg Clutch: needs solid ground; breaking one is a crime under the warren law (campaign).
+//! - Kobold Egg Clutch: needs solid ground; breaking one is a crime under the warren law
+//!   (`entities::kobolds::egg_clutch_broken`).
 //!
 //! TODO(horizon-api): `can_survive` gets a `LevelHost` with no face-sturdiness query
 //! (`isSideSolidFullSquare` / `sideCoversSmallSquare`), so "solid ground" here is "a block that isn't air,
@@ -119,19 +120,15 @@ impl mod_api::BlockPart for EggClutch {
         Some(solid_below(level, at(event.pos)))
     }
 
-    /// TODO(port): Java `KoboldWarrenLaw.eggClutchBroken(player, pos)`: -30 Kobold Tribes
-    /// standing, and the warren turns on a player a kobold saw do it.
+    /// Java `KoboldWarrenLaw.eggClutchBroken(player, pos)`: -30 Kobold Tribes standing, and the
+    /// warren turns on a player a kobold saw do it.
     fn on_destroyed_by_player(
         &self,
         host: &mut dyn ServerHost,
         event: &mut OnDestroyedByPlayerEvent<'_>,
     ) -> Option<bool> {
         if let Some(player) = host.player(event.player) {
-            log::info!(
-                "[Warren] {} broke a kobold egg clutch at {:?}",
-                player.name(host).unwrap_or_default(),
-                event.pos
-            );
+            crate::entities::kobolds::egg_clutch_broken(host, player, event.pos);
         }
         None
     }

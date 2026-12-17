@@ -633,6 +633,102 @@ fn foe_of(host: &mut dyn ServerHost, me: EntityRef, player: PlayerRef) -> Option
     })
 }
 
+// ---- The king's audience (Java `HomeBonuses.kingAudience`) ----
+
+/// The in-game day a player last had an audience with a Dwarf King (Java persistent data `DndKingAudienceDay`).
+static KING_AUDIENCE_DAY: AttachmentType<Option<i64>> = AttachmentType {
+    namespace: crate::core::MOD_ID,
+    name: "king_audience_day",
+    default: || None,
+    codec: Some(AttachmentCodec {
+        encode: |d| {
+            let mut c = Compound::new();
+            if let Some(day) = d {
+                c.insert("DndKingAudienceDay".into(), Tag::Long(*day));
+            }
+            Ok(c)
+        },
+        decode: |c| {
+            Ok(match c.get(&"DndKingAudienceDay".into()) {
+                Some(Tag::Long(d)) => Some(*d),
+                _ => None,
+            })
+        },
+    }),
+    copy_on_death: true,
+    sync: false,
+};
+
+const KING_TOOLS: [&str; 4] = [
+    "minecraft:iron_pickaxe",
+    "minecraft:iron_axe",
+    "minecraft:iron_shovel",
+    "minecraft:iron_sword",
+];
+
+/// A Dwarf asks the Dwarf King for an audience (an empty hand): once per in-game day he grants 3 gold ingots or a
+/// random iron tool enchanted at level 15. A king who is fighting or holds a grudge says no.
+fn king_audience(host: &mut dyn ServerHost, king: EntityRef, player: PlayerRef) {
+    use crate::quest::util::{Color, TextExt};
+    if target_of(host, king).is_some() || should_anger_at(host, king, player) {
+        c::sound(host, king, "minecraft:entity.villager.no", 1.0, pitch());
+        return;
+    }
+    let today = crate::quest::host::day(host);
+    let holder = Holder::Player(player.uuid());
+    let king_name = Text::literal(king.name(host).unwrap_or_default());
+    if KING_AUDIENCE_DAY.get(host, holder).ok().flatten() == Some(today) {
+        c::sound(host, king, "minecraft:entity.villager.no", 1.0, pitch());
+        let line = Text::translate("message.dndclasses.home.king_busy", vec![king_name])
+            .color(Color::Gray);
+        let _ = player.action_bar(host, line);
+        return;
+    }
+    let _ = KING_AUDIENCE_DAY.set(host, holder, Some(today));
+    let (id, gift) = if c::rand_int(2) == 0 {
+        let gift = super::folk::item(host, "minecraft:gold_ingot").and_then(|mut s| {
+            s.set_count(3).ok()?;
+            Some(s)
+        });
+        ("minecraft:gold_ingot", gift)
+    } else {
+        let id = KING_TOOLS[c::rand_int(KING_TOOLS.len() as i32) as usize];
+        (id, enchanted(host, king, id))
+    };
+    let Some(gift) = gift else {
+        return;
+    };
+    let line = Text::translate(
+        "message.dndclasses.home.king_audience",
+        vec![
+            king_name,
+            Text::literal(gift.count().to_string()),
+            crate::quest::util::item_name(id),
+        ],
+    )
+    .color(Color::Gold);
+    if player.give_stack(host, gift.clone()).is_err() {
+        let _ = player.drop_stack(host, gift, false);
+    }
+    c::sound(host, king, "minecraft:entity.villager.yes", 1.0, pitch());
+    let _ = player.tell(host, line);
+    log::info!(
+        "[RacialHomes] {} had an audience with the Dwarf King: {id}",
+        player.name(host).unwrap_or_default()
+    );
+}
+
+/// `EnchantmentHelper.enchant(random, stack, 15, false)` (the enchanting table's pool).
+fn enchanted(host: &mut dyn ServerHost, me: EntityRef, id: &str) -> Option<ItemStack> {
+    let tool = super::folk::item(host, id)?;
+    let level = me.level(host)?;
+    let pool = Identifier::parse("minecraft:in_enchanting_table").ok()?;
+    match mod_api::ItemResource::of(&tool).enchant_randomly(host, level, 15, &pool) {
+        Ok(Some(rolled)) => rolled.to_stack(1).or(Some(tool)),
+        _ => Some(tool),
+    }
+}
+
 // ---- Interaction: barter (`interactMob`) ----
 
 /// Right-clicking a dwarf. The `wandering_trader` template's own trades never open: the click is always consumed.
@@ -650,9 +746,16 @@ pub fn interact(
         .map(|s| crate::items::stack::item_id(host, s))
         .unwrap_or_default();
     if stack.is_none() && BRAINS.read(me.id(), |d| d.king) {
-        // TODO(port): `HomeBonuses.kingAudience` (a Dwarf's daily audience with the king: 3 gold or an enchanted
-        // iron tool, `DndKingAudienceDay`); HomeBonuses isn't ported.
-        return;
+        let race = crate::systems::lifecycle::active_race_of(host, player);
+        if crate::world::homes::by_structure("dwarven_fortress")
+            .is_some_and(|h| h.is_home_of(race.id()))
+        {
+            if let (Some(mob), Some(eye)) = (host.mob(me), player.entity().eye_position(host)) {
+                mob.look_at(host, eye);
+            }
+            king_audience(host, me, player);
+            return;
+        }
     }
     // Exalted with the dwarves: sneak + right-click holding an unidentified magic item, and they name it free.
     if let Some(stack) = stack

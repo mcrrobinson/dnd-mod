@@ -257,6 +257,41 @@ pub fn puzzle_state(
         .with("Lectern", Nbt::pos(lectern))
 }
 
+/// The lectern's riddle book (Java `PuzzleRooms.riddleBook`, set at generation by `PuzzleRoomPiece`): the
+/// theme's inscription, the rules, and a riddle naming the defaced glyph. `dungeon::puzzle` puts the same
+/// book back when the dungeon resets.
+pub fn riddle_book(theme: &str, defaced_glyph: i32) -> Nbt {
+    let page =
+        |key: String| Nbt::compound().with("raw", Nbt::compound().with("translate", Nbt::Str(key)));
+    let pages = vec![
+        page(format!("puzzle.dndclasses.book.intro.{theme}")),
+        page("puzzle.dndclasses.book.rules".to_owned()),
+        page(format!(
+            "puzzle.dndclasses.riddle.{}",
+            crate::dungeon::puzzle::glyph_id(defaced_glyph)
+        )),
+    ];
+    let content = Nbt::compound()
+        .with(
+            "title",
+            Nbt::compound().with("raw", Nbt::str("The Warden's Riddle")),
+        )
+        .with("author", Nbt::str("a nameless warden"))
+        .with("resolved", Nbt::Byte(1))
+        .with("pages", Nbt::List(pages));
+    let book = Nbt::compound()
+        .with("id", Nbt::str("minecraft:written_book"))
+        .with("count", Nbt::Int(1))
+        .with(
+            "components",
+            Nbt::compound().with("minecraft:written_book_content", content),
+        );
+    Nbt::compound()
+        .with("id", Nbt::str("minecraft:lectern"))
+        .with("Book", book)
+        .with("Page", Nbt::Int(0))
+}
+
 // ---------------------------------------------------------------- traps
 
 /// Trap kinds (Java `Blocks/TrapKind`), saved by lower-case name.
@@ -366,4 +401,32 @@ pub fn signpost(start_key: i64, theme: &str, tier: i32) -> Nbt {
         .with("Dungeon", Nbt::Long(start_key))
         .with("Theme", Nbt::str(theme))
         .with("Tier", Nbt::Int(tier))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn riddle_book_names_the_defaced_glyph() {
+        let nbt = riddle_book("crypt", 4);
+        let book = nbt.get("Book").unwrap();
+        assert_eq!(book.get("id"), Some(&Nbt::str("minecraft:written_book")));
+        let content = book
+            .get("components")
+            .and_then(|c| c.get("minecraft:written_book_content"))
+            .unwrap();
+        let Some(Nbt::List(pages)) = content.get("pages") else {
+            panic!("no pages");
+        };
+        assert_eq!(pages.len(), 3);
+        let key = |i: usize| {
+            pages[i]
+                .get("raw")
+                .and_then(|r| r.get("translate"))
+                .cloned()
+        };
+        assert_eq!(key(0), Some(Nbt::str("puzzle.dndclasses.book.intro.crypt")));
+        assert_eq!(key(2), Some(Nbt::str("puzzle.dndclasses.riddle.crown")));
+    }
 }

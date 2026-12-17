@@ -17,6 +17,7 @@
 pub mod ancient;
 pub mod breath;
 mod lair_actions;
+pub mod lair_guards;
 pub mod pikehorn;
 
 use mod_api::{
@@ -241,6 +242,7 @@ fn clear() {
     BRAINS.clear();
     breath::clear();
     ancient::clear();
+    lair_guards::clear();
 }
 
 /// The lair it keeps circling back to (`getLair`).

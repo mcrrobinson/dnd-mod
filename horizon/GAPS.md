@@ -130,7 +130,6 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 | `dndclasses:dark_oak_tavern_table` | declares state properties ['east', 'north', 'south', 'west'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `TavernTableBlock` (TavernFurnitureBlock < Block): needs a BlockPart |
 | `dndclasses:dart_launcher` | behaviour class `DartLauncherBlock` (HorizontalFacingBlock): needs a BlockPart |
 | `dndclasses:dragon_horn` | DragonHornBlock has 3 outline shapes (directional/state-dependent): needs `shapes` by state or a Part; behaviour class `DragonHornBlock` (RodBlock): needs a BlockPart |
-| `dndclasses:dragon_tribute_bowl` | behaviour class `TributeBowlBlock` (Block): needs a BlockPart |
 | `dndclasses:duergar_brazier` | behaviour class `DuergarBrazierBlock` (Block): needs a BlockPart |
 | `dndclasses:dungeon_ward` | DungeonWardBlock.getOutlineShape is computed in code; behaviour class `DungeonWardBlock` (BlockWithEntity): needs a BlockPart |
 | `dndclasses:ember_dragonstone_eye` | behaviour class `AncestorReliefBlock` (HorizontalFacingBlock): needs a BlockPart |
@@ -156,8 +155,7 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 | `dndclasses:hoard_coffer` | declares state properties ['facing'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `HoardCofferBlock` (BlockWithEntity): needs a BlockPart |
 | `dndclasses:immovable_rod` | behaviour class `ImmovableRodBlock` (Block): needs a BlockPart |
 | `dndclasses:infernal_script_panel` | behaviour class `CarvedPanelBlock` (HorizontalFacingBlock): needs a BlockPart |
-| `dndclasses:kobold_egg_clutch` | behaviour class `KoboldEggClutchBlock` (Block): needs a BlockPart |
-| `dndclasses:kobold_snare` | declares state properties ['waterlogged'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `KoboldSnareBlock` (BlockWithEntity): needs a BlockPart |
+| `dndclasses:kobold_snare` | Part and block entity in `entities/kobold_snare.rs`; no fluid-state hook for a mod block, so a waterlogged snare keeps the property but holds no water (`TODO(horizon-api)`) |
 | `dndclasses:kobold_tripline` | declares state properties ['axis'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `KoboldTriplineBlock` (Block): needs a BlockPart |
 | `dndclasses:larder_shelf` | declares state properties ['facing'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `LarderShelfBlock` (BlockWithEntity): needs a BlockPart |
 | `dndclasses:loose_ceiling` | behaviour class `LooseCeilingBlock` (Block): needs a BlockPart |
@@ -194,7 +192,7 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 | `dndclasses:storm_scale_pile` | behaviour class `ScalePileBlock` (SnowBlock): needs a BlockPart |
 | `dndclasses:stretched_hide_trapdoor` | BlockSetType TENT_FLAP (wool/leather open-close sounds): door/trapdoor sounds aren't declarable |
 | `dndclasses:sulphur_vent` | behaviour class `SulphurVentBlock` (Block): needs a BlockPart |
-| `dndclasses:sylvan_glyph_stone` | declares state properties ['half'] the template lacks; placement/updates of them need a Part (defaults are the first value); behaviour class `SylvanGlyphStoneBlock` (Block): needs a BlockPart |
+| `dndclasses:sylvan_glyph_stone` | two-high Part in `blocks/elven.rs` (placement, `can_survive`, either half breaks the other); floor test is the `lair::solid_below` stand-in; the creative top-half break skips the lower half's break effect (level event 2001 needs a raw state id the API lacks) |
 | `dndclasses:telescope_lens` | declares state properties ['facing'] the template lacks; placement/updates of them need a Part (defaults are the first value); TelescopeLensBlock has 3 outline shapes (directional/state-dependent): needs `shapes` by state or a Part; behaviour class `TelescopeLensBlock` (FacingBlock): needs a BlockPart |
 | `dndclasses:tent_canvas_trapdoor` | BlockSetType TENT_FLAP (wool/leather open-close sounds): door/trapdoor sounds aren't declarable |
 | `dndclasses:tent_stake` | behaviour class `TentStakeBlock` (HorizontalConnectingBlock): needs a BlockPart |
@@ -498,6 +496,9 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
   Its revenge goal doesn't call other Mind Flayers (`RevengeGoal(this, MindFlayerEntity.class)` exclusion).
 - **Kobold Trapmaker trades**: the Trapmaker is a `zombie` template, which `host.merchant` doesn't narrow, and no
   API opens a trade screen without a trader, so `KoboldTrades` (Friendly and up) isn't offered.
+- **Kobold Snare**: `entity_inside` can't hurt or roll saves and the block entity tick has no level, so both queue
+  the position and the snare runs at the end of the server tick; the spotter outline is the d20 perception mark
+  rather than the Java's orange dust.
 - **Kobold faction tag**: `Kobolds.isKobold` also counts anything in `#dndclasses:faction/kobolds`; only the four
   kobold types are tracked (by id, since the damage and projectile hooks can't read an entity's type).
 - **Dragonshield shield**: the 50% front block is applied at projectile impact for every projectile (no damage
@@ -513,10 +514,14 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
   are dealt in code (base + weapon modifier); no crossbow charge pose or `LongDoorInteractGoal`; no equipment drop
   chances; piglin-brute sounds and pitch are the declaration's; zombies still hunt them as traders. The racial humanoid
   renderer (player model, race head features, armour, held items, the six skin variants) has no Horizon equivalent, so
-  they draw as the template. Not ported: the Trial of Strength and Blood-Sworn records (`OrcTrial`, `BloodSworn`: the
-  Fighting Pit's drum needs `RacialHomes.Visit.pieceAt`), OrcLaw (the Longhouse hoard: same), the hold key lookup for
-  orcs without an `orc_home` attachment. The Quartermaster's trades are in `settlement::merchant` (Blood-Sworn players
-  aren't served yet, see the campaign TODO in `orcs::serves`).
+  they draw as the template. Not ported: OrcLaw (the Longhouse hoard needs `RacialHomes.Visit.pieceAt`), the hold key
+  lookup for orcs without an `orc_home` attachment. The Quartermaster's trades are in `settlement::merchant`.
+- **Trial of Strength** (`entities/settlement/orc_trial.rs`): no piece lookup, so the Fighting Pit is read off the world
+  round a drum in an Orc Stronghold (the sand floor 8 blocks out and 4 down) and the hold key is the pit middle's
+  chunk. The non-lethal clamp works on the incoming damage against each duellist's health as of the last tick (no
+  health read in the damage hook, no `setHealth` override). The duel bar is a custom boss bar; titles go through
+  `/title`; the Blood-Sworn records are one server-wide attachment (`Holder::Level`), not per level. Not ported: the
+  `/dndhome` Blood-Sworn and trial-reset dev commands (`orc_trial::{set_sworn, clear_lost}` are there for them).
 - **Beholder** (`entities/beholder.rs`): no multipart hit shapes, so its eyestalks can't be struck shut
   (`beholder::shut_eye` is ready for a part hook); ray origins are the eye bones' rest pivots. The `zombie` template
   has no flying speed (a constant) and still burns in daylight (its lair is underground); body control isn't
@@ -538,8 +543,8 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
   blows are 1 plus the weapon's modifier, dealt by the part. No `Monster` target filter (the hostiles are listed;
   dormant mimics aren't told apart, so mimics are left out). No last-hurt/last-attack times for players, so the
   10 s "struck another dwarf" grudge isn't kept and the Exalted friend's foe is their last attacker while near.
-  Barter rolls the table once for kin (`KinPrices`' rarer-of-two isn't ported) and the dwarf identify and king's
-  audience wait for magic/campaign. The hoard rules cover chests, barrels, gold blocks and coin piles opened,
+  Barter rolls the table once for kin (`KinPrices`' rarer-of-two isn't ported). The king's audience day is a player
+  attachment (`king_audience_day`) rather than persistent data. The hoard rules cover chests, barrels, gold blocks and coin piles opened,
   picked or broken in sight; kin rooms where a dwarf player may open chests freely aren't checked, and the day's
   warning is kept in memory. No `LongDoorInteractGoal`/`GoToWalkTargetGoal` (doors open through the navigation).
 - **Settlement folk** (`entities/settlement/folk.rs`: elves, hobbits, Tieflings, Gnome Tinker, Dragonborn, duergar): the
@@ -570,7 +575,8 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
   stops and turns them instead).
 - **Settlement laws** (`entities/settlement/grudges.rs`): `RacialHomes.Visit.pieceAt`/`inHearth` need a start's piece
   kinds at a position, which `structures_at` doesn't give (only `in_piece`). So `TempleLaw` (statues, breath altars,
-  reliquary) and `OrcLaw` (the Longhouse hoard) aren't enforced, Sylvan Law's tree check takes any enclave piece's
+  reliquary), `OrcLaw` (the Longhouse hoard) and `KoboldWarrenLaw`'s hoard chest (`WarrenChiefPiece`; its egg clutch half
+  is enforced, `kobolds::egg_clutch_broken`) aren't enforced, Sylvan Law's tree check takes any enclave piece's
   box and its Heart Tree chest isn't watched, the Duergar Law watches only Greysteel hold-wide, and the goblin camp's
   chest rule takes any chest in a camp piece. The kin warnings' day is kept in memory (a restart forgets it).
   `FortressForgiveness` is one server-wide attachment (`Holder::Level`), not per level.
@@ -589,7 +595,10 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
   `updatePostDeath`, so the Ancient's 60-tick death throes play as particles over vanilla's death. No custom-name
   read on a live entity (the Ancient's rolled name is set once and kept in its attachment). The Bone Wyvern isn't
   in the undead group (smite/healing). Ember Wyvern spawn rules (nether roof) and storm-chaser/frostbrand gear
-  immunity aren't checked. Hoard law, the tremor's hoard dust and lair guards wait for world/campaign.
+  immunity aren't checked. Hoard law waits for world/campaign. The tremor's hoard dust finds the hoard hall in the
+  world (no piece lookup: the one of the four spots by the lair whose dome top is air, `lair_actions::hall_center`).
+  Lair guards (`dragons/lair_guards.rs`) list the guard tag's types by asking every entity type whether it is in the
+  tag (no tag enumeration).
 - **Clockwork Sentinel** (`entities/sentinel.rs`): the `wandering_trader` template has no attack damage (the blow is
   rolled as the iron golem's, 4-11, plus a toss). The renderer can't bake the vanilla iron golem layer
   (`bake_layer` needs a `ClientHost`, which renderer registration doesn't get), so it shows the trader's model.
@@ -679,7 +688,7 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 - **World SavedData** (Java `DungeonManager`): dungeon states are a `dndclasses:dungeons` Level attachment per
   dimension, loaded on first `level_tick_post`.
 - **Titles and lectern books**: no title call on a player and no way to write a lectern's book, so entry/clear
-  titles use `/title` and the rune riddle book goes in through `/data merge block`. Obstacles and spikes also
+  titles use `/title` and the rune riddle book goes back in through `/data merge block` when a dungeon resets (worldgen writes it with the lectern's block entity). Obstacles and spikes also
   go through `/setblock` with NBT.
 - **Heightmap** (`/dungeon cutaway`): no heightmap read, so the cut goes to the top of the dungeon's bounds.
 - **Game rules** (Java `doMobLoot` check before elite loot): not readable; elite loot always drops.
@@ -799,7 +808,7 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 - **Sending Stones message entry.** The dialog's text input has no length or word callback while typing, so the 25-word / 256-char cap is enforced on send; chat filtering (`TextFilter`) isn't applied.
 - **Deck: Vizier's structure search** is capped like Dragon Sense (100 chunks).
 - **Astral Rift (bag in hole):** passages laid by a hole that's inside a bag aren't closed by the rift (they time out after 300 ticks).
-- **`can_survive` has no face-sturdiness query.** `LevelHost` lacks `isSideSolidFullSquare`/`sideCoversSmallSquare`, so the scale piles, Fulgurite Spike and Kobold Egg Clutch treat "not air, fluid or a tagged non-solid (replaceable, leaves, flowers, saplings, slabs, fences)" as solid ground (`blocks/lair.rs`).
+- **`can_survive` has no face-sturdiness query.** `LevelHost` lacks `isSideSolidFullSquare`/`sideCoversSmallSquare`, so the scale piles, Fulgurite Spike, Kobold Egg Clutch and Sylvan Glyph Stone (`blocks/elven.rs`) treat "not air, fluid or a tagged non-solid (replaceable, leaves, flowers, saplings, slabs, fences)" as solid ground (`blocks/lair.rs`).
 - **Locket and huge hits.** `living_death` doesn't carry the hit's amount, so the Phylactery Locket only skips Downed-bypassing damage types, not Java's `amount >= Float.MAX/2` (`/kill`-sized) hits.
 - **Magic Items tab has no scroll hook.** Extra skill-tree tabs get no mouse-wheel event, so the carried-items list pages with `<`/`>` instead of scrolling. The client polls the server for its snapshot every 10 frames while the tab is drawn (Java pushed it on change).
 - **Immovable Rod collision vs entities.** No shape-vs-entity test before placing the rod block (Java refused spots an entity stood in).
@@ -832,7 +841,7 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 | No entity-type tag read during worldgen | `#dndclasses:underdark/pen_beasts`, colony thralls | tag contents restated (`underdark/drow/pen.rs`, `underdark/lair/colony.rs`) |
 | No placement-modifier route | `dndclasses:away_from_duergar_holds` keeps Grey Reaches dripstone out of holds | not ported: the placed features need the modifier dropped from their JSON |
 | No hook into vanilla structure pieces | `DesertTempleGenerator` mixin runs the gorgon decoration | gorgon decoration only in the mod's own temple (`layout/temple/gorgon.rs`) |
-| `structures_at` reports no start box, start chunk or pieces | `RacialHomes.homeAt` headroom, `Visit.id`, `inHearth`/`pieceAt`; `KoboldWarren.contains`/`refuge` | `homes::home_at` asks once per block of headroom; hearth and piece lookups unanswered (`world/homes.rs`, `layout/warren/mod.rs`) |
+| `structures_at` reports no start box, start chunk or pieces | `RacialHomes.homeAt` headroom, `Visit.id`, `inHearth`/`pieceAt`; `KoboldWarren.contains`/`refuge`/`pieceAt` (the warren law's hoard chest) | `homes::home_at` asks once per block of headroom; hearth and piece lookups unanswered (`world/homes.rs`, `layout/warren/mod.rs`) |
 | No runtime read of a structure start's pieces | `/dndhome pieces`, `visit <structure> <piece>`, the per-structure spot teleports, censuses and `templeplace`; `UnderdarkRifts.nearbyPiece` (rift landing arrival, chasm ledge) | dropped from `/dndhome` (`world/commands.rs`); the rift trips find the start with `find_nearest_structure` and rebuild the spot from the layout's rules (`underdark/travel.rs`) |
 | Level block reads see loaded chunks only; no synchronous chunk load | `UnderdarkTravel` reads the target column straight away (`getChunk` generates it) | trips request the chunks round the target and finish a few ticks later in `server_tick` (`underdark/travel.rs`) |
 | No hook into `MapItem.update` (`updateColors`, `fillExplorationMap`) | `FilledMapMixin`: Underdark maps draw the cave floor at the holder's level, explorer maps sample biomes at y -180 with Darklake outlines | the mod locks unlocked Underdark maps held in the Underdark and draws them itself (`underdark/maps.rs`); explorer maps start blank, with no target marker (no server-side decorations) |
@@ -849,6 +858,8 @@ tests, and optional tags such as `#dndclasses:condition_immune/<id>` that the co
 | `LivingIncomingDamageEvent` gives only the victim's entity id, with no server host | `SanctumRefuge` asks `RacialHomes.ownHomeAt(player)` when fire damage comes in | a per-entity cache of Tieflings in their own sanctum, refreshed every 10 ticks from the server tick; they're put out on the next tick (`world/sanctum_refuge.rs`) |
 | No synchronous chunk load | `SanctumRefuge.refillBound(player, true)` loads the bound anchor's chunk when a Tiefling dies | the death refill only runs if the chunk is loaded; otherwise the 200-tick check catches it (`world/sanctum_refuge.rs`) |
 | No configured-feature placement from a structure piece | an overgrown settlement grows oak and birch trees inside (`Withering.trees`) | none planted |
+| No forced pose; no `NoPenaltyTargeting` | `Captives`: a captive kneels (`EntityPose.CROUCHING`); a freed one walks off to `NoPenaltyTargeting.find/findFrom(16, 4)` | captives stand (NoAI only); the walk-off spot is a random standing spot up to 16 blocks off, in the half-turn away from the rescuer (`underdark/captives.rs`) |
+| `structures_at` names no piece | `TempleShrine.atAltar` (`Visit.pieceAt(pos, SANCTUM)`) | an altar counts inside any Dragon Temple piece when the clicked block is part of a whole altar: a plinth with its campfire, soul campfire or lightning rod on top, both of the same ancestry (`layout/temple/shrine.rs`) |
 ## d20 (horizon/d20)
 
 | Gap | Java | Port meanwhile |

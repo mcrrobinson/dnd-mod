@@ -18,8 +18,7 @@ fn bounds(o: Pos, min: [i32; 3], max: [i32; 3]) -> BBox {
 
 /// The Moonwell: a 5x5 pool two deep over a glass floor lit by sea lanterns, rimmed with moonstone and
 /// amethyst, ringed with Moonpetals, with a white Sylvan Leaf banner on a post at each corner.
-// TODO(port): the Moonwell's Moonwater gift (Java `enclave/Moonwell`, a glass-bottle use at night) is gameplay,
-// not layout; it belongs with racial homes.
+/// Its Moonwater gift to Elves by night is gameplay: `world::moonwell`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Moonwell {
     pub origin: Pos,

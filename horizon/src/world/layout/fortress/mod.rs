@@ -19,6 +19,7 @@ use super::families::{
 };
 use super::place;
 use super::site::{Columns, Site};
+use super::withering::{OwnRuin, Ruin};
 use super::{Piece, PieceData, Start, StructureDef};
 use cladding::CladdingPiece;
 use std::sync::Arc;
@@ -629,6 +630,14 @@ impl Piece for FortressPiece {
         }
     }
 
+    fn own_ruin(&self) -> OwnRuin {
+        if self.room == Room::Gate {
+            OwnRuin::FortressGate(self.facing)
+        } else {
+            OwnRuin::None
+        }
+    }
+
     fn build(&self, c: &mut dyn Canvas) {
         if self.desolate {
             self.generate(&mut NoEntities(c));
@@ -656,6 +665,18 @@ impl FortressPiece {
             Room::Mine => rooms::mine(&mut fb),
         }
     }
+}
+
+/// The siege of a desolate fortress's gate with this box, facing this way (Java `GatePiece.ruin`).
+pub fn ruin_gate(ruin: &mut dyn Ruin, bbox: BBox, facing: Dir) -> bool {
+    let gate = FortressPiece {
+        room: Room::Gate,
+        bbox,
+        facing,
+        seed: 0,
+        desolate: true,
+    };
+    rooms::gate_ruin(ruin, &gate)
 }
 
 fn load(kind: &str, f: &PieceData) -> Result<Arc<dyn Piece>, String> {

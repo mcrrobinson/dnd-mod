@@ -5,6 +5,8 @@ pub mod commands;
 pub mod glue;
 pub mod homes;
 pub mod layout;
+pub mod moonwell;
+pub mod sanctum_refuge;
 pub mod spawns;
 pub mod traps;
 pub mod underdark;

@@ -19,6 +19,7 @@
 
 use super::canvas::{BBox, Pos};
 use super::desolation::{Level, Params, patches, roll};
+use super::dir::Dir;
 
 pub const FADE: i32 = 6;
 /// Blocks above the structure's box that are withered too (pieces build above their own boxes).
@@ -42,6 +43,13 @@ pub const WALL_BAND: i32 = 2;
 pub const SAG_REACH: f32 = 1.0;
 pub const HEAP_RUBBLE: f32 = 0.7;
 pub const ROOF_SCAN: i32 = 3;
+/// The least share of the blocks a piece with its own ruin knocks out that are thrown onto the ground.
+pub const THROWN_RUBBLE: f32 = 0.5;
+/// How far a thrown block can fall to the ground (down a slope from the top of a wall).
+pub const THROWN_FALL: i32 = 40;
+/// How far round a piece's own breach its bricks are cracked, and how many of them.
+pub const RIM: f32 = 1.5;
+pub const RIM_CRACKED: f32 = 0.6;
 pub const COLLAPSED_RUBBLE: &str = "dndclasses:collapsed_rubble";
 pub const MAX_LAYERS: i32 = 8;
 
@@ -514,9 +522,9 @@ pub struct Cell {
 }
 
 /// A block to lay down: a name and properties.
-type Laid = (String, Vec<(&'static str, String)>);
+pub type Laid = (String, Vec<(&'static str, String)>);
 
-fn laid(name: &str) -> Laid {
+pub fn laid(name: &str) -> Laid {
     (name.to_string(), Vec::new())
 }
 
@@ -537,12 +545,71 @@ impl Breach {
     }
 }
 
+/// A piece that plans its own collapse instead of the breaches and holes aimed at its box.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum OwnRuin {
+    #[default]
+    None,
+    /// The Cogsdeep observatory: its dome caves in on its own plan as it's built, and a hole or breach would leave
+    /// bits of the rim floating.
+    Observatory,
+    /// The dwarven fortress gate facing this way (Java `GatePiece`, a `Ruinable`): its siege.
+    FortressGate(Dir),
+}
+
+impl OwnRuin {
+    fn code(self) -> i32 {
+        match self {
+            OwnRuin::None => 0,
+            OwnRuin::Observatory => 1,
+            OwnRuin::FortressGate(d) => 2 + d.horizontal(),
+        }
+    }
+
+    fn of_code(code: i32) -> OwnRuin {
+        match code {
+            0 => OwnRuin::None,
+            1 => OwnRuin::Observatory,
+            n => OwnRuin::FortressGate(Dir::from_horizontal(n - 2)),
+        }
+    }
+}
+
 /// One of the start's pieces, as the withering sees it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PieceBox {
     pub bbox: BBox,
-    /// A piece with its own ruin plan that breaches and holes leave alone (the observatory's dome).
-    pub own_ruin: bool,
+    pub ruin: OwnRuin,
+}
+
+/// What a piece with its own ruin knocks its collapse out with (Java `Ruinable.Ruin`). Positions are world
+/// positions. The piece plans the same collapse in every chunk from its own data and [`Ruin::roll`]; the ruin
+/// carves only the part in this chunk. Nothing a piece plans may depend on the blocks in another chunk.
+pub trait Ruin {
+    fn level(&self) -> Level;
+    /// A number in [0, 1) fixed by the start, the piece and the arguments, the same in every chunk.
+    fn roll(&self, a: i32, b: i32, c: i32, k: i32) -> f32;
+    /// Smooth noise in [0, 1) over a/b, in blobs about `size` across.
+    fn patches(&self, a: i32, b: i32, size: i32, k: i32) -> f32;
+    /// Whether anything within `r` blocks of column x/z is in this chunk.
+    fn near(&self, x: i32, z: i32, r: i32) -> bool;
+    /// A ragged hole of about `radius` round the line from `from` to `to`, through every built block on the way.
+    /// Some of what it knocks out is thrown `out` up to `reach` blocks and lies on the ground.
+    fn breach(&mut self, from: Pos, to: Pos, radius: f32, out: Dir, reach: i32);
+    /// Knocks column x/z down from `top` to `bottom`: the built blocks, and anything at all above `cover` (rock
+    /// heaped on top of a wall). Left alone if anything but air stands on `top`, so the mountain over a wall never
+    /// floats. Some of it is thrown `out` up to `reach` blocks.
+    #[allow(clippy::too_many_arguments)]
+    fn crumble(&mut self, x: i32, z: i32, top: i32, bottom: i32, cover: i32, out: Dir, reach: i32);
+    /// A pillar that broke and fell `out`: `fallen` (its blocks from the break up) lie end to end on the ground
+    /// from `foot` outwards, laid on their side, some of them smashed to rubble.
+    fn topple(&mut self, foot: Pos, out: Dir, fallen: &[Laid]);
+    /// Debris on the ground in column x/z, looking down from `y`: rubble, slabs or whole blocks of `materials`,
+    /// more and bigger the higher `amount` (0 for none, 1 for a lot).
+    fn scree(&mut self, x: i32, y: i32, z: i32, amount: f32, materials: &[&str]);
+    /// Takes away the hanging and attached blocks in `area` (banners, lanterns, torches) left with nothing to hold
+    /// them.
+    fn tidy(&mut self, area: BBox);
 }
 
 fn count(mean: f32, roll: f32) -> i32 {
@@ -1057,11 +1124,16 @@ impl<'a> Withering<'a> {
         for (i, piece) in pieces.iter().enumerate() {
             let index = (i + 1) as i32;
             let b = piece.bbox;
-            if piece.own_ruin {
-                continue;
+            match piece.ruin {
+                OwnRuin::None => {}
+                OwnRuin::Observatory => continue,
+                OwnRuin::FortressGate(facing) => {
+                    let mut ruin = PieceRuin::new(self, index);
+                    if super::fortress::ruin_gate(&mut ruin, b, facing) {
+                        continue;
+                    }
+                }
             }
-            // TODO(port): the desolate dwarven fortress gate's own siege (`GatePiece.ruin`, Java `Ruinable`); it
-            // takes ordinary breaches and holes meanwhile.
             let area = (size(&b, 0) * size(&b, 2)) as f32 / (PIECE_SIZE * PIECE_SIZE) as f32;
             let factor = area.clamp(MIN_PIECE_FACTOR, MAX_PIECE_FACTOR);
             let breaches = count(self.p.breaches * factor, self.roll(index, 0, 0, 60));
@@ -1217,6 +1289,24 @@ impl<'a> Withering<'a> {
         let dx = (self.roll(x, y, z, 16) * 3.0) as i32 - 1;
         let dz = (self.roll(x, y, z, 17) * 3.0) as i32 - 1;
         if let Some(pos) = self.ground(x + dx, y, z + dz, RUBBLE_FALL) {
+            let piece = self.debris(cell, self.roll(x, y, z, 18), false);
+            self.land(pos, piece, 1);
+        }
+    }
+
+    /// Throws a block knocked out at `from` (the level's rubble chance, at least [`THROWN_RUBBLE`]) `out`, 1 to
+    /// `reach` blocks and up to a block sideways, onto the ground there.
+    fn thrown(&mut self, from: Pos, cell: &Cell, out: Dir, reach: i32) {
+        let [x, y, z] = from;
+        if self.roll(x, y, z, 15) >= self.p.rubble.max(THROWN_RUBBLE) {
+            return;
+        }
+        let dist = 1 + (self.roll(x, y, z, 16) * reach as f32) as i32;
+        let side = (self.roll(x, y, z, 17) * 3.0) as i32 - 1;
+        let across = out.cw();
+        let gx = x + out.dx() * dist + across.dx() * side;
+        let gz = z + out.dz() * dist + across.dz() * side;
+        if let Some(pos) = self.ground(gx, y, gz, THROWN_FALL) {
             let piece = self.debris(cell, self.roll(x, y, z, 18), false);
             self.land(pos, piece, 1);
         }
@@ -1677,6 +1767,296 @@ enum Change {
     Prop(&'static str, &'static str),
 }
 
+// ---- pieces with their own ruin
+
+/// The [`Ruin`] for piece `index` of the start, carving in this chunk (Java `Withering.PieceRuin`).
+pub struct PieceRuin<'w, 'a> {
+    w: &'w mut Withering<'a>,
+    salt: i64,
+}
+
+impl<'w, 'a> PieceRuin<'w, 'a> {
+    fn new(w: &'w mut Withering<'a>, index: i32) -> Self {
+        let salt = w
+            .salt
+            .wrapping_add(i64::from(index).wrapping_mul(0x632B_E59B_D9B4_E019_u64 as i64));
+        PieceRuin { w, salt }
+    }
+
+    /// Whether something holds the block at `pos` up from side `d`.
+    fn on(&mut self, pos: Pos, d: Dir) -> bool {
+        let o = d.offset();
+        let n = self.w.name([pos[0] + o[0], pos[1] + o[1], pos[2] + o[2]]);
+        !clear(&n)
+    }
+
+    fn facing(&mut self, pos: Pos) -> Option<Dir> {
+        match self.w.r.prop(pos, "facing").as_deref()? {
+            "north" => Some(Dir::North),
+            "south" => Some(Dir::South),
+            "west" => Some(Dir::West),
+            "east" => Some(Dir::East),
+            _ => None,
+        }
+    }
+
+    /// `BlockState.canPlaceAt`, for the blocks that hang on or stand on another (Java's `tidy` asks the block).
+    // TODO(horizon-api): PieceContext has no `canSurvive`; these name tests stand in for it.
+    fn held(&mut self, pos: Pos, name: &str) -> bool {
+        let p = path(name);
+        if p.ends_with("wall_torch")
+            || p.ends_with("wall_banner")
+            || p.ends_with("wall_sign")
+            || p == "ladder"
+            || p == "tripwire_hook"
+            || p == "wanted_poster"
+        {
+            return match self.facing(pos) {
+                Some(f) => self.on(pos, f.opposite()),
+                None => true,
+            };
+        }
+        if p.ends_with("_button") || p == "lever" {
+            let face = self.w.r.prop(pos, "face");
+            return match (face.as_deref(), self.facing(pos)) {
+                (Some("floor"), _) => self.on(pos, Dir::Down),
+                (Some("ceiling"), _) => self.on(pos, Dir::Up),
+                (_, Some(f)) => self.on(pos, f.opposite()),
+                _ => true,
+            };
+        }
+        if lantern(name) {
+            let hanging = self.w.r.prop(pos, "hanging").as_deref() == Some("true");
+            return self.on(pos, if hanging { Dir::Up } else { Dir::Down });
+        }
+        if p.ends_with("_hanging_sign") && !p.ends_with("wall_hanging_sign") {
+            return self.on(pos, Dir::Up);
+        }
+        if p == "waystone" {
+            let upper = self.w.r.prop(pos, "half").as_deref() == Some("upper");
+            let other = [pos[0], pos[1] + if upper { -1 } else { 1 }, pos[2]];
+            return self.w.name(other) == name;
+        }
+        if p.ends_with("torch")
+            || p.ends_with("_banner")
+            || p.ends_with("_sign")
+            || p.ends_with("_carpet")
+            || p.ends_with("_pressure_plate")
+            || p.ends_with("candle")
+            || p.ends_with("rail")
+        {
+            return self.on(pos, Dir::Down);
+        }
+        true
+    }
+}
+
+impl Ruin for PieceRuin<'_, '_> {
+    fn level(&self) -> Level {
+        self.w.level
+    }
+
+    fn roll(&self, a: i32, b: i32, c: i32, k: i32) -> f32 {
+        roll(self.salt, a, b, c, k)
+    }
+
+    fn patches(&self, a: i32, b: i32, size: i32, k: i32) -> f32 {
+        patches(self.salt, a, b, size, k)
+    }
+
+    fn near(&self, x: i32, z: i32, r: i32) -> bool {
+        self.w.near_chunk(x, z, r)
+    }
+
+    fn breach(&mut self, from: Pos, to: Pos, radius: f32, out: Dir, reach: i32) {
+        let w = &mut *self.w;
+        let r = (radius * 1.25).ceil() as i32 + 2;
+        let x1 = from[0].min(to[0]) - r;
+        let x2 = from[0].max(to[0]) + r;
+        let z1 = from[2].min(to[2]) - r;
+        let z2 = from[2].max(to[2]) + r;
+        let c = w.chunk;
+        if x2 < c.min[0] || x1 > c.max[0] || z2 < c.min[2] || z1 > c.max[2] {
+            return;
+        }
+        w.counts[1] += 1;
+        let sx = f64::from(to[0] - from[0]);
+        let sy = f64::from(to[1] - from[1]);
+        let sz = f64::from(to[2] - from[2]);
+        let length2 = sx * sx + sy * sy + sz * sz;
+        // Top down, so what's thrown from high up lands on what's left below.
+        for y in ((from[1].min(to[1]) - r)..=(from[1].max(to[1]) + r)).rev() {
+            for x in x1.max(c.min[0])..=x2.min(c.max[0]) {
+                for z in z1.max(c.min[2])..=z2.min(c.max[2]) {
+                    let px = f64::from(x - from[0]);
+                    let py = f64::from(y - from[1]);
+                    let pz = f64::from(z - from[2]);
+                    let t = if length2 == 0.0 {
+                        0.0
+                    } else {
+                        ((px * sx + py * sy + pz * sz) / length2).clamp(0.0, 1.0)
+                    };
+                    let dx = px - t * sx;
+                    let dy = py - t * sy;
+                    let dz = pz - t * sz;
+                    let d = (dx * dx + dy * dy + dz * dz).sqrt();
+                    let edge = f64::from(radius * (0.75 + 0.5 * w.roll(x, y, z, 13)));
+                    if d > edge + f64::from(RIM) {
+                        continue;
+                    }
+                    let pos = [x, y, z];
+                    let name = w.name(pos);
+                    if !w.knockable(pos, &name) {
+                        continue;
+                    }
+                    if d > edge {
+                        // The rim round the hole, cracked by the blows.
+                        if let Some(cracked) = cracked(&name)
+                            && w.roll(x, y, z, 14) < RIM_CRACKED
+                        {
+                            w.set(pos, cracked, &[]);
+                        }
+                        continue;
+                    }
+                    let cell = w.cell(pos, name);
+                    w.air(pos);
+                    w.thrown(pos, &cell, out, reach);
+                }
+            }
+        }
+    }
+
+    fn crumble(&mut self, x: i32, z: i32, top: i32, bottom: i32, cover: i32, out: Dir, reach: i32) {
+        let w = &mut *self.w;
+        if !w.chunk.contains([x, top, z]) || top < bottom {
+            return;
+        }
+        let above = [x, top + 1, z];
+        if !is_air(&w.name(above)) {
+            if !w.open(above) {
+                return;
+            }
+            w.air(above);
+        }
+        for y in (bottom..=top).rev() {
+            let pos = [x, y, z];
+            let name = w.name(pos);
+            if is_air(&name) {
+                continue;
+            }
+            let heaped = y > cover
+                && !w.fluid(pos, &name)
+                && !has_block_entity(&name)
+                && !unbreakable(&name);
+            if !heaped && !w.knockable(pos, &name) {
+                continue;
+            }
+            let cell = w.cell(pos, name);
+            w.air(pos);
+            if !heaped {
+                w.thrown(pos, &cell, out, reach);
+            }
+        }
+    }
+
+    fn topple(&mut self, foot: Pos, out: Dir, fallen: &[Laid]) {
+        self.w.counts[1] += 1;
+        for (i, block) in fallen.iter().enumerate() {
+            let i = i as i32;
+            let x = foot[0] + out.dx() * i;
+            let z = foot[2] + out.dz() * i;
+            let Some(pos) = self.w.ground(x, foot[1], z, THROWN_FALL) else {
+                continue;
+            };
+            let roll = self.roll(x, i, z, 90);
+            if roll < 0.15 {
+                continue;
+            }
+            let piece = if roll < 0.4 {
+                let layers = 2 + (roll * 10.0) as i32 % 3;
+                (
+                    COLLAPSED_RUBBLE.to_string(),
+                    vec![("layers", layers.to_string())],
+                )
+            } else {
+                let mut piece = block.clone();
+                for (k, v) in &mut piece.1 {
+                    if *k == "axis" {
+                        *v = out.axis().name().to_string();
+                    }
+                }
+                piece
+            };
+            self.w.land(pos, Some(piece), 2);
+        }
+    }
+
+    fn scree(&mut self, x: i32, y: i32, z: i32, amount: f32, materials: &[&str]) {
+        let b = self.w.bbox;
+        if amount <= 0.0 || x < b.min[0] || x > b.max[0] || z < b.min[2] || z > b.max[2] {
+            return;
+        }
+        let Some(pos) = self.w.ground(x, y, z, THROWN_FALL + 8) else {
+            return;
+        };
+        let roll = self.roll(x, 0, z, 80);
+        let material = materials
+            [((self.roll(x, 1, z, 81) * materials.len() as f32) as usize).min(materials.len() - 1)];
+        if roll < 0.22 * amount {
+            if self.w.land(pos, Some(laid(material)), 2) && self.roll(x, 2, z, 82) < 0.35 * amount {
+                // A second block, or a broken bit of one, on top.
+                let top = if self.roll(x, 3, z, 82) < 0.5 {
+                    Some(laid(material))
+                } else {
+                    let cell = Cell {
+                        name: material.to_string(),
+                        solid: true,
+                    };
+                    self.w.debris(&cell, self.roll(x, 4, z, 82), false)
+                };
+                self.w.land([pos[0], pos[1] + 1, pos[2]], top, 1);
+            }
+        } else if roll < 0.62 * amount {
+            let layers =
+                MAX_LAYERS.min(1 + (self.roll(x, 5, z, 83) * (1.0 + 5.0 * amount.min(1.2))) as i32);
+            self.w.land(
+                pos,
+                Some((
+                    COLLAPSED_RUBBLE.to_string(),
+                    vec![("layers", layers.to_string())],
+                )),
+                layers,
+            );
+        } else if roll < 0.82 * amount
+            && let Some(slab) = self.w.slab(material)
+        {
+            self.w
+                .land(pos, Some((slab, vec![("type", "bottom".into())])), 1);
+        }
+    }
+
+    fn tidy(&mut self, area: BBox) {
+        let c = self.w.chunk;
+        // One in from the chunk's edges, so every block a support check looks at is in this chunk.
+        for x in area.min[0].max(c.min[0] + 1)..=area.max[0].min(c.max[0] - 1) {
+            for z in area.min[2].max(c.min[2] + 1)..=area.max[2].min(c.max[2] - 1) {
+                for y in (area.min[1]..=area.max[1]).rev() {
+                    let pos = [x, y, z];
+                    let name = self.w.name(pos);
+                    if is_air(&name)
+                        || self.w.fluid(pos, &name)
+                        || self.w.r.solid(pos)
+                        || self.held(pos, &name)
+                    {
+                        continue;
+                    }
+                    self.w.air(pos);
+                }
+            }
+        }
+    }
+}
+
 /// Open space a falling block passes through or lands in: air or replaceable, liquids included.
 fn clear(name: &str) -> bool {
     is_air(name) || replaceable(name)
@@ -1736,10 +2116,10 @@ pub struct WitheringPiece {
 impl WitheringPiece {
     pub const KIND: &'static str = "dnd_withering";
 
-    /// The withering for `start` (chunk) with these pieces (kind and box, in order).
-    pub fn new(start: [i32; 2], pieces: &[(&str, BBox)]) -> Option<WitheringPiece> {
+    /// The withering for `start` (chunk) with these pieces (kind, box and own ruin, in order).
+    pub fn new(start: [i32; 2], pieces: &[(&str, BBox, OwnRuin)]) -> Option<WitheringPiece> {
         let mut bbox = pieces.first()?.1;
-        for (_, b) in pieces {
+        for (_, b, _) in pieces {
             bbox.encapsulate(b);
         }
         Some(WitheringPiece {
@@ -1747,9 +2127,13 @@ impl WitheringPiece {
             bbox,
             pieces: pieces
                 .iter()
-                .map(|(kind, b)| PieceBox {
+                .map(|(kind, b, ruin)| PieceBox {
                     bbox: *b,
-                    own_ruin: *kind == "cogsdeep_observatory",
+                    ruin: if *kind == "cogsdeep_observatory" {
+                        OwnRuin::Observatory
+                    } else {
+                        *ruin
+                    },
                 })
                 .collect(),
         })
@@ -1772,7 +2156,7 @@ impl WitheringPiece {
             .iter()
             .flat_map(|p| {
                 let (a, b) = (p.bbox.min, p.bbox.max);
-                [a[0], a[1], a[2], b[0], b[1], b[2], i32::from(p.own_ruin)]
+                [a[0], a[1], a[2], b[0], b[1], b[2], p.ruin.code()]
             })
             .collect();
         out.ints("Pieces", &flat);
@@ -1791,7 +2175,7 @@ impl WitheringPiece {
             .chunks(7)
             .map(|c| PieceBox {
                 bbox: BBox::new([c[0], c[1], c[2]], [c[3], c[4], c[5]]),
-                own_ruin: c[6] != 0,
+                ruin: OwnRuin::of_code(c[6]),
             })
             .collect();
         Ok(WitheringPiece {
@@ -1897,7 +2281,7 @@ mod tests {
     fn wither(g: &mut Grid, level: Level) -> [u32; 3] {
         let pieces = [PieceBox {
             bbox: BBox::new([3, 5, 3], [12, 10, 12]),
-            own_ruin: false,
+            ruin: OwnRuin::None,
         }];
         let mut w = Withering::new(
             g,
@@ -1970,19 +2354,88 @@ mod tests {
         let piece = WitheringPiece::new(
             [2, -3],
             &[
-                ("a", BBox::new([0, 60, 0], [10, 70, 10])),
+                ("a", BBox::new([0, 60, 0], [10, 70, 10]), OwnRuin::None),
                 (
                     "cogsdeep_observatory",
                     BBox::new([20, 60, 20], [30, 90, 30]),
+                    OwnRuin::None,
+                ),
+                (
+                    "gate",
+                    BBox::new([0, 60, 20], [9, 77, 40]),
+                    OwnRuin::FortressGate(Dir::West),
                 ),
             ],
         )
         .unwrap();
-        assert_eq!(piece.bbox, BBox::new([0, 60, 0], [30, 90, 30]));
-        assert!(piece.pieces[1].own_ruin);
+        assert_eq!(piece.bbox, BBox::new([0, 60, 0], [30, 90, 40]));
+        assert_eq!(piece.pieces[1].ruin, OwnRuin::Observatory);
         let mut data = super::super::PieceData::default();
         piece.save(&mut data);
         assert_eq!(WitheringPiece::load(&data).unwrap(), piece);
+    }
+
+    /// A desolate fortress gate facing north on stone, built into a big test chunk.
+    fn gate() -> (Grid, BBox) {
+        use crate::world::layout::Piece;
+        use crate::world::layout::canvas::Recorder;
+        use crate::world::layout::fortress::{FortressPiece, Room};
+        let bbox = BBox::new([20, 10, 30], [40, 27, 39]);
+        let piece = FortressPiece {
+            room: Room::Gate,
+            bbox,
+            facing: Dir::North,
+            seed: 7,
+            desolate: true,
+        };
+        let mut rec = Recorder::new(BBox::new([0, 0, 0], [63, 60, 63]), 9);
+        piece.build(&mut rec);
+        let mut g = Grid::new();
+        g.chunk = BBox::new([0, 0, 0], [63, 60, 63]);
+        g.fill([0, 0, 0], [63, 9, 63], "minecraft:stone");
+        for (pos, b) in rec.blocks {
+            let props: Vec<(&str, &str)> = b.props().to_vec();
+            g.put(pos, b.name, &props);
+        }
+        (g, bbox)
+    }
+
+    fn wither_gate(g: &mut Grid, bbox: BBox, ruin: OwnRuin) {
+        let pieces = [PieceBox { bbox, ruin }];
+        let mut w = Withering::new(
+            g,
+            [1, 2],
+            BBox::new([4, 0, 4], [56, 40, 56]),
+            &pieces,
+            Level::Raided,
+        );
+        w.run();
+    }
+
+    #[test]
+    fn a_raided_gate_is_besieged() {
+        let (mut a, bbox) = gate();
+        let (mut b, _) = gate();
+        let before = a.blocks.len();
+        wither_gate(&mut a, bbox, OwnRuin::FortressGate(Dir::North));
+        wither_gate(&mut b, bbox, OwnRuin::FortressGate(Dir::North));
+        assert_eq!(a.blocks, b.blocks, "the siege is the same every time");
+        assert!(a.blocks.len() < before, "the siege knocks blocks out");
+        // Rubble and masonry thrown out in front of the terrace (local -z: south here).
+        let thrown = a
+            .blocks
+            .iter()
+            .filter(|(p, _)| p[2] > bbox.max[2] && p[1] >= 10)
+            .count();
+        assert!(thrown > 0, "scree down the slope in front");
+        // The battlements along the top are broken somewhere.
+        let (fresh, _) = gate();
+        let top = |g: &Grid| {
+            (bbox.min[0]..=bbox.max[0])
+                .filter(|x| g.blocks.contains_key(&[*x, 26, 35]))
+                .count()
+        };
+        assert!(top(&a) < top(&fresh), "{} of {}", top(&a), top(&fresh));
     }
 
     #[test]

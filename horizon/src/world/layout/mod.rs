@@ -159,6 +159,10 @@ pub trait Piece: Debug + Send + Sync {
     fn terrain(&self) -> Option<(BBox, Adapt, i32)> {
         None
     }
+    /// Whether a desolate start's withering leaves this piece to plan its own collapse (Java `Ruinable`).
+    fn own_ruin(&self) -> withering::OwnRuin {
+        withering::OwnRuin::None
+    }
 }
 
 /// A structure start: where it is and its pieces.

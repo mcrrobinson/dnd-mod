@@ -46,7 +46,7 @@ impl StructureType for ModStructure {
         let mut pieces: Vec<Arc<dyn StructurePiece>> = Vec::new();
         let mut boxes = Vec::new();
         for p in start.pieces {
-            boxes.push((p.kind(), p.bbox()));
+            boxes.push((p.kind(), p.bbox(), p.own_ruin()));
             pieces.push(self.wrap(p, desolate));
         }
         // A desolate start withers after its pieces are placed (Java `Desolation.end`): a last piece does it.

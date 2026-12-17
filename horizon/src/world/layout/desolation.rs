@@ -301,6 +301,24 @@ pub fn forced() -> Option<Level> {
     }
 }
 
+thread_local! {
+    /// The level of the desolate start placing a piece on this thread (Java `Desolation.LEVEL`).
+    static PLACING: std::cell::Cell<Option<Level>> = const { std::cell::Cell::new(None) };
+}
+
+/// `Desolation.level()`: the level of the desolate start placing a piece on this thread, if any.
+pub fn level() -> Option<Level> {
+    PLACING.with(std::cell::Cell::get)
+}
+
+/// Runs `f` (a desolate piece placing itself) with [`level`] answering `level`.
+pub fn placing<R>(level: Level, f: impl FnOnce() -> R) -> R {
+    let before = PLACING.with(|p| p.replace(Some(level)));
+    let r = f();
+    PLACING.with(|p| p.set(before));
+    r
+}
+
 /// `ChunkPos.toLong`.
 pub fn chunk_key(cx: i32, cz: i32) -> i64 {
     (i64::from(cx) & 0xFFFF_FFFF) | ((i64::from(cz) & 0xFFFF_FFFF) << 32)

@@ -5,8 +5,9 @@
 //!
 //! Local layout (gate to the south, b grows towards it): pact hall a -5..5, b -14..-3; den a -13..-7,
 //! b -9..-2; refuge a -13..-6, b 2..10; market stalls a 8..12 at b -6, 0, 6; gate at b = 17, three wide.
-// TODO(port): the Tiefling home bonuses (Java `SanctumRefuge`: free Refuge anchors, fire immunity inside) are
-// gameplay, not layout; they belong with racial homes.
+//!
+//! The Tiefling home bonuses (Java `SanctumRefuge`: free Refuge anchors, fire immunity inside) are gameplay:
+//! `world::sanctum_refuge`.
 
 pub mod pieces;
 

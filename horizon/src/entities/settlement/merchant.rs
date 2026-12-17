@@ -295,7 +295,7 @@ fn potion(host: &mut dyn ServerHost, id: &str, potion: &str, count: u32) -> Opti
 }
 
 /// `Moonwell.moonwater`: Regeneration II for 20 s and Night Vision for 2 min, moon-pale.
-fn moonwater(host: &mut dyn ServerHost) -> Option<ItemStack> {
+pub(crate) fn moonwater(host: &mut dyn ServerHost) -> Option<ItemStack> {
     let s = with_components(
         host,
         "minecraft:potion",

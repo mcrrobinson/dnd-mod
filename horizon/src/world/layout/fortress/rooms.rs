@@ -6,12 +6,15 @@ use super::{
     MITHRAL_LATTICE, OUT, Obstacle, REAGENTS, RUNIC, TAVERN_BENCH, TAVERN_TABLE, TREASURY,
     VERTICAL_SLAB, WANTED_POSTER, WAYSTONE, bs, chiseled_runic, masonry, mc_hash,
 };
-use crate::world::layout::block::{AIR, lantern, pillar, slab, stairs};
+use crate::world::layout::block::{AIR, BlockSpec, lantern, pillar, slab, stairs};
 use crate::world::layout::builder::item_stack;
-use crate::world::layout::canvas::{Nbt, Pos};
+use crate::world::layout::canvas::{BBox, Nbt, Pos};
 use crate::world::layout::dir::{Axis, Dir};
-use crate::world::layout::families::FORGE_BRICKS;
+use crate::world::layout::families::{
+    CRACKED_RUNIC_DEEPSLATE_BRICKS, FORGE_BRICKS, GOLD_VEINED_PILLAR,
+};
 use crate::world::layout::place::{self, Layer};
+use crate::world::layout::withering::{Laid, Ruin};
 
 // --- Gate ---------------------------------------------------------------------------------------------------
 
@@ -28,7 +31,8 @@ fn clan_anvil(color: &'static str) -> Layer {
 /// The great gate: a paved terrace with braziers, guards and a waystone in front of a towering runic brick
 /// facade, flanked by gold-veined pillars and banners, with a chiseled runic doorway under a raised portcullis
 /// and the clan crest above it.
-// TODO(port): the desolate gate's siege (`GatePiece.ruin`, Java `Ruinable`) waits on `Withering`.
+///
+/// In a desolate fortress the gate is where it was attacked ([`gate_ruin`]).
 pub fn gate(b: &mut Fb) {
     const W: i32 = GATE_WIDTH;
     const D: i32 = GATE_DEPTH;
@@ -228,6 +232,262 @@ pub fn gate(b: &mut Fb) {
         1,
         bs(WAYSTONE).facing(OUT).with("half", "upper"),
     );
+}
+
+/// The pillars standing out in front of the gate's facade, and how high they go.
+const GATE_PILLARS: [i32; 2] = [4, GATE_WIDTH - 5];
+const PILLAR_TOP: i32 = 14;
+/// The great hall behind the gate: its inside starts this far in from either side, and goes up to here.
+const HALL_SIDE: i32 = 3;
+const HALL_TOP: i32 = 11;
+/// How far out in front of the facade, and past its ends, rubble lies.
+const SCREE_OUT: i32 = 12;
+const SCREE_SIDE: i32 = 6;
+
+/// Java `Math.round(float)`.
+fn jround(v: f32) -> i32 {
+    (v + 0.5).floor() as i32
+}
+
+fn laid(b: BlockSpec) -> Laid {
+    (
+        b.name.to_string(),
+        b.props().iter().map(|(k, v)| (*k, v.to_string())).collect(),
+    )
+}
+
+/// The siege of a desolate fortress, scaled by its level's `siege` (Java `GatePiece.ruin`): the doorway smashed in,
+/// holes knocked deep into the facade (through to the hall behind, some of them), the battlements and top of the
+/// facade broken off in a ragged line, the pillars in front toppled and lying on the ground, gaps in the parapet,
+/// and the knocked-out masonry thrown out and heaped down the slope in front.
+pub fn gate_ruin(ruin: &mut dyn Ruin, gate: &FortressPiece) -> bool {
+    const W: i32 = GATE_WIDTH;
+    const D: i32 = GATE_DEPTH;
+    const H: i32 = GATE_HEIGHT;
+    const MID: i32 = W / 2;
+    let siege = ruin.level().params().siege;
+    let out = gate.world_direction(0, -1);
+    let cover = gate.bbox.max[1];
+    let reach = 2 + (4.0 * siege) as i32;
+    let at = |x: i32, y: i32, z: i32| gate.world_pos(x, y, z);
+    let stone = [
+        RUNIC.base,
+        RUNIC.base,
+        "minecraft:deepslate_bricks",
+        "minecraft:cobbled_deepslate",
+        "minecraft:polished_deepslate",
+        CRACKED_RUNIC_DEEPSLATE_BRICKS.base,
+    ];
+    // Where the holes are (local x, radius), for the heaps under them.
+    let room = 2 + (1.0 + 6.0 * siege) as usize;
+    let mut holes: Vec<(f32, f32)> = Vec::with_capacity(room);
+
+    // The doorway smashed in: frame, keystone, arch and portcullis.
+    let smashed = ruin.roll(0, 0, 0, 100) < 0.25 + siege;
+    if smashed {
+        let x = MID as f32 + (ruin.roll(0, 1, 0, 100) - 0.5) * 3.0;
+        let radius = 2.5 + 1.5 * siege + ruin.roll(0, 2, 0, 100);
+        ruin.breach(
+            at(jround(x), 6, FACADE - 1),
+            at(jround(x), 5, FACADE + 2),
+            radius,
+            out,
+            reach,
+        );
+        holes.push((x, radius));
+    }
+    // Holes knocked into the facade. Most of them (more the worse the siege) go right through it and the hall's
+    // front wall behind, into the dark of the hall; the rest are craters a few blocks deep.
+    let mean = 1.0 + 6.0 * siege;
+    let breaches = mean as i32 + i32::from(ruin.roll(1, 0, 0, 101) < mean % 1.0);
+    for j in 0..breaches {
+        let through = ruin.roll(j, 0, 0, 102) < 0.3 + 0.6 * siege;
+        let x = if through {
+            HALL_SIDE + (ruin.roll(j, 1, 0, 102) * (W - 2 * HALL_SIDE) as f32) as i32
+        } else {
+            1 + (ruin.roll(j, 1, 0, 102) * (W - 2) as f32) as i32
+        };
+        let y = if through {
+            2 + (ruin.roll(j, 2, 0, 102) * (HALL_TOP - 3) as f32) as i32
+        } else {
+            2 + (ruin.roll(j, 2, 0, 102) * 13.0) as i32
+        };
+        let radius = 1.5 + ruin.roll(j, 3, 0, 102) * (0.5 + 2.0 * siege);
+        let depth = if through {
+            D + 1 - FACADE
+        } else {
+            1 + (ruin.roll(j, 4, 0, 102) * 3.0) as i32
+        };
+        let dx = ((ruin.roll(j, 5, 0, 102) - 0.5) * 4.0) as i32;
+        let dy = ((ruin.roll(j, 6, 0, 102) - 0.5) * 3.0) as i32;
+        ruin.breach(
+            at(x, y, FACADE - 1),
+            at(x + dx, 2.max(y + dy), FACADE + depth),
+            radius,
+            out,
+            reach,
+        );
+        if holes.len() < room {
+            holes.push((x as f32, radius));
+        }
+    }
+
+    // Pillars toppled: broken off and lying on the terrace and the slope in front.
+    let mut toppled = [false; GATE_PILLARS.len()];
+    for (i, &px) in GATE_PILLARS.iter().enumerate() {
+        let n = i as i32;
+        if ruin.roll(n, 0, 0, 103) >= 0.1 + 0.8 * siege {
+            continue;
+        }
+        toppled[i] = true;
+        let from = 2 + (ruin.roll(n, 1, 0, 103) * 6.0) as i32;
+        let foot = at(px, from, FACADE - 1);
+        ruin.crumble(
+            foot[0],
+            foot[2],
+            at(px, H + 1, 0)[1],
+            foot[1],
+            cover,
+            out,
+            1,
+        );
+        // Its capital's stairs go with it.
+        for (sx, sz) in [(px - 1, FACADE - 1), (px + 1, FACADE - 1), (px, FACADE - 2)] {
+            let s = at(sx, PILLAR_TOP - 1, sz);
+            ruin.crumble(s[0], s[2], s[1], s[1], cover, out, 1);
+        }
+        let fallen: Vec<Laid> = (from..=PILLAR_TOP)
+            .map(|y| {
+                laid(if y == PILLAR_TOP {
+                    chiseled_runic()
+                } else {
+                    GOLD_VEINED_PILLAR.pillar(Axis::Y)
+                })
+            })
+            .collect();
+        ruin.topple(at(px, from, FACADE - 3), out, &fallen);
+    }
+
+    // The top broken off in a ragged line: battlements, cornice, gold band and the masonry behind, stepping down
+    // towards the front.
+    for x in 0..W {
+        let n = ruin.patches(x, 0, 4, 104);
+        let rows =
+            (n * n * (1.0 + 9.0 * siege)) as i32 + i32::from(ruin.roll(x, 0, 0, 105) < 0.3 * siege);
+        for dz in -1..=2 {
+            let z = FACADE + dz;
+            if dz == -1
+                && (x == GATE_PILLARS[0] && toppled[0] || x == GATE_PILLARS[1] && toppled[1])
+            {
+                continue;
+            }
+            let r = if dz <= 0 {
+                rows
+            } else {
+                rows - 2 * dz + i32::from(ruin.roll(x, dz, 0, 106) < 0.5)
+            };
+            if r <= 0 {
+                continue;
+            }
+            let top = at(x, H + 1, z);
+            ruin.crumble(
+                top[0],
+                top[2],
+                top[1],
+                at(0, H - r, 0)[1],
+                cover,
+                out,
+                reach,
+            );
+        }
+    }
+
+    // Great bites out of the top, right back through the facade.
+    let mean = 2.0 * siege;
+    let bites = mean as i32 + i32::from(ruin.roll(2, 0, 0, 101) < mean % 1.0);
+    for j in 0..bites {
+        let cx = ruin.roll(j, 0, 0, 109) * (W - 1) as f32;
+        let half = 2.0 + ruin.roll(j, 1, 0, 109) * 3.0;
+        let deep = 4.0 + ruin.roll(j, 2, 0, 109) * 6.0 * siege;
+        for x in (cx - half).floor() as i32..=(cx + half).ceil() as i32 {
+            if !(0..W).contains(&x) {
+                continue;
+            }
+            let rows = jround(deep * (1.0 - (x as f32 - cx).abs() / half))
+                + i32::from(ruin.roll(x, j, 1, 109) < 0.4);
+            if rows <= 0 {
+                continue;
+            }
+            for z in FACADE - 1..D {
+                let top = at(x, H + 1, z);
+                ruin.crumble(
+                    top[0],
+                    top[2],
+                    top[1],
+                    at(0, H - rows, 0)[1],
+                    cover,
+                    out,
+                    reach,
+                );
+            }
+        }
+    }
+
+    // Gaps in the parapet, and lantern posts knocked down.
+    for x in 0..W {
+        for z in 0..FACADE {
+            if z > 0 && x > 0 && x < W - 1 || ruin.roll(x, z, 0, 107) >= 0.55 * siege {
+                continue;
+            }
+            let top = at(x, 3, z);
+            ruin.crumble(top[0], top[2], top[1], at(0, 1, 0)[1], cover, out, 2);
+        }
+    }
+
+    // A scree of masonry down the slope in front, thickest at the foot of the wall and under the holes.
+    for x in -SCREE_SIDE..W + SCREE_SIDE {
+        let lateral = if x < 0 {
+            1.0 + x as f32 / SCREE_SIDE as f32
+        } else if x >= W {
+            1.0 - (x - W + 1) as f32 / SCREE_SIDE as f32
+        } else {
+            1.0
+        };
+        for z in FACADE - SCREE_OUT..FACADE {
+            let dist = FACADE - z;
+            let under: f32 = holes
+                .iter()
+                .filter(|(hx, hr)| (x as f32 - hx).abs() <= hr + 1.0)
+                .map(|_| 0.5)
+                .sum();
+            let fade = (f64::from(-(dist - 1) as f32 / 3.5)).exp() as f32;
+            let amount = siege
+                * lateral
+                * (1.2 + under.min(1.0))
+                * fade
+                * (0.35 + ruin.patches(x, z, 3, 108));
+            let p = at(x, if dist <= 2 { 9 } else { H + 2 }, z);
+            ruin.scree(p[0], p[1], p[2], amount, &stone);
+        }
+    }
+    // And in the passage, under the smashed doorway.
+    if smashed {
+        for x in MID - 2..=MID + 2 {
+            for z in FACADE..D {
+                let fade = (f64::from(-(z - FACADE) as f32 / 2.5)).exp() as f32;
+                let amount = siege * fade * (0.35 + ruin.patches(x, z, 3, 108));
+                let p = at(x, 6, z);
+                ruin.scree(p[0], p[1], p[2], amount, &stone);
+            }
+        }
+    }
+
+    let b = gate.bbox;
+    ruin.tidy(BBox::new(
+        [b.min[0] - 1, b.min[1], b.min[2] - 1],
+        [b.max[0] + 1, b.max[1] + 2, b.max[2] + 1],
+    ));
+    true
 }
 
 // --- Great hall ---------------------------------------------------------------------------------------------

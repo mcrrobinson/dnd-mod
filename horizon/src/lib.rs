@@ -179,6 +179,7 @@ impl Hooks for DndMod {
             world::underdark::travel::server_tick(host);
             world::underdark::maps::server_tick(host, event.context.tick.get());
             world::traps::server_tick(host, event.context.tick.get());
+            world::sanctum_refuge::server_tick(host, event.context.tick.get());
         }
         d20::server_tick(host);
         obstacles::server_tick(host);
@@ -378,6 +379,11 @@ impl Hooks for DndMod {
             return Flow::Cancel;
         }
         if let Flow::Cancel = hireling::incoming_damage(event) {
+            return Flow::Cancel;
+        }
+        // A Tiefling in their own Brimstone Sanctum is immune to fire.
+        if world::sanctum_refuge::fire_immune(event.entity, event.source.damage_type) {
+            event.cancelled = true;
             return Flow::Cancel;
         }
         if let Flow::Cancel = {
@@ -804,7 +810,17 @@ impl Hooks for DndMod {
                             );
                             entities::use_item(host, event.click.player, Some(event.click.stack));
                         }
-                        cancel_if(blocked)
+                        let drew = !blocked
+                            && world::moonwell::use_item(
+                                host,
+                                event.click.player,
+                                event.click.hand,
+                                event.click.stack,
+                            );
+                        if drew {
+                            *event.cancellation_result = mod_api::InteractionResult::Success;
+                        }
+                        cancel_if(blocked || drew)
                     }
                     HostSide::Client(_) => Flow::Continue,
                 }
@@ -1009,6 +1025,7 @@ impl Hooks for DndMod {
                     .and_then(|e| e.is_crouching(h))
                     .unwrap_or(false);
                 entities::use_block(h, c.player, c.pos, sneaking && c.stack.is_some(), c.stack);
+                world::sanctum_refuge::use_block(h, c.player, c.pos);
             }
         }
         if let Flow::Cancel = {
@@ -1044,6 +1061,7 @@ impl Hooks for DndMod {
     }
 
     fn player_died(&self, host: &mut dyn ServerHost, event: &mut PlayerDiedEvent<'_>) {
+        world::sanctum_refuge::player_died(host, event.player);
         systems::player_died(host, event);
     }
 
